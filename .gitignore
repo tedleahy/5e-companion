@@ -5,3 +5,6 @@ character-sheet-examples/
 srd-json-files/5e-Spells-Custom.json
 
 .env
+
+# Step id for this worktree. The Stop hook reads it, and it must not be committed.
+.sheet-step
