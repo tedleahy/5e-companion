@@ -124,6 +124,11 @@ while IFS=$'\t' read -r plus _minus path; do
     if skip_size "$path"; then
         continue
     fi
+    # git diff --numstat prints "-" for a binary. Adding that aborts this loop,
+    # so every text file after the binary would be left out of the size.
+    case "$plus" in
+        ''|*[!0-9]*) continue ;;
+    esac
     added=$((added + plus))
 done < <(git diff --numstat --no-renames "$base")
 while IFS= read -r path; do
