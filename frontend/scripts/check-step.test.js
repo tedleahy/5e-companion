@@ -1,0 +1,356 @@
+const { spawnSync } = require('node:child_process');
+const {
+    copyFileSync,
+    mkdirSync,
+    mkdtempSync,
+    readFileSync,
+    rmSync,
+    writeFileSync,
+} = require('node:fs');
+const { tmpdir } = require('node:os');
+const path = require('node:path');
+
+const repository = path.resolve(__dirname, '../..');
+let directory;
+
+beforeEach(() => {
+    directory = mkdtempSync(path.join(tmpdir(), 'check-step-'));
+    git('init', '-b', 'feature/sheet-m0');
+    git('config', 'user.name', 'Step tests');
+    git('config', 'user.email', 'step-tests@example.com');
+    write('.gitignore', '.calls\n');
+    write(
+        'frontend/package.json',
+        JSON.stringify({
+            scripts: {
+                check: 'node check.cjs full',
+                'check:quick': 'node check.cjs quick',
+            },
+        }),
+    );
+    write(
+        'frontend/check.cjs',
+        `
+const { appendFileSync } = require('node:fs');
+appendFileSync(process.env.CALLS, 'frontend ' + process.argv[2] + ' ' + process.cwd() + '\\n');
+console.log('Frontend fixture ran');
+process.exit(Number(process.env.FRONTEND_STATUS || 0));
+`,
+    );
+    write(
+        'backend/bin/ci',
+        '#!/usr/bin/env bash\nprintf "backend %s\\n" "$PWD" >> "$CALLS"\nexit "${BACKEND_STATUS:-0}"\n',
+        0o755,
+    );
+    write(
+        'stubs/docker',
+        '#!/usr/bin/env bash\nprintf "docker %s %s\\n" "$*" "$PWD" >> "$CALLS"\n',
+        0o755,
+    );
+    // Keep version management local to this fixture while running its real npm scripts.
+    write(
+        'stubs/mise',
+        '#!/usr/bin/env bash\nprintf "mise %s %s\\n" "$*" "$PWD" >> "$CALLS"\nshift 2\nexec "$@"\n',
+        0o755,
+    );
+    writeBrief(['frontend/src/**']);
+    write('frontend/src/existing.js', 'original\n');
+    write('outside.txt', 'original\n');
+    mkdirSync(path.join(directory, 'bin'));
+    // Track the checker in the base so the fixture only measures each test's changes.
+    // A missing implementation must throw, rather than look like a rejected diff.
+    copyFileSync(path.join(repository, 'bin/check-step'), path.join(directory, 'bin/check-step'));
+    commit('Fixture base');
+    git('switch', '-c', 'step');
+});
+
+afterEach(() => {
+    rmSync(directory, { recursive: true, force: true });
+});
+
+/** Writes a fixture file relative to the temporary repository. */
+function write(name, content, mode) {
+    const file = path.join(directory, name);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, content, { mode });
+}
+
+/** Fails fixture setup immediately if git cannot create the requested history. */
+function git(...args) {
+    const result = spawnSync('git', args, { cwd: directory, encoding: 'utf8' });
+    if (result.status !== 0) throw new Error(result.stderr || String(result.error));
+    return result.stdout;
+}
+
+function commit(message) {
+    const files = git('ls-files', '--cached', '--others', '--exclude-standard').trim().split('\n');
+    git('add', '--', ...files);
+    git('commit', '-m', message);
+}
+
+/** Supplies the brief fields the checker reads; omitting expected size is supported. */
+function writeBrief(allowed, expected = 140) {
+    write(
+        'docs/sheet-build/briefs/0.2a.md',
+        [
+            'Milestone branch: feature/sheet-m0     Step branch: step',
+            ...(expected === null ? [] : [`Expected size: about ${expected} lines of code`]),
+            '```allowed',
+            ...allowed,
+            '```',
+            '',
+        ].join('\n'),
+    );
+}
+
+/** Runs only the copied checker and fixture npm scripts, never this repo's Jest suite. */
+function check(args = ['0.2a'], environment = {}) {
+    const result = spawnSync('bash', [path.join(directory, 'bin/check-step'), ...args], {
+        cwd: path.join(directory, 'frontend'),
+        env: {
+            ...process.env,
+            PATH: `${path.join(directory, 'stubs')}${path.delimiter}${process.env.PATH}`,
+            CALLS: path.join(directory, '.calls'),
+            ...environment,
+        },
+        encoding: 'utf8',
+        timeout: 15000,
+    });
+    if (result.error) throw result.error;
+    let calls = '';
+    try {
+        calls = readFileSync(path.join(directory, '.calls'), 'utf8');
+    } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
+    }
+    return { status: result.status, output: result.stdout + result.stderr, calls };
+}
+
+describe('step scope', () => {
+    it('passes an allowed diff and runs tools from their pinned folder', () => {
+        write('frontend/src/existing.js', 'changed\n');
+        const result = check();
+        expect(result.status).toBe(0);
+
+        expect(result.calls).toContain(`mise exec -- npm run check ${directory}/frontend`);
+
+        expect(result.calls).toContain(`frontend full ${directory}/frontend`);
+
+        expect(result.output).toMatch(/scope[^\n]*passed/i);
+
+        expect(result.output).toMatch(/frontend[^\n]*passed/i);
+
+        expect(result.output).toMatch(/backend[^\n]*skipped/i);
+
+        expect(result.output).toMatch(/backend[^\n]*(?:no|unchanged|not|without)/i);
+    });
+
+    it.each(['committed', 'staged', 'unstaged', 'untracked', 'deleted', 'renamed'])(
+        'rejects and names an outside path when %s',
+        (state) => {
+            if (state === 'untracked') write('untracked.txt', 'new\n');
+            else if (state === 'deleted') rmSync(path.join(directory, 'outside.txt'));
+            else if (state === 'renamed') git('mv', 'outside.txt', 'frontend/src/moved.js');
+            else {
+                write('outside.txt', 'changed\n');
+                if (state === 'staged') git('add', 'outside.txt');
+                if (state === 'committed') commit('Outside change');
+            }
+            const result = check();
+            expect(result.status).not.toBe(0);
+
+            expect(result.output).toContain(
+                state === 'untracked' ? 'untracked.txt' : 'outside.txt',
+            );
+
+            expect(result.output).toMatch(/scope[^\n]*failed/i);
+        },
+    );
+
+    it('checks the destination of a rename too', () => {
+        git('mv', 'frontend/src/existing.js', 'moved.js');
+        const result = check();
+        expect(result.status).not.toBe(0);
+
+        expect(result.output).toContain('moved.js');
+    });
+
+    it('reports every outside path while ignoring git-ignored files', () => {
+        write('.gitignore', '.calls\nignored.txt\n');
+        commit('Ignore fixture output');
+        write('outside.txt', 'changed\n');
+        write('rogue.txt', 'untracked\n');
+        write('ignored.txt', 'ignored\n');
+        const result = check();
+        expect(result.status).not.toBe(0);
+
+        expect(result.output).toContain('outside.txt');
+
+        expect(result.output).toContain('rogue.txt');
+
+        expect(result.output).not.toContain('ignored.txt');
+    });
+
+    it.each([
+        ['frontend/src/*', 1],
+        ['frontend/src/**', 0],
+    ])('uses git glob semantics for %s', (allowed, status) => {
+        writeBrief([allowed]);
+        commit('Set fixture scope');
+        write('frontend/src/nested/file.js', 'new\n');
+        const result = check();
+        expect(result.status === 0).toBe(status === 0);
+    });
+
+    it('ignores milestone commits made after the step branched', () => {
+        git('switch', 'feature/sheet-m0');
+        write('milestone-only.txt', 'not part of the step\n');
+        commit('Advance milestone');
+        git('switch', 'step');
+        write('frontend/src/existing.js', 'step change\n');
+        expect(check().status).toBe(0);
+    });
+});
+
+describe('check execution', () => {
+    it.each([
+        ['--quick', '0.2a'],
+        ['0.2a', '--quick'],
+    ])('runs the quick frontend check with arguments %j', (...args) => {
+        writeBrief(['**']);
+        commit('Allow fixture changes');
+        write('backend/change.rb', 'change\n');
+        const result = check(args);
+        expect(result.status).toBe(0);
+
+        expect(result.calls).toContain(`frontend quick ${directory}/frontend`);
+
+        expect(result.calls).not.toContain('frontend full');
+
+        expect(result.calls).not.toContain('docker ');
+
+        expect(result.calls).not.toContain(`backend ${directory}/backend`);
+
+        expect(result.output).toMatch(/backend[^\n]*skipped/i);
+
+        expect(result.output).toMatch(/backend[^\n]*quick/i);
+    });
+
+    it('fails when the frontend fails', () => {
+        const result = check(['0.2a'], { FRONTEND_STATUS: '1' });
+        expect(result.status).not.toBe(0);
+
+        expect(result.output).toMatch(/frontend[^\n]*failed/i);
+    });
+
+    it('starts postgres at the root before running backend CI in its pinned folder', () => {
+        writeBrief(['**']);
+        commit('Allow backend');
+        write('backend/change.rb', 'change\n');
+        const result = check();
+        expect(result.status).toBe(0);
+
+        expect(result.calls).toContain(`docker compose up -d --wait postgres ${directory}`);
+
+        expect(result.calls).toContain(`mise exec -- bin/ci ${directory}/backend`);
+
+        expect(result.calls).toContain(`backend ${directory}/backend`);
+
+        expect(result.calls.indexOf('frontend full')).toBeLessThan(result.calls.indexOf('docker '));
+
+        expect(result.calls.indexOf('docker ')).toBeLessThan(
+            result.calls.indexOf(`backend ${directory}`),
+        );
+
+        expect(result.output).toMatch(/backend[^\n]*passed/i);
+    });
+
+    it('skips backend CI when no backend path changed', () => {
+        const result = check();
+        expect(result.status).toBe(0);
+
+        expect(result.calls).not.toContain('docker ');
+
+        expect(result.calls).not.toContain(`backend ${directory}/backend`);
+    });
+
+    it('fails when backend CI fails', () => {
+        writeBrief(['**']);
+        commit('Allow backend');
+        write('backend/change.rb', 'change\n');
+        const result = check(['0.2a'], { BACKEND_STATUS: '1' });
+        expect(result.status).not.toBe(0);
+
+        expect(result.output).toMatch(/backend[^\n]*failed/i);
+    });
+
+    it('runs all parts and prints their results after earlier failures', () => {
+        write('backend/change.rb', 'outside the allowed paths\n');
+        const result = check(['0.2a'], { FRONTEND_STATUS: '1', BACKEND_STATUS: '1' });
+        expect(result.status).not.toBe(0);
+
+        expect(result.output).toContain('backend/change.rb');
+
+        expect(result.calls).toContain('frontend full');
+
+        expect(result.calls).toContain(`backend ${directory}/backend`);
+
+        expect(result.output).toMatch(/scope[^\n]*failed/i);
+
+        expect(result.output).toMatch(/frontend[^\n]*failed/i);
+
+        expect(result.output).toMatch(/backend[^\n]*failed/i);
+
+        expect(result.output).toMatch(/Size:/);
+    });
+
+    it('fails on a missing brief before running any checks', () => {
+        rmSync(path.join(directory, 'docs/sheet-build/briefs/0.2a.md'));
+        const result = check();
+        expect(result.status).not.toBe(0);
+
+        expect(result.output).toContain('docs/sheet-build/briefs/0.2a.md');
+
+        expect(result.calls).toBe('');
+    });
+});
+
+describe('added line reporting', () => {
+    it('counts committed, staged, unstaged and untracked additions with the documented exclusions', () => {
+        writeBrief(['**'], 2);
+        commit('Allow size fixtures');
+        write('frontend/src/committed.js', 'one\n');
+        commit('Committed addition');
+        write('frontend/src/existing.js', 'original\ntwo\n');
+        git('add', 'frontend/src/existing.js');
+        write('frontend/src/existing.js', 'original\ntwo\nthree\n');
+        write('frontend/src/untracked.js', 'four\nfive\nsix\n');
+        for (const name of [
+            'frontend/src/example.test.js',
+            'frontend/src/example.spec.js',
+            'frontend/src/__tests__/example.js',
+            'frontend/src/__snapshots__/example.snap',
+            'backend/test/example_test.rb',
+            'docs/example.md',
+            'frontend/package-lock.json',
+            'backend/Gemfile.lock',
+        ])
+            write(name, 'excluded\n'.repeat(10));
+        rmSync(path.join(directory, 'outside.txt'));
+        const result = check();
+        expect(result.status).toBe(0);
+
+        expect(result.output).toMatch(/Size: 6 lines added\b/);
+
+        expect(result.output).toMatch(/brief expects about 2\b/i);
+    });
+
+    it('reports when the brief gives no expected size', () => {
+        writeBrief(['**'], null);
+        commit('Omit size estimate');
+        const result = check();
+        expect(result.status).toBe(0);
+
+        expect(result.output).toMatch(/no expected size/i);
+    });
+});

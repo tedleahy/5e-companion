@@ -25,3 +25,17 @@ describe('the combined check script', () => {
         expect(commands.every((command) => /^npm (?:run [\w:-]+|test)$/.test(command))).toBe(true);
     });
 });
+
+describe('the quick check script', () => {
+    it('runs the static checks in order without running the tests', () => {
+        expect(typeof scripts['check:quick']).toBe('string');
+
+        expect(scripts['check:quick'].split('&&').map((command) => command.trim())).toEqual([
+            'npm run format:check',
+            'npm run lint',
+            'npm run typecheck',
+            'npm run spell',
+            'npm run check:routes',
+        ]);
+    });
+});

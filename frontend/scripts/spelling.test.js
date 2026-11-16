@@ -7,17 +7,95 @@ const repository = path.resolve(frontend, '..');
 const config = path.join(frontend, 'cspell.json');
 const executable = path.join(frontend, 'node_modules/.bin/cspell');
 const temporaryDirectories = [];
+const files = new Map();
+let output;
 
-afterEach(() => {
-    for (const directory of temporaryDirectories.splice(0)) {
-        rmSync(directory, { recursive: true, force: true });
-    }
-});
+// These examples are intentionally wrong, but the test file must pass the real spell check.
+// cspell:disable
+const rejectedSources = [
+    ['camelCase', 'export const inkColour = 1;', 'Colour'],
+    ['snake_case', 'export const armor_colour = 1;', 'colour'],
+    ['upper case', "export const ink = 'GREY';", 'GREY'],
+    ['copy', "export const label = 'Choose your armour';", 'armour'],
+    ['an unknown word', "export const label = 'mispellzzword';", 'mispellzzword'],
+];
+const flaggedForms = [
+    'levelling',
+    'levelled',
+    'honour',
+    'favour',
+    'favourite',
+    'behaviour',
+    'neighbour',
+    'centre',
+    'metre',
+    'defence',
+    'offence',
+    'catalogue',
+    'travelling',
+    'cancelled',
+    'labelled',
+    'modelled',
+    'organise',
+    'recognise',
+    'realise',
+    'analyse',
+    'customise',
+    'initialise',
+    'normalise',
+    'synthesise',
+    'colours',
+    'armours',
+    'favourites',
+    'organised',
+    'organising',
+    'recognised',
+    'recognising',
+    'customised',
+    'customising',
+];
+// cspell:enable
+const acceptedWords = [
+    'color armor gray leveling leveled honor favor favorite behavior neighbor center meter defense offense catalog traveling canceled labeled modeled organize recognize realize analyze customize initialize normalize synthesize',
+    'cantrip',
+    'dialogue',
+];
+const backendScopes = [
+    ['backend/app/controllers', 'example_controller.rb'],
+    ['backend/app/mailers', 'example_mailer.rb'],
+    ['backend/app/models', 'example.rb'],
+    ['backend/app/views', 'example.html.erb'],
+    ['backend/config/locales', 'example.yml'],
+];
+const excludedScopes = ['docs', 'mockups'];
+// cspell:disable-next-line
+const badWord = 'mispellzzword';
 
-/** Runs the installed CLI so configuration failures cannot look like spelling rejections. */
-function runSpell(args, input) {
+beforeAll(() => {
     accessSync(config);
     accessSync(executable);
+    // This folder uses frontend spelling rules without creating Expo routes.
+    const examples = makeDirectory(frontend);
+    rejectedSources.forEach(([name, source], index) => {
+        writeExample(name, examples, `rejected-${index}.ts`, source);
+    });
+    flaggedForms.forEach((word, index) => {
+        writeExample(word, examples, `flagged-${index}.ts`, `export const label = '${word}';`);
+    });
+    acceptedWords.forEach((words, index) => {
+        writeExample(words, examples, `accepted-${index}.ts`, `export const label = '${words}';`);
+    });
+    backendScopes.forEach(([parent, name]) => {
+        writeExample(parent, makeDirectory(path.join(repository, parent)), name, `# ${badWord}\n`);
+    });
+    excludedScopes.forEach((parent) => {
+        writeExample(
+            parent,
+            makeDirectory(path.join(repository, parent)),
+            'spelling-example.md',
+            `${badWord}\n`,
+        );
+    });
     const result = spawnSync(
         process.execPath,
         [
@@ -28,121 +106,75 @@ function runSpell(args, input) {
             '--no-progress',
             '--no-summary',
             '--no-cache',
-            ...args,
+            '--file-list',
+            'stdin',
+            '--no-must-find-files',
         ],
-        { cwd: frontend, input, encoding: 'utf8', timeout: 15000 },
+        {
+            cwd: frontend,
+            input: [...files.values()].join('\n') + '\n',
+            encoding: 'utf8',
+            timeout: 10000,
+        },
     );
     if (result.error) throw result.error;
-    return { status: result.status, output: result.stdout + result.stderr };
-}
+    output = result.stdout + result.stderr;
+    // The rejected examples must produce spelling issues, not a CLI/configuration error.
+    expect(result.status).toBe(1);
+});
 
-/** Supplies a frontend filename so stdin uses the same language and overrides as app code. */
-function spellSource(source) {
-    return runSpell([`stdin://${path.join(frontend, 'src/spelling-example.ts')}`], source);
-}
+afterAll(() => {
+    for (const directory of temporaryDirectories) {
+        rmSync(directory, { recursive: true, force: true });
+    }
+});
 
-/** Makes a real file in the requested scope; afterEach removes it even on failure. */
-function writeScopedFile(parent, name, source) {
-    const directory = mkdtempSync(path.join(repository, parent, 'spelling-check-'));
+/** Registers cleanup before writing any examples, including when setup fails. */
+function makeDirectory(parent) {
+    const directory = mkdtempSync(path.join(parent, 'spelling-check-'));
     temporaryDirectories.push(directory);
+    return directory;
+}
+
+/** Associates a case with its own real file for the shared cspell invocation. */
+function writeExample(key, directory, name, source) {
     const file = path.join(directory, name);
     writeFileSync(file, source);
-    return file;
+    files.set(key, file);
+}
+
+/** Selects only this case's diagnostics from cspell's shared output. */
+function issuesFor(key) {
+    const file = files.get(key);
+    const names = [file, path.relative(frontend, file), path.relative(repository, file)];
+    return output
+        .split('\n')
+        .filter((line) => names.some((name) => line.includes(`${name}:`)))
+        .join('\n');
 }
 
 describe('American English spelling', () => {
-    // These examples are intentionally wrong, but the test file must pass the real spell check.
-    // cspell:disable
-    it.each([
-        ['camelCase', 'export const inkColour = 1;', 'Colour'],
-        ['snake_case', 'export const armor_colour = 1;', 'colour'],
-        ['upper case', "export const ink = 'GREY';", 'GREY'],
-        ['copy', "export const label = 'Choose your armour';", 'armour'],
-        ['an unknown word', "export const label = 'mispellzzword';", 'mispellzzword'],
-    ])('rejects %s', (_name, source, word) => {
-        const result = spellSource(source);
-        expect(result.status).toBe(1);
-
-        expect(result.output.toLowerCase()).toContain(word.toLowerCase());
+    it.each(rejectedSources)('rejects %s', (name, _source, word) => {
+        expect(issuesFor(name).toLowerCase()).toContain(word.toLowerCase());
     });
 
-    it.each([
-        'levelling',
-        'levelled',
-        'honour',
-        'favour',
-        'favourite',
-        'behaviour',
-        'neighbour',
-        'centre',
-        'metre',
-        'defence',
-        'offence',
-        'catalogue',
-        'travelling',
-        'cancelled',
-        'labelled',
-        'modelled',
-        'organise',
-        'recognise',
-        'realise',
-        'analyse',
-        'customise',
-        'initialise',
-        'normalise',
-        'synthesise',
-        'colours',
-        'armours',
-        'favourites',
-        'organised',
-        'organising',
-        'recognised',
-        'recognising',
-        'customised',
-        'customising',
-    ])('rejects the flagged form %s', (word) => {
-        const result = spellSource(`export const label = '${word}';`);
-        expect(result.status).toBe(1);
-
-        expect(result.output.toLowerCase()).toContain(word);
+    it.each(flaggedForms)('rejects the flagged form %s', (word) => {
+        expect(issuesFor(word).toLowerCase()).toContain(word);
     });
-    // cspell:enable
 
-    it.each([
-        'color armor gray leveling leveled honor favor favorite behavior neighbor center meter defense offense catalog traveling canceled labeled modeled organize recognize realize analyze customize initialize normalize synthesize',
-        'cantrip',
-        'dialogue',
-    ])('accepts %s', (words) => {
-        expect(spellSource(`export const label = '${words}';`)).toMatchObject({ status: 0 });
+    it.each(acceptedWords)('accepts %s', (words) => {
+        expect(issuesFor(words)).toBe('');
     });
 });
 
 describe('the configured spelling scope', () => {
-    // cspell:disable-next-line
-    const badWord = 'mispellzzword';
+    it.each(backendScopes)('checks whole files under %s, including comments', (parent, name) => {
+        expect(issuesFor(parent)).toContain(badWord);
 
-    it.each([
-        ['backend/app/controllers', 'example_controller.rb'],
-        ['backend/app/mailers', 'example_mailer.rb'],
-        ['backend/app/models', 'example.rb'],
-        ['backend/app/views', 'example.html.erb'],
-        ['backend/config/locales', 'example.yml'],
-    ])('checks whole files under %s, including comments', (parent, name) => {
-        const file = writeScopedFile(parent, name, `# ${badWord}\n`);
-        // File lists are filtered by cspell's configured files globs and ignore paths.
-        const result = runSpell(['--file-list', 'stdin', '--no-must-find-files'], `${file}\n`);
-        expect(result.status).toBe(1);
-
-        expect(result.output).toContain(badWord);
-
-        expect(result.output).toContain(name);
+        expect(issuesFor(parent)).toContain(name);
     });
 
-    it.each(['docs', 'mockups'])('excludes files under %s', (parent) => {
-        const file = writeScopedFile(parent, 'spelling-example.md', `${badWord}\n`);
-        const result = runSpell(['--file-list', 'stdin', '--no-must-find-files'], `${file}\n`);
-        expect(result.status).toBe(0);
-
-        expect(result.output).not.toContain(badWord);
+    it.each(excludedScopes)('excludes files under %s', (parent) => {
+        expect(issuesFor(parent)).toBe('');
     });
 });
