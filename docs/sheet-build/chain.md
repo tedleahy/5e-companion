@@ -12,8 +12,9 @@ step's brief.
 
 - Read AGENTS.md and `docs/sheet-build/briefs/<id>.md` first. The brief's instruction to commit
   overrides AGENTS.md's rule about committing.
-- Templates live in `docs/character-sheet-build-plan.html#templates` until step 0.2a copies them into
-  `docs/sheet-build/`. After that, use the copies.
+- Templates live in `docs/sheet-build/templates/brief.md`,
+  `docs/sheet-build/templates/reviewer-prompt.md`, `docs/sheet-build/templates/handoff.md` and
+  `docs/sheet-build/templates/log-entry.md`.
 - Run tools through `env mise exec --`. If `frontend/node_modules` is missing, run
   `env mise exec -- bin/setup` once.
 - Stage files by name, never with `git add -A` or `git add .`.
@@ -54,7 +55,8 @@ Model selections:
 Read AGENTS.md, then `#ground`, `#workflow`, `#templates` and the step's own section of
 `docs/character-sheet-build-plan.html`. Write the brief from the step brief template, with
 `feature/sheet-m0` as the milestone branch and this worktree's branch as the step branch. Save it to
-`docs/sheet-build/briefs/<id>.md` and commit it.
+`docs/sheet-build/briefs/<id>.md`. Write `.sheet-step` at the worktree root, containing the step id,
+before committing the brief.
 
 Then stop. Your final message lists the decisions the plan left open and how the brief settles them,
 so the person who owns the plan can overrule them. When they say to go ahead, commit any changes they

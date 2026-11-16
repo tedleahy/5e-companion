@@ -1,0 +1,8 @@
+- Headings have levels on the web, and the web gets the same accessible names as native.
+- Every control has a role, a name, and the state the sheet plan's ARIA decisions give it: tabs with `aria-selected`, single choices as radios, toggles with `aria-pressed`, disclosures with `aria-expanded`, pip rows as one adjustable control.
+- Every control answers across at least 44 by 44, with neighbouring areas meeting at the midpoint.
+- Focus survives a remount: a breakpoint change or a retry doesn't drop keyboard focus.
+- Offline, a missing `EXPO_PUBLIC_` setting and a 401 each show their own message, not a generic failure.
+- Limits are counted the way the API counts them, in code points, not UTF-16 units.
+- UI copy uses curly quotes where it quotes, American spelling, sentence case and no pronouns.
+- No number on screen is calculated in the app when the API sends it.
