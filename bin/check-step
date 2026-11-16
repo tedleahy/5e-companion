@@ -1,0 +1,144 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Find the repo root from this file, not the caller's directory.
+repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$repo_root"
+
+quick=0
+id=
+for arg in "$@"; do
+    if [[ "$arg" == --quick ]]; then
+        quick=1
+    else
+        id=$arg
+    fi
+done
+
+brief="docs/sheet-build/briefs/${id}.md"
+if [[ ! -f "$brief" ]]; then
+    echo "No brief at ${brief}" >&2
+    exit 1
+fi
+
+milestone=$(sed -n 's/^Milestone branch:[[:space:]]*\([^[:space:]]*\).*/\1/p' "$brief")
+milestone=${milestone%%$'\n'*}
+expected=$(sed -n 's/^Expected size: about \([0-9][0-9]*\) lines.*/\1/p' "$brief")
+expected=${expected%%$'\n'*}
+
+# Commits that land on the milestone branch after the fork are not this step.
+base=$(git merge-base "$milestone" HEAD)
+
+globs=()
+in_allowed=0
+while IFS= read -r line; do
+    if [[ "$line" == '```allowed' ]]; then
+        in_allowed=1
+        continue
+    fi
+    if [[ "$in_allowed" -eq 1 && "$line" == '```' ]]; then
+        break
+    fi
+    if [[ "$in_allowed" -eq 1 && -n "$line" ]]; then
+        # :(glob) keeps * inside one directory. Git's default * matches across /.
+        globs+=(":(glob)${line}")
+    fi
+done < "$brief"
+
+declare -A allowed_hit=()
+if ((${#globs[@]} > 0)); then
+    while IFS= read -r path; do
+        [[ -n "$path" ]] && allowed_hit["$path"]=1
+    done < <(git diff --name-only --no-renames "$base" -- "${globs[@]}")
+    while IFS= read -r path; do
+        [[ -n "$path" ]] && allowed_hit["$path"]=1
+    done < <(git ls-files --others --exclude-standard -- "${globs[@]}")
+fi
+
+scope_status=0
+backend_touched=0
+outside=()
+# --no-renames lists a rename's old path as well as its new one. Untracked files
+# are absent from git diff, so they are listed on their own.
+while IFS= read -r path; do
+    [[ -z "$path" ]] && continue
+    [[ "$path" == backend/* ]] && backend_touched=1
+    if [[ -z "${allowed_hit[$path]+x}" ]]; then
+        outside+=("$path")
+        scope_status=1
+    fi
+done < <(
+    git diff --name-only --no-renames "$base"
+    git ls-files --others --exclude-standard
+)
+
+if ((${#outside[@]} > 0)); then
+    echo "Outside the brief's allowed paths:"
+    printf '%s\n' "${outside[@]}"
+fi
+
+frontend_status=0
+frontend_script=check
+[[ "$quick" -eq 1 ]] && frontend_script=check:quick
+# mise has to run inside frontend so it selects the Node version pinned there.
+(cd frontend && env mise exec -- npm run "$frontend_script") || frontend_status=1
+
+backend_status=0
+if [[ "$quick" -eq 1 ]]; then
+    backend_label="skipped, quick mode"
+elif [[ "$backend_touched" -eq 0 ]]; then
+    backend_label="skipped, no backend changes"
+else
+    backend_label=passed
+    docker compose up -d --wait postgres || backend_status=1
+    (cd backend && env mise exec -- bin/ci) || backend_status=1
+    [[ "$backend_status" -eq 0 ]] || backend_label=failed
+fi
+
+if [[ "$scope_status" -eq 0 ]]; then
+    echo "Scope: passed"
+else
+    echo "Scope: failed"
+fi
+if [[ "$frontend_status" -eq 0 ]]; then
+    echo "Frontend: passed"
+else
+    echo "Frontend: failed"
+fi
+echo "Backend: ${backend_label}"
+
+# Tests, docs and lockfiles stay out of the count. The size is reported, never failed.
+skip_size() {
+    local path=$1 name
+    [[ "$path" == *".test."* || "$path" == *".spec."* ]] && return 0
+    [[ "$path" == *__tests__/* || "$path" == *__snapshots__/* ]] && return 0
+    [[ "$path" == backend/test/* || "$path" == docs/* ]] && return 0
+    name=${path##*/}
+    [[ "$name" == package-lock.json || "$name" == Gemfile.lock ]] && return 0
+    return 1
+}
+
+added=0
+while IFS=$'\t' read -r plus _minus path; do
+    [[ -z "${path:-}" ]] && continue
+    if skip_size "$path"; then
+        continue
+    fi
+    added=$((added + plus))
+done < <(git diff --numstat --no-renames "$base")
+while IFS= read -r path; do
+    [[ -z "$path" ]] && continue
+    if skip_size "$path"; then
+        continue
+    fi
+    added=$((added + $(wc -l < "$path")))
+done < <(git ls-files --others --exclude-standard)
+
+if [[ -n "$expected" ]]; then
+    echo "Size: ${added} lines added, not counting tests, docs or lockfiles. The brief expects about ${expected}."
+else
+    echo "Size: ${added} lines added, not counting tests, docs or lockfiles. The brief gives no expected size."
+fi
+
+# The size never fails the run. Exit 0 only when scope, frontend and backend all passed.
+[[ "$scope_status" -eq 0 && "$frontend_status" -eq 0 && "$backend_status" -eq 0 ]]
