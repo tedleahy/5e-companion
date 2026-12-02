@@ -678,9 +678,9 @@
               round. A step Opus 5.5 is already implementing comes to you instead. The log records every
               escalation, which shows where Grok is worth using.</li>
             <li><b>Nothing takes an agent's word for it.</b> <code>bin/step-next</code> reruns the checks
-              rather than accepting a "done", and offers no review until they pass. The Claude Code Stop
-              hook from step 0.2a only binds agents running in Claude Code, so for Grok and Sol this run is
-              the gate.</li>
+              rather than accepting a "done", and offers no review until they pass. This run is the gate for
+              every provider. A Claude Code Stop hook from step 0.2a also checks Claude sessions before they
+              stop, until step 0.2c replaces it with a resume that works for all three.</li>
             <li><b>A script takes the screenshots, not an agent.</b> Before each review round,
               <code>bin/step-next</code> retakes them from the committed branch, so a review never sees stale
               shots or the wrong state. Every round reads them, because nobody knows which round is the last.
@@ -963,8 +963,8 @@ Missed by the loop: tab bar announced twice on web -&gt; added to the checklist<
               offers the escalation.</li>
             <li>When that check fails, the next stage is build again, not review, and its prompt includes the
               check's output. The failed check doesn't use up a review round. This gate works the same for
-              every provider. The Stop hook from step 0.2a stays as a quicker check inside Claude Code
-              sessions, but the gate is what decides whether a step goes to review.</li>
+              every provider. Until step 0.2c removes it, the Stop hook from step 0.2a also checks Claude Code
+              sessions before they stop, but the gate is what decides whether a step goes to review.</li>
             <li>Once the test writer has finished, it confirms the new tests fail, then commits them. That
               commit marks where the tests were finished, and it flags any later edit to those files.</li>
             <li>The reviewer runs as <code>codex exec -s read-only -o &lt;file&gt;</code>, so Sol stays read-only
@@ -996,6 +996,14 @@ Missed by the loop: tab bar announced twice on web -&gt; added to the checklist<
               with the check's output, so the agent fixes it while it still has the context. That gives Grok
               and Sol what the Stop hook gives Claude, and once only, matching the hook's one-block rule. If
               the check still fails, the step stops and you're notified.</li>
+            <li>That resume replaces the Stop hook from step 0.2a, so remove the hook. Keeping both would give
+              Claude sessions two chances to fix a failed check and Grok and Sol one, which skews the usage
+              and escalation numbers milestone 0 collects to compare them. Remove
+              <code>.claude/hooks/check-step.sh</code>, its <code>Stop</code> entry in
+              <code>.claude/settings.json</code>, <code>frontend/scripts/stop-hook.test.js</code>, the
+              <code>.sheet-step</code> line in <code>.gitignore</code>, and the instruction in
+              <code>docs/sheet-build/chain.md</code> to write <code>.sheet-step</code>. Nothing else uses
+              the marker.</li>
             <li>It stops at an approval, a question or a full queue, and notifies you. An attempt that exits at
               once costs nothing, usually because a limit is still in force, so it's retried on the next
               tick. An attempt that runs and ends with no new commit counts as failed, and three of those on
