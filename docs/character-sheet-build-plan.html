@@ -961,6 +961,10 @@ Missed by the loop: tab bar announced twice on web -&gt; added to the checklist<
               <code>bin/check-step</code> when a review would come next, and prints the next agent, its model
               and its prompt filled in from the templates. After a second round with must-fix findings, it
               offers the escalation.</li>
+            <li>When that check fails, the next stage is build again, not review, and its prompt includes the
+              check's output. The failed check doesn't use up a review round. This gate works the same for
+              every provider. The Stop hook from step 0.2a stays as a quicker check inside Claude Code
+              sessions, but the gate is what decides whether a step goes to review.</li>
             <li>Once the test writer has finished, it confirms the new tests fail, then commits them. That
               commit marks where the tests were finished, and it flags any later edit to those files.</li>
             <li>The reviewer runs as <code>codex exec -s read-only -o &lt;file&gt;</code>, so Sol stays read-only
@@ -983,10 +987,15 @@ Missed by the loop: tab bar announced twice on web -&gt; added to the checklist<
           <ul>
             <li>Before building it, run one small prompt through each of the three tools from a timer. On 8
               November, <code>cursor-agent models</code> reported that authentication was required from an
-              agent's shell, even though <code>cursor-agent status</code> said it was logged in.</li>
+              agent's shell, even though <code>cursor-agent status</code> said it was logged in. Also
+              check that each tool can resume an earlier session from a script, which the next point needs.</li>
             <li><code>bin/step-next --run</code> also starts the next agent, confined to the step's worktree,
               one at a time, and a timer calls it. It runs <code>bin/setup</code> in each new worktree, and
               every agent run has a time limit.</li>
+            <li>When the check fails after a build run, <code>--run</code> resumes that agent's session once,
+              with the check's output, so the agent fixes it while it still has the context. That gives Grok
+              and Sol what the Stop hook gives Claude, and once only, matching the hook's one-block rule. If
+              the check still fails, the step stops and you're notified.</li>
             <li>It stops at an approval, a question or a full queue, and notifies you. An attempt that exits at
               once costs nothing, usually because a limit is still in force, so it's retried on the next
               tick. An attempt that runs and ends with no new commit counts as failed, and three of those on
