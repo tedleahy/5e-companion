@@ -136,7 +136,8 @@ while IFS= read -r path; do
     if skip_size "$path"; then
         continue
     fi
-    added=$((added + $(wc -l < "$path")))
+    # awk counts a last line with no newline, as git's numstat does. wc -l doesn't.
+    added=$((added + $(awk 'END { print NR }' "$path")))
 done < <(git ls-files --others --exclude-standard)
 
 if [[ -n "$expected" ]]; then
