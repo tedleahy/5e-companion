@@ -195,7 +195,8 @@ describe('step scope', () => {
         ['frontend/src/*', 1],
         ['frontend/src/**', 0],
     ])('uses git glob semantics for %s', (allowed, status) => {
-        writeBrief([allowed]);
+        // Allow the brief's own edit, so only the nested file decides the result.
+        writeBrief([allowed, 'docs/sheet-build/briefs/0.2a.md']);
         commit('Set fixture scope');
         write('frontend/src/nested/file.js', 'new\n');
         const result = check();

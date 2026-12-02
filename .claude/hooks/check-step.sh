@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Read the hook's input before any early exit, so the writer never hits a closed pipe.
+input=$(cat)
+
 marker="${CLAUDE_PROJECT_DIR}/.sheet-step"
 if [[ ! -f "$marker" ]]; then
     exit 0
 fi
 
 # Claude sets this when a stop was already blocked, which caps the hook at one block.
-if [[ "$(/usr/bin/jq -r '.stop_hook_active')" == true ]]; then
+if [[ "$(/usr/bin/jq -r '.stop_hook_active' <<<"$input")" == true ]]; then
     exit 0
 fi
 
