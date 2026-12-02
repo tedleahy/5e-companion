@@ -8,12 +8,35 @@ A step goes: brief, then you, then tests, build round 1 and review round 1. Must
 and review round 2, then an escalation round 3. Then it comes to you, and closing it starts the next
 step's brief.
 
+```mermaid
+flowchart TD
+    brief["brief<br/>Opus 5.5"] --> ownerBrief{"You approve<br/>the brief?"}
+    ownerBrief -- "changes" --> brief
+    ownerBrief -- "go ahead" --> tests["tests<br/>GPT-6.1 Sol"]
+    tests --> build1["build round 1<br/>the brief's implementer"]
+    build1 --> review1["review round 1<br/>GPT-6.1 Sol"]
+    review1 --> mustFix1{"Must-fix<br/>findings?"}
+    mustFix1 -- "no" --> owner{"You approve<br/>the step?"}
+    mustFix1 -- "yes" --> build2["build round 2<br/>the brief's implementer"]
+    build2 --> review2["review round 2<br/>GPT-6.1 Sol"]
+    review2 --> mustFix2{"Must-fix findings,<br/>and the implementer<br/>is Grok 4.7?"}
+    mustFix2 -- "no" --> owner
+    mustFix2 -- "yes" --> build3["build round 3<br/>Opus 5.5"]
+    build3 --> review3["review round 3<br/>GPT-6.1 Sol"]
+    review3 --> owner
+    owner -- "approved" --> close["Close the step:<br/>log, pull request, merge"]
+    close -- "unless the step was 0.2c" --> brief
+```
+
+A stage that gets stuck starts no thread, and the step comes to you from there.
+
 ## Every stage
 
 - Read AGENTS.md and `docs/sheet-build/briefs/<id>.md` first. The brief's instruction to commit
   overrides AGENTS.md's rule about committing.
-- Templates live in `docs/character-sheet-build-plan.html#templates` until step 0.2a copies them into
-  `docs/sheet-build/`. After that, use the copies.
+- Templates live in `docs/sheet-build/templates/brief.md`,
+  `docs/sheet-build/templates/reviewer-prompt.md`, `docs/sheet-build/templates/handoff.md` and
+  `docs/sheet-build/templates/log-entry.md`.
 - Run tools through `env mise exec --`. If `frontend/node_modules` is missing, run
   `env mise exec -- bin/setup` once.
 - Stage files by name, never with `git add -A` or `git add .`.
@@ -54,7 +77,8 @@ Model selections:
 Read AGENTS.md, then `#ground`, `#workflow`, `#templates` and the step's own section of
 `docs/character-sheet-build-plan.html`. Write the brief from the step brief template, with
 `feature/sheet-m0` as the milestone branch and this worktree's branch as the step branch. Save it to
-`docs/sheet-build/briefs/<id>.md` and commit it.
+`docs/sheet-build/briefs/<id>.md`. Write `.sheet-step` at the worktree root, containing the step id,
+before committing the brief.
 
 Then stop. Your final message lists the decisions the plan left open and how the brief settles them,
 so the person who owns the plan can overrule them. When they say to go ahead, commit any changes they
@@ -69,7 +93,13 @@ Then start build, round 1, with the model the brief names as its implementer.
 ## build (the brief's implementer, then Opus 5.5)
 
 Round 1: build the step as the brief says, until its tests and its Finish checks pass. Commit each
-time another test passes. Don't edit the tests you were given. If one is wrong, say so in the handoff.
+time another test passes.
+
+You may edit a test you were given only when the test is wrong: it contradicts the brief, or its setup
+fails before it checks anything. Never edit one just because the code doesn't pass it. List each edit
+under the handoff's "Tests I changed", saying what was wrong and why the new version still checks what
+the brief asks for.
+
 Write the handoff the brief describes.
 
 Round 2: read `docs/sheet-build/reviews/<id>-round-1.md`, fix its must-fix findings and nothing else,
@@ -87,7 +117,10 @@ worktree's branch as the step branch. Edit nothing except the review file. Inclu
 findings.
 
 Rerun the brief's Finish checks yourself and put the results at the top of the review. Compare the test
-files against the `test(<id>):` commit and report any edit.
+files against the `test(<id>):` commit and report any edit. Check each edit: the original test must have
+contradicted the brief or failed before checking anything, and the new version must still fail if the
+behavior it covers breaks. An edit that fails either check is must-fix. List each changed assertion,
+as opposed to a setup fix, as a question for the person who owns the plan, even when it passes both.
 
 Instead of the template's last line, write the round to `docs/sheet-build/reviews/<id>-round-<r>.md`
 and commit only that file.
