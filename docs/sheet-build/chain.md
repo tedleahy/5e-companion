@@ -12,17 +12,17 @@ step's brief.
 flowchart TD
     brief["brief<br/>Opus 5.5"] --> ownerBrief{"You approve<br/>the brief?"}
     ownerBrief -- "changes" --> brief
-    ownerBrief -- "go ahead" --> tests["tests<br/>GPT-6.1 Sol"]
+    ownerBrief -- "go ahead" --> tests["tests<br/>GPT-6.2 Sol"]
     tests --> build1["build round 1<br/>the brief's implementer"]
-    build1 --> review1["review round 1<br/>GPT-6.1 Sol"]
+    build1 --> review1["review round 1<br/>GPT-6.2 Sol"]
     review1 --> mustFix1{"Must-fix<br/>findings?"}
     mustFix1 -- "no" --> owner{"You approve<br/>the step?"}
     mustFix1 -- "yes" --> build2["build round 2<br/>the brief's implementer"]
-    build2 --> review2["review round 2<br/>GPT-6.1 Sol"]
+    build2 --> review2["review round 2<br/>GPT-6.2 Sol"]
     review2 --> mustFix2{"Must-fix findings,<br/>and the implementer<br/>is Grok 4.7?"}
     mustFix2 -- "no" --> owner
     mustFix2 -- "yes" --> build3["build round 3<br/>Opus 5.5"]
-    build3 --> review3["review round 3<br/>GPT-6.1 Sol"]
+    build3 --> review3["review round 3<br/>GPT-6.2 Sol"]
     review3 --> owner
     owner -- "approved" --> close["Close the step:<br/>log, pull request, merge"]
     close -- "unless the step was 0.2c" --> brief
@@ -67,8 +67,8 @@ Model selections:
 
 - Grok 4.7:
   `{"instanceId":"cursor","model":"grok-4.7","options":[{"id":"fastMode","value":false},{"id":"contextWindow","value":"256k"}]}`
-- GPT-6.1 Sol:
-  `{"instanceId":"codex","model":"gpt-6.1-sol","options":[{"id":"reasoningEffort","value":"high"}]}`
+- GPT-6.2 Sol:
+  `{"instanceId":"codex","model":"gpt-6.2-sol","options":[{"id":"reasoningEffort","value":"high"}]}`
 - Opus 5.5:
   `{"instanceId":"claudeAgent","model":"claude-opus-5-5","options":[{"id":"effort","value":"high"},{"id":"fastMode","value":false}]}`
 
@@ -84,7 +84,7 @@ Then stop. Your final message lists the decisions the plan left open and how the
 so the person who owns the plan can overrule them. When they say to go ahead, commit any changes they
 asked for and start tests.
 
-## tests (GPT-6.1 Sol)
+## tests (GPT-6.2 Sol)
 
 Write the failing tests the brief lists. Don't write implementation code. Confirm that each new test
 fails, and for the reason you expect. Commit only the tests, with a subject starting `test(<id>):`.
@@ -110,7 +110,7 @@ in round 2 and nothing else, rerun the Finish checks and update the handoff.
 
 Then start review, for the same round.
 
-## review (GPT-6.1 Sol)
+## review (GPT-6.2 Sol)
 
 Use the reviewer prompt from the templates, with `feature/sheet-m0` as the milestone branch and this
 worktree's branch as the step branch. Edit nothing except the review file. Include any earlier round's

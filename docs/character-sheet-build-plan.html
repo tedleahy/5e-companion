@@ -447,7 +447,7 @@
             <tr><td>Wide layouts</td><td>Milestone 2, straight after the read-only phone sheet, so the
               detail presentation in milestone 3 is designed for the push and the side panel at
               once.</td></tr>
-            <tr><td>Agents</td><td>A short Opus 5.5 session writes each step's brief and exits. GPT-6.1 Sol
+            <tr><td>Agents</td><td>A short Opus 5.5 session writes each step's brief and exits. GPT-6.2 Sol
               writes each step's tests first and reviews every step, comparing screenshots with their frames
               on UI steps. Grok 4.7 implements well-specified
               steps and Opus 5.5 takes judgment-heavy ones, so no model reviews code it wrote and no
@@ -620,7 +620,7 @@
             <tr><td>Brief writer</td><td>Opus 5.5, a fresh session per step</td><td>Compiles the step's
               brief from this plan, commits it to the step branch and exits.</td><td>Stay open between
               steps, start other agents or re-review diffs.</td></tr>
-            <tr><td>Test writer</td><td>GPT-6.1 Sol</td><td>Writes the step's failing tests
+            <tr><td>Test writer</td><td>GPT-6.2 Sol</td><td>Writes the step's failing tests
               before implementation: golden fixture tests, rule tables, and component tests that query by
               accessible role and name.</td><td>Write implementation code or commit. The script commits its tests.</td></tr>
             <tr><td>Implementer</td><td>Grok 4.7 by default, Opus 5.5 where a step says so, in its own
@@ -628,7 +628,7 @@
               <td>Builds the step in its own worktree until the tests and checks pass, commits to the step
               branch, writes the handoff brief.</td><td>Edit the tests it was given without saying so in the
               handoff, or leave its allowed paths.</td></tr>
-            <tr><td>Reviewer</td><td>GPT-6.1 Sol</td><td>Reviews the diff against the brief, AGENTS.md
+            <tr><td>Reviewer</td><td>GPT-6.2 Sol</td><td>Reviews the diff against the brief, AGENTS.md
               and the review checklist, reproduces what it can, and labels each finding. On UI steps, it
               also compares each screenshot with its frame and lists the differences.</td><td>Fix anything,
               since it stays read-only, or judge whether a difference is acceptable. That's yours.</td></tr>
