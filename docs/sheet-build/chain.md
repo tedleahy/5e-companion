@@ -71,7 +71,13 @@ Then start build, round 1, with the model the brief names as its implementer.
 ## build (the brief's implementer, then Opus 5.5)
 
 Round 1: build the step as the brief says, until its tests and its Finish checks pass. Commit each
-time another test passes. Don't edit the tests you were given. If one is wrong, say so in the handoff.
+time another test passes.
+
+You may edit a test you were given only when the test is wrong: it contradicts the brief, or its setup
+fails before it checks anything. Never edit one just because the code doesn't pass it. List each edit
+under the handoff's "Tests I changed", saying what was wrong and why the new version still checks what
+the brief asks for.
+
 Write the handoff the brief describes.
 
 Round 2: read `docs/sheet-build/reviews/<id>-round-1.md`, fix its must-fix findings and nothing else,
@@ -89,7 +95,10 @@ worktree's branch as the step branch. Edit nothing except the review file. Inclu
 findings.
 
 Rerun the brief's Finish checks yourself and put the results at the top of the review. Compare the test
-files against the `test(<id>):` commit and report any edit.
+files against the `test(<id>):` commit and report any edit. Check each edit: the original test must have
+contradicted the brief or failed before checking anything, and the new version must still fail if the
+behavior it covers breaks. An edit that fails either check is must-fix. List each changed assertion,
+as opposed to a setup fix, as a question for the person who owns the plan, even when it passes both.
 
 Instead of the template's last line, write the round to `docs/sheet-build/reviews/<id>-round-<r>.md`
 and commit only that file.

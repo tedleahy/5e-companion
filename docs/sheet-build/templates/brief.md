@@ -18,7 +18,7 @@ Expected size: about <n> lines of code, not counting tests
 - Decisions that apply: <copied from the plan, not linked>
 
 ## Tests already written
-<Paths. They fail now and must pass. Don't edit them; if one is wrong, say so in the handoff.>
+<Paths. They fail now and must pass. Edit one only if it's wrong, and list the edit and the reason under the handoff's "Tests I changed".>
 
 ## Allowed paths
 ```allowed
