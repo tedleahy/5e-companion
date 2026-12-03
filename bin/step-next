@@ -174,7 +174,6 @@ test_passes() {
         status=0
         # The runner's own log is not part of the stage printout. The exit status is.
         (cd frontend && env mise exec -- npm test -- --runTestsByPath "$rel") >/dev/null 2>&1 || status=$?
-        [[ "$status" -eq 0 ]]
     elif [[ "$path" == backend/* ]]; then
         rel=${path#backend/}
         # Called from an if, so set -e is off. A database that does not start is
@@ -182,9 +181,20 @@ test_passes() {
         docker compose up -d --wait postgres >/dev/null 2>&1 || exit
         status=0
         (cd backend && env mise exec -- bin/rails test "$rel") >/dev/null 2>&1 || status=$?
-        [[ "$status" -eq 0 ]]
     else
         return 1
+    fi
+    stop_if_runner_did_not_start "$status" "$path"
+    [[ "$status" -eq 0 ]]
+}
+
+# The shell returns 126 or 127 when it cannot execute a command, so the test never ran.
+# That is not a failing test, and the tests must not be committed on the strength of it.
+stop_if_runner_did_not_start() {
+    local status=$1 path=$2
+    if [[ "$status" -eq 126 || "$status" -eq 127 ]]; then
+        printf 'The test runner did not start for %s (exit %s).\n' "$path" "$status" >&2
+        exit "$status"
     fi
 }
 
