@@ -103,7 +103,10 @@ exit "\${CHECK_STATUS:-0}"
         path.join(fixture.main, 'frontend/test.cjs'),
         `const { appendFileSync } = require('node:fs');
 appendFileSync(process.env.CALLS, 'npm test ' + process.argv.slice(2).join(' ') + ' ' + process.cwd() + '\\n');
-process.exit(Number(process.env.FRONT_TEST_STATUS ?? 1));
+const status = Number(process.env.FRONT_TEST_STATUS ?? 1);
+// Jest's summary line, which bin/step-next reads to tell a failing test from a run that never started.
+process.stderr.write('Test Suites: 1 ' + (status === 0 ? 'passed' : 'failed') + ', 1 total\\n');
+process.exit(status);
 `,
     );
     writeFile(path.join(fixture.main, oldTest), '// Previous test\n');

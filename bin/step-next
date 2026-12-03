@@ -123,7 +123,6 @@ fill_template() {
     text="${text//'<r>'/"$round"}"
     text="${text//'<milestone>'/"$milestone"}"
     text="${text//'<step-branch>'/"$step_branch"}"
-    text="${text//'<implementer>'/"$implementer"}"
     printf '%s' "$text"
 }
 
@@ -168,23 +167,28 @@ changed_test_files() {
 
 # Run one changed test. A non-zero status is a failure, which is what the tests stage owes us.
 test_passes() {
-    local path=$1 rel status
+    local path=$1 rel status=0 output=
     if [[ "$path" == frontend/* ]]; then
         rel=${path#frontend/}
-        status=0
-        # The runner's own log is not part of the stage printout. The exit status is.
-        (cd frontend && env mise exec -- npm test -- --runTestsByPath "$rel") >/dev/null 2>&1 || status=$?
+        # The runner's own log is not part of the stage printout. Its status and summary line are.
+        output=$(cd frontend && env mise exec -- npm test -- --runTestsByPath "$rel" 2>&1) || status=$?
     elif [[ "$path" == backend/* ]]; then
         rel=${path#backend/}
         # Called from an if, so set -e is off. A database that does not start is
         # not a failing test, and Rails must not run after it.
         docker compose up -d --wait postgres >/dev/null 2>&1 || exit
-        status=0
         (cd backend && env mise exec -- bin/rails test "$rel") >/dev/null 2>&1 || status=$?
     else
         return 1
     fi
     stop_if_runner_did_not_start "$status" "$path"
+    # Jest also exits 1 when its configuration fails, before it runs any test. Once it reaches
+    # the file it prints this summary, even when the file fails to load, so its absence means
+    # the test never ran.
+    if [[ "$status" -ne 0 && "$path" == frontend/* ]] && ! grep -Eq '^Test Suites: .*failed' <<< "$output"; then
+        printf 'Jest exited %s without running %s:\n%s\n' "$status" "$path" "$(tail -n 20 <<< "$output")" >&2
+        exit 1
+    fi
     [[ "$status" -eq 0 ]]
 }
 
@@ -244,20 +248,13 @@ settle_tests() {
     test_commit=$(git rev-parse HEAD)
 }
 
+# read_state stopped at the first round missing from HEAD, so this file is never committed yet.
 commit_pending_review() {
     local pending="docs/sheet-build/reviews/${id}-round-$((R + 1)).md"
     [[ -f "$pending" ]] || return 0
-    local needs=0
-    if ! git cat-file -e "HEAD:${pending}" 2>/dev/null; then
-        needs=1
-    elif ! git diff --quiet -- "$pending" || ! git diff --cached --quiet -- "$pending"; then
-        needs=1
-    fi
-    if [[ "$needs" -eq 1 ]]; then
-        git add -- "$pending"
-        git commit --quiet -m "docs(${id}): record review round $((R + 1))" -- "$pending"
-        R=$((R + 1))
-    fi
+    git add -- "$pending"
+    git commit --quiet -m "docs(${id}): record review round $((R + 1))" -- "$pending"
+    R=$((R + 1))
 }
 
 # Returns 0 when this round's handoff was committed after the commit that opened the round.
@@ -370,7 +367,7 @@ show_next() {
             emit_you "approve the step, then run bin/step-next ${id} --close"
         fi
         # Round 1, and round 2 when Grok implements, still have a build. Anything else has run out.
-        if ! another_build_round "$n"; then
+        if ! another_build_round; then
             emit_you "the rounds have run out with must-fix findings open"
         fi
     fi
@@ -435,7 +432,7 @@ commit_time() {
 
 # From the commit that opened the round to the last commit before that round's review, or HEAD.
 grok_windows() {
-    local r start end review_commit text= piece
+    local r start end end_format review_commit text= piece
     for ((r = 1; r <= R && r <= 2; r++)); do
         if [[ "$r" -eq 1 ]]; then
             start=$test_commit
@@ -448,7 +445,12 @@ grok_windows() {
         else
             end=HEAD
         fi
-        piece="build round ${r} ($(commit_time '%-d %b %H:%M' "$start")-$(commit_time '%H:%M' "$end") UTC)"
+        # The end repeats the date only when the round ran past midnight UTC.
+        end_format='%H:%M'
+        if [[ "$(commit_time '%F' "$start")" != "$(commit_time '%F' "$end")" ]]; then
+            end_format='%-d %b %H:%M'
+        fi
+        piece="build round ${r} ($(commit_time '%-d %b %H:%M' "$start")-$(commit_time "$end_format" "$end") UTC)"
         if [[ -z "$text" ]]; then
             text=$piece
         else
@@ -467,8 +469,9 @@ read_usage() {
     if [[ -d "$sessions" ]]; then
         local file cwd model kind a b c
         while IFS= read -r file; do
-            cwd=$("$jq" -r 'select(.type == "session_meta") | .payload.cwd' "$file")
-            cwd=${cwd%%$'\n'*}
+            # Codex writes session_meta as a session's first line. Reading only that line
+            # keeps a half-written record in another worktree's session from stopping us.
+            cwd=$(head -n 1 "$file" | "$jq" -r 'select(.type == "session_meta") | .payload.cwd')
             [[ "$cwd" == "$repo_root" ]] || continue
             model=
             while IFS=$'\t' read -r kind a b c; do
@@ -612,9 +615,8 @@ remove_worktree() {
 }
 
 # Open findings still lead to a build after round 1, and after round 2 when Grok implements.
+# Callers handle a count of 0 first.
 another_build_round() {
-    local n=$1
-    [[ "$n" -gt 0 ]] || return 1
     [[ "$R" -eq 1 ]] && return 0
     [[ "$R" -eq 2 && "$implementer" == "Grok 4.7" ]] && return 0
     return 1
@@ -628,7 +630,7 @@ owner_can_close() {
     [[ "$line" =~ ^Open\ must-fix\ findings:\ ([0-9]+)$ ]] || return 1
     local n="${BASH_REMATCH[1]}"
     [[ "$n" -eq 0 ]] && return 0
-    another_build_round "$n" && return 1
+    another_build_round && return 1
     return 0
 }
 
