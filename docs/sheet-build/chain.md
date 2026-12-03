@@ -62,7 +62,19 @@ Otherwise, call `t3_thread_launch` once, with:
 - `workspaceStrategy`:
   `{"type":"existing_worktree","worktreePath":"<this worktree's absolute path>","branch":"<this branch>"}`
 - `modelSelection`: the entry below for the `Model:` value.
-- `message`: the prompt. For a review, add that nothing saves the final message in a T3 thread, so the reviewer writes the whole round to the `Run:` line's file itself and commits nothing. The script commits it on its next run.
+- `message`: the prompt, then the handover paragraph below with `<id>` filled in. The prompts are
+  written to stand alone, so without this paragraph a thread stops when its stage is done and nothing
+  starts the next one.
+
+  > This is a T3 thread, and starting the next stage is part of your job. When your stage is done,
+  > run `bin/step-next <id>` at the worktree root. If it prints `Next: you`, start no thread and end
+  > with its `Why:` line. Otherwise, start the thread it names as "Starting the next thread" in
+  > `docs/sheet-build/chain.md` says, then send your final message.
+
+  For a review, put this before the handover paragraph, with the `Run:` line's file filled in:
+
+  > Nothing saves your final message in a T3 thread. Write the whole round to `<file>` yourself and
+  > don't commit it. The `bin/step-next` run in the next paragraph commits it.
 
 If the tool isn't listed and `T3_ACP_MCP_NODE` is set, make the same call through the terminal:
 
