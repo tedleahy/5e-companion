@@ -115,26 +115,15 @@ findings_line() {
     git show "HEAD:docs/sheet-build/reviews/${id}-round-${1}.md" | awk 'NF { line = $0 } END { print line }'
 }
 
-# ${var//pattern/replacement} treats & in the replacement as the matched text. Splice instead.
-replace_key() {
-    local text=$1 key=$2 value=$3 result= remaining
-    remaining=$text
-    result=
-    while [[ "$remaining" == *"$key"* ]]; do
-        result+="${remaining%%"$key"*}${value}"
-        remaining=${remaining#*"$key"}
-    done
-    printf '%s' "${result}${remaining}"
-}
-
 fill_template() {
     local text
     text=$(<"$1")
-    text=$(replace_key "$text" '<id>' "$id")
-    text=$(replace_key "$text" '<r>' "$round")
-    text=$(replace_key "$text" '<milestone>' "$milestone")
-    text=$(replace_key "$text" '<step-branch>' "$step_branch")
-    text=$(replace_key "$text" '<implementer>' "$implementer")
+    # Quote the replacement. An unquoted & would be read as the matched text.
+    text="${text//'<id>'/"$id"}"
+    text="${text//'<r>'/"$round"}"
+    text="${text//'<milestone>'/"$milestone"}"
+    text="${text//'<step-branch>'/"$step_branch"}"
+    text="${text//'<implementer>'/"$implementer"}"
     printf '%s' "$text"
 }
 
@@ -188,7 +177,9 @@ test_passes() {
         [[ "$status" -eq 0 ]]
     elif [[ "$path" == backend/* ]]; then
         rel=${path#backend/}
-        docker compose up -d --wait postgres >/dev/null 2>&1
+        # Called from an if, so set -e is off. A database that does not start is
+        # not a failing test, and Rails must not run after it.
+        docker compose up -d --wait postgres >/dev/null 2>&1 || exit
         status=0
         (cd backend && env mise exec -- bin/rails test "$rel") >/dev/null 2>&1 || status=$?
         [[ "$status" -eq 0 ]]
@@ -232,7 +223,13 @@ settle_tests() {
         offer_tests "${passed[@]}"
     fi
 
-    git add -- "${paths[@]}"
+    # git add rejects a path that git rm already removed from the index. The
+    # deletion is staged, and the path-limited commit below still records it.
+    for path in "${paths[@]}"; do
+        if [[ -e "$path" ]] || git ls-files --error-unmatch -- "$path" >/dev/null 2>&1; then
+            git add -- "$path"
+        fi
+    done
     git commit --quiet -m "test(${id}): add the failing tests" -- "${paths[@]}"
     test_commit=$(git rev-parse HEAD)
 }
@@ -323,7 +320,7 @@ offer_review() {
     fi
     local prompt
     prompt=$(fill_template "docs/sheet-build/templates/reviewer-prompt.md")
-    prompt=$(replace_key "$prompt" '<earlier-rounds>' "$earlier")
+    prompt="${prompt//'<earlier-rounds>'/"$earlier"}"
 
     local changed
     changed=$(tests_changed_since_commit)
@@ -420,8 +417,10 @@ format_number() {
     fi
 }
 
+# format: prints the commit's own offset, so a -0500 commit would be labeled UTC.
+# format-local follows TZ.
 commit_time() {
-    TZ=UTC LC_ALL=C git log -1 --format=%cd --date="format:$1" "$2"
+    TZ=UTC LC_ALL=C git log -1 --format=%cd --date="format-local:$1" "$2"
 }
 
 # From the commit that opened the round to the last commit before that round's review, or HEAD.
