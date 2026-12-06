@@ -864,7 +864,9 @@ agent_command() {
             ;;
         'Grok 4.7')
             tool=cursor
-            cmd=(cursor-agent -p --model grok-4.7-high-fast --output-format stream-json --force --trust
+            # No --force: it runs shell commands and edits outside the sandbox. Without it, Cursor runs
+            # shell commands inside the sandbox without asking and refuses edits outside the worktree.
+            cmd=(cursor-agent -p --model grok-4.7-high-fast --output-format stream-json --trust
                 --sandbox enabled --workspace "$wt")
             ;;
         *)

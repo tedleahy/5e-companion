@@ -381,7 +381,8 @@ describe('step runner commands', () => {
                 expectFlag(args, '--settings');
             } else {
                 expectFlag(args, '--model', 'grok-4.7-high-fast');
-                expectFlag(args, '--force');
+                // --force takes Cursor's shell commands and edits out of its sandbox.
+                expect(args).not.toContain('--force');
                 expectFlag(args, '--trust');
                 expectFlag(args, '--sandbox', 'enabled');
                 expectFlag(args, '--workspace', worktree);
