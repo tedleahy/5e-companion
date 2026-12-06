@@ -363,21 +363,32 @@ describe('step runner commands', () => {
             expect(args[0]).toBe('exec');
 
             expectFlag(args, '--json');
+
             expectFlag(args, '-m', 'gpt-6.2-sol');
+
             expectFlag(args, '-c', 'model_reasoning_effort=high');
+
             expectFlag(args, '-C', worktree);
+
             expectFlag(args, '-s', run ? 'read-only' : 'workspace-write');
+
             if (run) expectFlag(args, '-o', path.join(worktree, reviewPath));
             else expectFlag(args, '--add-dir', gitDir);
         } else {
             expectFlag(args, '-p');
+
             expectFlag(args, '--output-format', 'stream-json');
             if (tool === 'claude') {
                 expectFlag(args, '--model', 'claude-opus-5-5');
+
                 expectFlag(args, '--effort', 'high');
+
                 expectFlag(args, '--verbose');
+
                 expectFlag(args, '--permission-mode', 'acceptEdits');
+
                 expectFlag(args, '--add-dir', gitDir);
+
                 expectFlag(args, '--settings');
             } else {
                 expectFlag(args, '--model', 'grok-4.7-high-fast');
@@ -385,7 +396,9 @@ describe('step runner commands', () => {
                 expect(args).not.toContain('--force');
 
                 expectFlag(args, '--trust');
+
                 expectFlag(args, '--sandbox', 'enabled');
+
                 expectFlag(args, '--workspace', worktree);
             }
         }

@@ -719,9 +719,10 @@ notify_once() {
     if [[ -f "$file" && "$(<"$file")" == "$message" ]]; then
         return 0
     fi
+    # Sent first, so a notification that fails is tried again on the next tick.
+    notify "$title" "$message"
     mkdir -p -- "$(dirname -- "$file")"
     printf '%s\n' "$message" > "$file"
-    notify "$title" "$message"
 }
 
 stop_step() {
@@ -889,8 +890,14 @@ run_agent() {
 }
 
 # A run killed by its time limit never prints its result, so the id comes from the first line.
+# Only Claude and Cursor builds are resumed, and both call it session_id.
 session_id() {
-    head -n 1 "$1" | "$jq" -rR 'fromjson? | .session_id // .thread_id // empty'
+    head -n 1 "$1" | "$jq" -rR 'fromjson? | .session_id // empty'
+}
+
+# timeout exits 124 when its TERM ends the agent, and 137 when it has to KILL after -k.
+timed_out() {
+    [[ "$1" -eq 124 || "$1" -eq 137 ]]
 }
 
 # The build stage came back with the check's failure or a dirty worktree.
@@ -921,7 +928,7 @@ diagnose() {
 attempt() {
     local wt=$found_wt sid=$found_id next=$found_next model=$found_model
     local runs_dir="${wt}/docs/sheet-build/runs/${found_id}"
-    local head start ended limit=3600 out status=0 failed=0 stalled reason detail session
+    local head start ended limit=3600 out status=0 resume_status=0 failed=0 stalled reason detail session
     head=$(git -C "$wt" rev-parse HEAD)
     start=$(date +%s)
     if [[ "$next" == build* ]]; then
@@ -935,7 +942,7 @@ attempt() {
     run_agent "$wt" "$limit" "$out" || status=$?
     ended=$(date +%s)
     # Checked before bin/step-next runs again, since it would commit the tests if they all fail.
-    if [[ "$next" == "tests" && ("$status" -eq 124 || "$status" -eq 137) ]]; then
+    if [[ "$next" == "tests" ]] && timed_out "$status"; then
         stop_step "$wt" "$sid" "The tests agent hit its time limit. Look at the uncommitted tests in ${wt}, and keep or discard them."
         return 1
     fi
@@ -947,19 +954,20 @@ attempt() {
     session=$(session_id "${out}.jsonl")
     # A build killed by its time limit starts a new session on the next attempt instead, and one
     # with no session id never started, so it counts as exiting at once or failing.
-    if [[ "$next" == build* && "$status" -ne 124 && "$status" -ne 137 && -n "$session" ]] &&
-        check_failed "$next"; then
+    if [[ "$next" == build* && -n "$session" ]] && ! timed_out "$status" && check_failed "$next"; then
         # The feedback is the prompt from the first of the two lines to the end.
         agent_command "$wt" "$model" \
             "$(awk '/^The (check failed|worktree is not clean) after the last build/ { show = 1 } show' <<< "$stage_prompt")" \
             "" "$session"
-        run_agent "$wt" "$limit" "${out}-resume" || true
+        run_agent "$wt" "$limit" "${out}-resume" || resume_status=$?
         ended=$(date +%s)
         if ! read_stage "$wt" "$sid"; then
             stop_step "$wt" "$sid" "bin/step-next ${sid} failed:"$'\n'"${step_output}"
             return 1
         fi
-        if check_failed "$next"; then
+        # A resume killed by its time limit is left to a new session on the next attempt, as a
+        # timed-out build is, so it falls through to the commit check below.
+        if ! timed_out "$resume_status" && check_failed "$next"; then
             stop_step "$wt" "$sid" "The check still fails after resuming the build session once. The runs are in ${runs_dir}."
             return 1
         fi
@@ -988,6 +996,8 @@ attempt() {
     if ((failed >= 3)); then
         rm -f -- "${runs_dir}/failed-attempts"
         reason="three attempts in a row on step ${sid} made no commit."
+        # Written before the diagnosis starts, so the timer stays stopped if it's interrupted.
+        printf '%s\n' "$reason" > "${shared_runs}/timer-stopped"
         detail=$(diagnose "$wt" "$sid")
         stop_timer "$reason" "$detail"
     fi
