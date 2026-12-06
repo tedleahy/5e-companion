@@ -1,0 +1,8 @@
+[Unit]
+Description=Start the next sheet-build agent stage
+
+[Service]
+Type=oneshot
+# A build can run for two hours. A oneshot service's default start timeout would kill it.
+TimeoutStartSec=infinity
+ExecStart=%h/projects/5e-companion-worktrees/sheet-runner/bin/step-next --run

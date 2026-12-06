@@ -1,0 +1,10 @@
+[Unit]
+Description=Run bin/step-next --run every 30 minutes
+
+[Timer]
+OnBootSec=10min
+# Counts from when the last tick finished, so a long build never overlaps the next tick.
+OnUnitInactiveSec=30min
+
+[Install]
+WantedBy=timers.target
