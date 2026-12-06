@@ -921,7 +921,7 @@ diagnose() {
 attempt() {
     local wt=$found_wt sid=$found_id next=$found_next model=$found_model
     local runs_dir="${wt}/docs/sheet-build/runs/${found_id}"
-    local head start ended limit=3600 out status=0 failed=0 stalled reason detail
+    local head start ended limit=3600 out status=0 failed=0 stalled reason detail session
     head=$(git -C "$wt" rev-parse HEAD)
     start=$(date +%s)
     if [[ "$next" == build* ]]; then
@@ -934,20 +934,25 @@ attempt() {
     out="${runs_dir}/$(date -u +%Y%m%dT%H%M%SZ)-$(stage_slug "$next")-${tool}"
     run_agent "$wt" "$limit" "$out" || status=$?
     ended=$(date +%s)
+    # Checked before bin/step-next runs again, since it would commit the tests if they all fail.
+    if [[ "$next" == "tests" && ("$status" -eq 124 || "$status" -eq 137) ]]; then
+        stop_step "$wt" "$sid" "The tests agent hit its time limit. Look at the uncommitted tests in ${wt}, and keep or discard them."
+        return 1
+    fi
     if ! read_stage "$wt" "$sid"; then
         stop_step "$wt" "$sid" "bin/step-next ${sid} failed:"$'\n'"${step_output}"
         return 1
     fi
 
-    if [[ "$next" == "tests" && ("$status" -eq 124 || "$status" -eq 137) ]]; then
-        stop_step "$wt" "$sid" "The tests agent hit its time limit. Look at the uncommitted tests in ${wt}, and keep or discard them."
-        return 1
-    fi
-    if [[ "$next" == build* ]] && check_failed "$next"; then
+    session=$(session_id "${out}.jsonl")
+    # A build killed by its time limit starts a new session on the next attempt instead, and one
+    # with no session id never started, so it counts as exiting at once or failing.
+    if [[ "$next" == build* && "$status" -ne 124 && "$status" -ne 137 && -n "$session" ]] &&
+        check_failed "$next"; then
         # The feedback is the prompt from the first of the two lines to the end.
         agent_command "$wt" "$model" \
             "$(awk '/^The (check failed|worktree is not clean) after the last build/ { show = 1 } show' <<< "$stage_prompt")" \
-            "" "$(session_id "${out}.jsonl")"
+            "" "$session"
         run_agent "$wt" "$limit" "${out}-resume" || true
         ended=$(date +%s)
         if ! read_stage "$wt" "$sid"; then
