@@ -64,6 +64,7 @@ beforeEach(() => {
             'add',
             '--',
             'bin/check-step',
+            'bin/compare-frames',
             'frontend/package.json',
             'frontend/test.cjs',
             oldTest,
@@ -92,6 +93,26 @@ printf 'check-step %s %s\\n' "$*" "$PWD" >> "$CALLS"
 printf '%s\\n' 'Scope: passed' "Frontend: \${CHECK_FRONTEND:-passed}" \\
     'Backend: skipped, no backend changes' 'Size: 42 lines added.'
 exit "\${CHECK_STATUS:-0}"
+`,
+        0o755,
+    );
+    writeFile(
+        path.join(fixture.main, 'bin/compare-frames'),
+        `#!/usr/bin/env bash
+# Keep comparison diagnostics out of existing fixtures that exercise the gate alone.
+[[ -f docs/sheet-build/frames.json ]] || exit 0
+printf 'compare-frames %s %s\\n' "$*" "$PWD" >> "$CALLS"
+if ! /usr/bin/jq -e --arg id "$1" '(.[$id] // []) | length > 0' docs/sheet-build/frames.json >/dev/null; then
+    echo 'No frames to compare for this step.'
+    exit 0
+fi
+if [[ "\${COMPARISON_STATUS:-0}" -ne 0 ]]; then
+    echo 'Earlier comparison output'
+    for ((line = 1; line <= 200; line++)); do
+        printf 'Comparison error line %s\\n' "$line" >&2
+    done
+    exit "$COMPARISON_STATUS"
+fi
 `,
         0o755,
     );
@@ -248,6 +269,7 @@ function next(args = [id], environment = {}) {
         cwd: path.join(fixture.worktree, 'frontend'),
         env: { ...fixture.env, ...environment },
         encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
         timeout: 10000,
     });
     if (result.error) throw result.error;
@@ -458,6 +480,80 @@ describe('the build gate', () => {
         expect(result.output.split('Prompt:\n')[1]).toContain(frontTest);
 
         expect(result.output.split('Prompt:\n')[1]).toContain(testCommit);
+    });
+});
+
+describe('comparison before review', () => {
+    function recordComparisonFrames(stepId) {
+        const frames = `${sheet}/frames.json`;
+        write(
+            frames,
+            JSON.stringify({
+                [stepId]: [
+                    {
+                        frame: '1',
+                        mockup: 'character-list',
+                        route: '/',
+                        data: 'seeded',
+                        viewport: '390x812',
+                    },
+                ],
+            }),
+        );
+        commit('Set fixture comparison frames', [frames]);
+    }
+
+    it('runs the comparison after the passing gate and offers review round 1', () => {
+        writeBrief();
+        recordTests();
+        recordComparisonFrames(id);
+        recordBuild();
+        const result = next();
+        expect(calls()).toEqual([
+            `check-step ${id} ${fixture.worktree}`,
+            `compare-frames ${id} ${fixture.worktree}`,
+        ]);
+
+        expect(result.status).toBe(0);
+
+        expect(result.output).toMatch(/^Next: review, round 1$/m);
+    });
+
+    it('returns to the same build round with comparison errors and preserves review round 1', () => {
+        writeBrief();
+        recordTests();
+        recordComparisonFrames(id);
+        recordBuild();
+        const result = next([id], { COMPARISON_STATUS: '1' });
+        expectStage(result, 'build, round 1', 'Grok 4.7');
+
+        const prompt = result.output.split('Prompt:\n')[1];
+        expect(prompt).toMatch(/comparison failed[^\n]*same round/i);
+
+        const errors = prompt.match(/^Comparison error line \d+$/gm);
+        expect(errors).toEqual(
+            Array.from({ length: 200 }, (_, index) => `Comparison error line ${index + 1}`),
+        );
+
+        expect(prompt).not.toContain('Earlier comparison output');
+
+        const retry = next();
+        expect(retry.status).toBe(0);
+
+        expect(retry.output).toMatch(/^Next: review, round 1$/m);
+    });
+
+    it('offers review round 1 and prints the skip message when the step has no frames', () => {
+        writeBrief();
+        recordTests();
+        recordComparisonFrames('0.3');
+        recordBuild();
+        const result = next();
+        expect(result.status).toBe(0);
+
+        expect(result.output).toMatch(/^Next: review, round 1$/m);
+
+        expect(result.output).toContain('No frames to compare for this step.');
     });
 });
 
