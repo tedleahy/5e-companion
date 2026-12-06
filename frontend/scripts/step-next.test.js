@@ -575,7 +575,8 @@ function writeUsageRecords() {
         codexSession([
             turn('gpt-6.2-sol'),
             tokens(300000, 190000),
-            limits('2026-11-16T21:02:00Z', percentages(6, 1)),
+            // Codex writes these as 6.0 and 1.0. JSON.stringify can't, so fractions check the rounding.
+            limits('2026-11-16T21:02:00Z', percentages(5.6, 1.4)),
             turn('gpt-6.2-astra'),
             tokens(920, 100),
             limits('2026-11-16T21:03:00Z', null),

@@ -497,7 +497,8 @@ read_usage() {
                     "use\t\(.payload.usage.total_tokens)\t\(.payload.usage.cached_input_tokens)"
                 elif .type == "event_msg" and .payload.type == "token_count"
                     and (.payload.rate_limits.primary.used_percent | type) == "number" then
-                    "limit\t\(.timestamp)\t\(.payload.rate_limits.primary.used_percent)\t\(.payload.rate_limits.secondary.used_percent)"
+                    # Codex stores the percentages as 27.0, and the log wants 27.
+                    "limit\t\(.timestamp)\t\(.payload.rate_limits.primary.used_percent | round)\t\(.payload.rate_limits.secondary.used_percent | round)"
                 else
                     empty
                 end
