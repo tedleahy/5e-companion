@@ -822,18 +822,6 @@ stage_slug() {
     sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//' <<< "$slug"
 }
 
-# Claude Code's sandbox confines Bash. Sandboxed commands run without asking, and the git
-# directory is writable so a worktree can commit.
-claude_settings() {
-    "$jq" -cn --arg git_dir "$1" '{
-        sandbox: {
-            enabled: true,
-            autoAllowBashIfSandboxed: true,
-            filesystem: { allowWrite: [$git_dir] }
-        }
-    }'
-}
-
 # Fills cmd with the command line for a model and tool with the name its run files use.
 # Returns 1 for a model --run can't start.
 agent_command() {
@@ -843,8 +831,10 @@ agent_command() {
     case "$model" in
         'Opus 5.5')
             tool=claude
+            # Nobody is there to approve a command, and Claude Code's sandbox can't start on this
+            # host, so Claude runs unconfined, with the same trust as a T3 thread. The plan owner chose this.
             cmd=(claude -p --model claude-opus-5-5 --effort high --output-format stream-json --verbose
-                --permission-mode acceptEdits --add-dir "$git_dir" --settings "$(claude_settings "$git_dir")")
+                --permission-mode bypassPermissions)
             ;;
         'GPT-6.2 Sol')
             tool=codex

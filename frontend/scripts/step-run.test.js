@@ -385,11 +385,7 @@ describe('step runner commands', () => {
 
                 expectFlag(args, '--verbose');
 
-                expectFlag(args, '--permission-mode', 'acceptEdits');
-
-                expectFlag(args, '--add-dir', gitDir);
-
-                expectFlag(args, '--settings');
+                expectFlag(args, '--permission-mode', 'bypassPermissions');
             } else {
                 expectFlag(args, '--model', 'grok-4.7-high-fast');
                 // --force takes Cursor's shell commands and edits out of its sandbox.
