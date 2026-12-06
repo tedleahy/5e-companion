@@ -6,5 +6,5 @@ srd-json-files/5e-Spells-Custom.json
 
 .env
 
-# Step id for this worktree. The Stop hook reads it, and it must not be committed.
-.sheet-step
+# The unattended runs' output and state, which bin/step-next --run writes.
+docs/sheet-build/runs/
