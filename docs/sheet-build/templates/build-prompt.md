@@ -11,3 +11,5 @@ You may edit a test you were given only when the test is wrong: it contradicts t
 Every round reruns the Finish checks, commits, and writes or updates docs/sheet-build/handoffs/<id>.md. The script counts the build as done only once that handoff changes in a commit.
 
 Stage files by name. Never use `git add -A` or `git add .`. Leave alone any uncommitted change you didn't make.
+
+If the branch has work from an earlier session of this round, committed or not, read it first, then keep it or discard it. A usage limit or the time limit can stop a session without warning.

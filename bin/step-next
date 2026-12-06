@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Prints the next stage for a sheet-build step, and commits the tests, the review,
-# or the closing log entry when that stage is finished. It never starts an agent.
+# or the closing log entry when that stage is finished. With --run, which the timer
+# calls, it starts each step's next agent stage itself.
 set -euo pipefail
 
 repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -37,8 +38,8 @@ parse_args() {
     local arg
     for arg in "$@"; do
         case "$arg" in
-            --approve | --close)
-                [[ -z "$flag" ]] || die "Pass only one of --approve or --close."
+            --approve | --close | --run)
+                [[ -z "$flag" ]] || die "Pass only one of --approve, --close or --run."
                 flag=$arg
                 ;;
             --*)
@@ -50,7 +51,11 @@ parse_args() {
                 ;;
         esac
     done
-    [[ -n "$id" ]] || die "Usage: bin/step-next <id> [--approve|--close]"
+    if [[ "$flag" == "--run" ]]; then
+        [[ -z "$id" ]] || die "Usage: bin/step-next --run, with no id"
+        return 0
+    fi
+    [[ -n "$id" ]] || die "Usage: bin/step-next <id> [--approve|--close] or bin/step-next --run"
 }
 
 load_brief() {
@@ -542,9 +547,7 @@ read_usage() {
         display[$name]="${name} $(format_number "${totals[$name]}") ($(format_number "${cached_tokens[$name]}") cached)"
     done
     if [[ "$implementer" == "Grok 4.7" ]]; then
-        local windows
-        windows=$(grok_windows)
-        display["grok-4.7"]="grok-4.7 not recorded, to come from Cursor's usage export for ${windows}"
+        display["grok-4.7"]=$(grok_usage)
     fi
 
     local agent= piece
@@ -558,6 +561,40 @@ read_usage() {
         fi
     done < <(printf '%s\n' "${!display[@]}" | LC_ALL=C sort)
     agent_line="Agent tokens: ${agent}"
+}
+
+# Totals the result lines of the Cursor runs --run saved. Cursor's inputTokens leave out cache
+# reads and its outputTokens already hold the reasoning tokens, so the total adds the other four.
+# Without saved runs, the build windows stand in.
+grok_usage() {
+    local files=() file line total=0 cached=0 sum read missing=0
+    shopt -s nullglob
+    files=("docs/sheet-build/runs/${id}/"*-cursor*.jsonl)
+    shopt -u nullglob
+    if [[ "${#files[@]}" -eq 0 ]]; then
+        printf "grok-4.7 not recorded, to come from Cursor's usage export for %s" "$(grok_windows)"
+        return 0
+    fi
+    for file in "${files[@]}"; do
+        # -R with fromjson? skips the half line a run killed by its time limit can end with.
+        line=$("$jq" -rR '
+            fromjson? | select(.type == "result" and .usage != null) | .usage
+            | "\(.inputTokens + .outputTokens + .cacheReadTokens + .cacheWriteTokens) \(.cacheReadTokens)"
+        ' "$file")
+        if [[ -z "$line" ]]; then
+            missing=$((missing + 1))
+            continue
+        fi
+        read -r sum read <<< "$line"
+        total=$((total + sum))
+        cached=$((cached + read))
+    done
+    printf 'grok-4.7 %s (%s cached)' "$(format_number "$total")" "$(format_number "$cached")"
+    if [[ "$missing" -eq 1 ]]; then
+        printf ', plus 1 run with no usage report'
+    elif [[ "$missing" -gt 1 ]]; then
+        printf ', plus %s runs with no usage report' "$missing"
+    fi
 }
 
 write_usage() {
@@ -667,7 +704,323 @@ close_step() {
     exit 0
 }
 
+# Unattended running. The runner checkout is not a step worktree, so its runs/ holds only the
+# state that isn't about one step: the lock, the timer's stop file, the stall clock and the queue notice.
+shared_runs="${repo_root}/docs/sheet-build/runs"
+
+notify() {
+    printf '%s: %s\n' "$1" "$2"
+    notify-send "$1" "$2"
+}
+
+# The file holds the last message sent, so a tick doesn't repeat it.
+notify_once() {
+    local file=$1 title=$2 message=$3
+    if [[ -f "$file" && "$(<"$file")" == "$message" ]]; then
+        return 0
+    fi
+    # Sent first, so a notification that fails is tried again on the next tick.
+    notify "$title" "$message"
+    mkdir -p -- "$(dirname -- "$file")"
+    printf '%s\n' "$message" > "$file"
+}
+
+stop_step() {
+    local wt=$1 sid=$2 reason=$3
+    local file="${wt}/docs/sheet-build/runs/${sid}/stopped"
+    mkdir -p -- "$(dirname -- "$file")"
+    printf '%s\n' "$reason" > "$file"
+    notify "Step ${sid}" "Step ${sid} stopped: ${reason}"$'\n'"Delete ${file} to restart it."
+}
+
+stop_timer() {
+    local reason=$1 detail=${2:-}
+    printf '%s\n' "$reason" > "${shared_runs}/timer-stopped"
+    notify "Sheet build" "The timer stopped: ${reason}${detail:+ ${detail}} Delete ${shared_runs}/timer-stopped to restart it."
+}
+
+# Prints "<id><tab><path>" for each worktree on a sheet-m<n>/<id>-<slug> branch, in sort -V order of the ids.
+step_worktrees() {
+    git worktree list --porcelain | awk '
+        /^worktree / { path = substr($0, length("worktree ") + 1) }
+        /^branch refs\/heads\/sheet-m[0-9]+\/[^\/-]+-./ {
+            branch = substr($0, length("branch refs/heads/") + 1)
+            sub(/^[^\/]*\//, "", branch)
+            print substr(branch, 1, index(branch, "-") - 1) "\t" path
+        }
+    ' | sort -t $'\t' -k1,1V
+}
+
+# Runs the step worktree's own bin/step-next and splits what it prints into stage_next, stage_model,
+# stage_run, stage_why and stage_prompt. On failure, step_output holds the last 50 lines it printed.
+read_stage() {
+    local wt=$1 sid=$2 err status=0 header line
+    err=$(mktemp)
+    step_output=$(cd "$wt" && bin/step-next "$sid" 2> "$err") || status=$?
+    if [[ "$status" -ne 0 ]]; then
+        step_output=$(printf '%s\n%s\n' "$step_output" "$(<"$err")" | tail -n 50)
+        rm -f "$err"
+        return 1
+    fi
+    rm -f "$err"
+    header=${step_output%%$'\nPrompt:\n'*}
+    stage_prompt=
+    if [[ "$step_output" == *$'\nPrompt:\n'* ]]; then
+        stage_prompt=${step_output#*$'\nPrompt:\n'}
+    fi
+    stage_next= stage_model= stage_run= stage_why=
+    while IFS= read -r line; do
+        case "$line" in
+            'Next: '*) stage_next=${line#Next: } ;;
+            'Model: '*) stage_model=${line#Model: } ;;
+            'Run: '*) stage_run=${line#Run: } ;;
+            'Why: '*) stage_why=${line#Why: } ;;
+        esac
+    done <<< "$header"
+}
+
+# Looks at every step that isn't stopped. Fills waiting with the steps that wait for the plan
+# owner, and found_* with the first agent stage. A step that has to be stopped ends the tick.
+scan_steps() {
+    local steps=() entry sid wt runs_dir out status
+    waiting=()
+    found_wt=
+    mapfile -t steps < <(step_worktrees)
+    for entry in "${steps[@]}"; do
+        sid=${entry%%$'\t'*}
+        wt=${entry#*$'\t'}
+        runs_dir="${wt}/docs/sheet-build/runs/${sid}"
+        if [[ -e "${runs_dir}/stopped" ]]; then
+            waiting+=("$sid")
+            continue
+        fi
+        if [[ ! -d "${wt}/frontend/node_modules" ]]; then
+            status=0
+            out=$(cd "$wt" && env mise exec -- bin/setup 2>&1) || status=$?
+            if [[ "$status" -ne 0 ]]; then
+                stop_step "$wt" "$sid" "bin/setup failed:"$'\n'"$(tail -n 50 <<< "$out")"
+                exit 0
+            fi
+        fi
+        if ! read_stage "$wt" "$sid"; then
+            stop_step "$wt" "$sid" "bin/step-next ${sid} failed:"$'\n'"${step_output}"
+            exit 0
+        fi
+        if [[ "$stage_next" == "you" ]]; then
+            notify_once "${runs_dir}/notified" "Step ${sid}" "Step ${sid} waits for you: ${stage_why}"
+            waiting+=("$sid")
+        elif [[ -z "$found_wt" ]]; then
+            found_wt=$wt found_id=$sid found_next=$stage_next found_model=$stage_model
+            found_run=$stage_run found_prompt=$stage_prompt
+        fi
+    done
+}
+
+# "build, round 3 (escalation)" becomes "build-round-3-escalation".
+stage_slug() {
+    local slug=${1,,}
+    sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//' <<< "$slug"
+}
+
+# Fills cmd with the command line for a model and tool with the name its run files use.
+# Returns 1 for a model --run can't start.
+agent_command() {
+    local wt=$1 model=$2 prompt=$3 run=$4 session=${5:-} git_dir words i
+    # A worktree commits into the main checkout's git directory, outside the worktree.
+    git_dir=$(git -C "$wt" rev-parse --path-format=absolute --git-common-dir)
+    case "$model" in
+        'Opus 5.5')
+            tool=claude
+            # Nobody is there to approve a command, and Claude Code's sandbox can't start on this
+            # host, so Claude runs unconfined, with the same trust as a T3 thread. The plan owner chose this.
+            cmd=(claude -p --model claude-opus-5-5 --effort high --output-format stream-json --verbose
+                --permission-mode bypassPermissions)
+            ;;
+        'GPT-6.2 Sol')
+            tool=codex
+            cmd=(codex exec --json -m gpt-6.2-sol -c model_reasoning_effort=high)
+            if [[ -n "$run" ]]; then
+                # A review's Run: line replaces the sandbox flags. Its -o file is relative to the worktree.
+                read -ra words <<< "${run#codex exec }"
+                for ((i = 0; i < ${#words[@]}; i++)); do
+                    if [[ "${words[i]}" == "-o" ]]; then
+                        words[i + 1]="${wt}/${words[i + 1]}"
+                    fi
+                done
+                cmd+=("${words[@]}")
+            else
+                cmd+=(-s workspace-write --add-dir "$git_dir")
+            fi
+            cmd+=(-C "$wt")
+            ;;
+        'Grok 4.7')
+            tool=cursor
+            # No --force: it runs shell commands and edits outside the sandbox. Without it, Cursor runs
+            # shell commands inside the sandbox without asking and refuses edits outside the worktree.
+            cmd=(cursor-agent -p --model grok-4.7-high-fast --output-format stream-json --trust
+                --sandbox enabled --workspace "$wt")
+            ;;
+        *)
+            return 1
+            ;;
+    esac
+    if [[ -n "$session" ]]; then
+        cmd+=(--resume "$session")
+    fi
+    cmd+=("$prompt")
+}
+
+# Runs cmd in the step worktree under its time limit, with its output in <out>.jsonl and <out>.err.
+# The agent inherits the descriptor that holds the run lock, which keeps the next tick out while it
+# runs even if --run dies.
+run_agent() {
+    local wt=$1 limit=$2 out=$3
+    mkdir -p -- "$(dirname -- "$out")"
+    (cd "$wt" && timeout -k 60 "$limit" "${cmd[@]}" < /dev/null > "${out}.jsonl" 2> "${out}.err")
+}
+
+# A run killed by its time limit never prints its result, so the id comes from the first line.
+# Only Claude and Cursor builds are resumed, and both call it session_id.
+session_id() {
+    head -n 1 "$1" | "$jq" -rR 'fromjson? | .session_id // empty'
+}
+
+# timeout exits 124 when its TERM ends the agent, and 137 when it has to KILL after -k.
+timed_out() {
+    [[ "$1" -eq 124 || "$1" -eq 137 ]]
+}
+
+# The build stage came back with the check's failure or a dirty worktree.
+check_failed() {
+    [[ "$stage_next" == "$1" ]] || return 1
+    [[ "$stage_prompt" == *"The check failed after the last build"* ||
+        "$stage_prompt" == *"The worktree is not clean after the last build"* ]]
+}
+
+# Starts one Opus session to explain the failed attempts, and commits its file alone.
+# Prints the notification's sentence about it.
+diagnose() {
+    local wt=$1 sid=$2 file="docs/sheet-build/diagnoses/${2}.md" prompt
+    prompt=$(<"${repo_root}/docs/sheet-build/templates/diagnosis-prompt.md")
+    prompt=${prompt//'<id>'/"$sid"}
+    agent_command "$wt" 'Opus 5.5' "$prompt" ""
+    run_agent "$wt" 3600 "${wt}/docs/sheet-build/runs/${sid}/$(date -u +%Y%m%dT%H%M%SZ)-diagnosis-claude" || true
+    if [[ -n "$(git -C "$wt" status --porcelain -- "$file")" ]]; then
+        git -C "$wt" add -- "$file"
+        git -C "$wt" commit --quiet -m "docs(${sid}): diagnose the stop" -- "$file"
+        printf 'The diagnosis is in %s.' "${wt}/${file}"
+    else
+        printf 'There is no diagnosis, which usually means Claude is at a limit too.'
+    fi
+}
+
+# Runs the stage scan_steps found. Returns 0 when it made progress, so the tick goes on.
+attempt() {
+    local wt=$found_wt sid=$found_id next=$found_next model=$found_model
+    local runs_dir="${wt}/docs/sheet-build/runs/${found_id}"
+    local head start ended limit=3600 out status=0 resume_status=0 failed=0 stalled reason detail session
+    head=$(git -C "$wt" rev-parse HEAD)
+    start=$(date +%s)
+    if [[ "$next" == build* ]]; then
+        limit=7200
+    fi
+    if ! agent_command "$wt" "$model" "$found_prompt" "$found_run"; then
+        stop_step "$wt" "$sid" "--run can't start the model ${model}."
+        return 1
+    fi
+    out="${runs_dir}/$(date -u +%Y%m%dT%H%M%SZ)-$(stage_slug "$next")-${tool}"
+    run_agent "$wt" "$limit" "$out" || status=$?
+    ended=$(date +%s)
+    # Checked before bin/step-next runs again, since it would commit the tests if they all fail.
+    if [[ "$next" == "tests" ]] && timed_out "$status"; then
+        stop_step "$wt" "$sid" "The tests agent hit its time limit. Look at the uncommitted tests in ${wt}, and keep or discard them."
+        return 1
+    fi
+    if ! read_stage "$wt" "$sid"; then
+        stop_step "$wt" "$sid" "bin/step-next ${sid} failed:"$'\n'"${step_output}"
+        return 1
+    fi
+
+    session=$(session_id "${out}.jsonl")
+    # A build killed by its time limit starts a new session on the next attempt instead, and one
+    # with no session id never started, so it counts as exiting at once or failing.
+    if [[ "$next" == build* && -n "$session" ]] && ! timed_out "$status" && check_failed "$next"; then
+        # The feedback is the prompt from the first of the two lines to the end.
+        agent_command "$wt" "$model" \
+            "$(awk '/^The (check failed|worktree is not clean) after the last build/ { show = 1 } show' <<< "$stage_prompt")" \
+            "" "$session"
+        run_agent "$wt" "$limit" "${out}-resume" || resume_status=$?
+        ended=$(date +%s)
+        if ! read_stage "$wt" "$sid"; then
+            stop_step "$wt" "$sid" "bin/step-next ${sid} failed:"$'\n'"${step_output}"
+            return 1
+        fi
+        # A resume killed by its time limit is left to a new session on the next attempt, as a
+        # timed-out build is, so it falls through to the commit check below.
+        if ! timed_out "$resume_status" && check_failed "$next"; then
+            stop_step "$wt" "$sid" "The check still fails after resuming the build session once. The runs are in ${runs_dir}."
+            return 1
+        fi
+    fi
+
+    if [[ "$(git -C "$wt" rev-parse HEAD)" != "$head" ]]; then
+        rm -f -- "${runs_dir}/failed-attempts" "${shared_runs}/stalled-since"
+        return 0
+    fi
+    # Less than a minute without a commit is an agent that exited at once, usually at a limit.
+    if ((ended - start >= 60)); then
+        if [[ -f "${runs_dir}/failed-attempts" ]]; then
+            failed=$(<"${runs_dir}/failed-attempts")
+        fi
+        failed=$((failed + 1))
+        printf '%s\n' "$failed" > "${runs_dir}/failed-attempts"
+    fi
+    if [[ ! -f "${shared_runs}/stalled-since" ]]; then
+        printf '%s\n' "$start" > "${shared_runs}/stalled-since"
+    fi
+    stalled=$(<"${shared_runs}/stalled-since")
+    if ((ended - stalled >= 86400)); then
+        stop_timer "a day has passed with no progress on any step, which usually means a weekly or monthly limit."
+        return 1
+    fi
+    if ((failed >= 3)); then
+        rm -f -- "${runs_dir}/failed-attempts"
+        reason="three attempts in a row on step ${sid} made no commit."
+        # Written before the diagnosis starts, so the timer stays stopped if it's interrupted.
+        printf '%s\n' "$reason" > "${shared_runs}/timer-stopped"
+        detail=$(diagnose "$wt" "$sid")
+        stop_timer "$reason" "$detail"
+    fi
+    return 1
+}
+
+# One tick of the timer: run agent stages until one fails or exits at once, a step stops, or
+# no step has an agent stage left.
+run_tick() {
+    if [[ -e "${shared_runs}/timer-stopped" ]]; then
+        exit 0
+    fi
+    mkdir -p -- "$shared_runs"
+    exec 9> "${shared_runs}/run.lock"
+    flock -n 9 || exit 0
+    while true; do
+        scan_steps
+        if [[ "${#waiting[@]}" -ge 2 ]]; then
+            notify_once "${shared_runs}/notified" "Sheet build" \
+                "The queue is full: steps ${waiting[*]} wait for you, so no agent starts until one of them moves on."
+            exit 0
+        fi
+        if [[ -z "$found_wt" ]]; then
+            exit 0
+        fi
+        attempt || exit 0
+    done
+}
+
 parse_args "$@"
+if [[ "$flag" == "--run" ]]; then
+    run_tick
+fi
 step_branch=$(git rev-parse --abbrev-ref HEAD)
 load_brief "docs/sheet-build/briefs/${id}.md"
 

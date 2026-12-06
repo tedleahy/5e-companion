@@ -696,6 +696,43 @@ describe('closing an approved step', () => {
         expect(mainGit('ls-remote', '--heads', 'origin', branch)).toBe('');
     });
 
+    it('logs Cursor usage and counts a killed run with no usage report', () => {
+        writeBrief();
+        recordTests();
+        recordBuild();
+        recordReview(1, 0);
+        writeLog();
+
+        const runs = `${sheet}/runs/${id}`;
+        // Let the fixture close even before the repository adds the runs directory to .gitignore.
+        writeFile(path.join(fixture.main, '.git/info/exclude'), `/${runs}/\n`);
+        const init = JSON.stringify({
+            type: 'system',
+            subtype: 'init',
+            session_id: 'build-session',
+        });
+        const result = JSON.stringify({
+            type: 'result',
+            usage: {
+                inputTokens: 127,
+                outputTokens: 113,
+                cacheReadTokens: 500,
+                cacheWriteTokens: 82,
+                reasoningTokens: 67,
+            },
+        });
+        write(`${runs}/20261116T192000Z-build-round-1-cursor.jsonl`, `${init}\n`);
+        write(`${runs}/20261116T195000Z-build-round-1-cursor.jsonl`, `${init}\n${result}\n`);
+
+        expect(next([id, '--close']).status).toBe(0);
+
+        const pushedHead = readFileSync(path.join(fixture.root, 'pushed-head'), 'utf8').trim();
+        const entry = runGit(['show', `${pushedHead}:${log}`], { cwd: fixture.main });
+        expect(entry.split('\n')).toContain(
+            'Agent tokens: grok-4.7 822 (500 cached), plus 1 run with no usage report',
+        );
+    });
+
     it.each(['log entry', 'finished review'])('refuses to close without a %s', (missing) => {
         writeBrief();
         recordTests();
