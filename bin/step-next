@@ -1,0 +1,680 @@
+#!/usr/bin/env bash
+# Prints the next stage for a sheet-build step, and commits the tests, the review,
+# or the closing log entry when that stage is finished. It never starts an agent.
+set -euo pipefail
+
+repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$repo_root"
+
+jq=/usr/bin/jq
+id=
+flag=
+title=
+milestone=
+implementer=
+step_branch=
+base=
+test_commit=
+approved=0
+R=0
+round=
+
+die() {
+    printf '%s\n' "$*" >&2
+    exit 1
+}
+
+# A test path is whatever bin/check-step leaves out of the size count.
+is_test_file() {
+    local path=$1
+    [[ "$path" == *".test."* || "$path" == *".spec."* ]] && return 0
+    [[ "$path" == *__tests__/* || "$path" == *__snapshots__/* ]] && return 0
+    [[ "$path" == backend/test/* ]] && return 0
+    return 1
+}
+
+parse_args() {
+    local arg
+    for arg in "$@"; do
+        case "$arg" in
+            --approve | --close)
+                [[ -z "$flag" ]] || die "Pass only one of --approve or --close."
+                flag=$arg
+                ;;
+            --*)
+                die "Unknown option: ${arg}"
+                ;;
+            *)
+                [[ -z "$id" ]] || die "Unexpected argument: ${arg}"
+                id=$arg
+                ;;
+        esac
+    done
+    [[ -n "$id" ]] || die "Usage: bin/step-next <id> [--approve|--close]"
+}
+
+load_brief() {
+    local brief=$1 line
+    [[ -f "$brief" ]] || return 0
+    line=$(head -n 1 "$brief")
+    local prefix="# Step ${id}: "
+    if [[ "$line" == "$prefix"* ]]; then
+        title=${line#"$prefix"}
+    fi
+    line=$(grep -m 1 '^Milestone branch:' "$brief" || true)
+    milestone=${line#Milestone branch: }
+    milestone=${milestone%%[[:space:]]*}
+    line=$(grep -m 1 '^Implementer:' "$brief" || true)
+    implementer=${line#Implementer: }
+    implementer=${implementer%%Depends on:*}
+    implementer=${implementer%"${implementer##*[![:space:]]}"}
+    implementer=${implementer#"${implementer%%[![:space:]]*}"}
+}
+
+# The id contains a dot, so this matches the subject text instead of --grep, which is a regex.
+# The test commit is the oldest one: later commits are the build, and the range after this one is the round.
+read_state() {
+    local hash subject
+    base=$(git merge-base "$milestone" HEAD)
+    test_commit=
+    while IFS=$'\t' read -r hash subject; do
+        if [[ "$subject" == "test(${id}):"* ]]; then
+            test_commit=$hash
+            break
+        fi
+    done < <(git log --reverse --format=$'%H\t%s' "${base}..HEAD")
+
+    approved=0
+    if [[ -n "$test_commit" ]]; then
+        approved=1
+    else
+        while IFS= read -r subject; do
+            if [[ "$subject" == "docs(${id}): approve the brief" ]]; then
+                approved=1
+                break
+            fi
+        done < <(git log --format=%s "${base}..HEAD")
+    fi
+
+    R=0
+    local n=1
+    while git cat-file -e "HEAD:docs/sheet-build/reviews/${id}-round-${n}.md" 2>/dev/null; do
+        R=$n
+        n=$((n + 1))
+    done
+}
+
+# Oldest commit in the step that touches the path. Used for the review that opened a round.
+first_commit() {
+    local hashes
+    hashes=$(git log --reverse --format=%H "${base}..HEAD" -- "$1")
+    printf '%s' "${hashes%%$'\n'*}"
+}
+
+findings_line() {
+    git show "HEAD:docs/sheet-build/reviews/${id}-round-${1}.md" | awk 'NF { line = $0 } END { print line }'
+}
+
+fill_template() {
+    local text
+    text=$(<"$1")
+    # Quote the replacement. An unquoted & would be read as the matched text.
+    text="${text//'<id>'/"$id"}"
+    text="${text//'<r>'/"$round"}"
+    text="${text//'<milestone>'/"$milestone"}"
+    text="${text//'<step-branch>'/"$step_branch"}"
+    printf '%s' "$text"
+}
+
+emit() {
+    local next=$1 model=$2 prompt=$3 run=${4:-}
+    if [[ -n "$title" ]]; then
+        printf 'Step %s: %s\n' "$id" "$title"
+    else
+        printf 'Step %s\n' "$id"
+    fi
+    printf 'Next: %s\n' "$next"
+    printf 'Model: %s\n' "$model"
+    if [[ -n "$run" ]]; then
+        printf 'Run: %s\n' "$run"
+    fi
+    printf 'Prompt:\n%s\n' "$prompt"
+    exit 0
+}
+
+emit_you() {
+    if [[ -n "$title" ]]; then
+        printf 'Step %s: %s\n' "$id" "$title"
+    else
+        printf 'Step %s\n' "$id"
+    fi
+    printf 'Next: you\n'
+    printf 'Why: %s\n' "$1"
+    exit 0
+}
+
+changed_test_files() {
+    local path
+    while IFS= read -r path; do
+        [[ -n "$path" ]] || continue
+        is_test_file "$path" || continue
+        printf '%s\n' "$path"
+    done < <(
+        git diff --name-only --no-renames "$base"
+        git ls-files --others --exclude-standard
+    ) | sort -u
+}
+
+# Run one changed test. A non-zero status is a failure, which is what the tests stage owes us.
+test_passes() {
+    local path=$1 rel status=0 output=
+    if [[ "$path" == frontend/* ]]; then
+        rel=${path#frontend/}
+        # The runner's own log is not part of the stage printout. Its status and summary line are.
+        output=$(cd frontend && env mise exec -- npm test -- --runTestsByPath "$rel" 2>&1) || status=$?
+    elif [[ "$path" == backend/* ]]; then
+        rel=${path#backend/}
+        # Called from an if, so set -e is off. A database that does not start is
+        # not a failing test, and Rails must not run after it.
+        docker compose up -d --wait postgres >/dev/null 2>&1 || exit
+        (cd backend && env mise exec -- bin/rails test "$rel") >/dev/null 2>&1 || status=$?
+    else
+        return 1
+    fi
+    stop_if_runner_did_not_start "$status" "$path"
+    # Jest also exits 1 when its configuration fails, before it runs any test. Once it reaches
+    # the file it prints this summary, even when the file fails to load, so its absence means
+    # the test never ran.
+    if [[ "$status" -ne 0 && "$path" == frontend/* ]] && ! grep -Eq '^Test Suites: .*failed' <<< "$output"; then
+        printf 'Jest exited %s without running %s:\n%s\n' "$status" "$path" "$(tail -n 20 <<< "$output")" >&2
+        exit 1
+    fi
+    [[ "$status" -eq 0 ]]
+}
+
+# The shell returns 126 or 127 when it cannot execute a command, so the test never ran.
+# That is not a failing test, and the tests must not be committed on the strength of it.
+stop_if_runner_did_not_start() {
+    local status=$1 path=$2
+    if [[ "$status" -eq 126 || "$status" -eq 127 ]]; then
+        printf 'The test runner did not start for %s (exit %s).\n' "$path" "$status" >&2
+        exit "$status"
+    fi
+}
+
+offer_tests() {
+    round=
+    local prompt
+    prompt=$(fill_template "docs/sheet-build/templates/tests-prompt.md")
+    if [[ "$#" -gt 0 ]]; then
+        prompt+=$'\n\nThese tests passed, and each should fail until the step is built:'
+        local path
+        for path in "$@"; do
+            prompt+=$'\n'"$path"
+        done
+    fi
+    emit "tests" "GPT-6.2 Sol" "$prompt"
+}
+
+# No test commit yet. Commit the new tests when every one that still exists fails, and keep going.
+settle_tests() {
+    local paths=() path
+    while IFS= read -r path; do
+        [[ -n "$path" ]] && paths+=("$path")
+    done < <(changed_test_files)
+    if [[ "${#paths[@]}" -eq 0 ]]; then
+        offer_tests
+    fi
+
+    local passed=()
+    for path in "${paths[@]}"; do
+        [[ -e "$path" ]] || continue
+        if test_passes "$path"; then
+            passed+=("$path")
+        fi
+    done
+    if [[ "${#passed[@]}" -gt 0 ]]; then
+        offer_tests "${passed[@]}"
+    fi
+
+    # git add rejects a path that git rm already removed from the index. The
+    # deletion is staged, and the path-limited commit below still records it.
+    for path in "${paths[@]}"; do
+        if [[ -e "$path" ]] || git ls-files --error-unmatch -- "$path" >/dev/null 2>&1; then
+            git add -- "$path"
+        fi
+    done
+    git commit --quiet -m "test(${id}): add the failing tests" -- "${paths[@]}"
+    test_commit=$(git rev-parse HEAD)
+}
+
+# read_state stopped at the first round missing from HEAD, so this file is never committed yet.
+commit_pending_review() {
+    local pending="docs/sheet-build/reviews/${id}-round-$((R + 1)).md"
+    [[ -f "$pending" ]] || return 0
+    git add -- "$pending"
+    git commit --quiet -m "docs(${id}): record review round $((R + 1))" -- "$pending"
+    R=$((R + 1))
+}
+
+# Returns 0 when this round's handoff was committed after the commit that opened the round.
+build_done() {
+    local marker hit
+    if [[ "$round" -eq 1 ]]; then
+        marker=$test_commit
+    else
+        # The previous review's commit opened this round. A handoff from the round before it does not count.
+        marker=$(first_commit "docs/sheet-build/reviews/${id}-round-$((round - 1)).md")
+    fi
+    [[ -n "$marker" ]] || return 1
+    hit=$(git rev-list -1 "${marker}..HEAD" -- "docs/sheet-build/handoffs/${id}.md")
+    [[ -n "$hit" ]]
+}
+
+build_label() {
+    if [[ "$round" -eq 3 ]]; then
+        printf '%s' 'build, round 3 (escalation)'
+    else
+        printf '%s' "build, round ${round}"
+    fi
+}
+
+build_model() {
+    if [[ "$round" -eq 3 ]]; then
+        printf '%s' 'Opus 5.5'
+    else
+        printf '%s' "$implementer"
+    fi
+}
+
+offer_build() {
+    local extra=${1:-}
+    local prompt
+    prompt=$(fill_template "docs/sheet-build/templates/build-prompt.md")
+    if [[ -n "$extra" ]]; then
+        prompt+=$'\n\n'"$extra"
+    fi
+    emit "$(build_label)" "$(build_model)" "$prompt"
+}
+
+summary_lines() {
+    printf '%s\n' "$1" | grep -E '^(Scope|Frontend|Backend|Size):' || true
+}
+
+tests_changed_since_commit() {
+    local path
+    while IFS= read -r path; do
+        [[ -n "$path" ]] || continue
+        is_test_file "$path" || continue
+        printf '%s\n' "$path"
+    done < <(git diff --name-only --no-renames "$test_commit" HEAD)
+}
+
+offer_review() {
+    local check_output=$1
+    local earlier="None."
+    if [[ "$round" -gt 1 ]]; then
+        earlier=
+        local i file body
+        for ((i = 1; i < round; i++)); do
+            file="docs/sheet-build/reviews/${id}-round-${i}.md"
+            body=$(git show "HEAD:${file}")
+            if [[ -n "$earlier" ]]; then
+                earlier+=$'\n\n'
+            fi
+            earlier+="## Review round ${i}"$'\n\n'"${body}"
+        done
+    fi
+    local prompt
+    prompt=$(fill_template "docs/sheet-build/templates/reviewer-prompt.md")
+    prompt="${prompt//'<earlier-rounds>'/"$earlier"}"
+
+    local changed
+    changed=$(tests_changed_since_commit)
+    if [[ -z "$changed" ]]; then
+        changed="None."
+    fi
+    prompt+=$'\n\n## Finish checks\n\n'"$(summary_lines "$check_output")"
+    prompt+=$'\n\n## Tests changed since '"${test_commit}"$'\n\n'"${changed}"
+
+    local run="codex exec -s read-only -o docs/sheet-build/reviews/${id}-round-${round}.md"
+    emit "review, round ${round}" "GPT-6.2 Sol" "$prompt" "$run"
+}
+
+show_next() {
+    local brief="docs/sheet-build/briefs/${id}.md"
+    if [[ ! -f "$brief" ]]; then
+        emit "brief" "Opus 5.5" "You are the brief stage of step ${id}. Follow docs/sheet-build/chain.md."
+    fi
+    read_state
+    if [[ "$approved" -eq 0 ]]; then
+        emit_you "approve the brief, then run bin/step-next ${id} --approve"
+    fi
+    if [[ -z "$test_commit" ]]; then
+        settle_tests
+    fi
+    commit_pending_review
+
+    if [[ "$R" -ge 1 ]]; then
+        local line file
+        file="docs/sheet-build/reviews/${id}-round-${R}.md"
+        line=$(findings_line "$R")
+        if [[ ! "$line" =~ ^Open\ must-fix\ findings:\ ([0-9]+)$ ]]; then
+            emit_you "the review file ${file} has no Open must-fix findings: line"
+        fi
+        local n="${BASH_REMATCH[1]}"
+        if [[ "$n" -eq 0 ]]; then
+            emit_you "approve the step, then run bin/step-next ${id} --close"
+        fi
+        # Round 1, and round 2 when Grok implements, still have a build. Anything else has run out.
+        if ! another_build_round; then
+            emit_you "the rounds have run out with must-fix findings open"
+        fi
+    fi
+
+    round=$((R + 1))
+    if ! build_done; then
+        offer_build
+    fi
+
+    local check_status=0 check_output dirty extra=
+    check_output=$(bin/check-step "$id" 2>&1) || check_status=$?
+    dirty=$(git status --porcelain)
+    if [[ "$check_status" -ne 0 || -n "$dirty" ]]; then
+        if [[ "$check_status" -ne 0 ]]; then
+            extra="The check failed after the last build, so this is the same round again."
+            extra+=$'\n'"$(printf '%s\n' "$check_output" | tail -n 200)"
+        fi
+        if [[ -n "$dirty" ]]; then
+            if [[ -n "$extra" ]]; then
+                extra+=$'\n'
+            fi
+            extra+="The worktree is not clean after the last build, so this is the same round again."
+            extra+=$'\n'"$dirty"
+        fi
+        offer_build "$extra"
+    fi
+    offer_review "$check_output"
+}
+
+approve_brief() {
+    local brief="docs/sheet-build/briefs/${id}.md"
+    if [[ ! -f "$brief" ]]; then
+        die "Refusing to approve: the next stage is not the plan owner approving the brief."
+    fi
+    read_state
+    if [[ "$approved" -eq 1 ]]; then
+        die "Refusing to approve: the next stage is not the plan owner approving the brief."
+    fi
+    # --allow-empty commits whatever is staged as well. The approval commit has to be empty.
+    if [[ -n "$(git diff --cached --name-only)" ]]; then
+        die "Refusing to approve while something is staged."
+    fi
+    git commit --quiet --allow-empty -m "docs(${id}): approve the brief"
+}
+
+format_number() {
+    local n=$1
+    if ((n >= 1000000)); then
+        LC_ALL=C awk -v n="$n" 'BEGIN { printf "%.1fM", n / 1000000 }'
+    elif ((n >= 1000)); then
+        LC_ALL=C awk -v n="$n" 'BEGIN { printf "%.0fk", n / 1000 }'
+    else
+        printf '%s' "$n"
+    fi
+}
+
+# format: prints the commit's own offset, so a -0500 commit would be labeled UTC.
+# format-local follows TZ.
+commit_time() {
+    TZ=UTC LC_ALL=C git log -1 --format=%cd --date="format-local:$1" "$2"
+}
+
+# From the commit that opened the round to the last commit before that round's review, or HEAD.
+grok_windows() {
+    local r start end end_format review_commit text= piece
+    for ((r = 1; r <= R && r <= 2; r++)); do
+        if [[ "$r" -eq 1 ]]; then
+            start=$test_commit
+        else
+            start=$(first_commit "docs/sheet-build/reviews/${id}-round-$((r - 1)).md")
+        fi
+        review_commit=$(first_commit "docs/sheet-build/reviews/${id}-round-${r}.md")
+        if [[ -n "$review_commit" ]]; then
+            end=$(git rev-parse "${review_commit}^")
+        else
+            end=HEAD
+        fi
+        # The end repeats the date only when the round ran past midnight UTC.
+        end_format='%H:%M'
+        if [[ "$(commit_time '%F' "$start")" != "$(commit_time '%F' "$end")" ]]; then
+            end_format='%-d %b %H:%M'
+        fi
+        piece="build round ${r} ($(commit_time '%-d %b %H:%M' "$start")-$(commit_time "$end_format" "$end") UTC)"
+        if [[ -z "$text" ]]; then
+            text=$piece
+        else
+            text+=", ${piece}"
+        fi
+    done
+    printf '%s' "$text"
+}
+
+# Codex total_tokens already includes cached input. Claude's input_tokens does not, so add all four.
+# A token_count with null rate_limits is skipped. Each Claude message id counts once.
+read_usage() {
+    local -A totals=() cached_tokens=() seen=()
+    local latest_ts= window= week=
+    local sessions="${HOME}/.codex/sessions"
+    if [[ -d "$sessions" ]]; then
+        local file cwd model kind a b c
+        while IFS= read -r file; do
+            # Codex writes session_meta as a session's first line. Reading only that line
+            # keeps a half-written record in another worktree's session from stopping us.
+            cwd=$(head -n 1 "$file" | "$jq" -r 'select(.type == "session_meta") | .payload.cwd')
+            [[ "$cwd" == "$repo_root" ]] || continue
+            model=
+            while IFS=$'\t' read -r kind a b c; do
+                case "$kind" in
+                    turn) model=$a ;;
+                    use)
+                        [[ -n "$model" ]] || continue
+                        totals[$model]=$((${totals[$model]:-0} + a))
+                        cached_tokens[$model]=$((${cached_tokens[$model]:-0} + b))
+                        ;;
+                    limit)
+                        if [[ -z "$latest_ts" || "$a" > "$latest_ts" ]]; then
+                            latest_ts=$a
+                            window=$b
+                            week=$c
+                        fi
+                        ;;
+                esac
+            done < <("$jq" -r '
+                if .type == "turn_context" then
+                    "turn\t\(.payload.model)"
+                elif .type == "token_usage_record" then
+                    "use\t\(.payload.usage.total_tokens)\t\(.payload.usage.cached_input_tokens)"
+                elif .type == "event_msg" and .payload.type == "token_count"
+                    and (.payload.rate_limits.primary.used_percent | type) == "number" then
+                    # Codex stores the percentages as 27.0, and the log wants 27.
+                    "limit\t\(.timestamp)\t\(.payload.rate_limits.primary.used_percent | round)\t\(.payload.rate_limits.secondary.used_percent | round)"
+                else
+                    empty
+                end
+            ' "$file")
+        done < <(find "$sessions" -type f -name '*.jsonl')
+    fi
+
+    # Every non-alphanumeric in the worktree path becomes a dash, which is how Claude names the project folder.
+    local claude_root="${HOME}/.claude/projects/$(printf '%s' "$repo_root" | sed 's/[^a-zA-Z0-9]/-/g')"
+    if [[ -d "$claude_root" ]]; then
+        local file message_id model_name input created read output sum
+        while IFS= read -r file; do
+            while IFS=$'\t' read -r message_id model_name input created read output; do
+                [[ "$model_name" == "<synthetic>" ]] && continue
+                [[ -z "${seen[$message_id]+x}" ]] || continue
+                seen[$message_id]=1
+                sum=$((input + created + read + output))
+                totals[$model_name]=$((${totals[$model_name]:-0} + sum))
+                cached_tokens[$model_name]=$((${cached_tokens[$model_name]:-0} + read))
+            done < <("$jq" -r '
+                select(.message.id != null and .message.usage != null and .message.model != null)
+                | [.message.id, .message.model,
+                    (.message.usage.input_tokens // 0),
+                    (.message.usage.cache_creation_input_tokens // 0),
+                    (.message.usage.cache_read_input_tokens // 0),
+                    (.message.usage.output_tokens // 0)]
+                | @tsv
+            ' "$file")
+        done < <(find "$claude_root" -type f -name '*.jsonl')
+    fi
+
+    if [[ -z "$latest_ts" ]]; then
+        codex_line="Codex usage when it reached you: not recorded"
+    else
+        codex_line="Codex usage when it reached you: ${window}% window, ${week}% week"
+    fi
+
+    local -A display=()
+    local name
+    for name in "${!totals[@]}"; do
+        display[$name]="${name} $(format_number "${totals[$name]}") ($(format_number "${cached_tokens[$name]}") cached)"
+    done
+    if [[ "$implementer" == "Grok 4.7" ]]; then
+        local windows
+        windows=$(grok_windows)
+        display["grok-4.7"]="grok-4.7 not recorded, to come from Cursor's usage export for ${windows}"
+    fi
+
+    local agent= piece
+    while IFS= read -r name; do
+        [[ -n "$name" ]] || continue
+        piece=${display[$name]}
+        if [[ -z "$agent" ]]; then
+            agent=$piece
+        else
+            agent+="; ${piece}"
+        fi
+    done < <(printf '%s\n' "${!display[@]}" | LC_ALL=C sort)
+    agent_line="Agent tokens: ${agent}"
+}
+
+write_usage() {
+    local log_path=$1 tmp line saw_codex=0 saw_agent=0
+    codex_line=
+    agent_line=
+    read_usage
+    tmp=$(mktemp)
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        if [[ "$line" == "Codex usage when it reached you:"* ]]; then
+            printf '%s\n' "$codex_line" >> "$tmp"
+            saw_codex=1
+        elif [[ "$line" == "Agent tokens:"* ]]; then
+            printf '%s\n' "$agent_line" >> "$tmp"
+            saw_agent=1
+        else
+            printf '%s\n' "$line" >> "$tmp"
+        fi
+    done < "$log_path"
+    if [[ "$saw_codex" -eq 0 ]]; then
+        printf '%s\n' "$codex_line" >> "$tmp"
+    fi
+    if [[ "$saw_agent" -eq 0 ]]; then
+        printf '%s\n' "$agent_line" >> "$tmp"
+    fi
+    mv "$tmp" "$log_path"
+}
+
+pr_body() {
+    local head=$1 handoff="docs/sheet-build/handoffs/${id}.md" repo_url
+    repo_url=$(gh repo view --json url --jq .url)
+    awk '
+        /^## What changed/ { show = 1 }
+        show && !/^## What changed/ && /^## / { exit }
+        show { print }
+    ' "$handoff"
+    printf '\n'
+    printf '%s\n' "${repo_url}/blob/${head}/docs/sheet-build/briefs/${id}.md"
+    printf '%s\n' "${repo_url}/blob/${head}/${handoff}"
+    local r=1 path
+    while path="docs/sheet-build/reviews/${id}-round-${r}.md" && git cat-file -e "HEAD:${path}" 2>/dev/null; do
+        printf '%s\n' "${repo_url}/blob/${head}/${path}"
+        r=$((r + 1))
+    done
+    printf '%s\n' "${repo_url}/blob/${head}/docs/sheet-build/log/${id}.md"
+}
+
+# The removal deletes this script's worktree. The function is already parsed, and it exits before bash reads further.
+remove_worktree() {
+    local main
+    main=$(git worktree list --porcelain | awk 'NR == 1 { sub(/^worktree /, ""); print; exit }')
+    cd "$main"
+    git worktree remove "$repo_root"
+    git branch -D "$step_branch"
+    git push origin --delete "$step_branch"
+}
+
+# Open findings still lead to a build after round 1, and after round 2 when Grok implements.
+# Callers handle a count of 0 first.
+another_build_round() {
+    [[ "$R" -eq 1 ]] && return 0
+    [[ "$R" -eq 2 && "$implementer" == "Grok 4.7" ]] && return 0
+    return 1
+}
+
+# The findings line is readable, and that review is what puts the step in front of the plan owner.
+owner_can_close() {
+    [[ "$R" -ge 1 ]] || return 1
+    local line
+    line=$(findings_line "$R")
+    [[ "$line" =~ ^Open\ must-fix\ findings:\ ([0-9]+)$ ]] || return 1
+    local n="${BASH_REMATCH[1]}"
+    [[ "$n" -eq 0 ]] && return 0
+    another_build_round && return 1
+    return 0
+}
+
+close_step() {
+    local brief="docs/sheet-build/briefs/${id}.md"
+    local log_path="docs/sheet-build/log/${id}.md"
+    if [[ ! -f "$brief" ]]; then
+        die "Refusing to close before a finished review sends the step to the plan owner."
+    fi
+    read_state
+    if ! owner_can_close; then
+        die "Refusing to close before a finished review sends the step to the plan owner."
+    fi
+    if [[ ! -f "$log_path" ]]; then
+        die "No log entry at ${log_path}"
+    fi
+
+    write_usage "$log_path"
+    git add -- "$log_path"
+    git commit --quiet -m "docs(${id}): log the step" -- "$log_path"
+    git push -u origin "$step_branch"
+
+    local head body url
+    head=$(git rev-parse HEAD)
+    body=$(mktemp)
+    pr_body "$head" > "$body"
+    url=$(gh pr create --base "$milestone" --head "$step_branch" --title "Step ${id}: ${title}" --body-file "$body")
+    rm -f "$body"
+    gh pr merge "$url" --merge
+    git fetch origin "${milestone}:${milestone}"
+    printf '%s\n' "$url"
+    remove_worktree
+    exit 0
+}
+
+parse_args "$@"
+step_branch=$(git rev-parse --abbrev-ref HEAD)
+load_brief "docs/sheet-build/briefs/${id}.md"
+
+if [[ "$flag" == "--close" ]]; then
+    close_step
+fi
+if [[ "$flag" == "--approve" ]]; then
+    approve_brief
+fi
+show_next
