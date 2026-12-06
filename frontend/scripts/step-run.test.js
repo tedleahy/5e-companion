@@ -103,7 +103,9 @@ function runCommand(cwd, command, args) {
         input: 'The runner has input, but its agents should get /dev/null.\n',
         timeout: 8000,
     });
-    if (result.error) throw result.error;
+    // A command that exits without reading its input, as git does, can leave Node writing to a
+    // closed pipe. The command still ran, and its status and output are still in the result.
+    if (result.error && result.error.code !== 'EPIPE') throw result.error;
     return result;
 }
 
