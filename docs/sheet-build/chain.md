@@ -88,7 +88,7 @@ next. If a call errors, check `t3_thread_list` before retrying, because the thre
 Model selections:
 
 - Grok 4.7:
-  `{"instanceId":"cursor","model":"grok-4.7","options":[{"id":"fastMode","value":false},{"id":"contextWindow","value":"256k"}]}`
+  `{"instanceId":"cursor","model":"grok-4.7","options":[{"id":"fastMode","value":true},{"id":"contextWindow","value":"256k"}]}`
 - GPT-6.2 Sol:
   `{"instanceId":"codex","model":"gpt-6.2-sol","options":[{"id":"reasoningEffort","value":"high"}]}`
 - Opus 5.5:
