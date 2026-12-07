@@ -38,9 +38,11 @@ changed assertion, as opposed to a setup fix, as a question for the person who
 owns the plan, even when it passes both.
 
 If docs/sheet-build/comparison/<id>/ exists, check that its commit matches the
-branch head, then compare each app screenshot with its frame. List every
-difference under "Differences from the frames" with the frame number, and give
-them no severity. The person who owns the plan decides which ones matter.
+branch head. The commit is in `commit`, and the images are `<frame>-app.png`
+and `<frame>-mockup.png`. Then compare each app screenshot with its frame.
+List every difference under "Differences from the frames" with the frame
+number, and give them no severity. The person who owns the plan decides which
+ones matter.
 
 End with the whole round as your final message, which is saved to
 docs/sheet-build/reviews/<id>-round-<r>.md, and make its last line

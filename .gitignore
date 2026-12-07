@@ -8,3 +8,6 @@ srd-json-files/5e-Spells-Custom.json
 
 # The unattended runs' output and state, which bin/step-next --run writes.
 docs/sheet-build/runs/
+
+# Comparison pages and their screenshots, which bin/compare-frames writes.
+docs/sheet-build/comparison/
