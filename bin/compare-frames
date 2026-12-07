@@ -1,0 +1,351 @@
+#!/usr/bin/env bash
+# Screenshot each frames.json pair and write one dark comparison page.
+# Starts Postgres and Rails when a pair needs the seeded API, and stops
+# whatever this run started, including when a later step fails.
+set -euo pipefail
+
+repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$repo_root"
+
+jq=/usr/bin/jq
+id=${1:-}
+frames_file=docs/sheet-build/frames.json
+out="docs/sheet-build/comparison/${id}"
+
+# Set before anything starts, so a failure mid-run still stops the server
+# and a Postgres this run started.
+started_postgres=0
+server_pid=
+stop_file=
+
+cleanup() {
+    local status=$?
+    trap - EXIT
+    cd "$repo_root"
+    # Touching the file tells the launcher to close the pipe. The server
+    # process then exits itself, including a Ruby that mise did not exec away.
+    if [[ -n "$stop_file" ]]; then
+        touch "$stop_file" 2>/dev/null || true
+    fi
+    if [[ -n "$server_pid" ]]; then
+        wait "$server_pid" 2>/dev/null || true
+    fi
+    if [[ "$started_postgres" -eq 1 ]]; then
+        docker compose stop postgres || true
+    fi
+    exit "$status"
+}
+
+# The watcher is loaded into the server. It exits that process when the pipe
+# closes, which does not depend on being allowed to signal a child.
+build_stop_library() {
+    local dir=$1
+    cat > "$dir/stop.c" << 'EOF'
+#define _GNU_SOURCE
+#include <dlfcn.h>
+#include <pthread.h>
+#include <stdlib.h>
+#include <unistd.h>
+static void *watch(void *arg) {
+    int fd = (int)(long)arg;
+    char buf[64];
+    while (read(fd, buf, sizeof buf) > 0) {}
+    _exit(0);
+}
+static void arm(void) {
+    const char *value = getenv("COMPARE_FRAMES_STOP_FD");
+    int fd;
+    pthread_t thread;
+    if (!value || !*value) return;
+    fd = atoi(value);
+    if (fd >= 0 && pthread_create(&thread, NULL, watch, (void *)(long)fd) == 0)
+        pthread_detach(thread);
+}
+int __libc_start_main(int (*main)(int, char **, char **), int argc, char **argv,
+                      void (*init)(void), void (*fini)(void),
+                      void (*rtld_fini)(void), void *stack_end) {
+    int (*real)(int (*)(int, char **, char **), int, char **, void (*)(void),
+                void (*)(void), void (*)(void), void *);
+    real = dlsym(RTLD_NEXT, "__libc_start_main");
+    arm();
+    return real(main, argc, argv, init, fini, rtld_fini, stack_end);
+}
+EOF
+    gcc -shared -fPIC -pthread -ldl -o "$dir/stop.so" "$dir/stop.c"
+}
+
+html_escape() {
+    local text=$1
+    text=${text//&/&amp;}
+    text=${text//</&lt;}
+    text=${text//>/&gt;}
+    text=${text//\"/&quot;}
+    printf '%s' "$text"
+}
+
+# Route plus its env, so two builds of the same route stay different shots.
+group_key() {
+    "$jq" -c '[.route, (.env // {} | to_entries | sort_by(.key))]' <<< "$1"
+}
+
+# shoot.sh names files from the route. "/" is empty after the trim, so it uses characters.
+shot_basename() {
+    local name
+    name=$(printf '%s' "$1" | tr -c 'a-z0-9-\n' '-' | sed 's/^-*//; s/-*$//')
+    printf '%s' "${name:-characters}"
+}
+
+wait_for_api() {
+    local url=http://127.0.0.1:3933/up
+    # date and sleep are what a test stubs to finish this wait without waiting.
+    local deadline=$(( $(date +%s) + 60 ))
+    while (( $(date +%s) < deadline )); do
+        # One hung connection must not use the whole minute.
+        if curl -fsS --max-time 5 -o /dev/null "$url"; then
+            return 0
+        fi
+        sleep 1
+    done
+    printf 'Timed out waiting for %s\n' "$url" >&2
+    exit 1
+}
+
+start_api() {
+    local running host port user password
+    running=$(docker compose ps --status running --services)
+    if ! grep -qx postgres <<< "$running"; then
+        started_postgres=1
+        docker compose up -d --wait postgres
+    fi
+
+    # database.yml and compose.yaml read these. db:reset drops, creates, loads
+    # the schema and seeds, and without DATABASE_URL it also resets the test
+    # database. The separate name leaves development and test alone.
+    host=${POSTGRES_HOST:-127.0.0.1}
+    port=${POSTGRES_PORT:-5432}
+    user=${POSTGRES_USER:-5e_companion}
+    password=${POSTGRES_PASSWORD:-5e_companion}
+    export DATABASE_URL="postgres://${user}:${password}@${host}:${port}/5e_companion_comparison"
+
+    cd backend
+    env mise exec -- bin/rails db:reset
+    local launch
+    launch=$(mktemp -d)
+    build_stop_library "$launch"
+    # Absent until cleanup. mktemp would create it and stop the server at once.
+    stop_file=$(mktemp)
+    rm -f "$stop_file"
+    python3 - "$stop_file" "$launch/stop.so" env mise exec -- bin/rails server -p 3933 \
+        >/dev/null 2>&1 << 'PY' &
+import os, signal, sys, time
+stop_file, so = sys.argv[1], sys.argv[2]
+cmd = sys.argv[3:]
+read_fd, write_fd = os.pipe()
+os.set_inheritable(read_fd, True)
+pid = os.fork()
+if pid == 0:
+    os.close(write_fd)
+    os.environ["LD_PRELOAD"] = so
+    os.environ["COMPARE_FRAMES_STOP_FD"] = str(read_fd)
+    os.execvp(cmd[0], cmd)
+os.close(read_fd)
+parent = os.getppid()
+while not os.path.exists(stop_file) and os.path.exists(f"/proc/{parent}"):
+    got, status = os.waitpid(pid, os.WNOHANG)
+    if got:
+        raise SystemExit(os.waitstatus_to_exitcode(status))
+    time.sleep(0.05)
+os.close(write_fd)
+
+def descendants(proc):
+    found = []
+    try:
+        kids = open(f"/proc/{proc}/task/{proc}/children").read().split()
+    except OSError:
+        return found
+    for child in kids:
+        found.append(int(child))
+        found.extend(descendants(int(child)))
+    return found
+
+for _ in range(100):
+    got, _status = os.waitpid(pid, os.WNOHANG)
+    if got:
+        raise SystemExit(0)
+    for proc in reversed(descendants(pid) + [pid]):
+        try:
+            os.kill(proc, signal.SIGTERM)
+        except OSError:
+            pass
+    time.sleep(0.02)
+raise SystemExit(1)
+PY
+    server_pid=$!
+    cd "$repo_root"
+    wait_for_api
+}
+
+shoot_mockups() {
+    local mockup frame src
+    local -a frames
+    while IFS= read -r mockup; do
+        [[ -n "$mockup" ]] || continue
+        frames=()
+        while IFS= read -r frame; do
+            frames+=("$frame")
+        done < <("$jq" -r --arg id "$id" --arg mockup "$mockup" \
+            '.[$id][] | select(.mockup == $mockup) | .frame' "$frames_file")
+        mockups/shoot.sh "$mockup" "${frames[@]}"
+        for frame in "${frames[@]}"; do
+            src="mockups/shots/${mockup}-${frame}.png"
+            if [[ ! -f "$src" ]]; then
+                printf 'Missing screenshot %s\n' "${mockup}-${frame}.png" >&2
+                exit 1
+            fi
+            cp "$src" "${out}/${frame}-mockup.png"
+        done
+    done < <("$jq" -r --arg id "$id" '[.[$id][].mockup] | unique | .[]' "$frames_file")
+}
+
+# One app export per route and env. Copy before the next export overwrites frontend/shots.
+shoot_one_group() {
+    local entry=$1 key route env_json name frame viewport src assignment
+    key=$(group_key "$entry")
+    route=$("$jq" -r '.route' <<< "$entry")
+    env_json=$("$jq" -c '.env // {}' <<< "$entry")
+
+    (
+        cd frontend
+        export EXPO_PUBLIC_API_URL=http://127.0.0.1:3933
+        export EXPO_PUBLIC_API_TOKEN=dev-character-list-token
+        while IFS= read -r assignment; do
+            [[ -n "$assignment" ]] || continue
+            export "$assignment"
+        done < <("$jq" -r 'to_entries[] | "\(.key)=\(.value)"' <<< "$env_json")
+        ./scripts/shoot.sh "$route"
+    )
+
+    name=$(shot_basename "$route")
+    while IFS= read -r entry; do
+        [[ "$(group_key "$entry")" == "$key" ]] || continue
+        frame=$("$jq" -r '.frame' <<< "$entry")
+        viewport=$("$jq" -r '.viewport' <<< "$entry")
+        src="frontend/shots/${name}-${viewport}.png"
+        if [[ ! -f "$src" ]]; then
+            printf 'Missing screenshot %s\n' "${name}-${viewport}.png" >&2
+            exit 1
+        fi
+        cp "$src" "${out}/${frame}-app.png"
+    done < <("$jq" -c --arg id "$id" '.[$id][]' "$frames_file")
+}
+
+shoot_apps() {
+    local entry key seen=$'\n'
+    while IFS= read -r entry; do
+        key=$(group_key "$entry")
+        [[ "$seen" == *$'\n'"$key"$'\n'* ]] && continue
+        seen+="${key}"$'\n'
+        shoot_one_group "$entry"
+    done < <("$jq" -c --arg id "$id" '.[$id][]' "$frames_file")
+}
+
+write_page() {
+    local commit entry frame viewport env_text heading
+    commit=$(git rev-parse HEAD)
+    printf '%s\n' "$commit" > "${out}/commit"
+
+    cat > "${out}/index.html" <<EOF
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Step ${id} comparison</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 24px; background: #161616; color: #f2f0ea; font: 16px/1.45 system-ui, sans-serif; }
+  h1 { font-size: 1.4rem; }
+  h2 { font-size: 1rem; }
+  section { margin: 2rem 0 2.5rem; }
+  .controls { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin: 8px 0 12px; }
+  .pair { display: flex; gap: 16px; align-items: flex-start; }
+  .shot { flex: 1 1 0; min-width: 0; }
+  .shot p { margin: 0 0 6px; }
+  .shot img { display: block; width: 100%; height: auto; }
+  .pair.overlay { display: block; position: relative; }
+  .pair.overlay .shot p { display: none; }
+  .pair.overlay .shot.mockup { width: 100%; }
+  .pair.overlay .shot.app { position: absolute; top: 0; left: 0; width: 100%; z-index: 1; }
+  input[type="range"] { width: 8rem; }
+</style>
+</head>
+<body>
+<h1>Step ${id} ${commit}</h1>
+EOF
+
+    while IFS= read -r entry; do
+        frame=$("$jq" -r '.frame' <<< "$entry")
+        viewport=$("$jq" -r '.viewport' <<< "$entry")
+        env_text=$("$jq" -r '(.env // {}) | to_entries | map("\(.key)=\(.value)") | join(", ")' <<< "$entry")
+        heading="Frame $(html_escape "$frame"), $(html_escape "$viewport")"
+        if [[ -n "$env_text" ]]; then
+            heading+=", $(html_escape "$env_text")"
+        fi
+        cat >> "${out}/index.html" <<EOF
+<section>
+<h2>${heading}</h2>
+<div class="controls">
+<label><input type="checkbox"> Overlay</label>
+<label>Opacity <input type="range" min="0" max="100" value="100"></label>
+</div>
+<div class="pair">
+<div class="shot app"><p>App</p><img src="${frame}-app.png" alt="App"></div>
+<div class="shot mockup"><p>Mockup</p><img src="${frame}-mockup.png" alt="Mockup"></div>
+</div>
+</section>
+EOF
+    done < <("$jq" -c --arg id "$id" '.[$id][]' "$frames_file")
+
+    cat >> "${out}/index.html" <<'EOF'
+<script>
+document.querySelectorAll("section").forEach(function (section) {
+  var pair = section.querySelector(".pair");
+  var toggle = section.querySelector('input[type="checkbox"]');
+  var slider = section.querySelector('input[type="range"]');
+  var app = section.querySelector(".shot.app img");
+  function apply() {
+    var stacked = toggle.checked;
+    pair.classList.toggle("overlay", stacked);
+    app.style.opacity = stacked ? String(Number(slider.value) / 100) : "1";
+  }
+  toggle.addEventListener("change", apply);
+  slider.addEventListener("input", apply);
+});
+</script>
+</body>
+</html>
+EOF
+}
+
+if [[ ! -f "$frames_file" ]]; then
+    printf '%s\n' 'No frames to compare for this step.'
+    exit 0
+fi
+
+count=$("$jq" --arg id "$id" '.[$id] // [] | length' "$frames_file")
+if [[ "$count" -eq 0 ]]; then
+    printf '%s\n' 'No frames to compare for this step.'
+    exit 0
+fi
+
+trap cleanup EXIT
+
+rm -rf "$out"
+mkdir -p "$out"
+
+if [[ "$("$jq" --arg id "$id" '.[$id] | any(.[]; .data == "seeded")' "$frames_file")" == true ]]; then
+    start_api
+fi
+shoot_mockups
+shoot_apps
+write_page
+printf '%s\n' "${out}/index.html"
