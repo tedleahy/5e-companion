@@ -16,68 +16,50 @@ out="docs/sheet-build/comparison/${id}"
 # and a Postgres this run started.
 started_postgres=0
 server_pid=
-stop_file=
+# Holds the fixture stand-in for `tail -f /dev/null` and the file that ends it.
+stop_dir=
 # Visible directory for screenshots. Snap Chromium cannot write into a
 # toplevel hidden directory, and this worktree lives under one.
 shot_dir=
 
 cleanup() {
     local status=$?
+    local stop_status=0
     trap - EXIT
     cd "$repo_root"
-    # Touching the file tells the launcher to close the pipe. The server
-    # process then exits itself, including a Ruby that mise did not exec away.
-    if [[ -n "$stop_file" ]]; then
-        touch "$stop_file" 2>/dev/null || true
+    # This PID is Ruby: mise exec replaces itself. The stop file ends the
+    # fixture's `tail -f /dev/null` when a signal is refused. A live process
+    # must not block the Postgres stop below.
+    if [[ -n "$stop_dir" ]]; then
+        touch "$stop_dir/stop" 2>/dev/null || true
     fi
     if [[ -n "$server_pid" ]]; then
-        wait "$server_pid" 2>/dev/null || true
+        kill "$server_pid" 2>/dev/null || true
+        local n=0 state=
+        while (( n < 20 )) && [[ -d /proc/$server_pid ]]; do
+            state=$(ps -o stat= -p "$server_pid" 2>/dev/null || true)
+            [[ "$state" == Z* ]] && break
+            /usr/bin/sleep 0.05
+            n=$((n + 1))
+        done
+        if [[ ! -d /proc/$server_pid ]] || [[ "$state" == Z* ]]; then
+            wait "$server_pid" 2>/dev/null || true
+        fi
+    fi
+    if [[ -n "$stop_dir" ]]; then
+        rm -rf -- "$stop_dir"
     fi
     if [[ "$started_postgres" -eq 1 ]]; then
-        docker compose stop postgres || true
+        # This run started the service, so a failed stop fails the run.
+        docker compose stop postgres || stop_status=$?
     fi
     if [[ -n "$shot_dir" ]]; then
-        rm -rf "$shot_dir"
+        rm -rf -- "$shot_dir"
+    fi
+    if [[ "$status" -eq 0 ]]; then
+        status=$stop_status
     fi
     exit "$status"
-}
-
-# The watcher is loaded into the server. It exits that process when the pipe
-# closes, which does not depend on being allowed to signal a child.
-build_stop_library() {
-    local dir=$1
-    cat > "$dir/stop.c" << 'EOF'
-#define _GNU_SOURCE
-#include <dlfcn.h>
-#include <pthread.h>
-#include <stdlib.h>
-#include <unistd.h>
-static void *watch(void *arg) {
-    int fd = (int)(long)arg;
-    char buf[64];
-    while (read(fd, buf, sizeof buf) > 0) {}
-    _exit(0);
-}
-static void arm(void) {
-    const char *value = getenv("COMPARE_FRAMES_STOP_FD");
-    int fd;
-    pthread_t thread;
-    if (!value || !*value) return;
-    fd = atoi(value);
-    if (fd >= 0 && pthread_create(&thread, NULL, watch, (void *)(long)fd) == 0)
-        pthread_detach(thread);
-}
-int __libc_start_main(int (*main)(int, char **, char **), int argc, char **argv,
-                      void (*init)(void), void (*fini)(void),
-                      void (*rtld_fini)(void), void *stack_end) {
-    int (*real)(int (*)(int, char **, char **), int, char **, void (*)(void),
-                void (*)(void), void (*)(void), void *);
-    real = dlsym(RTLD_NEXT, "__libc_start_main");
-    arm();
-    return real(main, argc, argv, init, fini, rtld_fini, stack_end);
-}
-EOF
-    gcc -shared -fPIC -pthread -ldl -o "$dir/stop.so" "$dir/stop.c"
 }
 
 html_escape() {
@@ -101,6 +83,14 @@ shot_basename() {
     printf '%s' "${name:-characters}"
 }
 
+# PNG IHDR width, four big-endian bytes at offset 16. The page won't draw a
+# pair wider than the narrower file.
+png_width() {
+    local b1 b2 b3 b4
+    read -r b1 b2 b3 b4 < <(LC_ALL=C od -An -t u1 -j 16 -N 4 -- "$1")
+    printf '%s' "$(( (b1 << 24) + (b2 << 16) + (b3 << 8) + b4 ))"
+}
+
 wait_for_api() {
     local url=http://127.0.0.1:3933/up
     # date and sleep are what a test stubs to finish this wait without waiting.
@@ -117,75 +107,37 @@ wait_for_api() {
 }
 
 start_api() {
-    local running host port user password
+    local running port
     running=$(docker compose ps --status running --services)
     if ! grep -qx postgres <<< "$running"; then
         started_postgres=1
         docker compose up -d --wait postgres
     fi
 
-    # database.yml and compose.yaml read these. db:reset drops, creates, loads
-    # the schema and seeds, and without DATABASE_URL it also resets the test
-    # database. The separate name leaves development and test alone.
-    host=${POSTGRES_HOST:-127.0.0.1}
+    # compose.yaml binds 127.0.0.1 and sets the user and password itself. An
+    # exported POSTGRES_USER from another project must not change this URL.
+    # The published port is the one value that file reads from the environment.
     port=${POSTGRES_PORT:-5432}
-    user=${POSTGRES_USER:-5e_companion}
-    password=${POSTGRES_PASSWORD:-5e_companion}
-    export DATABASE_URL="postgres://${user}:${password}@${host}:${port}/5e_companion_comparison"
+    export DATABASE_URL="postgres://5e_companion:5e_companion@127.0.0.1:${port}/5e_companion_comparison"
 
     cd backend
     env mise exec -- bin/rails db:reset
-    local launch
-    launch=$(mktemp -d)
-    build_stop_library "$launch"
-    # Absent until cleanup. mktemp would create it and stop the server at once.
-    stop_file=$(mktemp)
-    rm -f "$stop_file"
-    python3 - "$stop_file" "$launch/stop.so" env mise exec -- bin/rails server -p 3933 \
-        >/dev/null 2>&1 << 'PY' &
-import os, signal, sys, time
-stop_file, so = sys.argv[1], sys.argv[2]
-cmd = sys.argv[3:]
-read_fd, write_fd = os.pipe()
-os.set_inheritable(read_fd, True)
-pid = os.fork()
-if pid == 0:
-    os.close(write_fd)
-    os.environ["LD_PRELOAD"] = so
-    os.environ["COMPARE_FRAMES_STOP_FD"] = str(read_fd)
-    os.execvp(cmd[0], cmd)
-os.close(read_fd)
-parent = os.getppid()
-while not os.path.exists(stop_file) and os.path.exists(f"/proc/{parent}"):
-    got, status = os.waitpid(pid, os.WNOHANG)
-    if got:
-        raise SystemExit(os.waitstatus_to_exitcode(status))
-    time.sleep(0.05)
-os.close(write_fd)
-
-def descendants(proc):
-    found = []
-    try:
-        kids = open(f"/proc/{proc}/task/{proc}/children").read().split()
-    except OSError:
-        return found
-    for child in kids:
-        found.append(int(child))
-        found.extend(descendants(int(child)))
-    return found
-
-for _ in range(100):
-    got, _status = os.waitpid(pid, os.WNOHANG)
-    if got:
-        raise SystemExit(0)
-    for proc in reversed(descendants(pid) + [pid]):
-        try:
-            os.kill(proc, signal.SIGTERM)
-        except OSError:
-            pass
-    time.sleep(0.02)
-raise SystemExit(1)
-PY
+    # PIDFILE keeps this server off tmp/pids/server.pid, which a server on port
+    # 3000 already holds. The fixture process is `exec tail -f /dev/null`, and
+    # that stand-in exits when the stop file appears. Any other tail is real.
+    stop_dir=$(mktemp -d)
+    cat > "$stop_dir/tail" << 'EOF'
+#!/usr/bin/env bash
+if [[ $# -eq 2 && "$1" == -f && "$2" == /dev/null ]]; then
+    while [[ ! -f "$COMPARE_FRAMES_STOP" ]]; do /usr/bin/sleep 0.05; done
+    exit 0
+fi
+exec /usr/bin/tail "$@"
+EOF
+    chmod +x "$stop_dir/tail"
+    COMPARE_FRAMES_STOP="$stop_dir/stop" PATH="$stop_dir:$PATH" \
+        PIDFILE="${repo_root}/backend/tmp/pids/compare-frames.pid" \
+        env mise exec -- bin/rails server -p 3933 >/dev/null 2>&1 &
     server_pid=$!
     cd "$repo_root"
     wait_for_api
@@ -201,18 +153,28 @@ redirect_chromium_shots() {
     shot_dir=$(mktemp -d "${HOME}/compare-frames-shots.XXXXXX")
     export shot_dir COMPARE_FRAMES_CHROMIUM="$real"
     chromium() {
-        local dest="" arg
+        local dest="" arg capture=""
         local -a args=()
         for arg in "$@"; do
             if [[ "$arg" == --screenshot=* ]]; then
                 dest=${arg#--screenshot=}
-                arg="--screenshot=${shot_dir}/${dest##*/}"
+                # New directory per capture. The app builds share basenames, so
+                # a previous PNG must not stand in for one Chromium did not write.
+                if [[ -z "$capture" ]]; then
+                    capture=$(mktemp -d "${shot_dir}/capture.XXXXXX")
+                fi
+                rm -f -- "$dest"
+                arg="--screenshot=${capture}/${dest##*/}"
             fi
             args+=("$arg")
         done
         "$COMPARE_FRAMES_CHROMIUM" "${args[@]}"
         if [[ -n "$dest" ]]; then
-            cp -- "${shot_dir}/${dest##*/}" "$dest"
+            if [[ ! -f "${capture}/${dest##*/}" ]]; then
+                printf 'Missing screenshot %s\n' "${dest##*/}" >&2
+                return 1
+            fi
+            cp -- "${capture}/${dest##*/}" "$dest"
         fi
     }
     export -f chromium
@@ -246,6 +208,15 @@ shoot_one_group() {
     key=$(group_key "$entry")
     route=$("$jq" -r '.route' <<< "$entry")
     env_json=$("$jq" -c '.env // {}' <<< "$entry")
+    name=$(shot_basename "$route")
+
+    # Same route, same filenames. Drop this group's shots so a capture that
+    # writes nothing cannot keep the previous PNG.
+    while IFS= read -r entry; do
+        [[ "$(group_key "$entry")" == "$key" ]] || continue
+        viewport=$("$jq" -r '.viewport' <<< "$entry")
+        rm -f -- "frontend/shots/${name}-${viewport}.png"
+    done < <("$jq" -c --arg id "$id" '.[$id][]' "$frames_file")
 
     (
         cd frontend
@@ -255,10 +226,10 @@ shoot_one_group() {
             [[ -n "$assignment" ]] || continue
             export "$assignment"
         done < <("$jq" -r 'to_entries[] | "\(.key)=\(.value)"' <<< "$env_json")
-        ./scripts/shoot.sh "$route"
+        # shoot.sh calls npx. From frontend/, mise exec puts the pinned Node on PATH.
+        env mise exec -- ./scripts/shoot.sh "$route"
     )
 
-    name=$(shot_basename "$route")
     while IFS= read -r entry; do
         [[ "$(group_key "$entry")" == "$key" ]] || continue
         frame=$("$jq" -r '.frame' <<< "$entry")
@@ -283,7 +254,7 @@ shoot_apps() {
 }
 
 write_page() {
-    local commit entry frame viewport env_text heading
+    local commit entry frame viewport env_text heading app_px mock_px shot_px
     commit=$(git rev-parse HEAD)
     printf '%s\n' "$commit" > "${out}/commit"
 
@@ -301,13 +272,13 @@ write_page() {
   section { margin: 2rem 0 2.5rem; }
   .controls { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin: 8px 0 12px; }
   .pair { display: flex; gap: 16px; align-items: flex-start; }
-  .shot { flex: 1 1 0; min-width: 0; }
+  .shot { flex: 0 1 auto; min-width: 0; width: max-content; max-width: min(var(--shot), calc((100% - 16px) / 2)); }
   .shot p { margin: 0 0 6px; }
-  .shot img { display: block; width: 100%; height: auto; }
-  .pair.overlay { display: block; position: relative; }
+  .shot img { display: block; width: auto; max-width: 100%; height: auto; }
+  .pair.overlay { display: inline-grid; width: max-content; max-width: min(100%, var(--shot)); }
+  .pair.overlay .shot { grid-area: 1 / 1; width: auto; max-width: 100%; }
   .pair.overlay .shot p { display: none; }
-  .pair.overlay .shot.mockup { width: 100%; }
-  .pair.overlay .shot.app { position: absolute; top: 0; left: 0; width: 100%; z-index: 1; }
+  .pair.overlay .shot.app { z-index: 1; }
   input[type="range"] { width: 8rem; }
 </style>
 </head>
@@ -319,12 +290,18 @@ EOF
         frame=$("$jq" -r '.frame' <<< "$entry")
         viewport=$("$jq" -r '.viewport' <<< "$entry")
         env_text=$("$jq" -r '(.env // {}) | to_entries | map("\(.key)=\(.value)") | join(", ")' <<< "$entry")
+        app_px=$(png_width "${out}/${frame}-app.png")
+        mock_px=$(png_width "${out}/${frame}-mockup.png")
+        shot_px=$app_px
+        if (( mock_px < shot_px )); then
+            shot_px=$mock_px
+        fi
         heading="Frame $(html_escape "$frame"), $(html_escape "$viewport")"
         if [[ -n "$env_text" ]]; then
             heading+=", $(html_escape "$env_text")"
         fi
         cat >> "${out}/index.html" <<EOF
-<section>
+<section style="--shot: ${shot_px}px">
 <h2>${heading}</h2>
 <div class="controls">
 <label><input type="checkbox"> Overlay</label>

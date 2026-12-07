@@ -905,11 +905,12 @@ timed_out() {
     [[ "$1" -eq 124 || "$1" -eq 137 ]]
 }
 
-# The build stage came back with the check's failure or a dirty worktree.
+# A failed check, a dirty worktree, or a failed comparison sends the same build round back.
 check_failed() {
     [[ "$stage_next" == "$1" ]] || return 1
     [[ "$stage_prompt" == *"The check failed after the last build"* ||
-        "$stage_prompt" == *"The worktree is not clean after the last build"* ]]
+        "$stage_prompt" == *"The worktree is not clean after the last build"* ||
+        "$stage_prompt" == *"The comparison failed after the last build"* ]]
 }
 
 # Starts one Opus session to explain the failed attempts, and commits its file alone.
@@ -960,9 +961,9 @@ attempt() {
     # A build killed by its time limit starts a new session on the next attempt instead, and one
     # with no session id never started, so it counts as exiting at once or failing.
     if [[ "$next" == build* && -n "$session" ]] && ! timed_out "$status" && check_failed "$next"; then
-        # The feedback is the prompt from the first of the two lines to the end.
+        # From the first failure line to the end, so the resume gets that output.
         agent_command "$wt" "$model" \
-            "$(awk '/^The (check failed|worktree is not clean) after the last build/ { show = 1 } show' <<< "$stage_prompt")" \
+            "$(awk '/^The (check failed|worktree is not clean|comparison failed) after the last build/ { show = 1 } show' <<< "$stage_prompt")" \
             "" "$session"
         run_agent "$wt" "$limit" "${out}-resume" || resume_status=$?
         ended=$(date +%s)
@@ -973,7 +974,7 @@ attempt() {
         # A resume killed by its time limit is left to a new session on the next attempt, as a
         # timed-out build is, so it falls through to the commit check below.
         if ! timed_out "$resume_status" && check_failed "$next"; then
-            stop_step "$wt" "$sid" "The check still fails after resuming the build session once. The runs are in ${runs_dir}."
+            stop_step "$wt" "$sid" "The check or comparison still fails after resuming the build session once. The runs are in ${runs_dir}."
             return 1
         fi
     fi

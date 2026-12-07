@@ -141,7 +141,11 @@ esac`,
     stub(
         'stubs/mise',
         `printf 'mise\\t%s\\t%s\\n' "$PWD" "$*" >> "$CALLS"
-[[ "$1 $2 $3" == 'exec -- bin/rails' ]] || exit 98
+# compare-frames also runs the app shoot through mise. Reject anything else.
+case "$1 $2 $3" in
+    'exec -- bin/rails'|'exec -- ./scripts/shoot.sh') ;;
+    *) exit 98 ;;
+esac
 shift 2
 exec "$@"`,
     );
