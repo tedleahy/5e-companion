@@ -28,23 +28,14 @@ cleanup() {
     trap - EXIT
     cd "$repo_root"
     # This PID is Ruby: mise exec replaces itself. The stop file ends the
-    # fixture's `tail -f /dev/null` when a signal is refused. A live process
-    # must not block the Postgres stop below.
+    # fixture's `tail -f /dev/null` when a signal is refused.
     if [[ -n "$stop_dir" ]]; then
         touch "$stop_dir/stop" 2>/dev/null || true
     fi
     if [[ -n "$server_pid" ]]; then
         kill "$server_pid" 2>/dev/null || true
-        local n=0 state=
-        while (( n < 20 )) && [[ -d /proc/$server_pid ]]; do
-            state=$(ps -o stat= -p "$server_pid" 2>/dev/null || true)
-            [[ "$state" == Z* ]] && break
-            /usr/bin/sleep 0.05
-            n=$((n + 1))
-        done
-        if [[ ! -d /proc/$server_pid ]] || [[ "$state" == Z* ]]; then
-            wait "$server_pid" 2>/dev/null || true
-        fi
+        # Return only once the server has exited, however long Puma takes.
+        wait "$server_pid" 2>/dev/null || true
     fi
     if [[ -n "$stop_dir" ]]; then
         rm -rf -- "$stop_dir"
@@ -116,8 +107,13 @@ start_api() {
 
     # compose.yaml binds 127.0.0.1 and sets the user and password itself. An
     # exported POSTGRES_USER from another project must not change this URL.
-    # The published port is the one value that file reads from the environment.
-    port=${POSTGRES_PORT:-5432}
+    # The published port is the one value that file reads from the environment,
+    # and Compose also reads it from .env when the shell doesn't set it.
+    port=${POSTGRES_PORT:-}
+    if [[ -z "$port" && -f .env ]]; then
+        port=$(sed -n 's/^POSTGRES_PORT=//p' .env)
+    fi
+    port=${port:-5432}
     export DATABASE_URL="postgres://5e_companion:5e_companion@127.0.0.1:${port}/5e_companion_comparison"
 
     cd backend
@@ -169,11 +165,10 @@ redirect_chromium_shots() {
             args+=("$arg")
         done
         "$COMPARE_FRAMES_CHROMIUM" "${args[@]}"
-        if [[ -n "$dest" ]]; then
-            if [[ ! -f "${capture}/${dest##*/}" ]]; then
-                printf 'Missing screenshot %s\n' "${dest##*/}" >&2
-                return 1
-            fi
+        # shoot.sh discards this function's output. With no file, return
+        # Chromium's own status, so shoot.sh carries on and this script's own
+        # check names the missing shot.
+        if [[ -n "$dest" && -f "${capture}/${dest##*/}" ]]; then
             cp -- "${capture}/${dest##*/}" "$dest"
         fi
     }
