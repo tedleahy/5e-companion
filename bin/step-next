@@ -399,6 +399,21 @@ show_next() {
         fi
         offer_build "$extra"
     fi
+
+    # After the gate, before a review. A failure sends the same round back to
+    # build and does not use up a review round.
+    local compare_status=0 compare_output=
+    compare_output=$(bin/compare-frames "$id" 2>&1) || compare_status=$?
+    if [[ "$compare_status" -ne 0 ]]; then
+        extra="The comparison failed after the last build, so this is the same round again."
+        extra+=$'\n'"$(printf '%s\n' "$compare_output" | tail -n 200)"
+        offer_build "$extra"
+    fi
+    # A step with no frames still goes to review. This is the script's own line:
+    # nothing to compare, or the page path.
+    if [[ -n "$compare_output" ]]; then
+        printf '%s\n' "$compare_output"
+    fi
     offer_review "$check_output"
 }
 
