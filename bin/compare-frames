@@ -17,6 +17,9 @@ out="docs/sheet-build/comparison/${id}"
 started_postgres=0
 server_pid=
 stop_file=
+# Visible directory for screenshots. Snap Chromium cannot write into a
+# toplevel hidden directory, and this worktree lives under one.
+shot_dir=
 
 cleanup() {
     local status=$?
@@ -32,6 +35,9 @@ cleanup() {
     fi
     if [[ "$started_postgres" -eq 1 ]]; then
         docker compose stop postgres || true
+    fi
+    if [[ -n "$shot_dir" ]]; then
+        rm -rf "$shot_dir"
     fi
     exit "$status"
 }
@@ -183,6 +189,33 @@ PY
     server_pid=$!
     cd "$repo_root"
     wait_for_api
+}
+
+# shoot.sh asks Chromium to write next to the repo. That path is inside a
+# hidden directory, so the snap accepts the flag and still creates no file.
+# Take the shot somewhere visible and copy it back before shoot.sh returns.
+redirect_chromium_shots() {
+    local real
+    real=$(command -v chromium || true)
+    [[ -n "$real" ]] || return 0
+    shot_dir=$(mktemp -d "${HOME}/compare-frames-shots.XXXXXX")
+    export shot_dir COMPARE_FRAMES_CHROMIUM="$real"
+    chromium() {
+        local dest="" arg
+        local -a args=()
+        for arg in "$@"; do
+            if [[ "$arg" == --screenshot=* ]]; then
+                dest=${arg#--screenshot=}
+                arg="--screenshot=${shot_dir}/${dest##*/}"
+            fi
+            args+=("$arg")
+        done
+        "$COMPARE_FRAMES_CHROMIUM" "${args[@]}"
+        if [[ -n "$dest" ]]; then
+            cp -- "${shot_dir}/${dest##*/}" "$dest"
+        fi
+    }
+    export -f chromium
 }
 
 shoot_mockups() {
@@ -345,6 +378,7 @@ mkdir -p "$out"
 if [[ "$("$jq" --arg id "$id" '.[$id] | any(.[]; .data == "seeded")' "$frames_file")" == true ]]; then
     start_api
 fi
+redirect_chromium_shots
 shoot_mockups
 shoot_apps
 write_page
