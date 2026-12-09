@@ -16,8 +16,6 @@ out="docs/sheet-build/comparison/${id}"
 # and a Postgres this run started.
 started_postgres=0
 server_pid=
-# Holds the fixture stand-in for `tail -f /dev/null` and the file that ends it.
-stop_dir=
 # Visible directory for screenshots. Snap Chromium cannot write into a
 # toplevel hidden directory, and this worktree lives under one.
 shot_dir=
@@ -27,18 +25,9 @@ cleanup() {
     local stop_status=0
     trap - EXIT
     cd "$repo_root"
-    # This PID is Ruby: mise exec replaces itself. The stop file ends the
-    # fixture's `tail -f /dev/null` when a signal is refused.
-    if [[ -n "$stop_dir" ]]; then
-        touch "$stop_dir/stop" 2>/dev/null || true
-    fi
+    # This PID is Ruby: mise exec replaces itself.
     if [[ -n "$server_pid" ]]; then
-        kill "$server_pid" 2>/dev/null || true
-        # Return only once the server has exited, however long Puma takes.
-        wait "$server_pid" 2>/dev/null || true
-    fi
-    if [[ -n "$stop_dir" ]]; then
-        rm -rf -- "$stop_dir"
+        stop_server
     fi
     if [[ "$started_postgres" -eq 1 ]]; then
         # This run started the service, so a failed stop fails the run.
@@ -53,12 +42,27 @@ cleanup() {
     exit "$status"
 }
 
+# Puma's graceful shutdown has no time limit by default, so a server that
+# ignores TERM gets KILL after 15 seconds. Waiting on the PID, rather than
+# polling it, reaps the child: a zombie still answers `kill -0`.
+stop_server() {
+    local watchdog
+    kill "$server_pid" 2>/dev/null || true
+    ( sleep 15; kill -KILL "$server_pid" 2>/dev/null ) &
+    watchdog=$!
+    wait "$server_pid" 2>/dev/null || true
+    kill "$watchdog" 2>/dev/null || true
+    wait "$watchdog" 2>/dev/null || true
+}
+
 html_escape() {
     local text=$1
-    text=${text//&/&amp;}
-    text=${text//</&lt;}
-    text=${text//>/&gt;}
-    text=${text//\"/&quot;}
+    # Quoted replacements, because Bash 5.2's patsub_replacement turns an
+    # unquoted & into the matched text.
+    text=${text//&/'&amp;'}
+    text=${text//</'&lt;'}
+    text=${text//>/'&gt;'}
+    text=${text//\"/'&quot;'}
     printf '%s' "$text"
 }
 
@@ -108,10 +112,13 @@ start_api() {
     # compose.yaml binds 127.0.0.1 and sets the user and password itself. An
     # exported POSTGRES_USER from another project must not change this URL.
     # The published port is the one value that file reads from the environment,
-    # and Compose also reads it from .env when the shell doesn't set it.
+    # and Compose also reads it from .env when the shell doesn't set it. The
+    # last assignment wins there, and its value may be quoted or followed by a
+    # comment, so take the first run of digits.
     port=${POSTGRES_PORT:-}
     if [[ -z "$port" && -f .env ]]; then
-        port=$(sed -n 's/^POSTGRES_PORT=//p' .env)
+        port=$(sed -nE 's/^[[:space:]]*(export[[:space:]]+)?POSTGRES_PORT=//p' .env |
+            tail -n 1 | grep -oE '[0-9]+' | head -n 1 || true)
     fi
     port=${port:-5432}
     export DATABASE_URL="postgres://5e_companion:5e_companion@127.0.0.1:${port}/5e_companion_comparison"
@@ -119,20 +126,8 @@ start_api() {
     cd backend
     env mise exec -- bin/rails db:reset
     # PIDFILE keeps this server off tmp/pids/server.pid, which a server on port
-    # 3000 already holds. The fixture process is `exec tail -f /dev/null`, and
-    # that stand-in exits when the stop file appears. Any other tail is real.
-    stop_dir=$(mktemp -d)
-    cat > "$stop_dir/tail" << 'EOF'
-#!/usr/bin/env bash
-if [[ $# -eq 2 && "$1" == -f && "$2" == /dev/null ]]; then
-    while [[ ! -f "$COMPARE_FRAMES_STOP" ]]; do /usr/bin/sleep 0.05; done
-    exit 0
-fi
-exec /usr/bin/tail "$@"
-EOF
-    chmod +x "$stop_dir/tail"
-    COMPARE_FRAMES_STOP="$stop_dir/stop" PATH="$stop_dir:$PATH" \
-        PIDFILE="${repo_root}/backend/tmp/pids/compare-frames.pid" \
+    # 3000 already holds.
+    PIDFILE="${repo_root}/backend/tmp/pids/compare-frames.pid" \
         env mise exec -- bin/rails server -p 3933 >/dev/null 2>&1 &
     server_pid=$!
     cd "$repo_root"
@@ -164,10 +159,10 @@ redirect_chromium_shots() {
             fi
             args+=("$arg")
         done
-        "$COMPARE_FRAMES_CHROMIUM" "${args[@]}"
-        # shoot.sh discards this function's output. With no file, return
-        # Chromium's own status, so shoot.sh carries on and this script's own
-        # check names the missing shot.
+        # Both shoot scripts stop at a failed Chromium, under set -e, and
+        # discard its output. Carry on, so the caller's check names every
+        # missing shot.
+        "$COMPARE_FRAMES_CHROMIUM" "${args[@]}" || true
         if [[ -n "$dest" && -f "${capture}/${dest##*/}" ]]; then
             cp -- "${capture}/${dest##*/}" "$dest"
         fi
@@ -175,8 +170,21 @@ redirect_chromium_shots() {
     export -f chromium
 }
 
+# Fail after naming the missing shots, or when shoot.sh failed without
+# losing one.
+check_shoot() {
+    local status=$1 missing=$2 script=$3
+    if (( missing )); then
+        exit 1
+    fi
+    if (( status != 0 )); then
+        printf '%s exited %s\n' "$script" "$status" >&2
+        exit "$status"
+    fi
+}
+
 shoot_mockups() {
-    local mockup frame src
+    local mockup frame src shoot_status missing
     local -a frames
     while IFS= read -r mockup; do
         [[ -n "$mockup" ]] || continue
@@ -185,21 +193,31 @@ shoot_mockups() {
             frames+=("$frame")
         done < <("$jq" -r --arg id "$id" --arg mockup "$mockup" \
             '.[$id][] | select(.mockup == $mockup) | .frame' "$frames_file")
-        mockups/shoot.sh "$mockup" "${frames[@]}"
+        # Drop the previous shots, so one shoot.sh leaves behind after
+        # stopping early cannot stand in for a frame it never took.
+        for frame in "${frames[@]}"; do
+            rm -f -- "mockups/shots/${mockup}-${frame}.png"
+        done
+        shoot_status=0
+        mockups/shoot.sh "$mockup" "${frames[@]}" || shoot_status=$?
+        missing=0
         for frame in "${frames[@]}"; do
             src="mockups/shots/${mockup}-${frame}.png"
             if [[ ! -f "$src" ]]; then
                 printf 'Missing screenshot %s\n' "${mockup}-${frame}.png" >&2
-                exit 1
+                missing=1
+                continue
             fi
             cp "$src" "${out}/${frame}-mockup.png"
         done
+        check_shoot "$shoot_status" "$missing" mockups/shoot.sh
     done < <("$jq" -r --arg id "$id" '[.[$id][].mockup] | unique | .[]' "$frames_file")
 }
 
 # One app export per route and env. Copy before the next export overwrites frontend/shots.
 shoot_one_group() {
     local entry=$1 key route env_json name frame viewport src assignment
+    local shoot_status=0 missing=0
     key=$(group_key "$entry")
     route=$("$jq" -r '.route' <<< "$entry")
     env_json=$("$jq" -c '.env // {}' <<< "$entry")
@@ -213,7 +231,8 @@ shoot_one_group() {
         rm -f -- "frontend/shots/${name}-${viewport}.png"
     done < <("$jq" -c --arg id "$id" '.[$id][]' "$frames_file")
 
-    (
+    # The subshell's status is shoot.sh's, the last command in it.
+    if ! (
         cd frontend
         export EXPO_PUBLIC_API_URL=http://127.0.0.1:3933
         export EXPO_PUBLIC_API_TOKEN=dev-character-list-token
@@ -223,7 +242,9 @@ shoot_one_group() {
         done < <("$jq" -r 'to_entries[] | "\(.key)=\(.value)"' <<< "$env_json")
         # shoot.sh calls npx. From frontend/, mise exec puts the pinned Node on PATH.
         env mise exec -- ./scripts/shoot.sh "$route"
-    )
+    ); then
+        shoot_status=1
+    fi
 
     while IFS= read -r entry; do
         [[ "$(group_key "$entry")" == "$key" ]] || continue
@@ -232,10 +253,12 @@ shoot_one_group() {
         src="frontend/shots/${name}-${viewport}.png"
         if [[ ! -f "$src" ]]; then
             printf 'Missing screenshot %s\n' "${name}-${viewport}.png" >&2
-            exit 1
+            missing=1
+            continue
         fi
         cp "$src" "${out}/${frame}-app.png"
     done < <("$jq" -c --arg id "$id" '.[$id][]' "$frames_file")
+    check_shoot "$shoot_status" "$missing" frontend/scripts/shoot.sh
 }
 
 shoot_apps() {
