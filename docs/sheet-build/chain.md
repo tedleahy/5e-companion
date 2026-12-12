@@ -8,8 +8,8 @@ Step 0.3 ran from a timer instead. That was removed afterwards, because the agen
 steered in T3.
 
 A step goes: brief, then you, then tests, build round 1 and review round 1. Must-fix findings add build
-and review round 2, then an escalation round 3. Then it comes to you, and closing it starts the next
-step's brief.
+and review round 2, then an escalation round 3. Then it comes to you as a pull request, and closing it
+starts the next step's brief.
 
 ```mermaid
 flowchart TD
@@ -21,7 +21,7 @@ flowchart TD
     gate1 -- "no" --> build1
     gate1 -- "yes" --> review1["review round 1<br/>GPT-6.2 Sol"]
     review1 --> mustFix1{"Must-fix<br/>findings?"}
-    mustFix1 -- "no" --> owner{"You approve<br/>the step?"}
+    mustFix1 -- "no" --> owner{"You approve the<br/>pull request?"}
     mustFix1 -- "yes" --> build2["build round 2<br/>the brief's implementer"]
     build2 --> gate2{"Check passes?"}
     gate2 -- "no" --> build2
@@ -33,7 +33,7 @@ flowchart TD
     gate3 -- "no" --> build3
     gate3 -- "yes" --> review3["review round 3<br/>GPT-6.2 Sol"]
     review3 --> owner
-    owner -- "approved" --> close["Close the step:<br/>log, pull request, merge"]
+    owner -- "approved" --> close["Close the step:<br/>log, merge"]
     close --> brief
 ```
 
@@ -57,7 +57,9 @@ A stage that gets stuck starts no thread, and the step comes to you from there.
 
 Run `bin/step-next <id>` at the worktree root.
 
-If it prints `Next: you`, start no thread. Give the plan owner the `Why:` line in your final message.
+If it prints `Next: you`, start no thread. Give the plan owner the `Why:` line in your final message. If
+it also prints `Pull request:`, the step is ready for them to review. Link that pull request to this
+thread if `link_pull_request` is listed, and put its URL in your final message.
 
 Otherwise, call `t3_thread_launch` once, with:
 
@@ -71,8 +73,8 @@ Otherwise, call `t3_thread_launch` once, with:
 
   > This is a T3 thread, and starting the next stage is part of your job. When your stage is done,
   > run `bin/step-next <id>` at the worktree root. If it prints `Next: you`, start no thread and end
-  > with its `Why:` line. Otherwise, start the thread it names as "Starting the next thread" in
-  > `docs/sheet-build/chain.md` says, then send your final message.
+  > with its `Why:` line and any pull request it prints. Otherwise, start the thread it names as
+  > "Starting the next thread" in `docs/sheet-build/chain.md` says, then send your final message.
 
   For a review, put this before the handover paragraph, with the `Run:` line's file filled in:
 
@@ -124,6 +126,17 @@ Follow the prompt, then start the next thread as above. The instructions are in
 Follow the prompt, then start the next thread as above. The instructions are in
 `docs/sheet-build/templates/reviewer-prompt.md`.
 
+## Changes the plan owner asks for
+
+They review the step on its pull request. The thread they ask in does this:
+
+1. Read their comments if they left any there: `gh pr view <url> --comments` for the general ones, and
+   `gh api repos/{owner}/{repo}/pulls/<number>/comments` for the ones on lines.
+2. Make the changes, commit them, and run `bin/check-step <id>`.
+3. Add what changed to the handoff and commit it. If that settles the last review's must-fix findings,
+   say so in the review file and update its `Open must-fix findings:` line.
+4. Run `bin/step-next <id>`. It pushes the branch and refreshes the pull request's description.
+
 ## Closing a step
 
 When the person who owns the plan approves the step, the thread they approve it in does this:
@@ -131,12 +144,12 @@ When the person who owns the plan approves the step, the thread they approve it 
 1. Write `docs/sheet-build/log/<id>.md` from the log entry template, all but the two usage lines.
    Use their review time if they gave it.
 2. Run `bin/step-next <id> --close`. It fills in the usage lines, commits the log entry, pushes the
-   branch, opens and merges the pull request, and removes the worktree and branch. It prints the pull
-   request's URL.
+   branch, merges the pull request, and removes the worktree and branch. It prints the pull request's
+   URL.
    If it prints `Could not update the local <milestone>`, the pull request is still merged. Fix that
    branch before step 4, because the next step's scope check compares against the local branch. If you
    can't, stop and tell the plan owner.
-3. Link that pull request to this thread if `link_pull_request` is listed.
+3. Link that pull request to this thread if `link_pull_request` is listed and it isn't linked yet.
 4. If this was the milestone's last step, stop and tell the plan owner the milestone is ready for
    their decisions. Otherwise, start the next step's brief. Launch it with Opus 5.5 and
    `{"type":"worktree","baseRef":"feature/sheet-m<n>","branch":"sheet-m<n>/<next id>-<slug>","startFromOrigin":true}`,
