@@ -1,4 +1,4 @@
-/* global axe, document, getComputedStyle, requestAnimationFrame, window */
+/* global axe, document, getComputedStyle, IntersectionObserver, requestAnimationFrame, window */
 
 // check-pages.js runs this file inside the page, so it can't import or export anything.
 {
@@ -35,7 +35,11 @@
         const controls = [...document.querySelectorAll(CONTROLS)].filter((control) =>
             control.checkVisibility({ visibilityProperty: true }),
         );
-        return [...(await axeViolations()), ...smallHitAreas(controls), ...overlaps(controls)];
+        return [
+            ...(await axeViolations()),
+            ...smallHitAreas(controls),
+            ...(await overlaps(controls)),
+        ];
     }
 
     async function axeViolations() {
@@ -97,8 +101,13 @@
         });
     }
 
-    function overlaps(controls) {
-        const areas = controls.map((control) => ({ name: nameOf(control), box: areaOf(control) }));
+    async function overlaps(controls) {
+        const areas = await Promise.all(
+            controls.map(async (control) => ({
+                name: nameOf(control),
+                box: await areaOf(control),
+            })),
+        );
         return areas.flatMap((first, index) =>
             areas.slice(index + 1).flatMap((second) => {
                 const width = sharedLength(first.box, second.box, 'left', 'right');
@@ -119,22 +128,33 @@
     }
 
     /** The smallest box around a control and everything inside it that takes pointer events. */
-    function areaOf(control) {
-        const boxes = [...control.querySelectorAll('*')]
-            .filter((element) => {
-                const { pointerEvents, visibility } = getComputedStyle(element);
-                return pointerEvents !== 'none' && visibility === 'visible';
-            })
-            .map((element) => element.getBoundingClientRect())
-            // An element that isn't drawn has an empty box at the window's corner.
+    async function areaOf(control) {
+        const inside = [...control.querySelectorAll('*')].filter((element) => {
+            const { pointerEvents, visibility } = getComputedStyle(element);
+            return pointerEvents !== 'none' && visibility === 'visible';
+        });
+        const boxes = (await Promise.all([control, ...inside].map(unclippedBox)))
+            // An element that isn't drawn, or is all clipped, has an empty box at the window's corner.
             .filter(({ width, height }) => width > 0 && height > 0);
-        boxes.push(control.getBoundingClientRect());
         return {
             left: Math.min(...boxes.map(({ left }) => left)),
             right: Math.max(...boxes.map(({ right }) => right)),
             top: Math.min(...boxes.map(({ top }) => top)),
             bottom: Math.max(...boxes.map(({ bottom }) => bottom)),
         };
+    }
+
+    /**
+     * The part of an element's box that nothing around it clips, since a tap on the rest misses it.
+     * An IntersectionObserver gives the browser's own answer, so this needn't work out what clips.
+     */
+    function unclippedBox(element) {
+        return new Promise((resolve) => {
+            new IntersectionObserver(([{ intersectionRect }], observer) => {
+                observer.disconnect();
+                resolve(intersectionRect);
+            }).observe(element);
+        });
     }
 
     /** How much of one direction two boxes share. Zero or less means they're apart. */
