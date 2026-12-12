@@ -76,7 +76,7 @@ beforeEach(() => {
     runGit(['commit', '-m', 'Fixture base'], { cwd: main, date: '2026-11-16T19:00:00Z' });
     runGit(['remote', 'add', 'origin', fixture.origin], { cwd: main });
     runGit(['push', 'origin', milestone], { cwd: main });
-    // Keep the milestone free for the fetch that follows the merge.
+    // Keep the milestone free, so each closing test decides whether a worktree has it checked out.
     runGit(['switch', '-c', 'main'], { cwd: main });
     runGit(['worktree', 'add', '-b', branch, fixture.worktree, milestone], { cwd: main });
 });
@@ -160,7 +160,8 @@ case "$1 $2" in
         while [[ "$1" != --body-file ]]; do shift; done
         cp "$2" "$FIXTURE_ROOT/pr-body"
         echo '${pullRequest}' ;;
-    "pr merge") ;;
+    "pr merge")
+        git --git-dir="$FIXTURE_ROOT/origin.git" update-ref "refs/heads/${milestone}" "refs/heads/${branch}" ;;
     *) exit 98 ;;
 esac`,
     );
@@ -792,42 +793,37 @@ describe('closing an approved step', () => {
         expect(mainGit('ls-remote', '--heads', 'origin', branch)).toBe('');
     });
 
-    it('logs Cursor usage and counts a killed run with no usage report', () => {
-        writeBrief();
-        recordTests();
-        recordBuild();
-        recordReview(1, 0);
-        writeLog();
+    it.each(['clean', 'unable to fast-forward'])(
+        'cleans up when the milestone is checked out in a worktree that is %s',
+        (state) => {
+            const checkout = path.join(fixture.root, 'milestone');
+            runGit(['worktree', 'add', checkout, milestone], { cwd: fixture.main });
+            // The merge adds the log entry, so an untracked file in its place blocks the update.
+            if (state !== 'clean') writeFile(path.join(checkout, log), 'In the way\n');
+            writeBrief();
+            recordTests();
+            recordBuild();
+            recordReview(1, 0);
+            writeLog();
 
-        const runs = `${sheet}/runs/${id}`;
-        // Let the fixture close even before the repository adds the runs directory to .gitignore.
-        writeFile(path.join(fixture.main, '.git/info/exclude'), `/${runs}/\n`);
-        const init = JSON.stringify({
-            type: 'system',
-            subtype: 'init',
-            session_id: 'build-session',
-        });
-        const result = JSON.stringify({
-            type: 'result',
-            usage: {
-                inputTokens: 127,
-                outputTokens: 113,
-                cacheReadTokens: 500,
-                cacheWriteTokens: 82,
-                reasoningTokens: 67,
-            },
-        });
-        write(`${runs}/20261116T192000Z-build-round-1-cursor.jsonl`, `${init}\n`);
-        write(`${runs}/20261116T195000Z-build-round-1-cursor.jsonl`, `${init}\n${result}\n`);
+            const before = runGit(['rev-parse', milestone], { cwd: fixture.main });
+            const result = next([id, '--close']);
+            expect(result.status).toBe(0);
 
-        expect(next([id, '--close']).status).toBe(0);
+            const pushedHead = readFileSync(path.join(fixture.root, 'pushed-head'), 'utf8').trim();
+            expect(runGit(['rev-parse', 'HEAD'], { cwd: checkout })).toBe(
+                state === 'clean' ? pushedHead : before,
+            );
 
-        const pushedHead = readFileSync(path.join(fixture.root, 'pushed-head'), 'utf8').trim();
-        const entry = runGit(['show', `${pushedHead}:${log}`], { cwd: fixture.main });
-        expect(entry.split('\n')).toContain(
-            'Agent tokens: grok-4.7 822 (500 cached), plus 1 run with no usage report',
-        );
-    });
+            expect(result.output.includes(`Could not fast-forward ${milestone}`)).toBe(
+                state !== 'clean',
+            );
+
+            expect(existsSync(fixture.worktree)).toBe(false);
+
+            expect(runGit(['branch', '--list', branch], { cwd: fixture.main })).toBe('');
+        },
+    );
 
     it.each(['log entry', 'finished review'])('refuses to close without a %s', (missing) => {
         writeBrief();

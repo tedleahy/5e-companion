@@ -451,12 +451,12 @@
               writes each step's tests first and reviews every step, comparing screenshots with their frames
               on UI steps. Grok 4.7 implements well-specified
               steps and Opus 5.5 takes judgment-heavy ones, so no model reviews code it wrote and no
-              implementer writes its own tests. <code>bin/step-next --run</code> starts each agent from step
-              0.3 on, and you approve every step. See
+              implementer writes its own tests. Each agent is a T3 thread that starts the
+              next one, and you approve every step. See
               <a href="#workflow">agent workflow</a>.</td></tr>
             <tr><td>Subscription limits</td><td>The workflow is written for the £20 Claude, ChatGPT and
               Cursor plans, on 5 November 2026. Claude sessions stay short, B5 and B6 are split, stopping
-              at a limit is routine, a timer retries after one, and milestone 0 measures usage before milestone 1
+              at a limit is routine, and milestone 0 measures usage before milestone 1
               commits to it. The
               screenshot comparison stays, because images cost few tokens, but as part of the review rather
               than a separate run. See <a href="#limits">working within the
@@ -632,9 +632,6 @@
               and the review checklist, reproduces what it can, and labels each finding. On UI steps, it
               also compares each screenshot with its frame and lists the differences.</td><td>Fix anything,
               since it stays read-only, or judge whether a difference is acceptable. That's yours.</td></tr>
-            <tr><td>Diagnosis</td><td>Opus 5.5, only when the timer stops on a stuck step</td><td>Reads the
-              step's agent output and branch, and writes down what went wrong and what it
-              recommends.</td><td>Change any code or restart anything. What happens next is yours.</td></tr>
             <tr><td>You</td><td></td><td>Answer the questions the loop raises, decide which differences from the frames matter, review the
               step, approve or send it back.</td><td></td></tr>
           </table>
@@ -746,15 +743,10 @@
               remaining Grok steps from the existing tests and work so far, or you turn on extra Cursor
               usage, whichever milestone 0's numbers make cheaper. Sol's reviews stay independent either
               way.</li>
-            <li><b>A timer runs the loop.</b> From step 0.3 on, <code>bin/step-next --run</code> starts agents
-              through <code>claude -p</code>, <code>codex exec</code> and <code>cursor-agent -p</code>, and a
-              timer calls it every 30 to 60 minutes. It uses no model of its own, and it notifies you when
-              a step is waiting on you or stuck. If it's stuck, one short Opus 5.5 session diagnoses it, which
-              costs far less than an Opus orchestrator because it only runs on steps that fail. If Claude is
-              at a limit too, you get the notification without the diagnosis. Switching a step's model after a
-              long stop stays your call.
-              Before step 0.3, check that each provider's terms allow unattended use. Where they don't, that
-              agent runs by hand.</li>
+            <li><b>T3 threads run the loop.</b> Each agent stage is a thread you can watch and steer, and it
+              starts the next one when it's done. If a limit cuts a thread off, the chain stops there, and
+              you restart that stage once the limit lifts. Switching a step's model after a long stop stays
+              your call.</li>
           </ul>
           <div class="decision">
             <h3>If Claude is what runs out</h3>
@@ -982,37 +974,12 @@ Missed by the loop: tab bar announced twice on web -&gt; added to the checklist<
           </ul>
 
           <h3>0.2c Unattended running <span class="tag strong">Opus 5.5</span></h3>
-          <p>This goes to Opus 5.5 because it runs unattended, and a bug here could waste a lot of usage. Steps
-            up to and including this one run by hand.</p>
-          <ul>
-            <li>Before building it, run one small prompt through each of the three tools from a timer. On 8
-              November, <code>cursor-agent models</code> reported that authentication was required from an
-              agent's shell, even though <code>cursor-agent status</code> said it was logged in. Also
-              check that each tool can resume an earlier session from a script, which the next point needs.</li>
-            <li><code>bin/step-next --run</code> also starts the next agent, confined to the step's worktree,
-              one at a time, and a timer calls it. It runs <code>bin/setup</code> in each new worktree, and
-              every agent run has a time limit.</li>
-            <li>When the check fails after a build run, <code>--run</code> resumes that agent's session once,
-              with the check's output, so the agent fixes it while it still has the context. That gives Grok
-              and Sol what the Stop hook gives Claude, and once only, matching the hook's one-block rule. If
-              the check still fails, the step stops and you're notified.</li>
-            <li>That resume replaces the Stop hook from step 0.2a, so remove the hook. Keeping both would give
-              Claude sessions two chances to fix a failed check and Grok and Sol one, which skews the usage
-              and escalation numbers milestone 0 collects to compare them. Remove
-              <code>.claude/hooks/check-step.sh</code>, its <code>Stop</code> entry in
-              <code>.claude/settings.json</code>, <code>frontend/scripts/stop-hook.test.js</code>, the
-              <code>.sheet-step</code> line in <code>.gitignore</code>, and the instruction in
-              <code>docs/sheet-build/chain.md</code> to write <code>.sheet-step</code>. Nothing else uses
-              the marker.</li>
-            <li>It stops at an approval, a question or a full queue, and notifies you. An attempt that exits at
-              once costs nothing, usually because a limit is still in force, so it's retried on the next
-              tick. An attempt that runs and ends with no new commit counts as failed, and three of those on
-              a step stop the timer. So does a day with no progress, which usually means a weekly or monthly
-              limit.</li>
-            <li>Each agent's output goes in the git-ignored <code>docs/sheet-build/runs/&lt;id&gt;/</code>. When
-              failed attempts stop the timer, <code>--run</code> starts one Opus 5.5 session, which reads that
-              output and the branch and writes <code>docs/sheet-build/diagnoses/&lt;id&gt;.md</code>.</li>
-          </ul>
+          <p>Built, used for step 0.3, then removed. <code>bin/step-next --run</code> started each agent from a
+            timer, and it retried after a usage limit. But the agents couldn't be seen or steered in T3, a
+            finished agent hung for 45 minutes unnoticed, and Cursor's sandbox blocked Docker. Being able to
+            watch each stage was worth more than recovering from limits without you, so the T3 threads are
+            back. Step 0.2a's Stop hook went in this step and stays gone, since <code>bin/step-next</code>
+            runs the check before every review.</p>
 
           <h3>0.3 The comparison page <span class="tag grok">Grok 4.7</span></h3>
           <ul>
@@ -1050,8 +1017,6 @@ Missed by the loop: tab bar announced twice on web -&gt; added to the checklist<
               found.</li>
             <li>The comparison page works for the character list against its mockup.</li>
             <li>The log has an entry for each step, with its usage.</li>
-            <li><code>bin/step-next --run</code> has resumed a step after its agent was killed partway, and
-              stopped on a step made to keep failing.</li>
             <li>You've decided on Grok for milestone 1, on who reads the screenshots, and on whether to
               upgrade a subscription.</li>
           </ul>
