@@ -34,11 +34,11 @@
     async function verticalOverflow() {
         // The first frame lets React respond to the resize, and the second draws its response.
         await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-        const scrollers = [...document.querySelectorAll('*')].filter((element) =>
+        const scrolling = [...document.querySelectorAll('*')].filter((element) =>
             ['auto', 'scroll'].includes(getComputedStyle(element).overflowY),
         );
         return Math.max(
-            ...[document.documentElement, ...scrollers].map(
+            ...[document.documentElement, ...scrolling].map(
                 (element) => element.scrollHeight - element.clientHeight,
             ),
         );

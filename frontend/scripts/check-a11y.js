@@ -16,6 +16,9 @@ const { PAGES, WIDTHS } = require('./a11y/pages');
 async function main() {
     const directory = mkdtempSync(path.join(tmpdir(), 'check-a11y-'));
     const server = createServer((request, response) => serve(directory, request, response));
+    // Ctrl-C reaches the build and Chromium too. Their stopping is what ends this run, through its
+    // cleanup.
+    for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => {});
 
     try {
         // Metro puts the API's address in the build, so the port has to be known first.
