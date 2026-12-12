@@ -25,6 +25,7 @@ beforeEach(() => {
             scripts: {
                 check: 'node check.cjs full',
                 'check:quick': 'node check.cjs quick',
+                'check:a11y': 'node check.cjs accessibility',
             },
         }),
     );
@@ -32,9 +33,11 @@ beforeEach(() => {
         'frontend/check.cjs',
         `
 const { appendFileSync } = require('node:fs');
-appendFileSync(process.env.CALLS, 'frontend ' + process.argv[2] + ' ' + process.cwd() + '\\n');
+const check = process.argv[2];
+appendFileSync(process.env.CALLS, 'frontend ' + check + ' ' + process.cwd() + '\\n');
 console.log('Frontend fixture ran');
-process.exit(Number(process.env.FRONTEND_STATUS || 0));
+const status = check === 'accessibility' ? process.env.ACCESSIBILITY_STATUS : process.env.FRONTEND_STATUS;
+process.exit(Number(status || 0));
 `,
     );
     write(
@@ -214,6 +217,51 @@ describe('step scope', () => {
 });
 
 describe('check execution', () => {
+    it('runs the accessibility check from frontend after the full frontend check', () => {
+        write('frontend/src/existing.js', 'changed\n');
+        const result = check();
+        const full = `frontend full ${directory}/frontend`;
+        const accessibility = `frontend accessibility ${directory}/frontend`;
+
+        expect(result.calls).toContain(accessibility);
+
+        expect(result.calls.indexOf(accessibility)).toBeGreaterThan(result.calls.indexOf(full));
+
+        expect(result.output).toMatch(/^Frontend: passed\nAccessibility: passed$/m);
+
+        expect(result.status).toBe(0);
+    });
+
+    it('fails the step when the accessibility check fails', () => {
+        write('frontend/src/existing.js', 'changed\n');
+        const result = check(['0.2a'], { ACCESSIBILITY_STATUS: '1' });
+
+        expect(result.output).toMatch(/^Frontend: passed\nAccessibility: failed$/m);
+
+        expect(result.status).not.toBe(0);
+    });
+
+    it('skips the accessibility check without frontend changes', () => {
+        const result = check();
+
+        expect(result.output).toMatch(/^Accessibility: skipped, no frontend changes$/m);
+
+        expect(result.calls).not.toContain('frontend accessibility');
+
+        expect(result.status).toBe(0);
+    });
+
+    it('skips the accessibility check in quick mode with a frontend change', () => {
+        write('frontend/src/existing.js', 'changed\n');
+        const result = check(['0.2a', '--quick']);
+
+        expect(result.output).toMatch(/^Accessibility: skipped, quick mode$/m);
+
+        expect(result.calls).not.toContain('frontend accessibility');
+
+        expect(result.status).toBe(0);
+    });
+
     it.each([
         ['--quick', '0.2a'],
         ['0.2a', '--quick'],

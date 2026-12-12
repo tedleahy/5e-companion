@@ -59,7 +59,7 @@ describe('DraftCard', () => {
         await render(<DraftCard draft={unnamedCreation} />);
 
         expect(
-            screen.getByRole('button', { name: 'Resume creating a new character' }),
+            screen.getByRole('button', { name: 'Resume creation of a new character' }),
         ).toBeOnTheScreen();
     });
 
@@ -68,7 +68,7 @@ describe('DraftCard', () => {
         await render(<DraftCard draft={levelUp} onResume={onResume} />);
 
         await fireEvent.press(
-            screen.getByRole('button', { name: "Resume Kethra Ironsong's level-up" }),
+            screen.getByRole('button', { name: 'Resume level-up for Kethra Ironsong' }),
         );
 
         expect(onResume).toHaveBeenCalledTimes(1);
