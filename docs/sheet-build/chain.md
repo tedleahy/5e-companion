@@ -133,8 +133,12 @@ When the person who owns the plan approves the step, the thread they approve it 
 2. Run `bin/step-next <id> --close`. It fills in the usage lines, commits the log entry, pushes the
    branch, opens and merges the pull request, and removes the worktree and branch. It prints the pull
    request's URL.
+   If it prints `Could not update the local <milestone>`, the pull request is still merged. Fix that
+   branch before step 4, because the next step's scope check compares against the local branch. If you
+   can't, stop and tell the plan owner.
 3. Link that pull request to this thread if `link_pull_request` is listed.
-4. Start the next step's brief. Launch it with Opus 5.5 and
+4. If this was the milestone's last step, stop and tell the plan owner the milestone is ready for
+   their decisions. Otherwise, start the next step's brief. Launch it with Opus 5.5 and
    `{"type":"worktree","baseRef":"feature/sheet-m<n>","branch":"sheet-m<n>/<next id>-<slug>","startFromOrigin":true}`,
    with the message `You are the brief stage of step <next id>. Follow docs/sheet-build/chain.md.`
    The next step is the one after this in the plan's milestone section.

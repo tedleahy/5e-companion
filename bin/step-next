@@ -650,23 +650,27 @@ owner_can_close() {
     return 0
 }
 
-# Brings the local milestone branch up to the merge. Git refuses to fetch into a branch that a
-# worktree has checked out, so that worktree is fast-forwarded instead. The pull request is already
-# merged by now, so a worktree that can't fast-forward gets a warning and the cleanup goes on.
+# Brings the local milestone branch up to the merge. Git refuses to update a branch that a worktree
+# has checked out, so that worktree is fast-forwarded instead. It's looked up after the fetch, which
+# can be slow enough for someone to switch branches. The pull request is already merged by now, so a
+# failure here warns and lets the cleanup go on.
 update_milestone() {
-    local wt
-    wt=$(git worktree list --porcelain | awk -v ref="branch refs/heads/${milestone}" '
-        /^worktree / { path = substr($0, length("worktree ") + 1) }
-        $0 == ref { print path }
-    ')
-    if [[ -z "$wt" ]]; then
-        git fetch origin "${milestone}:${milestone}"
-        return 0
+    local merged wt
+    if git fetch origin "$milestone"; then
+        # Each worktree has its own FETCH_HEAD, so pass the commit.
+        merged=$(git rev-parse FETCH_HEAD)
+        wt=$(git worktree list --porcelain | awk -v ref="branch refs/heads/${milestone}" '
+            /^worktree / { path = substr($0, length("worktree ") + 1) }
+            $0 == ref { print path }
+        ')
+        if [[ -n "$wt" ]]; then
+            git -C "$wt" merge --ff-only "$merged" && return 0
+        else
+            git fetch . "${merged}:refs/heads/${milestone}" && return 0
+        fi
     fi
-    git fetch origin "$milestone"
-    # Each worktree has its own FETCH_HEAD, so pass the commit.
-    git -C "$wt" merge --ff-only "$(git rev-parse FETCH_HEAD)" ||
-        printf 'Could not fast-forward %s in %s. Update it by hand.\n' "$milestone" "$wt" >&2
+    printf 'Could not update the local %s. Bring it up to origin/%s before starting the next step.\n' \
+        "$milestone" "$milestone" >&2
 }
 
 close_step() {

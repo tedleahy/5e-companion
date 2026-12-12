@@ -161,7 +161,11 @@ case "$1 $2" in
         cp "$2" "$FIXTURE_ROOT/pr-body"
         echo '${pullRequest}' ;;
     "pr merge")
-        git --git-dir="$FIXTURE_ROOT/origin.git" update-ref "refs/heads/${milestone}" "refs/heads/${branch}" ;;
+        git --git-dir="$FIXTURE_ROOT/origin.git" update-ref "refs/heads/${milestone}" "refs/heads/${branch}"
+        # Deleting the remote branch makes the fetch that follows the merge fail.
+        if [[ -n "\${MILESTONE_GONE:-}" ]]; then
+            git --git-dir="$FIXTURE_ROOT/origin.git" update-ref -d "refs/heads/${milestone}"
+        fi ;;
     *) exit 98 ;;
 esac`,
     );
@@ -793,37 +797,42 @@ describe('closing an approved step', () => {
         expect(mainGit('ls-remote', '--heads', 'origin', branch)).toBe('');
     });
 
-    it.each(['clean', 'unable to fast-forward'])(
-        'cleans up when the milestone is checked out in a worktree that is %s',
-        (state) => {
-            const checkout = path.join(fixture.root, 'milestone');
-            runGit(['worktree', 'add', checkout, milestone], { cwd: fixture.main });
-            // The merge adds the log entry, so an untracked file in its place blocks the update.
-            if (state !== 'clean') writeFile(path.join(checkout, log), 'In the way\n');
-            writeBrief();
-            recordTests();
-            recordBuild();
-            recordReview(1, 0);
-            writeLog();
+    it.each([
+        ['checked out in a clean worktree', { checkedOut: true }, true],
+        ['checked out with a file in the way', { checkedOut: true, blocked: true }, false],
+        ['not checked out and has diverged', { diverged: true }, false],
+        ['impossible to fetch', { env: { MILESTONE_GONE: '1' } }, false],
+    ])('merges and cleans up when the milestone is %s', (_case, setup, updated) => {
+        const checkout = path.join(fixture.root, 'milestone');
+        const mainGit = (...args) => runGit(args, { cwd: fixture.main });
+        writeBrief();
+        recordTests();
+        recordBuild();
+        recordReview(1, 0);
+        writeLog();
+        if (setup.checkedOut || setup.diverged) mainGit('worktree', 'add', checkout, milestone);
+        // The merge adds the log entry, so an untracked file in its place blocks the update.
+        if (setup.blocked) writeFile(path.join(checkout, log), 'In the way\n');
+        if (setup.diverged) {
+            runGit(['commit', '--allow-empty', '-m', 'Local only'], { cwd: checkout });
+            mainGit('worktree', 'remove', checkout);
+        }
+        const before = mainGit('rev-parse', milestone);
 
-            const before = runGit(['rev-parse', milestone], { cwd: fixture.main });
-            const result = next([id, '--close']);
-            expect(result.status).toBe(0);
+        const result = next([id, '--close'], setup.env);
+        expect(result.status).toBe(0);
 
-            const pushedHead = readFileSync(path.join(fixture.root, 'pushed-head'), 'utf8').trim();
-            expect(runGit(['rev-parse', 'HEAD'], { cwd: checkout })).toBe(
-                state === 'clean' ? pushedHead : before,
-            );
+        expect(result.output).toContain(pullRequest);
 
-            expect(result.output.includes(`Could not fast-forward ${milestone}`)).toBe(
-                state !== 'clean',
-            );
+        const pushedHead = readFileSync(path.join(fixture.root, 'pushed-head'), 'utf8').trim();
+        expect(mainGit('rev-parse', milestone)).toBe(updated ? pushedHead : before);
 
-            expect(existsSync(fixture.worktree)).toBe(false);
+        expect(result.output.includes(`Could not update the local ${milestone}`)).toBe(!updated);
 
-            expect(runGit(['branch', '--list', branch], { cwd: fixture.main })).toBe('');
-        },
-    );
+        expect(existsSync(fixture.worktree)).toBe(false);
+
+        expect(mainGit('branch', '--list', branch)).toBe('');
+    });
 
     it.each(['log entry', 'finished review'])('refuses to close without a %s', (missing) => {
         writeBrief();
