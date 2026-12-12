@@ -183,8 +183,8 @@ function creationDraftCopy(
         detail: sentences.filter(Boolean).join(' '),
         resumeLabel: compact ? 'Resume' : 'Resume creation',
         resumeAccessibilityLabel: name
-            ? `Resume creating ${name}`
-            : 'Resume creating a new character',
+            ? `Resume creation of ${name}`
+            : 'Resume creation of a new character',
     };
 }
 
@@ -224,6 +224,6 @@ function levelUpDraftCopy(
         title: compact ? draft.character_name : `${draft.character_name}, ${levels}`,
         detail: sentences.filter(Boolean).join(' '),
         resumeLabel: compact ? 'Resume' : 'Resume level-up',
-        resumeAccessibilityLabel: `Resume ${draft.character_name}'s level-up`,
+        resumeAccessibilityLabel: `Resume level-up for ${draft.character_name}`,
     };
 }
