@@ -126,6 +126,31 @@ it('names both buttons when their invisible hit areas overlap', async () => {
     expect(detail).toContain(name === 'Up' ? 'Down' : 'Up');
 });
 
+it('skips disabled controls, built the way React Native Web builds them or native', async () => {
+    const violations = await check(`
+        <div role="button" aria-disabled="true"
+            style="width: 120px; height: 44px; pointer-events: none">
+            <span style="pointer-events: auto">Edit</span>
+        </div>
+        <button disabled style="width: 40px; height: 40px">Save</button>
+    `);
+
+    expect(violations).toEqual([]);
+});
+
+it('leaves a box that ignores pointer events out of the overlap check', async () => {
+    const violations = await check(`
+        <div style="position: relative; height: 44px">
+            <button style="position: absolute; left: 0; width: 60px; pointer-events: none">
+                <span style="position: absolute; inset: 0 16px 0 0; pointer-events: auto">Up</span>
+            </button>
+            <button style="position: absolute; left: 52px">Down</button>
+        </div>
+    `);
+
+    expect(violations).toEqual([]);
+});
+
 it('allows a clear button wholly within the input area and touching its edges', async () => {
     const violations = await check(`
         <div style="position: relative; width: 240px; height: 44px">

@@ -32,8 +32,12 @@
 
     /** Every violation on the page, as `{ rule, name, detail }`. */
     async function violations() {
-        const controls = [...document.querySelectorAll(CONTROLS)].filter((control) =>
-            control.checkVisibility({ visibilityProperty: true }),
+        // Tapping a disabled control does nothing. React Native Web also lets taps through its box but
+        // not its children, so it would measure as small as its text.
+        const controls = [...document.querySelectorAll(CONTROLS)].filter(
+            (control) =>
+                control.checkVisibility({ visibilityProperty: true }) &&
+                !control.matches(':disabled, [aria-disabled=true]'),
         );
         return [
             ...(await axeViolations()),
@@ -127,13 +131,13 @@
         );
     }
 
-    /** The smallest box around a control and everything inside it that takes pointer events. */
+    /** The smallest box around the parts of a control, itself included, that take pointer events. */
     async function areaOf(control) {
-        const inside = [...control.querySelectorAll('*')].filter((element) => {
+        const parts = [control, ...control.querySelectorAll('*')].filter((element) => {
             const { pointerEvents, visibility } = getComputedStyle(element);
             return pointerEvents !== 'none' && visibility === 'visible';
         });
-        const boxes = (await Promise.all([control, ...inside].map(visibleBox)))
+        const boxes = (await Promise.all(parts.map(visibleBox)))
             // An element that isn't drawn, or is all clipped, has an empty box at the window's corner.
             .filter(({ width, height }) => width > 0 && height > 0);
         return {
