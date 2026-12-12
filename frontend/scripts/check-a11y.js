@@ -60,7 +60,6 @@ async function build(directory, origin) {
     const args = ['expo', 'export', '-p', 'web', '--dev', '--clear', '--output-dir', directory];
     try {
         await promisify(execFile)('npx', args, {
-            cwd: path.join(__dirname, '..'),
             env: {
                 ...process.env,
                 EXPO_PUBLIC_API_URL: origin,

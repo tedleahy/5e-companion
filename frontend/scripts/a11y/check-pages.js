@@ -28,12 +28,7 @@ async function checkPages({ origin, pages, widths }) {
     const profile = mkdtempSync(path.join(homedir(), 'a11y-chromium-'));
     const chromium = spawn(
         'chromium',
-        [
-            '--headless=new',
-            '--disable-gpu',
-            '--remote-debugging-port=0',
-            `--user-data-dir=${profile}`,
-        ],
+        ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`],
         // Jest gives each test file its own copy of the environment, which a child process only gets
         // when it's passed on.
         { env: process.env, stdio: ['ignore', 'ignore', 'pipe'] },
