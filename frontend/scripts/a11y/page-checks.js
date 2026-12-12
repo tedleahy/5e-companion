@@ -133,7 +133,7 @@
             const { pointerEvents, visibility } = getComputedStyle(element);
             return pointerEvents !== 'none' && visibility === 'visible';
         });
-        const boxes = (await Promise.all([control, ...inside].map(unclippedBox)))
+        const boxes = (await Promise.all([control, ...inside].map(visibleBox)))
             // An element that isn't drawn, or is all clipped, has an empty box at the window's corner.
             .filter(({ width, height }) => width > 0 && height > 0);
         return {
@@ -148,7 +148,7 @@
      * The part of an element's box that nothing around it clips, since a tap on the rest misses it.
      * An IntersectionObserver gives the browser's own answer, so this needn't work out what clips.
      */
-    function unclippedBox(element) {
+    function visibleBox(element) {
         return new Promise((resolve) => {
             new IntersectionObserver(([{ intersectionRect }], observer) => {
                 observer.disconnect();
