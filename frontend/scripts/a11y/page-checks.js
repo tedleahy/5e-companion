@@ -1,0 +1,178 @@
+/* global axe, document, getComputedStyle, requestAnimationFrame, window */
+
+// check-pages.js runs this file inside the page, so it can't import or export anything.
+{
+    const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+    const INTERACTIVE_ROLES = [
+        'button',
+        'link',
+        'tab',
+        'radio',
+        'checkbox',
+        'switch',
+        'slider',
+        'spinbutton',
+    ];
+    const CONTROLS = [
+        'a[href]',
+        'button',
+        'input',
+        'select',
+        'textarea',
+        ...INTERACTIVE_ROLES.map((role) => `[role="${role}"]`),
+    ].join();
+
+    /** The smallest size a control can answer across, in points. */
+    const MIN_SIZE = 44;
+    /** How far browsers' rounding can move an edge, in points. */
+    const ROUNDING = 0.5;
+
+    /**
+     * The most that any element, or the page itself, can scroll vertically, in points. Waits for
+     * the page to lay itself out in its new size first.
+     */
+    async function verticalOverflow() {
+        // The first frame lets React respond to the resize, and the second draws its response.
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const scrollers = [...document.querySelectorAll('*')].filter((element) =>
+            ['auto', 'scroll'].includes(getComputedStyle(element).overflowY),
+        );
+        return Math.max(
+            ...[document.documentElement, ...scrollers].map(
+                (element) => element.scrollHeight - element.clientHeight,
+            ),
+        );
+    }
+
+    /** Every violation on the page, as `{ rule, name, detail }`. */
+    async function violations() {
+        const controls = [...document.querySelectorAll(CONTROLS)].filter((control) =>
+            control.checkVisibility({ visibilityProperty: true }),
+        );
+        return [...(await axeViolations()), ...smallHitAreas(controls), ...overlaps(controls)];
+    }
+
+    async function axeViolations() {
+        const results = await axe.run({ runOnly: WCAG_TAGS, elementRef: true });
+        return results.violations.flatMap(({ id, nodes }) =>
+            nodes.map(({ element, failureSummary, html }) => ({
+                rule: id,
+                name: nameOf(element),
+                detail: oneLine(`${failureSummary} ${html}`),
+            })),
+        );
+    }
+
+    function smallHitAreas(controls) {
+        return controls.flatMap((control) => {
+            const { left, right, top, bottom } = control.getBoundingClientRect();
+            const x = (left + right) / 2;
+            const y = (top + bottom) / 2;
+            const width = answeringLength(control, (offset) => [x + offset, y]);
+            const height = answeringLength(control, (offset) => [x, y + offset]);
+            if (Math.min(width, height) >= MIN_SIZE - ROUNDING) return [];
+
+            return {
+                rule: 'hit-area',
+                name: nameOf(control),
+                detail: `answers across ${Math.round(width)} by ${Math.round(height)}`,
+            };
+        });
+    }
+
+    /**
+     * How far `control` answers along one line through its center, in points.
+     *
+     * @param control - The element that has to be hit, directly or through something inside it.
+     * @param pointAt - Returns the `[x, y]` that is a signed distance from the center.
+     */
+    function answeringLength(control, pointAt) {
+        const step = 0.25;
+        const answers = (offset) => control.contains(elementAt(...pointAt(offset)));
+        if (!answers(0)) return 0;
+
+        // Each point that answers stands for one step of length.
+        let points = 1;
+        for (let offset = step; answers(offset); offset += step) points += 1;
+        for (let offset = -step; answers(offset); offset -= step) points += 1;
+        return points * step;
+    }
+
+    /**
+     * The element that a tap at a point reaches, or undefined outside the window.
+     * `document.elementFromPoint` finds whatever touches the 1 by 1 square that starts at the
+     * point, which makes a control look up to a point larger. This takes the topmost element whose
+     * box has the point itself.
+     */
+    function elementAt(x, y) {
+        return document.elementsFromPoint(x, y).find((element) => {
+            const { left, right, top, bottom } = element.getBoundingClientRect();
+            return x >= left && x < right && y >= top && y < bottom;
+        });
+    }
+
+    function overlaps(controls) {
+        const areas = controls.map((control) => ({ name: nameOf(control), box: areaOf(control) }));
+        return areas.flatMap((first, index) =>
+            areas.slice(index + 1).flatMap((second) => {
+                const width = sharedLength(first.box, second.box, 'left', 'right');
+                const height = sharedLength(first.box, second.box, 'top', 'bottom');
+                if (width <= ROUNDING || height <= ROUNDING) return [];
+                if (isInside(first.box, second.box) || isInside(second.box, first.box)) return [];
+
+                return {
+                    rule: 'overlap',
+                    name: first.name,
+                    detail: `shares ${Math.round(width)} by ${Math.round(height)} with "${second.name}"`,
+                };
+            }),
+        );
+    }
+
+    /** The smallest box around a control and everything inside it that takes pointer events. */
+    function areaOf(control) {
+        const boxes = [...control.querySelectorAll('*')]
+            .filter((element) => {
+                const { pointerEvents, visibility } = getComputedStyle(element);
+                return pointerEvents !== 'none' && visibility === 'visible';
+            })
+            .map((element) => element.getBoundingClientRect())
+            // An element that isn't drawn has an empty box at the window's corner.
+            .filter(({ width, height }) => width > 0 && height > 0);
+        boxes.push(control.getBoundingClientRect());
+        return {
+            left: Math.min(...boxes.map(({ left }) => left)),
+            right: Math.max(...boxes.map(({ right }) => right)),
+            top: Math.min(...boxes.map(({ top }) => top)),
+            bottom: Math.max(...boxes.map(({ bottom }) => bottom)),
+        };
+    }
+
+    /** How much of one direction two boxes share. Zero or less means they're apart. */
+    function sharedLength(first, second, start, end) {
+        return Math.min(first[end], second[end]) - Math.max(first[start], second[start]);
+    }
+
+    function isInside(inner, outer) {
+        return (
+            inner.left >= outer.left - ROUNDING &&
+            inner.right <= outer.right + ROUNDING &&
+            inner.top >= outer.top - ROUNDING &&
+            inner.bottom <= outer.bottom + ROUNDING
+        );
+    }
+
+    /** What the output calls an element: its `aria-label`, or its text without one. */
+    function nameOf(element) {
+        // An SVG element has no innerText.
+        return oneLine(
+            element.getAttribute('aria-label') || (element.innerText ?? element.textContent),
+        );
+    }
+
+    function oneLine(text) {
+        return text.replace(/\s+/g, ' ').trim();
+    }
+
+    window.pageChecks = { verticalOverflow, violations };
+}
