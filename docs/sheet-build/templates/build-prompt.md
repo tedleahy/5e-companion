@@ -12,4 +12,4 @@ Every round reruns the Finish checks, commits, and writes or updates docs/sheet-
 
 Stage files by name. Never use `git add -A` or `git add .`. Leave alone any uncommitted change you didn't make.
 
-If the branch has work from an earlier session of this round, committed or not, read it first, then keep it or discard it. A usage limit or the time limit can stop a session without warning.
+If the branch has work from an earlier session of this round, committed or not, read it first, then keep it or discard it. A usage limit can stop a session without warning.

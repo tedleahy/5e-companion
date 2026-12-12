@@ -1,9 +1,11 @@
 # The chain for milestone 0
 
-Steps 0.2a to 0.2c ran by hand through T3 threads. Each stage was a fresh thread in the step's
-worktree, which did its stage, started the next thread as its last action, and stopped. From step 0.3
-on, the timer starts every agent stage, as "Unattended running" says. The plan owner approves briefs
-and steps, in a thread or by hand.
+Each stage is a fresh T3 thread in the step's worktree. A thread does its stage, starts the next thread
+as its last action, and stops. The step's id comes from the message that started the thread. The plan
+owner approves briefs and steps in those threads.
+
+Step 0.3 ran from a timer instead. That was removed afterwards, because the agents couldn't be seen or
+steered in T3.
 
 A step goes: brief, then you, then tests, build round 1 and review round 1. Must-fix findings add build
 and review round 2, then an escalation round 3. Then it comes to you, and closing it starts the next
@@ -32,7 +34,7 @@ flowchart TD
     gate3 -- "yes" --> review3["review round 3<br/>GPT-6.2 Sol"]
     review3 --> owner
     owner -- "approved" --> close["Close the step:<br/>log, pull request, merge"]
-    close -- "unless the step was 0.2c" --> brief
+    close --> brief
 ```
 
 A stage that gets stuck starts no thread, and the step comes to you from there.
@@ -104,8 +106,8 @@ Read AGENTS.md, then `#ground`, `#workflow`, `#templates` and the step's own sec
 
 Then stop. Your final message lists the decisions the plan left open and how the brief settles them,
 so the person who owns the plan can overrule them. When they say to go ahead, commit any changes they
-asked for and run `bin/step-next <id> --approve`. The timer starts the tests. With the timer stopped,
-start the next thread as "Starting the next thread" says.
+asked for and run `bin/step-next <id> --approve`. Then start the next thread as "Starting the next
+thread" says.
 
 ## tests (GPT-6.2 Sol)
 
@@ -131,67 +133,19 @@ When the person who owns the plan approves the step, the thread they approve it 
 2. Run `bin/step-next <id> --close`. It fills in the usage lines, commits the log entry, pushes the
    branch, opens and merges the pull request, and removes the worktree and branch. It prints the pull
    request's URL.
+   If it prints `Could not update the local <milestone>`, the pull request is still merged. Fix that
+   branch before step 4, because the next step's scope check compares against the local branch. If you
+   can't, stop and tell the plan owner.
 3. Link that pull request to this thread if `link_pull_request` is listed.
-4. For every step, 0.2c included, create the next step's worktree from the main checkout:
-   `git worktree add -b sheet-m<n>/<next id>-<slug> ~/.t3/worktrees/5e-companion/sheet-m<n>-<next id>-<slug> feature/sheet-m<n>`.
-   `--close` has already fetched the milestone branch. The timer starts its brief. The next step is
-   the one after this in the plan's milestone section.
+4. If this was the milestone's last step, stop and tell the plan owner the milestone is ready for
+   their decisions. Otherwise, start the next step's brief. Launch it with Opus 5.5 and
+   `{"type":"worktree","baseRef":"feature/sheet-m<n>","branch":"sheet-m<n>/<next id>-<slug>","startFromOrigin":true}`,
+   with the message `You are the brief stage of step <next id>. Follow docs/sheet-build/chain.md.`
+   The next step is the one after this in the plan's milestone section.
 
-## Unattended running
+## Comparison pages
 
-`bin/step-next --run` starts each step's next agent stage, one agent at a time, in the step's own
-worktree. A systemd user timer calls it 30 minutes after the last run finished. It carries on through
-a step's stages until the step needs you, then notifies you.
-
-### Setting it up
-
-1. `~/.config/environment.d/999-local-bin.conf` puts `~/.local/bin`, where `claude`, `codex` and
-   `cursor-agent` live, on the user manager's `PATH`. Without it every agent exits 127. It holds:
-
-   ```
-   PATH=${HOME}/.local/bin:${PATH}
-   ```
-
-2. Make the runner checkout from the main checkout, once 0.2c is merged:
-   `git worktree add --detach ~/projects/5e-companion-worktrees/sheet-runner feature/sheet-m0`.
-   It isn't a step worktree, so no agent runs in it.
-3. Link the units and start the timer:
-
-   ```
-   systemctl --user link ~/projects/5e-companion-worktrees/sheet-runner/docs/sheet-build/timer/sheet-step.service ~/projects/5e-companion-worktrees/sheet-runner/docs/sheet-build/timer/sheet-step.timer
-   systemctl --user enable --now sheet-step.timer
-   ```
-
-4. If the timer should run while you're logged out, run `loginctl enable-linger`.
-
-After each merge, update the runner with `git -C ~/projects/5e-companion-worktrees/sheet-runner checkout --detach feature/sheet-m<n>`,
-then `systemctl --user daemon-reload` if the unit files changed.
-
-### Working by hand
-
-Stop the timer before you work in a step worktree yourself: `systemctl --user stop sheet-step.timer`.
-A run already going finishes first, so wait until `systemctl --user is-active sheet-step.service` stops
-saying `activating`. Start it again with `systemctl --user start sheet-step.timer`.
-
-### Where things are
-
-- Each agent run's output is in the step worktree's `docs/sheet-build/runs/<id>/`, as
-  `<UTC time>-<stage>-<tool>.jsonl` and `.err`. A resumed build adds `-resume`. The agent's final
-  message is the last line of its `.jsonl`.
-- Comparison pages are in the step worktree's `docs/sheet-build/comparison/<id>/`, git-ignored.
-  Taking them needs Docker and Chromium on the timer's host.
-- A stopped step has `docs/sheet-build/runs/<id>/stopped` in its worktree, holding the reason.
-- A stopped timer has `docs/sheet-build/runs/timer-stopped` in the runner, holding the reason.
-- A diagnosis is committed to the step branch as `docs/sheet-build/diagnoses/<id>.md`.
-- Every notification is also in the journal: `journalctl --user -u sheet-step.service`.
-
-### Notifications
-
-- `Step <id> waits for you`: do what the `Why:` line says, such as approving the brief or the step.
-- `Step <id> stopped`: read the reason and the step's runs, put the step right, then delete the
-  `stopped` file the notification names. The next run picks the step up again.
-- `The queue is full`: two steps wait for you, so no agent starts. Clear one of them.
-- `The timer stopped`: three attempts in a row on a step made no commit, or a day passed with no
-  progress on any step, which usually means a weekly or monthly limit. Read the diagnosis if the
-  notification names one, then delete `timer-stopped` in the runner. The timer stays enabled, so the
-  next run starts again.
+`bin/step-next` takes a step's comparison page before each review, when the step has frames in
+`docs/sheet-build/frames.json`. The page is in the step worktree's git-ignored
+`docs/sheet-build/comparison/<id>/`, and closing the step deletes it. Taking one needs Docker and
+Chromium.
