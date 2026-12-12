@@ -1,0 +1,382 @@
+#!/usr/bin/env bash
+# Screenshot each frames.json pair and write one dark comparison page.
+# Starts Postgres and Rails when a pair needs the seeded API, and stops
+# whatever this run started, including when a later step fails.
+set -euo pipefail
+
+repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$repo_root"
+
+jq=/usr/bin/jq
+id=${1:-}
+frames_file=docs/sheet-build/frames.json
+out="docs/sheet-build/comparison/${id}"
+
+# Set before anything starts, so a failure mid-run still stops the server
+# and a Postgres this run started.
+started_postgres=0
+server_pid=
+# Visible directory for screenshots. Snap Chromium cannot write into a
+# toplevel hidden directory, and this worktree lives under one.
+shot_dir=
+
+cleanup() {
+    local status=$?
+    local stop_status=0
+    trap - EXIT
+    cd "$repo_root"
+    # This PID is Ruby: mise exec replaces itself.
+    if [[ -n "$server_pid" ]]; then
+        stop_server
+    fi
+    if [[ "$started_postgres" -eq 1 ]]; then
+        # This run started the service, so a failed stop fails the run.
+        docker compose stop postgres || stop_status=$?
+    fi
+    if [[ -n "$shot_dir" ]]; then
+        rm -rf -- "$shot_dir"
+    fi
+    if [[ "$status" -eq 0 ]]; then
+        status=$stop_status
+    fi
+    exit "$status"
+}
+
+# Puma's graceful shutdown has no time limit by default, so a server that
+# ignores TERM gets KILL after 15 seconds. Waiting on the PID, rather than
+# polling it, reaps the child: a zombie still answers `kill -0`.
+stop_server() {
+    local watchdog
+    kill "$server_pid" 2>/dev/null || true
+    ( sleep 15; kill -KILL "$server_pid" 2>/dev/null ) &
+    watchdog=$!
+    wait "$server_pid" 2>/dev/null || true
+    kill "$watchdog" 2>/dev/null || true
+    wait "$watchdog" 2>/dev/null || true
+}
+
+html_escape() {
+    local text=$1
+    # Quoted replacements, because Bash 5.2's patsub_replacement turns an
+    # unquoted & into the matched text.
+    text=${text//&/'&amp;'}
+    text=${text//</'&lt;'}
+    text=${text//>/'&gt;'}
+    text=${text//\"/'&quot;'}
+    printf '%s' "$text"
+}
+
+# Route plus its env, so two builds of the same route stay different shots.
+group_key() {
+    "$jq" -c '[.route, (.env // {} | to_entries | sort_by(.key))]' <<< "$1"
+}
+
+# shoot.sh names files from the route. "/" is empty after the trim, so it uses characters.
+shot_basename() {
+    local name
+    name=$(printf '%s' "$1" | tr -c 'a-z0-9-\n' '-' | sed 's/^-*//; s/-*$//')
+    printf '%s' "${name:-characters}"
+}
+
+# PNG IHDR width, four big-endian bytes at offset 16. The page won't draw a
+# pair wider than the narrower file.
+png_width() {
+    local b1 b2 b3 b4
+    read -r b1 b2 b3 b4 < <(LC_ALL=C od -An -t u1 -j 16 -N 4 -- "$1")
+    printf '%s' "$(( (b1 << 24) + (b2 << 16) + (b3 << 8) + b4 ))"
+}
+
+wait_for_api() {
+    local url=http://127.0.0.1:3933/up
+    # date and sleep are what a test stubs to finish this wait without waiting.
+    local deadline=$(( $(date +%s) + 60 ))
+    while (( $(date +%s) < deadline )); do
+        # One hung connection must not use the whole minute.
+        if curl -fsS --max-time 5 -o /dev/null "$url"; then
+            return 0
+        fi
+        sleep 1
+    done
+    printf 'Timed out waiting for %s\n' "$url" >&2
+    exit 1
+}
+
+start_api() {
+    local running port
+    running=$(docker compose ps --status running --services)
+    if ! grep -qx postgres <<< "$running"; then
+        started_postgres=1
+        docker compose up -d --wait postgres
+    fi
+
+    # compose.yaml binds 127.0.0.1 and sets the user and password itself. An
+    # exported POSTGRES_USER from another project must not change this URL.
+    # The published port is the one value that file reads from the environment,
+    # and Compose also reads it from .env when the shell doesn't set it. The
+    # last assignment wins there, and its value may be quoted or followed by a
+    # comment, so take the first run of digits.
+    port=${POSTGRES_PORT:-}
+    if [[ -z "$port" && -f .env ]]; then
+        port=$(sed -nE 's/^[[:space:]]*(export[[:space:]]+)?POSTGRES_PORT=//p' .env |
+            tail -n 1 | grep -oE '[0-9]+' | head -n 1 || true)
+    fi
+    port=${port:-5432}
+    export DATABASE_URL="postgres://5e_companion:5e_companion@127.0.0.1:${port}/5e_companion_comparison"
+
+    cd backend
+    env mise exec -- bin/rails db:reset
+    # PIDFILE keeps this server off tmp/pids/server.pid, which a server on port
+    # 3000 already holds.
+    PIDFILE="${repo_root}/backend/tmp/pids/compare-frames.pid" \
+        env mise exec -- bin/rails server -p 3933 >/dev/null 2>&1 &
+    server_pid=$!
+    cd "$repo_root"
+    wait_for_api
+}
+
+# shoot.sh asks Chromium to write next to the repo. That path is inside a
+# hidden directory, so the snap accepts the flag and still creates no file.
+# Take the shot somewhere visible and copy it back before shoot.sh returns.
+redirect_chromium_shots() {
+    local real
+    real=$(command -v chromium || true)
+    [[ -n "$real" ]] || return 0
+    shot_dir=$(mktemp -d "${HOME}/compare-frames-shots.XXXXXX")
+    export shot_dir COMPARE_FRAMES_CHROMIUM="$real"
+    chromium() {
+        local dest="" arg capture=""
+        local -a args=()
+        for arg in "$@"; do
+            if [[ "$arg" == --screenshot=* ]]; then
+                dest=${arg#--screenshot=}
+                # New directory per capture. The app builds share basenames, so
+                # a previous PNG must not stand in for one Chromium did not write.
+                if [[ -z "$capture" ]]; then
+                    capture=$(mktemp -d "${shot_dir}/capture.XXXXXX")
+                fi
+                rm -f -- "$dest"
+                arg="--screenshot=${capture}/${dest##*/}"
+            fi
+            args+=("$arg")
+        done
+        # Both shoot scripts stop at a failed Chromium, under set -e, and
+        # discard its output. Carry on, so the caller's check names every
+        # missing shot.
+        "$COMPARE_FRAMES_CHROMIUM" "${args[@]}" || true
+        if [[ -n "$dest" && -f "${capture}/${dest##*/}" ]]; then
+            cp -- "${capture}/${dest##*/}" "$dest"
+        fi
+    }
+    export -f chromium
+}
+
+# Fail after naming the missing shots, or when shoot.sh failed without
+# losing one.
+check_shoot() {
+    local status=$1 missing=$2 script=$3
+    if (( missing )); then
+        exit 1
+    fi
+    if (( status != 0 )); then
+        printf '%s exited %s\n' "$script" "$status" >&2
+        exit "$status"
+    fi
+}
+
+shoot_mockups() {
+    local mockup frame src shoot_status missing
+    local -a frames
+    while IFS= read -r mockup; do
+        [[ -n "$mockup" ]] || continue
+        frames=()
+        while IFS= read -r frame; do
+            frames+=("$frame")
+        done < <("$jq" -r --arg id "$id" --arg mockup "$mockup" \
+            '.[$id][] | select(.mockup == $mockup) | .frame' "$frames_file")
+        # Drop the previous shots, so one shoot.sh leaves behind after
+        # stopping early cannot stand in for a frame it never took.
+        for frame in "${frames[@]}"; do
+            rm -f -- "mockups/shots/${mockup}-${frame}.png"
+        done
+        shoot_status=0
+        mockups/shoot.sh "$mockup" "${frames[@]}" || shoot_status=$?
+        missing=0
+        for frame in "${frames[@]}"; do
+            src="mockups/shots/${mockup}-${frame}.png"
+            if [[ ! -f "$src" ]]; then
+                printf 'Missing screenshot %s\n' "${mockup}-${frame}.png" >&2
+                missing=1
+                continue
+            fi
+            cp "$src" "${out}/${frame}-mockup.png"
+        done
+        check_shoot "$shoot_status" "$missing" mockups/shoot.sh
+    done < <("$jq" -r --arg id "$id" '[.[$id][].mockup] | unique | .[]' "$frames_file")
+}
+
+# One app export per route and env. Copy before the next export overwrites frontend/shots.
+shoot_one_group() {
+    local entry=$1 key route env_json name frame viewport src assignment
+    local shoot_status=0 missing=0
+    key=$(group_key "$entry")
+    route=$("$jq" -r '.route' <<< "$entry")
+    env_json=$("$jq" -c '.env // {}' <<< "$entry")
+    name=$(shot_basename "$route")
+
+    # Same route, same filenames. Drop this group's shots so a capture that
+    # writes nothing cannot keep the previous PNG.
+    while IFS= read -r entry; do
+        [[ "$(group_key "$entry")" == "$key" ]] || continue
+        viewport=$("$jq" -r '.viewport' <<< "$entry")
+        rm -f -- "frontend/shots/${name}-${viewport}.png"
+    done < <("$jq" -c --arg id "$id" '.[$id][]' "$frames_file")
+
+    # The subshell's status is shoot.sh's, the last command in it.
+    if ! (
+        cd frontend
+        export EXPO_PUBLIC_API_URL=http://127.0.0.1:3933
+        export EXPO_PUBLIC_API_TOKEN=dev-character-list-token
+        while IFS= read -r assignment; do
+            [[ -n "$assignment" ]] || continue
+            export "$assignment"
+        done < <("$jq" -r 'to_entries[] | "\(.key)=\(.value)"' <<< "$env_json")
+        # shoot.sh calls npx. From frontend/, mise exec puts the pinned Node on PATH.
+        env mise exec -- ./scripts/shoot.sh "$route"
+    ); then
+        shoot_status=1
+    fi
+
+    while IFS= read -r entry; do
+        [[ "$(group_key "$entry")" == "$key" ]] || continue
+        frame=$("$jq" -r '.frame' <<< "$entry")
+        viewport=$("$jq" -r '.viewport' <<< "$entry")
+        src="frontend/shots/${name}-${viewport}.png"
+        if [[ ! -f "$src" ]]; then
+            printf 'Missing screenshot %s\n' "${name}-${viewport}.png" >&2
+            missing=1
+            continue
+        fi
+        cp "$src" "${out}/${frame}-app.png"
+    done < <("$jq" -c --arg id "$id" '.[$id][]' "$frames_file")
+    check_shoot "$shoot_status" "$missing" frontend/scripts/shoot.sh
+}
+
+shoot_apps() {
+    local entry key seen=$'\n'
+    while IFS= read -r entry; do
+        key=$(group_key "$entry")
+        [[ "$seen" == *$'\n'"$key"$'\n'* ]] && continue
+        seen+="${key}"$'\n'
+        shoot_one_group "$entry"
+    done < <("$jq" -c --arg id "$id" '.[$id][]' "$frames_file")
+}
+
+write_page() {
+    local commit entry frame viewport env_text heading app_px mock_px shot_px
+    commit=$(git rev-parse HEAD)
+    printf '%s\n' "$commit" > "${out}/commit"
+
+    cat > "${out}/index.html" <<EOF
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Step ${id} comparison</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 24px; background: #161616; color: #f2f0ea; font: 16px/1.45 system-ui, sans-serif; }
+  h1 { font-size: 1.4rem; }
+  h2 { font-size: 1rem; }
+  section { margin: 2rem 0 2.5rem; }
+  .controls { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin: 8px 0 12px; }
+  .pair { display: flex; gap: 16px; align-items: flex-start; }
+  .shot { flex: 0 1 auto; min-width: 0; width: max-content; max-width: min(var(--shot), calc((100% - 16px) / 2)); }
+  .shot p { margin: 0 0 6px; }
+  .shot img { display: block; width: auto; max-width: 100%; height: auto; }
+  .pair.overlay { display: inline-grid; width: max-content; max-width: min(100%, var(--shot)); }
+  .pair.overlay .shot { grid-area: 1 / 1; width: auto; max-width: 100%; }
+  .pair.overlay .shot p { display: none; }
+  .pair.overlay .shot.app { z-index: 1; }
+  input[type="range"] { width: 8rem; }
+</style>
+</head>
+<body>
+<h1>Step ${id} ${commit}</h1>
+EOF
+
+    while IFS= read -r entry; do
+        frame=$("$jq" -r '.frame' <<< "$entry")
+        viewport=$("$jq" -r '.viewport' <<< "$entry")
+        env_text=$("$jq" -r '(.env // {}) | to_entries | map("\(.key)=\(.value)") | join(", ")' <<< "$entry")
+        app_px=$(png_width "${out}/${frame}-app.png")
+        mock_px=$(png_width "${out}/${frame}-mockup.png")
+        shot_px=$app_px
+        if (( mock_px < shot_px )); then
+            shot_px=$mock_px
+        fi
+        heading="Frame $(html_escape "$frame"), $(html_escape "$viewport")"
+        if [[ -n "$env_text" ]]; then
+            heading+=", $(html_escape "$env_text")"
+        fi
+        # The images are embedded because a snap browser opening this file from a
+        # file manager is given index.html alone, without the PNGs beside it.
+        cat >> "${out}/index.html" <<EOF
+<section style="--shot: ${shot_px}px">
+<h2>${heading}</h2>
+<div class="controls">
+<label><input type="checkbox"> Overlay</label>
+<label>Opacity <input type="range" min="0" max="100" value="100"></label>
+</div>
+<div class="pair">
+<div class="shot app"><p>App</p><img src="data:image/png;base64,$(base64 -w 0 "${out}/${frame}-app.png")" alt="App" title="${frame}-app.png"></div>
+<div class="shot mockup"><p>Mockup</p><img src="data:image/png;base64,$(base64 -w 0 "${out}/${frame}-mockup.png")" alt="Mockup" title="${frame}-mockup.png"></div>
+</div>
+</section>
+EOF
+    done < <("$jq" -c --arg id "$id" '.[$id][]' "$frames_file")
+
+    cat >> "${out}/index.html" <<'EOF'
+<script>
+document.querySelectorAll("section").forEach(function (section) {
+  var pair = section.querySelector(".pair");
+  var toggle = section.querySelector('input[type="checkbox"]');
+  var slider = section.querySelector('input[type="range"]');
+  var app = section.querySelector(".shot.app img");
+  function apply() {
+    var stacked = toggle.checked;
+    pair.classList.toggle("overlay", stacked);
+    app.style.opacity = stacked ? String(Number(slider.value) / 100) : "1";
+  }
+  toggle.addEventListener("change", apply);
+  slider.addEventListener("input", apply);
+});
+</script>
+</body>
+</html>
+EOF
+}
+
+if [[ ! -f "$frames_file" ]]; then
+    printf '%s\n' 'No frames to compare for this step.'
+    exit 0
+fi
+
+count=$("$jq" --arg id "$id" '.[$id] // [] | length' "$frames_file")
+if [[ "$count" -eq 0 ]]; then
+    printf '%s\n' 'No frames to compare for this step.'
+    exit 0
+fi
+
+trap cleanup EXIT
+
+rm -rf "$out"
+mkdir -p "$out"
+
+if [[ "$("$jq" --arg id "$id" '.[$id] | any(.[]; .data == "seeded")' "$frames_file")" == true ]]; then
+    start_api
+fi
+redirect_chromium_shots
+shoot_mockups
+shoot_apps
+write_page
+printf '%s\n' "${out}/index.html"

@@ -178,6 +178,8 @@ saying `activating`. Start it again with `systemctl --user start sheet-step.time
 - Each agent run's output is in the step worktree's `docs/sheet-build/runs/<id>/`, as
   `<UTC time>-<stage>-<tool>.jsonl` and `.err`. A resumed build adds `-resume`. The agent's final
   message is the last line of its `.jsonl`.
+- Comparison pages are in the step worktree's `docs/sheet-build/comparison/<id>/`, git-ignored.
+  Taking them needs Docker and Chromium on the timer's host.
 - A stopped step has `docs/sheet-build/runs/<id>/stopped` in its worktree, holding the reason.
 - A stopped timer has `docs/sheet-build/runs/timer-stopped` in the runner, holding the reason.
 - A diagnosis is committed to the step branch as `docs/sheet-build/diagnoses/<id>.md`.

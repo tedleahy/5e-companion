@@ -1,0 +1,64 @@
+{
+  "0.3": [
+    {
+      "frame": "1",
+      "mockup": "character-list",
+      "route": "/",
+      "data": "seeded",
+      "viewport": "390x812"
+    },
+    {
+      "frame": "d1",
+      "mockup": "character-list",
+      "route": "/",
+      "data": "seeded",
+      "viewport": "1440x900"
+    },
+    {
+      "frame": "t1",
+      "mockup": "character-list",
+      "route": "/",
+      "data": "seeded",
+      "viewport": "820x1180"
+    },
+    {
+      "frame": "t2",
+      "mockup": "character-list",
+      "route": "/",
+      "data": "seeded",
+      "viewport": "1180x820"
+    },
+    {
+      "frame": "8",
+      "mockup": "character-list",
+      "route": "/",
+      "data": "seeded",
+      "viewport": "390x812",
+      "env": { "EXPO_PUBLIC_API_TOKEN": "wrong-token" }
+    },
+    {
+      "frame": "d8",
+      "mockup": "character-list",
+      "route": "/",
+      "data": "seeded",
+      "viewport": "1440x900",
+      "env": { "EXPO_PUBLIC_API_TOKEN": "wrong-token" }
+    },
+    {
+      "frame": "9",
+      "mockup": "character-list",
+      "route": "/",
+      "data": "seeded",
+      "viewport": "390x812",
+      "env": { "EXPO_PUBLIC_API_URL": "http://127.0.0.1:9" }
+    },
+    {
+      "frame": "d9",
+      "mockup": "character-list",
+      "route": "/",
+      "data": "seeded",
+      "viewport": "1440x900",
+      "env": { "EXPO_PUBLIC_API_URL": "http://127.0.0.1:9" }
+    }
+  ]
+}
