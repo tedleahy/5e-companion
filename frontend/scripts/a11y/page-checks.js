@@ -3,24 +3,9 @@
 // check-pages.js runs this file inside the page, so it can't import or export anything.
 {
     const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
-    const INTERACTIVE_ROLES = [
-        'button',
-        'link',
-        'tab',
-        'radio',
-        'checkbox',
-        'switch',
-        'slider',
-        'spinbutton',
-    ];
-    const CONTROLS = [
-        'a[href]',
-        'button',
-        'input',
-        'select',
-        'textarea',
-        ...INTERACTIVE_ROLES.map((role) => `[role="${role}"]`),
-    ].join();
+    const CONTROLS =
+        'a[href], button, input, select, textarea, [role=button], [role=link], [role=tab], ' +
+        '[role=radio], [role=checkbox], [role=switch], [role=slider], [role=spinbutton]';
 
     /** The smallest size a control can answer across, in points. */
     const MIN_SIZE = 44;
@@ -118,7 +103,10 @@
                 const width = sharedLength(first.box, second.box, 'left', 'right');
                 const height = sharedLength(first.box, second.box, 'top', 'bottom');
                 if (width <= ROUNDING || height <= ROUNDING) return [];
-                if (isInside(first.box, second.box) || isInside(second.box, first.box)) return [];
+                // Sharing all of one control's area means it's wholly inside the other.
+                const isInside = ({ left, right, top, bottom }) =>
+                    width >= right - left - ROUNDING && height >= bottom - top - ROUNDING;
+                if (isInside(first.box) || isInside(second.box)) return [];
 
                 return {
                     rule: 'overlap',
@@ -151,15 +139,6 @@
     /** How much of one direction two boxes share. Zero or less means they're apart. */
     function sharedLength(first, second, start, end) {
         return Math.min(first[end], second[end]) - Math.max(first[start], second[start]);
-    }
-
-    function isInside(inner, outer) {
-        return (
-            inner.left >= outer.left - ROUNDING &&
-            inner.right <= outer.right + ROUNDING &&
-            inner.top >= outer.top - ROUNDING &&
-            inner.bottom <= outer.bottom + ROUNDING
-        );
     }
 
     /** What the output calls an element: its `aria-label`, or its text without one. */
