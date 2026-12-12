@@ -14,13 +14,14 @@
 
     /**
      * The most that any element, or the page itself, can scroll vertically, in points. Waits for
-     * the page to lay itself out in its new size first.
+     * the page to lay itself out in its new size first. A text area or list box that scrolls its own
+     * content doesn't count, because the whole control is still on screen.
      */
     async function verticalOverflow() {
         // The first frame lets React respond to the resize, and the second draws its response.
         await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-        const scrolling = [...document.querySelectorAll('*')].filter((element) =>
-            ['auto', 'scroll'].includes(getComputedStyle(element).overflowY),
+        const scrolling = [...document.querySelectorAll(':not(textarea, select)')].filter(
+            (element) => ['auto', 'scroll'].includes(getComputedStyle(element).overflowY),
         );
         return Math.max(
             ...[document.documentElement, ...scrolling].map(
