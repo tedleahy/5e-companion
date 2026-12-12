@@ -318,6 +318,8 @@ EOF
         if [[ -n "$env_text" ]]; then
             heading+=", $(html_escape "$env_text")"
         fi
+        # The images are embedded because a snap browser opening this file from a
+        # file manager is given index.html alone, without the PNGs beside it.
         cat >> "${out}/index.html" <<EOF
 <section style="--shot: ${shot_px}px">
 <h2>${heading}</h2>
@@ -326,8 +328,8 @@ EOF
 <label>Opacity <input type="range" min="0" max="100" value="100"></label>
 </div>
 <div class="pair">
-<div class="shot app"><p>App</p><img src="${frame}-app.png" alt="App"></div>
-<div class="shot mockup"><p>Mockup</p><img src="${frame}-mockup.png" alt="Mockup"></div>
+<div class="shot app"><p>App</p><img src="data:image/png;base64,$(base64 -w 0 "${out}/${frame}-app.png")" alt="App" title="${frame}-app.png"></div>
+<div class="shot mockup"><p>Mockup</p><img src="data:image/png;base64,$(base64 -w 0 "${out}/${frame}-mockup.png")" alt="Mockup" title="${frame}-mockup.png"></div>
 </div>
 </section>
 EOF

@@ -386,6 +386,15 @@ it('writes the commit, paired images, and controls in frame order', () => {
 
         expect(section).toContain(`${frame}-mockup.png`);
 
+        // A snap browser may be given index.html alone, so the page can't load files beside it.
+        const sources = [...section.matchAll(/<img\b[^>]*\bsrc="([^"]*)"/gi)].map((m) => m[1]);
+        expect(sources).toEqual(
+            ['app', 'mockup'].map((side) => {
+                const image = readFileSync(comparisonFile(`${frame}-${side}.png`));
+                return `data:image/png;base64,${image.toString('base64')}`;
+            }),
+        );
+
         expect(section).toMatch(/\boverlay\b/i);
 
         expect(section).toMatch(
