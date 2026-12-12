@@ -104,6 +104,10 @@ Read AGENTS.md, then `#ground`, `#workflow`, `#templates` and the step's own sec
 `feature/sheet-m0` as the milestone branch and this worktree's branch as the step branch. Save it to
 `docs/sheet-build/briefs/<id>.md`, and commit it.
 
+A step that adds a route, tab or state lists `frontend/scripts/a11y/pages.js` in its allowed paths, so
+its build can add a page for each. `bin/check-step` runs `npm run check:a11y` when a step changes
+`frontend/`, and that needs Chromium.
+
 Then stop. Your final message lists the decisions the plan left open and how the brief settles them,
 so the person who owns the plan can overrule them. When they say to go ahead, commit any changes they
 asked for and run `bin/step-next <id> --approve`. Then start the next thread as "Starting the next
