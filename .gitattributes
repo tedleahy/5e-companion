@@ -1,0 +1,5 @@
+# GitHub collapses these in a pull request, so the step's code stands out.
+docs/sheet-build/briefs/** linguist-generated
+docs/sheet-build/handoffs/** linguist-generated
+docs/sheet-build/log/** linguist-generated
+docs/sheet-build/reviews/** linguist-generated

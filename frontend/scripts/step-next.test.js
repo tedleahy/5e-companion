@@ -154,8 +154,9 @@ exit 98`,
         `set -eu
 case "$1 $2" in
     "repo view") echo '${repositoryUrl}' ;;
-    "pr create")
-        # The head must be on the local bare remote before the PR can be opened.
+    "pr list") if [[ -f "$FIXTURE_ROOT/pr-body" ]]; then echo '${pullRequest}'; fi ;;
+    "pr create"|"pr edit")
+        # The head must be on the local bare remote before the PR can be opened or described.
         git --git-dir="$FIXTURE_ROOT/origin.git" rev-parse "refs/heads/${branch}" > "$FIXTURE_ROOT/pushed-head"
         while [[ "$1" != --body-file ]]; do shift; done
         cp "$2" "$FIXTURE_ROOT/pr-body"
@@ -266,6 +267,10 @@ function recordReview(round, findings, date) {
 function calls() {
     const file = path.join(fixture.root, 'calls');
     return existsSync(file) ? readFileSync(file, 'utf8').trim().split('\n') : [];
+}
+
+function pullRequestBody() {
+    return readFileSync(path.join(fixture.root, 'pr-body'), 'utf8');
 }
 
 /** Runs the copied CLI from a subdirectory to exercise repository-root discovery. */
@@ -593,6 +598,43 @@ describe('finished reviews', () => {
         expect(result.output).toMatch(/^Why:.*--close/m);
     });
 
+    it('opens a pull request when the step reaches the plan owner, then keeps it up to date', () => {
+        writeBrief();
+        recordTests();
+        recordBuild();
+        writeReview(1, 0);
+        const result = next();
+        expectStage(result, 'you');
+
+        expect(result.output).toContain(`Pull request: ${pullRequest}\n`);
+
+        const reviewedHead = git('rev-parse', 'HEAD');
+        expect(git('ls-remote', 'origin', branch)).toContain(reviewedHead);
+
+        const create = calls().find((call) => call.startsWith('gh pr create '));
+        expect(create).toContain(
+            `--base ${milestone} --head ${branch} --title Step ${id}: ${title}`,
+        );
+
+        expect(pullRequestBody()).toContain('Built round 1.');
+
+        for (const file of [brief, handoff, reviewPath(1)]) {
+            expect(pullRequestBody()).toContain(`${repositoryUrl}/blob/${reviewedHead}/${file}`);
+        }
+
+        // The log entry is written when the step closes.
+        expect(pullRequestBody()).not.toContain(log);
+
+        recordBuild(2);
+        expect(next().output).toContain(`Pull request: ${pullRequest}\n`);
+
+        expect(git('ls-remote', 'origin', branch)).toContain(git('rev-parse', 'HEAD'));
+
+        expect(pullRequestBody()).toContain('Built round 2.');
+
+        expect(calls().filter((call) => call.startsWith('gh pr create '))).toHaveLength(1);
+    });
+
     it('goes back to the implementer after round 1 and includes that review in round 2', () => {
         writeBrief();
         recordTests();
@@ -625,6 +667,8 @@ describe('finished reviews', () => {
         if (stage === 'you') {
             expect(result.output).toMatch(/^Why:.*round.*must-fix/m);
         }
+
+        expect(result.output.includes(`Pull request: ${pullRequest}`)).toBe(stage === 'you');
     });
 
     it('returns to the plan owner after round 3 with findings still open', () => {
@@ -781,9 +825,11 @@ describe('closing an approved step', () => {
 
         expect(create).toContain(`--title Step ${id}: ${title}`);
 
-        expect(calls()).toContain(`gh pr merge ${pullRequest} --merge ${fixture.worktree}`);
+        expect(calls()).toContain(
+            `gh pr merge ${pullRequest} --merge --match-head-commit ${pushedHead} ${fixture.worktree}`,
+        );
 
-        const body = readFileSync(path.join(fixture.root, 'pr-body'), 'utf8');
+        const body = pullRequestBody();
         expect(body).toContain('Built round 2.');
 
         for (const file of [brief, handoff, reviewPath(1), reviewPath(2), log]) {
@@ -797,6 +843,27 @@ describe('closing an approved step', () => {
         expect(mainGit('branch', '--list', branch)).toBe('');
 
         expect(mainGit('ls-remote', '--heads', 'origin', branch)).toBe('');
+    });
+
+    it('merges the pull request that is already open, with the log entry in it', () => {
+        writeBrief();
+        recordTests();
+        recordBuild();
+        recordReview(1, 0);
+        expectStage(next(), 'you');
+        writeLog();
+
+        const result = next([id, '--close']);
+        expect(result.status).toBe(0);
+
+        expect(calls().filter((call) => call.startsWith('gh pr create '))).toHaveLength(1);
+
+        const pushedHead = readFileSync(path.join(fixture.root, 'pushed-head'), 'utf8').trim();
+        expect(pullRequestBody()).toContain(`${repositoryUrl}/blob/${pushedHead}/${log}`);
+
+        expect(calls().some((call) => call.startsWith(`gh pr merge ${pullRequest} `))).toBe(true);
+
+        expect(existsSync(fixture.worktree)).toBe(false);
     });
 
     it.each([

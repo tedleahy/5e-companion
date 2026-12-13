@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Prints the next stage for a sheet-build step, and commits the tests, the review,
-# or the closing log entry when that stage is finished. It never starts an agent.
+# or the closing log entry when that stage is finished. Opens the step's pull request when the step
+# reaches the plan owner. It never starts an agent.
 set -euo pipefail
 
 repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -18,6 +19,7 @@ test_commit=
 approved=0
 R=0
 round=
+pr_url=
 
 die() {
     printf '%s\n' "$*" >&2
@@ -150,6 +152,9 @@ emit_you() {
     fi
     printf 'Next: you\n'
     printf 'Why: %s\n' "$1"
+    if [[ -n "$pr_url" ]]; then
+        printf 'Pull request: %s\n' "$pr_url"
+    fi
     exit 0
 }
 
@@ -364,10 +369,12 @@ show_next() {
         fi
         local n="${BASH_REMATCH[1]}"
         if [[ "$n" -eq 0 ]]; then
+            update_pull_request
             emit_you "approve the step, then run bin/step-next ${id} --close"
         fi
         # Round 1, and round 2 when Grok implements, still have a build. Anything else has run out.
         if ! another_build_round; then
+            update_pull_request
             emit_you "the rounds have run out with must-fix findings open"
         fi
     fi
@@ -617,7 +624,27 @@ pr_body() {
         printf '%s\n' "${repo_url}/blob/${head}/${path}"
         r=$((r + 1))
     done
-    printf '%s\n' "${repo_url}/blob/${head}/docs/sheet-build/log/${id}.md"
+    # Closing the step adds the log entry.
+    path="docs/sheet-build/log/${id}.md"
+    if git cat-file -e "HEAD:${path}" 2>/dev/null; then
+        printf '%s\n' "${repo_url}/blob/${head}/${path}"
+    fi
+}
+
+# Pushes the step branch, then opens its pull request or refreshes the open one's description. Sets
+# pr_url.
+update_pull_request() {
+    git push --quiet -u origin "$step_branch"
+    local body
+    body=$(mktemp)
+    pr_body "$(git rev-parse HEAD)" > "$body"
+    pr_url=$(gh pr list --head "$step_branch" --state open --json url --jq '.[].url')
+    if [[ -n "$pr_url" ]]; then
+        gh pr edit "$pr_url" --body-file "$body" > /dev/null
+    else
+        pr_url=$(gh pr create --base "$milestone" --head "$step_branch" --title "Step ${id}: ${title}" --body-file "$body")
+    fi
+    rm -f "$body"
 }
 
 # The removal deletes this script's worktree. The function is already parsed, and it exits before bash reads further.
@@ -690,17 +717,12 @@ close_step() {
     write_usage "$log_path"
     git add -- "$log_path"
     git commit --quiet -m "docs(${id}): log the step" -- "$log_path"
-    git push -u origin "$step_branch"
 
-    local head body url
-    head=$(git rev-parse HEAD)
-    body=$(mktemp)
-    pr_body "$head" > "$body"
-    url=$(gh pr create --base "$milestone" --head "$step_branch" --title "Step ${id}: ${title}" --body-file "$body")
-    rm -f "$body"
-    gh pr merge "$url" --merge
+    update_pull_request
+    # GitHub can take a moment to notice a push, and merging before it does would lose the log entry.
+    gh pr merge "$pr_url" --merge --match-head-commit "$(git rev-parse HEAD)"
     update_milestone
-    printf '%s\n' "$url"
+    printf '%s\n' "$pr_url"
     remove_worktree
     exit 0
 }
