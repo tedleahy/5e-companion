@@ -409,8 +409,8 @@
               <code>feature/sheet-m1</code>.</li>
             <li>Each step has a branch off the milestone branch, such as
               <code>sheet-m1/f4-play-tab</code>, in its own worktree, with a pull request back into the
-              milestone branch on GitHub. The branch is pushed once you approve the step, and the pull
-              request is merged with a merge commit.</li>
+              milestone branch on GitHub. The pull request opens when the step reaches you, and is
+              merged with a merge commit once you approve it.</li>
             <li>An approved step merges into the milestone branch. Steps that were built in parallel
               rebase onto it before their own review if the branch moved.</li>
             <li>The milestone branch merges into <code>main</code> once its definition
@@ -648,8 +648,9 @@
               screenshots.</li>
             <li><b>Review</b>A fresh reviewer per round, with the screenshots on UI steps. Must-fix findings go
               back to step 3.</li>
-            <li><b>Handoff</b>The brief, the review log, the comparison page and your questions.</li>
-            <li><b>You</b>Approve and merge, or send back with notes.</li>
+            <li><b>Handoff</b>A pull request with the brief, the review log and your questions, and the
+              comparison page on UI steps.</li>
+            <li><b>You</b>Review the pull request. Approve it, or send it back with comments.</li>
           </ol>
 
           <h3>Rules for the loop</h3>
@@ -968,8 +969,9 @@ Missed by the loop: tab bar announced twice on web -&gt; added to the checklist<
               no local record, so Grok's tokens come from Cursor's usage export, matched to the step's run times. Steps before this
               script get the same lines filled in by hand.</li>
             <li><code>bin/step-next &lt;id&gt; --close</code> does what <code>docs/sheet-build/chain.md</code>
-              lists under "Closing a step": the log entry, the push, the pull request and its merge, and
-              removing the worktree and branch.</li>
+              lists under "Closing a step": the log entry, the push, merging the pull request, and
+              removing the worktree and branch. The pull request is already open by then, because the
+              script opens it when the step reaches you.</li>
           </ul>
 
           <h3>0.2c Unattended running <span class="tag strong">Opus 5.5</span></h3>
