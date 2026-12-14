@@ -421,7 +421,7 @@
         <!-- ============================================================ DECISIONS -->
         <section id="decisions">
           <h2>Decisions</h2>
-          <p class="outcome">Settled in conversation on 19, 20, 24, 25, 29 and 30 October and 1, 5 and 8 November 2026.</p>
+          <p class="outcome">Settled in conversation on 19, 20, 24, 25, 29 and 30 October, 1, 5 and 8 November and 14 December 2026.</p>
 
           <table class="compact">
             <tr><th>Topic</th><th>Decision</th></tr>
@@ -461,6 +461,9 @@
               screenshot comparison stays, because images cost few tokens, but as part of the review rather
               than a separate run. See <a href="#limits">working within the
               limits</a>.</td></tr>
+            <tr><td>After milestone 0</td><td>Grok 4.7 builds F1, the first of its frontend steps, and then you
+              decide who builds the rest. GPT-6.2 Sol keeps reading the screenshots. No subscription is
+              upgraded yet. See <a href="#m0-results">what milestone 0 showed</a>.</td></tr>
             <tr><td>Fixture characters</td><td>Brenna, Alarra, Thorn and Vesper. Vesper is the only way to
               cover the two-class plate, and step 1.0 writes her fixture. The development seeds gain the
               same four full sheets. Mudge joins with death saves in milestone 5.</td></tr>
@@ -709,6 +712,17 @@
             <p>Milestone 0 is well specified and low risk. Run it with Grok implementing, and track rounds,
               escalations, your review time and usage per step in the log. Then decide whether Grok is
               worth it for milestone 1's frontend steps, and whether any subscription needs upgrading.</p>
+          </div>
+          <div class="decision" id="m0-results">
+            <h3>What milestone 0 showed</h3>
+            <p><b>Grok gets one frontend step, then you decide.</b> Opus 5.5 took over three of its four
+              steps, but two of those came down mostly to faulty tests or test setup. All four were scripts
+              and tooling, so they say little about how it builds screens. If F1 goes badly, MiniMax M4 is
+              the next one to try.</p>
+            <p><b>Sol reads the screenshots.</b> It caught all 6 planted defects in under 5 minutes. Grok
+              caught 5 in about 13.</p>
+            <p><b>No upgrade yet.</b> No step hit a limit, and the highest Codex readings were 34% of its
+              5-hour window and 11% of its week. Cursor's pool hasn't been read yet.</p>
           </div>
 
           <h3 id="limits">Working within the limits</h3>
@@ -1470,7 +1484,8 @@ Missed by the loop: tab bar announced twice on web -&gt; added to the checklist<
               <ul>
                 <li><b>F1 Data and navigation.</b> The fetch and query hook, a development fixture mode so
                   screens work before the endpoint exists, the route, the list's hrefs, and the three state
-                  screens. <span class="tag grok">Grok 4.7</span></li>
+                  screens. When it's approved, you decide whether Grok builds F3 and F5 to F9.
+                  <span class="tag grok">Grok 4.7</span></li>
                 <li><b>F2 Plate and tabs.</b> The tall and compact plates, the vitals cutout, the armour ring
                   with its override badge, the rail tiles, marks, and the tab bar with icons, each on
                   <code>/component-library</code> in every state. <span class="tag strong">Opus 5.5</span></li>
