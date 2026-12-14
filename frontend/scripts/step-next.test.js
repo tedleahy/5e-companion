@@ -1,4 +1,4 @@
-// cspell:words NOSYSTEM esac
+// cspell:words NOSYSTEM esac statev
 const { spawnSync } = require('node:child_process');
 const {
     copyFileSync,
@@ -11,6 +11,7 @@ const {
 } = require('node:fs');
 const { tmpdir } = require('node:os');
 const path = require('node:path');
+const { DatabaseSync } = require('node:sqlite');
 
 const repository = path.resolve(__dirname, '../..');
 const id = '0.2b';
@@ -150,6 +151,12 @@ exit 98`,
     stub('docker', '');
     stub('codex', 'exit 98');
     stub(
+        'claude',
+        `[[ "$*" == '-p /usage' ]] || exit 98
+[[ -z "\${CLAUDE_USAGE_FAILS:-}" ]] || exit 1
+printf '%s\\n' 'Current session: 25% used · 1h 1m of 5h' 'Current week (all models): 2% used · day 1 of 7'`,
+    );
+    stub(
         'gh',
         `set -eu
 case "$1 $2" in
@@ -187,6 +194,7 @@ ${body}
 function copyStepFiles() {
     return [
         'bin/step-next',
+        'bin/cursor-usage',
         `${sheet}/templates/tests-prompt.md`,
         `${sheet}/templates/build-prompt.md`,
         `${sheet}/templates/reviewer-prompt.md`,
@@ -780,10 +788,64 @@ function writeRecords(file, records) {
     writeFile(path.join(fixture.home, file), records.map(JSON.stringify).join('\n') + '\n');
 }
 
+/**
+ * Writes T3's record of one Cursor thread in the step's worktree and one in another folder, with a
+ * usage cache covering both. Each request is model, session, uncached, cached, written and output.
+ * @param fetched - When T3 last fetched the account's usage. The step's thread ended at 20:42.
+ */
+function writeCursorUsage(fetched) {
+    const data = path.join(fixture.home, '.t3/userdata');
+    mkdirSync(data, { recursive: true });
+    const database = new DatabaseSync(path.join(data, 'statev2.sqlite'));
+    database.exec(`
+        CREATE TABLE orchestration_v2_projection_threads (thread_id, payload_json);
+        CREATE TABLE orchestration_v2_projection_provider_threads
+            (provider_thread_id, thread_id, driver, payload_json);
+        CREATE TABLE orchestration_v2_projection_provider_turns (provider_thread_id, completed_at);
+    `);
+    for (const [name, worktreePath] of [
+        ['step', fixture.worktree],
+        ['other', fixture.main],
+    ]) {
+        database
+            .prepare('INSERT INTO orchestration_v2_projection_threads VALUES (?, ?)')
+            .run(name, JSON.stringify({ worktreePath }));
+        database
+            .prepare('INSERT INTO orchestration_v2_projection_provider_threads VALUES (?, ?, ?, ?)')
+            .run(
+                name,
+                name,
+                'cursor',
+                JSON.stringify({ nativeThreadRef: { nativeId: `agent-${name}` } }),
+            );
+        database
+            .prepare('INSERT INTO orchestration_v2_projection_provider_turns VALUES (?, ?)')
+            .run(name, '2026-11-16T20:42:00.000Z');
+    }
+    database.close();
+    const at = Date.parse('2026-11-16T19:20:00Z');
+    writeFile(
+        path.join(data, 'usage-cursor-account-cache-v1.json'),
+        JSON.stringify({
+            strings: ['grok-4.7-high-fast', 'agent-step', 'agent-other'],
+            accounts: {
+                'auth.json': {
+                    untilMs: Date.parse(fetched),
+                    records: [
+                        [at, 0, 1, 100000, 1200000, 0, 100000, 0.5, ''],
+                        [at, 0, 1, 10000, 80000, 5000, 5000, 0.1, ''],
+                        [at, 0, 2, 0, 9000000, 0, 0, 0.9, ''],
+                    ],
+                },
+            },
+        }),
+    );
+}
+
 function writeLog() {
     write(
         log,
-        'Approved by the plan owner.\nCodex usage when it reached you: TBD\nAgent tokens: TBD\n',
+        'Approved by the plan owner.\nCodex usage when it reached you: TBD\nClaude usage at closing: TBD\nAgent tokens: TBD\n',
     );
 }
 
@@ -815,6 +877,7 @@ describe('closing an approved step', () => {
         expect(mainGit('show', `${pushedHead}:${log}`).split('\n')).toEqual([
             'Approved by the plan owner.',
             'Codex usage when it reached you: 6% window, 1% week',
+            'Claude usage at closing: 25% window, 2% week',
             "Agent tokens: claude-opus-5-5 1.5M (1.2M cached); gpt-6.2-astra 920 (100 cached); gpt-6.2-sol 310k (200k cached); grok-4.7 not recorded, to come from Cursor's usage export for build round 1 (16 Nov 19:20-19:56 UTC), build round 2 (16 Nov 19:59-20:42 UTC)",
         ]);
 
@@ -864,6 +927,43 @@ describe('closing an approved step', () => {
         expect(calls().some((call) => call.startsWith(`gh pr merge ${pullRequest} `))).toBe(true);
 
         expect(existsSync(fixture.worktree)).toBe(false);
+    });
+
+    it.each([
+        ['is up to date', '2026-11-16T21:00:00Z', /grok-4\.7-high-fast 1\.5M \(1\.3M cached\)$/m],
+        [
+            "misses the step's last run",
+            '2026-11-16T20:00:00Z',
+            /grok-4\.7 not recorded, to come from/,
+        ],
+    ])("logs Grok's tokens when T3's copy of Cursor's usage %s", (_case, fetched, expected) => {
+        writeBrief();
+        recordTests('2026-11-16T19:20:00Z');
+        recordBuild(1, '2026-11-16T20:42:00Z');
+        recordReview(1, 0, '2026-11-16T20:46:00Z');
+        writeCursorUsage(fetched);
+        writeLog();
+
+        expect(next([id, '--close']).status).toBe(0);
+
+        const pushedHead = readFileSync(path.join(fixture.root, 'pushed-head'), 'utf8').trim();
+        expect(runGit(['show', `${pushedHead}:${log}`], { cwd: fixture.main })).toMatch(expected);
+    });
+
+    it("closes without Claude's usage when its command fails", () => {
+        writeBrief();
+        recordTests();
+        recordBuild();
+        recordReview(1, 0);
+        writeLog();
+
+        const result = next([id, '--close'], { CLAUDE_USAGE_FAILS: '1' });
+        expect(result.status).toBe(0);
+
+        const pushedHead = readFileSync(path.join(fixture.root, 'pushed-head'), 'utf8').trim();
+        expect(runGit(['show', `${pushedHead}:${log}`], { cwd: fixture.main })).toContain(
+            'Claude usage at closing: not recorded',
+        );
     });
 
     it.each([

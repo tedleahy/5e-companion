@@ -743,12 +743,10 @@
               review so the work keeps moving, and the log notes the switch. On an Opus 5.5 step, tests and
               reviews wait for Sol.</li>
             <li><b>Usage is measured on milestone 0.</b> <code>bin/step-next</code> writes each step's usage
-              into its log entry: every agent's tokens, and Codex's 5-hour and weekly percentages when the
-              step reaches you. Codex records those percentages in its session files. Claude Code and Cursor
-              don't, so for them the log has token counts only. Two readings by hand turn those counts into
-              percentages: Claude's <code>/usage</code> before and after one Opus 5.5 step, and Cursor's
-              pool percentage at the end of the milestone. A milestone 1 step that wouldn't fit in one
-              window on those numbers gets split before it starts.</li>
+              into its log entry: every agent's tokens, Codex's 5-hour and weekly percentages when the
+              step reaches you, and Claude's when it closes. Cursor's pool percentage is only on the
+              Spending tab of its dashboard, so read that by hand at the end of the milestone. A milestone 1
+              step that wouldn't fit in one window on those numbers gets split before it starts.</li>
             <li><b>Grok 4.7 draws from Cursor's own models pool.</b> Cursor's docs confirm this, so it doesn't
               use the third-party allowance. The pool on your plan is monthly, and extra usage doesn't bill
               automatically, so running out stops Grok rather than charging you. Cursor publishes no size
@@ -899,6 +897,7 @@ Test writer: gpt-6.1-sol     Reviewer: gpt-6.1-sol
 Rounds: 3     Must-fix found by the loop: 4     Your review: 25 min
 Limit stops: 1, Codex window during round 2, resumed from the last commit
 Codex usage when it reached you: 40% window, 6% week
+Claude usage at closing: 35% window, 12% week
 Agent tokens: opus-5.5 310k; gpt-6.1-sol 900k; grok-4.7 1.4M
 Missed by the loop: tab bar announced twice on web -&gt; added to the checklist</code></pre>
 
@@ -979,9 +978,11 @@ Missed by the loop: tab bar announced twice on web -&gt; added to the checklist<
             <li>It writes the usage lines of the step's log entry. Codex's session files under
               <code>~/.codex/sessions</code> give Sol's tokens and its 5-hour and weekly percentages.
               Claude Code's transcripts under <code>~/.claude/projects</code> give Opus 5.5's tokens. A
-              message's usage repeats on several lines there, so it counts each message ID once. Cursor keeps
-              no local record, so Grok's tokens come from Cursor's usage export, matched to the step's run times. Steps before this
-              script get the same lines filled in by hand.</li>
+              message's usage repeats on several lines there, so it counts each message ID once. <code>claude
+              -p "/usage"</code> gives Claude's two percentages. <code>bin/cursor-usage</code> gives Grok's
+              tokens from the account records T3 Code downloads when you open its usage page. If those are
+              older than the step, the line gives the times to match in Cursor's usage export. Steps before
+              this script get the same lines filled in by hand.</li>
             <li><code>bin/step-next &lt;id&gt; --close</code> does what <code>docs/sheet-build/chain.md</code>
               lists under "Closing a step": the log entry, the push, merging the pull request, and
               removing the worktree and branch. The pull request is already open by then, because the

@@ -59,7 +59,9 @@ Run `bin/step-next <id>` at the worktree root.
 
 If it prints `Next: you`, start no thread. Give the plan owner the `Why:` line in your final message. If
 it also prints `Pull request:`, the step is ready for them to review. Link that pull request to this
-thread if `link_pull_request` is listed, and put its URL in your final message.
+thread if `link_pull_request` is listed, and put its URL in your final message. If Grok 4.7 built any
+of the step, run `bin/cursor-usage` too. When it says T3 Code's Cursor usage is out of date, ask them to
+open T3 Code's usage page before they approve, so the log gets Grok's tokens.
 
 Otherwise, call `t3_thread_launch` once, with:
 
@@ -145,7 +147,7 @@ They review the step on its pull request. The thread they ask in does this:
 
 When the person who owns the plan approves the step, the thread they approve it in does this:
 
-1. Write `docs/sheet-build/log/<id>.md` from the log entry template, all but the two usage lines.
+1. Write `docs/sheet-build/log/<id>.md` from the log entry template, all but the three usage lines.
    Use their review time if they gave it.
 2. Run `bin/step-next <id> --close`. It fills in the usage lines, commits the log entry, pushes the
    branch, merges the pull request, and removes the worktree and branch. It prints the pull request's
