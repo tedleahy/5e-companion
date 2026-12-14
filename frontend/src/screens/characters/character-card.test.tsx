@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react-native';
+import { render, screen, within } from '@testing-library/react-native';
 import { Platform } from 'react-native';
 
 import type { CharacterSummary } from '@/api/characters';
@@ -58,10 +58,21 @@ describe.each(['ios', 'android'] as const)('CharacterCard accessibility on %s', 
 });
 
 describe('CharacterCard accessibility on web', () => {
-    it('keeps the short character name for the web link', async () => {
+    it('lets the card contents name the web link', async () => {
         jest.replaceProperty(Platform, 'OS', 'web');
         await render(<CharacterCard character={vesper} />);
+        const link = screen.getByRole('link');
+        const card = within(link);
 
-        expect(screen.getByRole('link', { name: 'Vesper Quill' })).toBeOnTheScreen();
+        expect(card.getByText('Vesper Quill')).toBeOnTheScreen();
+
+        expect(card.getByText('Rock gnome wizard 5 / rogue 2, Divination')).toBeOnTheScreen();
+
+        expect(card.getByText('Level 7')).toBeOnTheScreen();
+
+        expect(card.getByText('12/26 hit points, 5 temporary')).toBeOnTheScreen();
+
+        // The native renderer maps the aria-label prop to accessibilityLabel.
+        expect(link.props.accessibilityLabel).toBeUndefined();
     });
 });

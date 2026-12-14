@@ -45,13 +45,17 @@ describe('CharacterRow', () => {
         expect(screen.getByText('Level')).toHaveStyle({ fontSize: 13 });
     });
 
-    it('opens the sheet from a link named for the character, not from the row', async () => {
+    it('opens the sheet from a link named with the character and subtitle', async () => {
         const onOpen = jest.fn();
         await renderRow(onOpen);
 
         expect(screen.getAllByRole('link')).toHaveLength(1);
 
-        await fireEvent.press(screen.getByRole('link', { name: "Open Vesper Quill's sheet" }));
+        await fireEvent.press(
+            screen.getByRole('link', {
+                name: 'Open sheet for Vesper Quill, Rock gnome wizard 5 / rogue 2, Divination',
+            }),
+        );
 
         expect(onOpen).toHaveBeenCalledTimes(1);
     });

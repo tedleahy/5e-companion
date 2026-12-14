@@ -91,7 +91,7 @@ function installFixtures() {
         `#!/usr/bin/env bash
 printf 'check-step %s %s\\n' "$*" "$PWD" >> "$CALLS"
 printf '%s\\n' 'Scope: passed' "Frontend: \${CHECK_FRONTEND:-passed}" \\
-    'Backend: skipped, no backend changes' 'Size: 42 lines added.'
+    'Accessibility: passed' 'Backend: skipped, no backend changes' 'Size: 42 lines added.'
 exit "\${CHECK_STATUS:-0}"
 `,
         0o755,
@@ -444,6 +444,8 @@ describe('the build gate', () => {
         expect(result.output).toContain('Scope: passed');
 
         expect(result.output).toContain('Frontend: passed');
+
+        expect(result.output.split('Prompt:\n')[1]).toMatch(/^Accessibility: passed$/m);
 
         expect(result.output).toContain('Backend: skipped, no backend changes');
 

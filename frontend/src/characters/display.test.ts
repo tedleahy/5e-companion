@@ -300,7 +300,7 @@ describe('draftCopy', () => {
             title: 'Nyra Ashfall',
             detail: 'Creation, two of five choices made. Nothing is added to your list until you confirm.',
             resumeLabel: 'Resume',
-            resumeAccessibilityLabel: 'Resume creating Nyra Ashfall',
+            resumeAccessibilityLabel: 'Resume creation of Nyra Ashfall',
         });
     });
 
@@ -309,7 +309,7 @@ describe('draftCopy', () => {
             title: 'Nyra Ashfall, new character',
             detail: 'Two of five choices made. Next up is choosing a class. Nothing is added to your list until you confirm.',
             resumeLabel: 'Resume creation',
-            resumeAccessibilityLabel: 'Resume creating Nyra Ashfall',
+            resumeAccessibilityLabel: 'Resume creation of Nyra Ashfall',
         });
     });
 
@@ -318,7 +318,7 @@ describe('draftCopy', () => {
             title: 'New character',
             detail: 'Creation, one of five choices made. Nothing is added to your list until you confirm.',
             resumeLabel: 'Resume',
-            resumeAccessibilityLabel: 'Resume creating a new character',
+            resumeAccessibilityLabel: 'Resume creation of a new character',
         });
     });
 
@@ -327,7 +327,7 @@ describe('draftCopy', () => {
             title: 'New character',
             detail: 'One of five choices made. Next up is choosing a class. Nothing is added to your list until you confirm.',
             resumeLabel: 'Resume creation',
-            resumeAccessibilityLabel: 'Resume creating a new character',
+            resumeAccessibilityLabel: 'Resume creation of a new character',
         });
     });
 
@@ -336,7 +336,7 @@ describe('draftCopy', () => {
             title: 'Kethra Ironsong',
             detail: 'Level 3 to 4, three of five choices made. Nothing changes on the sheet until you confirm.',
             resumeLabel: 'Resume',
-            resumeAccessibilityLabel: "Resume Kethra Ironsong's level-up",
+            resumeAccessibilityLabel: 'Resume level-up for Kethra Ironsong',
         });
     });
 
@@ -345,7 +345,7 @@ describe('draftCopy', () => {
             title: 'Kethra Ironsong, level 3 to 4',
             detail: 'Three of five choices made. Next up is an ability increase or a feat. Nothing changes on the sheet until you confirm.',
             resumeLabel: 'Resume level-up',
-            resumeAccessibilityLabel: "Resume Kethra Ironsong's level-up",
+            resumeAccessibilityLabel: 'Resume level-up for Kethra Ironsong',
         });
     });
 
@@ -353,7 +353,7 @@ describe('draftCopy', () => {
         expect(draftCopy({ ...creation, name }, false).title).toBe('New character');
 
         expect(draftCopy({ ...creation, name }, false).resumeAccessibilityLabel).toBe(
-            'Resume creating a new character',
+            'Resume creation of a new character',
         );
 
         expect(initial(name)).toBe('');
@@ -364,7 +364,7 @@ describe('draftCopy', () => {
 
         expect(copy.title).toBe('Nyra Ashfall, new character');
 
-        expect(copy.resumeAccessibilityLabel).toBe('Resume creating Nyra Ashfall');
+        expect(copy.resumeAccessibilityLabel).toBe('Resume creation of Nyra Ashfall');
     });
 
     it.each(['choose_background', '', 'toString', '__proto__'])(

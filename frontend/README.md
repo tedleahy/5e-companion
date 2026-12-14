@@ -47,6 +47,9 @@ npm run format:check
 npm run lint
 npm run typecheck
 npm test
+npm run check:a11y
 ```
 
 `npm run format` fixes anything `format:check` reports.
+
+`check:a11y` builds the app and checks its accessibility and hit areas in a browser, so it needs `chromium` on your `PATH`. It answers the API itself, so Rails can be off. Add a page to `scripts/a11y/pages.js` for every new route, tab and state.

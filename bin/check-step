@@ -57,12 +57,14 @@ fi
 
 scope_status=0
 backend_touched=0
+frontend_touched=0
 outside=()
 # --no-renames lists a rename's old path as well as its new one. Untracked files
 # are absent from git diff, so they are listed on their own.
 while IFS= read -r path; do
     [[ -z "$path" ]] && continue
     [[ "$path" == backend/* ]] && backend_touched=1
+    [[ "$path" == frontend/* ]] && frontend_touched=1
     if [[ -z "${allowed_hit[$path]+x}" ]]; then
         outside+=("$path")
         scope_status=1
@@ -82,6 +84,17 @@ frontend_script=check
 [[ "$quick" -eq 1 ]] && frontend_script=check:quick
 # mise has to run inside frontend so it selects the Node version pinned there.
 (cd frontend && env mise exec -- npm run "$frontend_script") || frontend_status=1
+
+accessibility_status=0
+if [[ "$quick" -eq 1 ]]; then
+    accessibility_label="skipped, quick mode"
+elif [[ "$frontend_touched" -eq 0 ]]; then
+    accessibility_label="skipped, no frontend changes"
+else
+    accessibility_label=passed
+    (cd frontend && env mise exec -- npm run check:a11y) || accessibility_status=1
+    [[ "$accessibility_status" -eq 0 ]] || accessibility_label=failed
+fi
 
 backend_status=0
 if [[ "$quick" -eq 1 ]]; then
@@ -105,6 +118,7 @@ if [[ "$frontend_status" -eq 0 ]]; then
 else
     echo "Frontend: failed"
 fi
+echo "Accessibility: ${accessibility_label}"
 echo "Backend: ${backend_label}"
 
 # Tests, docs and lockfiles stay out of the count. The size is reported, never failed.
@@ -146,5 +160,6 @@ else
     echo "Size: ${added} lines added, not counting tests, docs or lockfiles. The brief gives no expected size."
 fi
 
-# The size never fails the run. Exit 0 only when scope, frontend and backend all passed.
-[[ "$scope_status" -eq 0 && "$frontend_status" -eq 0 && "$backend_status" -eq 0 ]]
+# The size never fails the run. Exit 0 only when every check that ran passed.
+[[ "$scope_status" -eq 0 && "$frontend_status" -eq 0 && "$accessibility_status" -eq 0 &&
+    "$backend_status" -eq 0 ]]

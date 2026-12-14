@@ -303,7 +303,7 @@ offer_build() {
 }
 
 summary_lines() {
-    printf '%s\n' "$1" | grep -E '^(Scope|Frontend|Backend|Size):' || true
+    printf '%s\n' "$1" | grep -E '^(Scope|Frontend|Accessibility|Backend|Size):' || true
 }
 
 tests_changed_since_commit() {

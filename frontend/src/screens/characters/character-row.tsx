@@ -36,6 +36,7 @@ type CharacterRowProps = {
  */
 export function CharacterRow({ character, onOpen }: CharacterRowProps) {
     const scale = useCardScale();
+    const characterSubtitle = subtitle(character);
 
     return (
         <View style={styles.row}>
@@ -48,7 +49,7 @@ export function CharacterRow({ character, onOpen }: CharacterRowProps) {
                 <Heading level={2} style={[scale.name, styles.name]}>
                     {character.name}
                 </Heading>
-                <Text style={[scale.subtitle, styles.subtitle]}>{subtitle(character)}</Text>
+                <Text style={[scale.subtitle, styles.subtitle]}>{characterSubtitle}</Text>
             </View>
             <View style={styles.levelColumn}>
                 <LevelBlock level={character.total_level} large={scale.largeLevelLabel} />
@@ -58,7 +59,7 @@ export function CharacterRow({ character, onOpen }: CharacterRowProps) {
             </View>
             <SecondaryButton
                 label="Open sheet"
-                aria-label={`Open ${character.name}'s sheet`}
+                aria-label={`Open sheet for ${character.name}, ${characterSubtitle}`}
                 size="medium"
                 role="link"
                 onPress={onOpen}
