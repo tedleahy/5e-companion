@@ -15,7 +15,7 @@ Report a problem only if you can tie it to a concrete failure: the inputs or sta
 - should-fix: works, but will cost later, such as duplication. Rarer failures go here, and so does code that could be deleted with the brief and tests still satisfied.
 - question: needs the plan owner to decide.
 
-Leave out style. Linters check that, and anything they miss isn't worth a round. Leave out anything the brief lists under "Not in this step".
+Leave out style, including AGENTS.md's formatting preferences such as blank lines between assertions. They're preferences, and never a reason to hold up a step. Leave out anything the brief lists under "Not in this step".
 
 Also say whether the step stayed inside its allowed paths and whether the handoff matches the diff.
 
