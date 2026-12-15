@@ -62,7 +62,7 @@ body.gal-nav-open{padding-left:var(--gal-nav-w)}
 .resetbtn:hover{border-color:#6f7681;color:#fff}
 .resetbtn[aria-pressed=true]{border-color:#fff;color:#fff}
 /* Debug paint for hit areas. Gallery only, so it may use a colour outside the inks. */
-.show-hits .riso :is(.icnbtn,.restbtn,.tab,.act,.step,.quick button,.padtabs button,.castbtn,.disclose,.warn button,.vitals[role=button],.ac[role=button],.tile,.gobtn,.infobtn,.prep,.skill,.coin,.editbtn,.rankseg button,.dangerbtn,.grip,.rmbtn,.addrow,.menuitem,.addmark,button.mark,.condgrid button,.dyingbox[role=button],.minihp,.die,.facegrid button,.noteshow)::after,.show-hits .riso .pips i::after{background:rgba(255,196,0,.3);box-shadow:inset 0 0 0 1px rgba(255,170,0,.95)}
+.show-hits .riso :is(.icnbtn,.restbtn,.tab,.act,.step,.quick button,.padtabs button,.castbtn,.disclose,.warn button,.vitals[role=button],.ac[role=button],.tile,.gobtn,.infobtn,.prep,.skill,.coin,.editbtn,.rankseg button,.dangerbtn,.grip,.rmbtn,.addrow,.menuitem,.addmark,button.mark,.condgrid button,.dyingbox[role=button],.minihp,.die,.facegrid button,.noteshow,.retry)::after,.show-hits .riso .pips i::after{background:rgba(255,196,0,.3);box-shadow:inset 0 0 0 1px rgba(255,170,0,.95)}
 .gal-nav{position:fixed;inset:0 auto 0 0;width:var(--gal-nav-w);z-index:40;
   display:flex;flex-direction:column;background:#1c1e22;border-right:1px solid #3c4046;
   transform:translateX(-100%);visibility:hidden;pointer-events:none;
@@ -806,14 +806,41 @@ button.mark{font-family:inherit;cursor:pointer}
 .prep > .prepmain{min-height:44px}
 .prep:has(> .prepmain)::after{content:none}
 .riso .prep:not(:has(input:disabled)):has(.infobtn:active) .box{box-shadow:inset 0 0 0 2px var(--structural)}
+/* ---- sheet states, carried over from the character list ---- */
+.loading{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding-bottom:12px}
+.spinner{width:36px;height:36px;fill:none;stroke-width:4;animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.quiet{margin:0;font-size:13px;font-weight:500}
+.notice{display:flex;gap:11px;align-items:flex-start;padding:16px 16px 18px 14px}
+.notice > svg{width:18px;height:18px;flex:none;margin-top:2px}
+.notice h3{margin:0 0 5px;font-size:16.5px;font-weight:700;letter-spacing:-.02em;line-height:1.25}
+.notice p{margin:0;font-size:13px;line-height:1.5}
+.retry{margin-top:14px;padding:9px 14px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit}
+.riso .quiet{color:var(--dim)}
+.riso .spinner circle{stroke:var(--track)}
+.riso .spinner path{stroke:var(--structural)}
+.riso .notice{background:var(--card);border-left:4px solid var(--accent-text)}
+.riso .notice > svg{color:var(--accent-text)}
+.riso .notice p{color:var(--dim)}
+.riso .retry{background:var(--card);color:var(--structural);border:2px solid var(--structural);box-shadow:3px 3px 0 var(--accent)}
+.riso .retry:active{transform:translate(3px,3px);box-shadow:none}
+
+/* ---- a value that can't be worked out, and a pool too big for pips ---- */
+.riso [data-unset]{color:var(--dim)}
+.pool{display:flex;align-items:center;gap:10px;flex:none}
+.pool p{margin:0;font-size:12.5px;font-weight:500}
+.pool .step{width:40px;height:40px;font-size:20px}
+.riso .pool p{color:var(--dim)}
+.riso .pool b{color:var(--structural)}
+
 /* ---- hit areas, web ----
    Every control answers taps across at least 44 by 44. The extension is an
    invisible ::after centred on the control, so nothing moves and nothing looks
    bigger. Where two controls sit closer than that, their areas meet at the
    midpoint of the gap instead of overlapping, and 24 is the floor in that
    direction. Native uses hitSlop with the same numbers. */
-:is(.icnbtn,.restbtn,.tab,.act,.step,.quick button,.padtabs button,.castbtn,.disclose,.warn button,.vitals[role=button],.ac[role=button],.tile,.gobtn,.infobtn,.prep,.skill,.coin,.editbtn,.rankseg button,.dangerbtn,.grip,.rmbtn,.addrow,.menuitem,.addmark,button.mark,.condgrid button,.dyingbox[role=button],.minihp,.die,.facegrid button,.noteshow){position:relative}
-:is(.icnbtn,.restbtn,.tab,.act,.step,.quick button,.padtabs button,.castbtn,.disclose,.warn button,.vitals[role=button],.ac[role=button],.tile,.gobtn,.infobtn,.prep,.skill,.coin,.editbtn,.rankseg button,.dangerbtn,.grip,.rmbtn,.addrow,.menuitem,.addmark,button.mark,.condgrid button,.dyingbox[role=button],.minihp,.die,.facegrid button,.noteshow)::after{content:"";position:absolute;
+:is(.icnbtn,.restbtn,.tab,.act,.step,.quick button,.padtabs button,.castbtn,.disclose,.warn button,.vitals[role=button],.ac[role=button],.tile,.gobtn,.infobtn,.prep,.skill,.coin,.editbtn,.rankseg button,.dangerbtn,.grip,.rmbtn,.addrow,.menuitem,.addmark,button.mark,.condgrid button,.dyingbox[role=button],.minihp,.die,.facegrid button,.noteshow,.retry){position:relative}
+:is(.icnbtn,.restbtn,.tab,.act,.step,.quick button,.padtabs button,.castbtn,.disclose,.warn button,.vitals[role=button],.ac[role=button],.tile,.gobtn,.infobtn,.prep,.skill,.coin,.editbtn,.rankseg button,.dangerbtn,.grip,.rmbtn,.addrow,.menuitem,.addmark,button.mark,.condgrid button,.dyingbox[role=button],.minihp,.die,.facegrid button,.noteshow,.retry)::after{content:"";position:absolute;
   top:min(0px,calc((100% - 44px) / 2));bottom:min(0px,calc((100% - 44px) / 2));
   left:min(0px,calc((100% - 44px) / 2));right:min(0px,calc((100% - 44px) / 2))}
 /* Pips sit 4px apart: 44 tall, and 26 or 24 wide, meeting mid-gap. Rows are
@@ -971,6 +998,8 @@ button.mark{font-family:inherit;cursor:pointer}
     from Stats, so those rows stay visible on desktop. Editing proficiencies stays in place
     in the Stats column.</p>
     <p>The seventh section covers <b>adding a feature from the catalog</b> and the screens the sheet menu opens.</p>
+    <p>The last section, <b>Sheet states</b>, covers loading, couldn&rsquo;t load, not found and a sheet with hardly anything
+    filled in.</p>
     <p>Contents lists each section and the sets inside it, and jumps to a frame.</p>
     <p>Every control answers taps across at least 44 by 44, with an invisible extension where it looks smaller.
     <b>Show hit areas</b> in the ink bar paints them.</p>
@@ -1506,7 +1535,7 @@ button.mark{font-family:inherit;cursor:pointer}
         <p class="hpline"><b>12</b>/26 hit points</p>
       </div>
       <div class="rail">
-        <div class="ac" role="button" tabindex="0" aria-label="Armor class 12"><span>12<em>AC</em></span></div>
+        <div class="ac" role="button" tabindex="0" aria-label="Armor class 14"><span>14<em>AC</em></span></div>
         <button class="tile"><b>+3</b><em>Initiative</em></button>
         <button class="tile"><b>25</b><em>Speed</em></button>
         <button class="tile"><b>14</b><em>Spell save</em></button>
@@ -2280,7 +2309,7 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
         <p class="hpline"><b>12</b>/26 hit points</p>
       </div>
       <div class="rail">
-        <div class="ac" role="button" tabindex="0" aria-label="Armor class 12"><span>12<em>AC</em></span></div>
+        <div class="ac" role="button" tabindex="0" aria-label="Armor class 14"><span>14<em>AC</em></span></div>
         <button class="tile"><b>+3</b><em>Initiative</em></button>
         <button class="tile"><b>25</b><em>Speed</em></button>
         <button class="tile"><b>14</b><em>Spell save</em></button>
@@ -2365,7 +2394,7 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
         <p class="hpline"><b>12</b>/26 hit points</p>
       </div>
       <div class="rail">
-        <div class="ac" role="button" tabindex="0" aria-label="Armor class 12"><span>12<em>AC</em></span></div>
+        <div class="ac" role="button" tabindex="0" aria-label="Armor class 14"><span>14<em>AC</em></span></div>
         <button class="tile"><b>+3</b><em>Initiative</em></button>
         <button class="tile"><b>25</b><em>Speed</em></button>
         <button class="tile"><b>14</b><em>Spell save</em></button>
@@ -9820,6 +9849,132 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
 </div>
 </template>
 
+<!-- ============================================================
+     SHEET STATES
+     Phone only. Milestone 2 draws the wide layouts.
+     ============================================================ -->
+<template id="tpl-sheet-loading">
+<div class="sheet">
+  <div class="shead">
+    <div class="sheadtop">
+      <button class="icnbtn" aria-label="Back to characters"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 3 5 8l5 5"/></svg></button>
+      <div class="who"><h2 class="sname">Character</h2></div>
+    </div>
+  </div>
+  <div class="body pad-bottom">
+    <div class="loading">
+      <svg class="spinner" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15"/><path d="M18 3a15 15 0 0 1 15 15"/></svg>
+      <p class="quiet" role="status">Loading character&hellip;</p>
+    </div>
+  </div>
+</div>
+</template>
+
+<template id="tpl-sheet-failed">
+<div class="sheet">
+  <div class="shead">
+    <div class="sheadtop">
+      <button class="icnbtn" aria-label="Back to characters"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 3 5 8l5 5"/></svg></button>
+      <div class="who"><h2 class="sname">Character</h2></div>
+    </div>
+  </div>
+  <div class="body pad-bottom">
+    <div class="notice" role="alert">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 2.2 14.4 13.6H1.6z"/><path d="M8 6.4v3.4M8 11.1v1.1"/></svg>
+      <div>
+        <h3>Couldn&rsquo;t load this character</h3>
+        <p>Check your connection and try again. If that doesn&rsquo;t work, the server may be having trouble.</p>
+        <button class="retry">Try again</button>
+      </div>
+    </div>
+  </div>
+</div>
+</template>
+
+<template id="tpl-sheet-missing">
+<div class="sheet">
+  <div class="shead">
+    <div class="sheadtop">
+      <button class="icnbtn" aria-label="Back to characters"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 3 5 8l5 5"/></svg></button>
+      <div class="who"><h2 class="sname">Character</h2></div>
+    </div>
+  </div>
+  <div class="body pad-bottom">
+    <div class="notice" role="alert">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 2.2 14.4 13.6H1.6z"/><path d="M8 6.4v3.4M8 11.1v1.1"/></svg>
+      <div>
+        <h3>Character not found</h3>
+        <p>The link may be wrong, or the character may have been deleted or belong to another account.</p>
+        <button class="retry">Back to characters</button>
+      </div>
+    </div>
+  </div>
+</div>
+</template>
+
+<template id="tpl-sheet-sparse">
+<div class="sheet">
+  <div class="shead attached">
+    <div class="sheadtop">
+      <button class="icnbtn" aria-label="Back to characters"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 3 5 8l5 5"/></svg></button>
+      <div class="tok" style="--tok:var(--overprint);--on-tok:var(--on-overprint)">K<b>3</b></div>
+      <div class="who">
+        <h2 class="sname">Kethra Ironsong</h2>
+        <p class="ssub">Hill dwarf paladin 3, Oath of devotion</p>
+      </div>
+      <button class="icnbtn" aria-label="Sheet menu" aria-haspopup="dialog" aria-expanded="false"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="3.2" r="1.1"/><circle cx="8" cy="8" r="1.1"/><circle cx="8" cy="12.8" r="1.1"/></svg></button>
+    </div>
+    <div class="vitals" role="button" tabindex="0" aria-label="28 of 28 hit points. Open the hit point pad" aria-haspopup="dialog" aria-expanded="false">
+      <div class="hprow">
+        <div class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+      <p class="hpline"><b>28</b>/28 hit points. Tap to heal or damage.</p>
+    </div>
+    <div class="rail">
+      <div class="ac has-ovr" role="button" tabindex="0" aria-label="Armor class 18, set by you"><span>18<em>AC</em></span><span class="ovr" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 13l.8-3.2L10.5 3 13 5.5l-6.7 6.7z"/></svg></span></div>
+      <button class="tile" aria-label="Initiative not set"><b data-unset>&ndash;</b><em>Initiative</em></button>
+      <button class="tile" aria-label="Speed not set"><b data-unset>&ndash;</b><em>Speed</em></button>
+      <button class="tile"><b>+2</b><em>Proficiency</em></button>
+    </div>
+    <div class="hmarks">
+      <button class="addmark" aria-label="Open status: inspiration, conditions and exhaustion" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Condition</button>
+      <button class="restbtn">Rest</button>
+    </div>
+  </div>
+  <div class="tabs" role="tablist" aria-label="Sheet sections">
+    <button class="tab" role="tab" aria-selected="true" tabindex="0"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M13 3 5.5 10.5M3.5 8.5l4 4M5 11l-2.5 2.5"/></svg><span>Play</span></button>
+    <button class="tab" role="tab" aria-selected="false" tabindex="-1"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 1.8l5.4 3.1v6.2L8 14.2l-5.4-3.1V4.9z"/><path d="M8 4.8l3 5.2H5z"/></svg><span>Stats</span></button>
+    <button class="tab" role="tab" aria-selected="false" tabindex="-1"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3.5 6.5h9l-.8 7h-7.4z"/><path d="M6 6.5V5a2 2 0 0 1 4 0v1.5"/></svg><span>Gear</span></button>
+    <button class="tab" role="tab" aria-selected="false" tabindex="-1"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="5.3" r="2.6"/><path d="M3 14c.6-3 2.5-4.6 5-4.6s4.4 1.6 5 4.6"/></svg><span>Character</span></button>
+  </div>
+
+  <div class="body pad-bottom">
+    <div class="warn" role="note">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 2.2 14.4 13.6H1.6z"/><path d="M8 6.4v3.4M8 11.1v1.1"/></svg>
+      <div><b>No ability scores yet.</b> Anything that needs them shows a dash until they&rsquo;re entered.</div>
+    </div>
+
+    <section class="block">
+      <h3 class="bhead">Resources</h3>
+      <div class="res">
+        <div class="resl"><b>Lay on hands</b></div>
+        <div class="pool">
+          <button class="step" aria-label="Spend 1 from Lay on hands">&minus;</button>
+          <p><b>15</b>/15</p>
+          <button class="step" aria-label="Restore 1 to Lay on hands">+</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="block">
+      <h3 class="bhead">Actions</h3>
+      <p class="grp">Action</p>
+      <button class="act" data-k="common"><div class="actl"><b>Common actions</b><span>Dash, Disengage, Dodge, Help, Hide, Ready, Search</span></div><i class="chev"></i></button>
+    </section>
+  </div>
+</div>
+</template>
+
 <script>
 (function(){
   var BASE = {paper:'#eae6de', card:'#f0ece4', structural:'#2560b0', accent:'#e0689c', overprint:'#5c3d88'};
@@ -10186,7 +10341,17 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
     {id:'d-roll-death', desktop:true, label:'A death save rolled inside the pad, in the side panel',
      note:'The roll replaces the Death save tab in the same side panel, so no sheet opens over a sheet. A natural 1 would kill Mudge, so Confirm turns destructive. Re-roll appears because Lucky grants it. The death-saves box stays in view on the dying plate, ringed as the opener. Play and Stats stay live.'},
     {id:'t-roll-death', tablet:true, label:'A death save rolled inside the pad, in the side panel, portrait',
-     note:'The roll takes the right column from below the strip, still inside the pad. The death-saves box stays in view on the dying plate, ringed as the opener. Play stays at the top. There is no scrim, because the plate stays visible.'}
+     note:'The roll takes the right column from below the strip, still inside the pad. The death-saves box stays in view on the dying plate, ringed as the opener. Play stays at the top. There is no scrim, because the plate stays visible.'},
+    {section:'Sheet states',
+     text:'Opening a sheet before its data arrives, when it can&rsquo;t arrive, and when the character has hardly been filled in. Phone only until milestone 2 draws the wide layouts.'},
+    {id:'sheet-loading', label:'Loading',
+     note:'The plate is in place with Back, so a slow load can be left. The name, the numbers and the tabs all arrive together, because whether Spells is a tab depends on the character. The spinner is the list&rsquo;s, holds still with reduced motion, and sits in the middle of the space the sheet will fill.'},
+    {id:'sheet-failed', label:'Couldn&rsquo;t load',
+     note:'A network error or any other error status. Try again repeats the request, and while it runs the spinner takes the notice&rsquo;s place. Not signed in and API settings missing reuse the list&rsquo;s development notices on this plate.'},
+    {id:'sheet-missing', label:'Character not found',
+     note:'A 404. The API answers the same way for a character that never existed, was deleted or belongs to someone else, so the copy names every case and confirms none. Trying again can&rsquo;t help, so the button goes back to the list.'},
+    {id:'sheet-sparse', label:'Sparse sheet, Kethra Ironsong',
+     note:'A character made in a hurry: what&rsquo;s stored, and a dim dash for each value that can&rsquo;t be worked out. Her class and race are names with no rules behind them, so speed is a dash too, there is no Spells tab, and the third tile is her proficiency bonus. Armor class is the value the player set. Blocks with nothing in them don&rsquo;t show, so there are no Attacks. Lay on hands is a pool of 15, too many for pips, so it gets minus and plus. On Stats, every score, modifier, save, skill and passive score is the same dash. The strip stays above every tab.'}
   ];
 
   /**
