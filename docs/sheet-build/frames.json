@@ -68,5 +68,12 @@
     { "frame": "62", "mockup": "character-sheet" },
     { "frame": "d5", "mockup": "character-sheet" },
     { "frame": "t6", "mockup": "character-sheet" }
+  ],
+  "1.1": [
+    { "frame": "7", "mockup": "character-sheet" },
+    { "frame": "8", "mockup": "character-sheet" },
+    { "frame": "9", "mockup": "character-sheet" },
+    { "frame": "d6", "mockup": "character-sheet" },
+    { "frame": "d7", "mockup": "character-sheet" }
   ]
 }
