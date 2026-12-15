@@ -3,7 +3,7 @@ Check the fixes for step <id>. Change no files except your review.
 Your findings are in docs/sheet-build/reviews/<id>-round-1.md, the builder's answers are in docs/sheet-build/handoffs/<id>.md, and these are the changes since your review:
 git diff <round-start>...<step-branch>
 
-Check only two things: whether each must-fix finding is fixed, and whether the fixes broke anything. Rerun what failed before, rather than reading the code alone. Don't review the rest of the step again. If the builder disputes a finding and you agree, close it.
+Check only two things: whether each must-fix finding is fixed, and whether the fixes broke anything. Rerun what failed before, rather than reading the code alone. Don't review the rest of the step again. If the builder disputes a finding and you agree, close it. Close a finding once the problem itself is fixed. Keep it open over a missing or weak test only when the test is for app behavior.
 
 If docs/sheet-build/comparison/<id>/ exists, list the differences from the frames again, because the plan owner reads the latest list.
 
