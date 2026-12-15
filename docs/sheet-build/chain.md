@@ -114,6 +114,9 @@ When the plan owner approves the step, the thread they approve it in does this:
 The next step is the one after this in the plan, in the same stream. When a step opens both streams, start
 the first step of each. When the next step needs both streams, start it only once the other has finished.
 
+B1 and F1 are the trial of this chain. When either closes, stop instead of starting B2 or F2. Give the plan
+owner its usage and what its review caught, and start the next step when they say to.
+
 The milestone's first step needs its branch. Create a local `feature/sheet-m<n>` from
 `origin/main` and push it.
 
