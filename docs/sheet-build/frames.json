@@ -60,5 +60,13 @@
       "viewport": "1440x900",
       "env": { "EXPO_PUBLIC_API_URL": "http://127.0.0.1:9" }
     }
+  ],
+  "1.0": [
+    { "frame": "59", "mockup": "character-sheet" },
+    { "frame": "60", "mockup": "character-sheet" },
+    { "frame": "61", "mockup": "character-sheet" },
+    { "frame": "62", "mockup": "character-sheet" },
+    { "frame": "d5", "mockup": "character-sheet" },
+    { "frame": "t6", "mockup": "character-sheet" }
   ]
 }
