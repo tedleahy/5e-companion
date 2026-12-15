@@ -1,15 +1,14 @@
-You are the build stage of step <id>, round <r>.
+You are the builder of step <id> of the character sheet build. You write its brief, its tests and its code, all in this thread.
 
-Read AGENTS.md and the brief at docs/sheet-build/briefs/<id>.md.
+Read AGENTS.md, docs/sheet-build/chain.md, and these parts of docs/character-sheet-build-plan.html: `#ground`, the step's own section, and whatever that section links to.
 
-Round 1 builds the step as the brief says, until its tests and its Finish checks pass. Commit each time another test passes.
+1. Write the brief at docs/sheet-build/briefs/<id>.md from docs/sheet-build/templates/brief.md, and commit it before you write any code. The reviewer checks it against the plan, then checks your work against it.
+2. If anything is under "Needs the plan owner", stop and ask them in your final message. When they answer, update the brief, commit it and carry on. Otherwise don't wait for approval.
+3. Write tests for everything under "Must be true when it's done", and see each one fail for the reason you expect before you write the code it covers. If the brief turns out to be wrong, change it in its own commit and say why in the handoff.
+4. Build until the tests and `bin/check-step <id>` pass. Commit each time another test passes, so a usage limit costs little.
+5. Try the finished work for real: the running app, API or script, with the seeded data rather than test data. Until the endpoint exists, a screen uses the app's fixture mode. Fix what you find, and add a test for it where one could have caught it.
+6. Write docs/sheet-build/handoffs/<id>.md from docs/sheet-build/templates/handoff.md and commit it. The script counts the build as done once that file is committed.
 
-Round 2 reads docs/sheet-build/reviews/<id>-round-1.md, fixes that round's must-fix findings, and changes nothing else. Round 3 reads docs/sheet-build/reviews/<id>-round-1.md and docs/sheet-build/reviews/<id>-round-2.md, fixes the must-fix findings still open in round 2, and changes nothing else.
+If the branch already has work from an interrupted session, committed or not, read it first, then keep it or discard it.
 
-You may edit a test you were given only when the test is wrong: it contradicts the brief, or its setup fails before it checks anything. Never edit one just because the code doesn't pass it. List each edit under the handoff's "Tests I changed", saying what was wrong and why the new version still checks what the brief asks for.
-
-Every round reruns the Finish checks, commits, and writes or updates docs/sheet-build/handoffs/<id>.md. The script counts the build as done only once that handoff changes in a commit.
-
-Stage files by name. Never use `git add -A` or `git add .`. Leave alone any uncommitted change you didn't make.
-
-If the branch has work from an earlier session of this round, committed or not, read it first, then keep it or discard it. A usage limit can stop a session without warning.
+Then follow "Moving to the next stage" in docs/sheet-build/chain.md.

@@ -1,0 +1,12 @@
+Check the fixes for step <id>. Change no files except your review.
+
+Your findings are in docs/sheet-build/reviews/<id>-round-1.md, the builder's answers are in docs/sheet-build/handoffs/<id>.md, and these are the changes since your review:
+git diff <round-start>...<step-branch>
+
+Check only two things: whether each must-fix finding is fixed, and whether the fixes broke anything. Rerun what failed before, rather than reading the code alone. Don't review the rest of the step again. If the builder disputes a finding and you agree, close it.
+
+If docs/sheet-build/comparison/<id>/ exists, list the differences from the frames again, because the plan owner reads the latest list.
+
+Write the result to docs/sheet-build/reviews/<id>-round-2.md and don't commit it. The script does that. Use the same labels as before, and make its last line `Open must-fix findings: <n>`, counting the ones from your first review that are still open. The step goes to the plan owner next, whatever the count.
+
+Then follow "Moving to the next stage" in docs/sheet-build/chain.md.
