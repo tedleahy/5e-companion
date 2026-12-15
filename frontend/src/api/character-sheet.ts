@@ -1,12 +1,13 @@
 /**
- * Draft contract for `GET /api/v1/characters/:id`, the read behind the whole character sheet.
- *
- * This is a planning draft. Step 1.1 of `docs/character-sheet-build-plan.html` moves it to
- * `frontend/src/api/character-sheet.ts` once it's approved, and the fixtures beside it become the
- * golden files for both sides.
+ * The contract for `GET /api/v1/characters/:id`, the read behind the whole character sheet. The
+ * fixtures in `contracts/character-sheet/` are examples of it, which both the app and the API are
+ * tested against. `docs/character-sheet-build-plan.html` has the rules they follow.
  *
  * Conventions match `GET /api/v1/characters`: snake_case keys, ids as strings, and every key
  * always present, with null for "none". Lists arrive in display order, so the app never sorts.
+ *
+ * An id is only unique within its own list, because each table numbers its rows from 1. A class
+ * and an item can both be `1`.
  *
  * The API sends facts, plus the short display lines that need rules knowledge to write: every
  * `summary`, `label`, `detail` and `marks` field. Those are American English, sentence case, and
