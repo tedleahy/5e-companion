@@ -482,6 +482,19 @@ grok_windows() {
     printf '%s' "$text"
 }
 
+# Claude Code answers /usage without calling a model. The percentages cover the whole account.
+read_claude_usage() {
+    local text window week
+    text=$(timeout 60 claude -p "/usage" 2> /dev/null < /dev/null) || text=
+    window=$(sed -nE 's/^Current session: ([0-9]+)% used.*/\1/p' <<< "$text")
+    week=$(sed -nE 's/^Current week \(all models\): ([0-9]+)% used.*/\1/p' <<< "$text")
+    if [[ -n "$window" && -n "$week" ]]; then
+        claude_line="Claude usage at closing: ${window}% window, ${week}% week"
+    else
+        claude_line="Claude usage at closing: not recorded"
+    fi
+}
+
 # Codex total_tokens already includes cached input. Claude's input_tokens does not, so add all four.
 # A token_count with null rate_limits is skipped. Each Claude message id counts once.
 read_usage() {
@@ -564,9 +577,14 @@ read_usage() {
         display[$name]="${name} $(format_number "${totals[$name]}") ($(format_number "${cached_tokens[$name]}") cached)"
     done
     if [[ "$implementer" == "Grok 4.7" ]]; then
-        local windows
-        windows=$(grok_windows)
-        display["grok-4.7"]="grok-4.7 not recorded, to come from Cursor's usage export for ${windows}"
+        local cursor_usage total cached
+        if cursor_usage=$(bin/cursor-usage); then
+            while IFS=$'\t' read -r name total cached; do
+                display[$name]="${name} $(format_number "$total") ($(format_number "$cached") cached)"
+            done <<< "$cursor_usage"
+        else
+            display["grok-4.7"]="grok-4.7 not recorded, to come from Cursor's usage export for $(grok_windows)"
+        fi
     fi
 
     local agent= piece
@@ -583,15 +601,20 @@ read_usage() {
 }
 
 write_usage() {
-    local log_path=$1 tmp line saw_codex=0 saw_agent=0
+    local log_path=$1 tmp line saw_codex=0 saw_claude=0 saw_agent=0
     codex_line=
+    claude_line=
     agent_line=
     read_usage
+    read_claude_usage
     tmp=$(mktemp)
     while IFS= read -r line || [[ -n "$line" ]]; do
         if [[ "$line" == "Codex usage when it reached you:"* ]]; then
             printf '%s\n' "$codex_line" >> "$tmp"
             saw_codex=1
+        elif [[ "$line" == "Claude usage at closing:"* ]]; then
+            printf '%s\n' "$claude_line" >> "$tmp"
+            saw_claude=1
         elif [[ "$line" == "Agent tokens:"* ]]; then
             printf '%s\n' "$agent_line" >> "$tmp"
             saw_agent=1
@@ -601,6 +624,9 @@ write_usage() {
     done < "$log_path"
     if [[ "$saw_codex" -eq 0 ]]; then
         printf '%s\n' "$codex_line" >> "$tmp"
+    fi
+    if [[ "$saw_claude" -eq 0 ]]; then
+        printf '%s\n' "$claude_line" >> "$tmp"
     fi
     if [[ "$saw_agent" -eq 0 ]]; then
         printf '%s\n' "$agent_line" >> "$tmp"

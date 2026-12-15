@@ -722,12 +722,14 @@
             <p><b>Sol reads the screenshots.</b> It caught all 6 planted defects in under 5 minutes. Grok
               caught 5 in about 13.</p>
             <p><b>No upgrade yet.</b> No step hit a limit, and the highest Codex readings were 34% of its
-              5-hour window and 11% of its week. Cursor's pool hasn't been read yet.</p>
+              5-hour window and 11% of its week. On 15 December, Cursor's monthly pool was 1% used, and it
+              resets on 7 January 2027.</p>
           </div>
 
           <h3 id="limits">Working within the limits</h3>
           <p>Every limit figure we could find is approximate, and many come from third-party guides. Go by
-            <code>/usage</code> in Claude Code, Codex's usage settings and the Spending tab of Cursor's dashboard.</p>
+            <code>/usage</code> in Claude Code, Codex's usage settings and the Usage &amp; Billing page of Cursor's
+            dashboard.</p>
           <ul>
             <li><b>Claude sessions stay short.</b> A long session rereads its whole context on every call,
               and Claude is likely the tightest limit. This plan's own thread averaged about 165,000 tokens
@@ -743,17 +745,19 @@
               review so the work keeps moving, and the log notes the switch. On an Opus 5.5 step, tests and
               reviews wait for Sol.</li>
             <li><b>Usage is measured on milestone 0.</b> <code>bin/step-next</code> writes each step's usage
-              into its log entry: every agent's tokens, and Codex's 5-hour and weekly percentages when the
-              step reaches you. Codex records those percentages in its session files. Claude Code and Cursor
-              don't, so for them the log has token counts only. Two readings by hand turn those counts into
-              percentages: Claude's <code>/usage</code> before and after one Opus 5.5 step, and Cursor's
-              pool percentage at the end of the milestone. A milestone 1 step that wouldn't fit in one
-              window on those numbers gets split before it starts.</li>
+              into its log entry: every agent's tokens, Codex's 5-hour and weekly percentages when the
+              step reaches you, and Claude's when it closes. Cursor's usage against its
+              monthly pool has to be read by hand, from its dashboard's Usage &amp; Billing page, at the end
+              of the milestone. A milestone 1 step that wouldn't fit in one window on those numbers gets
+              split before it starts.</li>
             <li><b>Grok 4.7 draws from Cursor's own models pool.</b> Cursor's docs confirm this, so it doesn't
               use the third-party allowance. The pool on your plan is monthly, and extra usage doesn't bill
               automatically, so running out stops Grok rather than charging you. Cursor publishes no size
-              for the pool, so milestone 0 measures it. Its four Grok steps are the basis for projecting
-              milestone 1's twelve.</li>
+              for the pool, so milestone 0 measures it. Its four Grok steps used 56.4M tokens, so
+              milestone 1's twelve would use about 170M at the same average. The 1% read on 15 December
+              covers between 2.9M and 22.2M tokens, depending on what time the month started on
+              7 December. On the lower figure, 170M is about 60% of a month's pool. Both are rough, so
+              read the percentage again after F1.</li>
             <li><b>If Grok runs out.</b> A monthly pool could mean weeks of waiting. Either Opus 5.5 takes the
               remaining Grok steps from the existing tests and work so far, or you turn on extra Cursor
               usage, whichever milestone 0's numbers make cheaper. Sol's reviews stay independent either
@@ -899,6 +903,7 @@ Test writer: gpt-6.1-sol     Reviewer: gpt-6.1-sol
 Rounds: 3     Must-fix found by the loop: 4     Your review: 25 min
 Limit stops: 1, Codex window during round 2, resumed from the last commit
 Codex usage when it reached you: 40% window, 6% week
+Claude usage at closing: 35% window, 12% week
 Agent tokens: opus-5.5 310k; gpt-6.1-sol 900k; grok-4.7 1.4M
 Missed by the loop: tab bar announced twice on web -&gt; added to the checklist</code></pre>
 
@@ -979,9 +984,11 @@ Missed by the loop: tab bar announced twice on web -&gt; added to the checklist<
             <li>It writes the usage lines of the step's log entry. Codex's session files under
               <code>~/.codex/sessions</code> give Sol's tokens and its 5-hour and weekly percentages.
               Claude Code's transcripts under <code>~/.claude/projects</code> give Opus 5.5's tokens. A
-              message's usage repeats on several lines there, so it counts each message ID once. Cursor keeps
-              no local record, so Grok's tokens come from Cursor's usage export, matched to the step's run times. Steps before this
-              script get the same lines filled in by hand.</li>
+              message's usage repeats on several lines there, so it counts each message ID once. <code>claude
+              -p "/usage"</code> gives Claude's two percentages. <code>bin/cursor-usage</code> gives Grok's
+              tokens from the account records T3 Code downloads when you open its usage page. If those are
+              older than the step, the line gives the times to match in Cursor's usage export. Steps before
+              this script get the same lines filled in by hand.</li>
             <li><code>bin/step-next &lt;id&gt; --close</code> does what <code>docs/sheet-build/chain.md</code>
               lists under "Closing a step": the log entry, the push, merging the pull request, and
               removing the worktrees of steps that closed earlier. The step's own worktree stays until a
