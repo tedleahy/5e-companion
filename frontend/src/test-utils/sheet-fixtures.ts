@@ -1,13 +1,21 @@
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-
 import type { CharacterSheet } from '@/api/character-sheet';
 
-/** The characters with a golden fixture, which the API's own tests also use. */
-export const SHEET_FIXTURES = ['brenna', 'alarra', 'thorn', 'vesper'] as const;
+import alarra from '../../../contracts/character-sheet/alarra.json';
+import brenna from '../../../contracts/character-sheet/brenna.json';
+import thorn from '../../../contracts/character-sheet/thorn.json';
+import vesper from '../../../contracts/character-sheet/vesper.json';
 
-/** Reads a golden fixture from disk, so each call returns a copy the test is free to change. */
-export function loadSheetFixture(name: (typeof SHEET_FIXTURES)[number]): CharacterSheet {
-    const file = path.resolve(__dirname, `../../../contracts/character-sheet/${name}.json`);
-    return JSON.parse(readFileSync(file, 'utf8'));
+/** The golden fixtures, which the API's own tests also use. */
+const fixtures = { alarra, brenna, thorn, vesper };
+
+export type SheetFixtureName = keyof typeof fixtures;
+
+/**
+ * Loads a golden fixture as the API would send it. Each call returns a copy, so a test can change
+ * its sheet without changing another test's.
+ */
+export function loadSheetFixture(name: SheetFixtureName): CharacterSheet {
+    // Importing JSON widens a value such as 'str' to string, so the type has to be asserted here.
+    // scripts/sheet-contract.test.js checks that the files really match it.
+    return structuredClone(fixtures[name]) as CharacterSheet;
 }
