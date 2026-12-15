@@ -232,7 +232,7 @@ export type Resource = {
 
 /**
  * One row of the Play tab's attack table: a manual attack action, a weapon, a damaging cantrip, or
- * a levelled spell that keeps attacking after the turn it's cast, such as Spiritual weapon.
+ * a leveled spell that keeps attacking after the turn it's cast, such as Spiritual weapon.
  */
 export type Attack = {
     id: string;
@@ -256,7 +256,7 @@ export type Attack = {
     /** Weapon properties in sentence case, such as `Finesse` or `Versatile (1d10)`. */
     properties: string[];
     /**
-     * Anything else the row says, such as `two beams, pushes 10 ft`, or `at 3rd` for a levelled spell
+     * Anything else the row says, such as `two beams, pushes 10 ft`, or `at 3rd` for a leveled spell
      * whose path casts it above its own level.
      */
     summary: string | null;
