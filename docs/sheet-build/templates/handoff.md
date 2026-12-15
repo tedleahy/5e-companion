@@ -1,6 +1,7 @@
 # Handoff: step <id>
 
-<!-- The first three sections become the pull request's description. -->
+<!-- The first three sections become the pull request's description, with the comparison page's
+     screenshots under them. -->
 
 ## What changed
 <A few lines. Not a file list.>

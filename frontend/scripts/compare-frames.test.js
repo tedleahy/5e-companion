@@ -411,6 +411,39 @@ it('writes the commit, paired images, and controls in frame order', () => {
     });
 });
 
+it('shows a mockup-only frame on its own, without starting the API or exporting the app', () => {
+    writeFrames([{ frame: '59', mockup: 'character-sheet' }]);
+    const result = compare();
+    expect(result.status).toBe(0);
+
+    expect(result.calls).toEqual(['mockup\tcharacter-sheet 59']);
+
+    expect(existsSync(comparisonFile('commit'))).toBe(true);
+
+    expect(existsSync(comparisonFile('59-app.png'))).toBe(false);
+
+    const html = readFileSync(comparisonFile('index.html'), 'utf8');
+    expect(html).toContain('<h2>Frame 59</h2>');
+
+    const sources = [...html.matchAll(/<img\b[^>]*\bsrc="([^"]*)"/gi)].map((m) => m[1]);
+    expect(sources).toEqual([`data:image/png;base64,${images.mockup}`]);
+
+    // There is nothing to overlay the mockup on.
+    expect(html).not.toContain('<input');
+});
+
+it('exports the app only for the frames with a route', () => {
+    writeFrames([{ frame: '59', mockup: 'character-sheet' }, phone]);
+    const result = compare();
+    expect(result.status).toBe(0);
+
+    expect(result.calls.filter((call) => call.startsWith('app\t'))).toHaveLength(1);
+
+    expect(existsSync(comparisonFile('59-app.png'))).toBe(false);
+
+    expect(existsSync(comparisonFile('1-app.png'))).toBe(true);
+});
+
 it('replaces the previous comparison directory on a second run', () => {
     writeFrames([phone, desktop]);
     expect(compare().status).toBe(0);

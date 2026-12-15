@@ -388,6 +388,69 @@ write_usage() {
     mv "$tmp" "$log_path"
 }
 
+# Pushes the step's comparison pictures to the screenshots branch and sets pictures_commit to the commit
+# that holds them, or to nothing when the step has none. GitHub's CLI can't attach a picture to a
+# description, so the description links to them there. That branch shares no history with the others and
+# is never merged, which keeps pictures out of main. Each commit holds one step's pictures, and its
+# parents keep the earlier ones, so a link to a commit goes on working.
+push_screenshots() {
+    local dir="docs/sheet-build/comparison/${id}" file tree parent=
+    pictures_commit=
+    # compare-frames writes this file once it has every picture.
+    [[ -f "${dir}/commit" ]] || return 0
+    tree=$(
+        for file in "$dir"/*.png; do
+            printf '100644 blob %s\t%s\n' "$(git hash-object -w "$file")" "${file##*/}"
+        done | git mktree
+    )
+    if [[ -n "$(git ls-remote origin refs/heads/screenshots)" ]]; then
+        git fetch --quiet origin refs/heads/screenshots
+        parent=$(git rev-parse FETCH_HEAD)
+        if [[ "$(git rev-parse "${parent}^{tree}")" == "$tree" ]]; then
+            pictures_commit=$parent
+            return 0
+        fi
+    fi
+    pictures_commit=$(git commit-tree "$tree" ${parent:+-p "$parent"} -m "Step ${id} screenshots")
+    git push --quiet origin "${pictures_commit}:refs/heads/screenshots"
+}
+
+# One picture for the description. Takes the frame, and app or mockup.
+picture() {
+    local frame=$1 side=$2 file="${1}-${2}.png" px width=250
+    # A PNG's width is the four big-endian bytes at offset 16. Phone shots are 780 pixels wide, and a
+    # desktop one needs more room to be readable.
+    px=$((16#$(od -An -t x1 -j 16 -N 4 -- "docs/sheet-build/comparison/${id}/${file}" | tr -d ' ')))
+    if ((px > 1000)); then
+        width=400
+    fi
+    printf '<img src="%s" alt="Frame %s, %s" width="%s">' \
+        "${repo_url}/raw/${pictures_commit}/${file}" "$frame" "$side" "$width"
+}
+
+screenshots_section() {
+    local dir="docs/sheet-build/comparison/${id}" frame rows= alone= names=
+    [[ -n "$pictures_commit" ]] || return 0
+    while IFS= read -r frame; do
+        if [[ -f "${dir}/${frame}-app.png" ]]; then
+            rows+="| ${frame} | $(picture "$frame" app) | $(picture "$frame" mockup) |"$'\n'
+        elif [[ -f "${dir}/${frame}-mockup.png" ]]; then
+            names+="${names:+, }${frame}"
+            # On one line, because GitHub gives an image on its own line a paragraph of its own, which
+            # would stack them.
+            alone+="${alone:+ }$(picture "$frame" mockup)"
+        fi
+    done < <("$jq" -r --arg id "$id" '.[$id][].frame' docs/sheet-build/frames.json)
+
+    printf '\n## Screenshots\nTaken at %s.\n' "$(< "${dir}/commit")"
+    if [[ -n "$rows" ]]; then
+        printf '\n| Frame | App | Mockup |\n| --- | --- | --- |\n%s' "$rows"
+    fi
+    if [[ -n "$alone" ]]; then
+        printf '\nMockup frames, in order: %s\n\n%s\n' "$names" "$alone"
+    fi
+}
+
 pr_body() {
     local head=$1 handoff="docs/sheet-build/handoffs/${id}.md" repo_url
     repo_url=$(gh repo view --json url --jq .url)
@@ -395,6 +458,7 @@ pr_body() {
         /^## / { show = /^## (What changed|Choices the plan left open|Tried for real)/ }
         show { print }
     ' "$handoff"
+    screenshots_section
     printf '\n'
     printf '%s\n' "${repo_url}/blob/${head}/docs/sheet-build/briefs/${id}.md"
     printf '%s\n' "${repo_url}/blob/${head}/${handoff}"
@@ -416,6 +480,7 @@ update_pull_request() {
     git push --quiet -u origin "$step_branch"
     local body
     body=$(mktemp)
+    push_screenshots
     pr_body "$(git rev-parse HEAD)" > "$body"
     pr_url=$(gh pr list --head "$step_branch" --state open --json url --jq '.[].url')
     if [[ -n "$pr_url" ]]; then
