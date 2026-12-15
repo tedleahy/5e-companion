@@ -233,9 +233,9 @@
       white-space: nowrap;
     }
     .tag.grok { border-color: var(--green); color: var(--green); }
+    .tag.sol { border-color: var(--blue); color: var(--blue); }
     .tag.strong { border-color: var(--violet); color: var(--violet); }
     .tag.you { border-color: var(--rose); color: var(--rose); }
-    .tag.par { border-color: var(--blue); color: var(--blue); }
 
     .flow {
       display: grid;
@@ -359,8 +359,8 @@
         <!-- ============================================================ GROUND RULES -->
         <section id="ground">
           <h2>Ground rules</h2>
-          <p class="outcome">These apply to every step in every milestone. Each step brief repeats the ones
-            that matter for it, because an implementer may not read this page.</p>
+          <p class="outcome">These apply to every step in every milestone. Builders and reviewers
+            both read them.</p>
 
           <h3>Current state, 20 October 2026</h3>
           <ul>
@@ -391,16 +391,15 @@
               once milestone 0 has built it. Until then, the front-end checks AGENTS.md lists and
               <code>backend/bin/ci</code>.</li>
             <li>Stay inside the step's allowed paths. If the step needs something from a later step, stop
-              and say so in the handoff brief instead of building it.</li>
+              and say so in the handoff instead of building it.</li>
             <li>Write the least code that meets the brief and passes its tests. Handle only what the app can
               produce or someone could plausibly write. Add no option, abstraction, guard or fallback that
               nothing in the brief needs.</li>
-            <li>Test writers write one test per behaviour the brief names. Skip variations of the same
-              behaviour and inputs the app can't produce.</li>
+            <li>Write one test per behaviour the brief names. Skip variations of the same behaviour and
+              inputs the app can't produce.</li>
             <li>When fixing a review finding, prefer a fix that replaces code over one that adds to it.</li>
-            <li>Brief writers and implementers commit to their own step branch, as conventional commits, because the brief asks
-              them to. Nobody commits to the milestone branch or <code>main</code>
-              except by merging an approved step.</li>
+            <li>Commit to the step's own branch, as conventional commits. Nobody commits to the milestone
+              branch or <code>main</code> except by merging an approved step.</li>
           </ul>
 
           <h3>Branches</h3>
@@ -408,11 +407,10 @@
             <li>Each milestone has a branch off <code>main</code>, such as
               <code>feature/sheet-m1</code>.</li>
             <li>Each step has a branch off the milestone branch, such as
-              <code>sheet-m1/f4-play-tab</code>, in its own worktree, with a pull request back into the
+              <code>sheet-m1/F4-sheet-shell</code>, in its own worktree, with a pull request back into the
               milestone branch on GitHub. The pull request opens when the step reaches you, and is
-              merged with a merge commit once you approve it.</li>
-            <li>An approved step merges into the milestone branch. Steps that were built in parallel
-              rebase onto it before their own review if the branch moved.</li>
+              merged with a merge commit once you approve it. If the other stream has moved the milestone
+              branch by then, the step takes that in and passes its checks again first.</li>
             <li>The milestone branch merges into <code>main</code> once its definition
               of done is met.</li>
           </ul>
@@ -421,7 +419,7 @@
         <!-- ============================================================ DECISIONS -->
         <section id="decisions">
           <h2>Decisions</h2>
-          <p class="outcome">Settled in conversation on 19, 20, 24, 25, 29 and 30 October, 1, 5 and 8 November and 14 December 2026.</p>
+          <p class="outcome">Settled in conversation on 19, 20, 24, 25, 29 and 30 October, 1, 5 and 8 November and 14 and 15 December 2026.</p>
 
           <table class="compact">
             <tr><th>Topic</th><th>Decision</th></tr>
@@ -447,23 +445,14 @@
             <tr><td>Wide layouts</td><td>Milestone 2, straight after the read-only phone sheet, so the
               detail presentation in milestone 3 is designed for the push and the side panel at
               once.</td></tr>
-            <tr><td>Agents</td><td>A short Opus 5.5 session writes each step's brief and exits. GPT-6.2 Sol
-              writes each step's tests first and reviews every step, comparing screenshots with their frames
-              on UI steps. Grok 4.7 implements well-specified
-              steps and Opus 5.5 takes judgment-heavy ones, so no model reviews code it wrote and no
-              implementer writes its own tests. Each agent is a T3 thread that starts the
-              next one, and you approve every step. See
-              <a href="#workflow">agent workflow</a>.</td></tr>
-            <tr><td>Subscription limits</td><td>The workflow is written for the £20 Claude, ChatGPT and
-              Cursor plans, on 5 November 2026. Claude sessions stay short, B5 and B6 are split, stopping
-              at a limit is routine, and milestone 0 measures usage before milestone 1
-              commits to it. The
-              screenshot comparison stays, because images cost few tokens, but as part of the review rather
-              than a separate run. See <a href="#limits">working within the
-              limits</a>.</td></tr>
-            <tr><td>After milestone 0</td><td>Grok 4.7 builds F1, the first of its frontend steps, and then you
-              decide who builds the rest. GPT-6.2 Sol keeps reading the screenshots. No subscription is
-              upgraded yet. See <a href="#m0-results">what milestone 0 showed</a>.</td></tr>
+            <tr><td>Agents</td><td>One agent writes a step's brief, tests and code, and a different model
+              reviews it. Opus 5.5 builds the frontend and GPT-6.2 Sol reviews it, including the screenshots.
+              Sol builds the backend and Opus reviews it. You approve every step. Changed on 15 December,
+              after <a href="#m0-results">milestone 0</a>. See <a href="#workflow">agent
+              workflow</a>.</td></tr>
+            <tr><td>Subscription limits</td><td>The workflow is written for the £20 Claude and ChatGPT plans.
+              B5 and B6 are split and stopping at a limit is routine. No subscription is upgraded yet. See
+              <a href="#limits">working within the limits</a>.</td></tr>
             <tr><td>Fixture characters</td><td>Brenna, Alarra, Thorn and Vesper. Vesper is the only way to
               cover the two-class plate, and step 1.0 writes her fixture. The development seeds gain the
               same four full sheets. Mudge joins with death saves in milestone 5.</td></tr>
@@ -614,318 +603,114 @@
         <!-- ============================================================ WORKFLOW -->
         <section id="workflow">
           <h2>Agent workflow</h2>
-          <p class="outcome">The loop each step goes through before it reaches you, and who does what.
-            The point is that only judgment calls are left by the time you review.</p>
+          <p class="outcome">How a step gets built, checked and to you. The point is that only judgment calls
+            are left by the time you review. The agents' own instructions are in
+            <a href="sheet-build/chain.md">chain.md</a>.</p>
 
           <h3>Roles</h3>
           <table class="compact">
-            <tr><th>Role</th><th>Model</th><th>Does</th><th>Doesn't</th></tr>
-            <tr><td>Brief writer</td><td>Opus 5.5, a fresh session per step</td><td>Compiles the step's
-              brief from this plan and commits it to the step branch. Once you approve the brief, starts
-              the test writer's thread.</td><td>Stay open between steps or re-review diffs.</td></tr>
-            <tr><td>Test writer</td><td>GPT-6.2 Sol</td><td>Writes the step's failing tests
-              before implementation: golden fixture tests, rule tables, and component tests that query by
-              accessible role and name.</td><td>Write implementation code or commit. The script commits its tests.</td></tr>
-            <tr><td>Implementer</td><td>Grok 4.7 by default, Opus 5.5 where a step says so, in its own
-              session</td>
-              <td>Builds the step in its own worktree until the tests and checks pass, commits to the step
-              branch, writes the handoff brief.</td><td>Edit the tests it was given without saying so in the
-              handoff, or leave its allowed paths.</td></tr>
-            <tr><td>Reviewer</td><td>GPT-6.2 Sol</td><td>Reviews the diff against the brief, AGENTS.md
-              and the review checklist, reproduces what it can, and labels each finding. On UI steps, it
-              also compares each screenshot with its frame and lists the differences.</td><td>Fix anything,
-              since it stays read-only, or judge whether a difference is acceptable. That's yours.</td></tr>
-            <tr><td>You</td><td></td><td>Answer the questions the loop raises, decide which differences from the frames matter, review the
-              step, approve or send it back.</td><td></td></tr>
+            <tr><th>Role</th><th>Model</th><th>Does</th></tr>
+            <tr><td>Builder</td><td>Opus 5.5 on the frontend and on steps outside the two streams, GPT-6.2
+              Sol on the backend</td><td>Writes a one-page brief, then the tests, then the code. Tries the
+              result for real, writes the handoff, and fixes what the review finds.</td></tr>
+            <tr><td>Reviewer</td><td>The other one</td><td>Checks the brief against this plan, the tests
+              against the brief, and the code by running it. On UI steps, compares each screenshot with its
+              frame. Checks the fixes afterwards. Changes nothing.</td></tr>
+            <tr><td>You</td><td></td><td>Answer the questions a step can't settle, decide which differences
+              from the frames matter, and approve the step or send it back.</td></tr>
           </table>
 
           <h3>A step's lifecycle</h3>
           <ol class="flow">
-            <li><b>Brief</b>A short Opus 5.5 session writes the step's brief from the template, and starts
-              the tests once you approve it.</li>
-            <li><b>Tests first</b>The test writer writes failing tests. The script confirms they fail and commits
-              them.</li>
-            <li><b>Build</b>The implementer works until the tests and <code>bin/check-step</code>
-              pass.</li>
-            <li><b>Checks</b><code>bin/step-next</code> reruns <code>bin/check-step</code> and retakes the
-              screenshots.</li>
-            <li><b>Review</b>A fresh reviewer per round, with the screenshots on UI steps. Must-fix findings go
-              back to step 3.</li>
-            <li><b>Handoff</b>A pull request with the brief, the review log and your questions, and the
-              comparison page on UI steps.</li>
+            <li><b>Brief</b>The builder commits a one-page brief. It only waits for you if something needs
+              your decision.</li>
+            <li><b>Build</b>Tests first, then the code, until <code>bin/check-step</code> passes.</li>
+            <li><b>Try it</b>The builder uses the result for real, with seeded data.</li>
+            <li><b>Review</b><code>bin/step-next</code> reruns the checks and retakes the screenshots, then
+              the other model reviews.</li>
+            <li><b>Fixes</b>One round, in the builder's thread. The reviewer checks only those fixes.</li>
             <li><b>You</b>Review the pull request. Approve it, or send it back with comments.</li>
           </ol>
 
           <h3>Rules for the loop</h3>
           <ul>
-            <li><b>Tests come from Sol, never the implementer.</b> An implementer writing its own tests
-              tends to make them match its bugs. The test writer locks the expected behaviour first. Sol
-              also reviews the step, so you're the only second opinion on its tests. Your review starts
-              with them, and they say what the step is meant to do in fewer lines than the code.</li>
-            <li><b>Briefs are self-contained.</b> A brief carries only what the step needs: the frames,
-              the design system sections, the fixture paths, the allowed paths, the decisions that apply,
-              and known pitfalls. Less to read makes a cheaper model more accurate and costs fewer
-              tokens.</li>
-            <li><b>Scope is enforced mechanically.</b> <code>bin/check-step</code> fails when
-              <code>git diff --name-only</code> against the milestone branch leaves the brief's allowed
-              paths. Shared files, such as the theme, the component index and the routes, change only in
-              steps that list them.</li>
-            <li><b>Findings carry a severity.</b> <code>must-fix</code> goes back to the implementer.
-              <code>should-fix</code> and <code>nit</code> are batched into the handoff for you to decide.
-              <code>question</code> goes straight to you. Every finding needs a concrete failure scenario,
-              and the reviewer reproduces it where it can. Differences from the frames are listed separately
-              with no severity, and the latest round's list comes to you.</li>
-            <li><b>Two rounds, then escalate.</b> If the second review still has must-fix findings, or the
-              implementer reports it's stuck, the step goes to Opus 5.5, not a third Grok
-              round. A step Opus 5.5 is already implementing comes to you instead. The log records every
-              escalation, which shows where Grok is worth using.</li>
-            <li><b>Nothing takes an agent's word for it.</b> <code>bin/step-next</code> reruns the checks
-              rather than accepting a "done", and offers no review until they pass. This run is the gate for
-              every provider. When it fails, a new build thread gets the check's output.</li>
-            <li><b>A script takes the screenshots, not an agent.</b> Before each review round,
-              <code>bin/step-next</code> retakes them from the committed branch, so a review never sees stale
-              shots or the wrong state. Every round reads them, because nobody knows which round is the last.
-              An implementer can run the script while building, but the retake replaces its shots. A step
-              with no frames in <code>frames.json</code> skips this.</li>
-            <li><b>At most two steps wait for you.</b> No new implementer starts while two steps sit in your
-              queue, even when the plan allows parallel work. Otherwise output piles up and branches go
+            <li><b>The brief comes before the code.</b> It says what must be true when the step is done, so
+              the reviewer has something to check against that wasn't written to fit the code. The script
+              shows the reviewer any later change to it.</li>
+            <li><b>You see choices on the pull request.</b> Its description lists what the plan left open and
+              what the builder chose. You may sometimes disagree with one after it's built. That's the price
+              of not approving every brief.</li>
+            <li><b>Passing tests aren't enough.</b> Four of milestone 0's bugs got past tests that used
+              made-up data or a simplified setup. The handoff says what was tried for real and what
+              happened.</li>
+            <li><b>Must-fix means broken.</b> Wrong behaviour, an accessibility failure, a missing requirement
+              or a failed check. Other problems are listed for you and don't cost a round. Style
+              preferences aren't findings at all.</li>
+            <li><b>One round of fixes.</b> Whatever is still open after the fix check comes to you.</li>
+            <li><b>Scope is enforced mechanically.</b> <code>bin/check-step</code> fails when the diff against
+              the milestone branch leaves the brief's allowed paths.</li>
+            <li><b>Nothing takes an agent's word for it.</b> <code>bin/step-next</code> reruns the checks and
+              retakes the screenshots itself, and offers no review until they pass.</li>
+            <li><b>One step open per stream.</b> A backend and a frontend step can run side by side, so you
+              can review two in one sitting. No more than that, or output piles up and branches go
               stale.</li>
-            <li><b>State lives in files.</b> Briefs, review rounds and the log live under
-              <code>docs/sheet-build/</code> on the step branch, so a fresh session can pick up where the
-              last one stopped.</li>
-            <li><b>Your misses feed the loop.</b> Every finding you make that the reviewer missed goes in
-              the log, and becomes a line on the review checklist, a known pitfall in later briefs, or a
-              lint rule. Something you've flagged twice is never left to review a third time.</li>
+            <li><b>State lives in files.</b> Briefs, handoffs, reviews and the log are committed to the step
+              branch, so a fresh thread can pick up where the last one stopped.</li>
+            <li><b>Your misses feed the loop.</b> Anything you find that the reviewer missed goes in the log,
+              and becomes a line on the review checklist or a lint rule. Something you've flagged twice is
+              never left to review a third time.</li>
+            <li><b>The chain stays as it is</b> until B1 and F1 are approved, unless something breaks. Then
+              check the usage and what the reviews caught before carrying on.</li>
           </ul>
 
-          <h3>Choosing the implementer</h3>
-          <p>Each step below carries a suggested implementer. <span class="tag grok">Grok 4.7</span> where
-            the target is checkable: a primitive with a frame, a tab that renders a fixture, a migration
-            from a written spec, an endpoint that must equal a golden file.
-            <span class="tag strong">Opus 5.5</span> where the step is mostly judgment: rules derivation,
-            web and native accessibility, layout plumbing, and later the optimistic updates.
-            <span class="tag you">You</span> marks a step that needs your decisions more than code.
-            <span class="tag par">Parallel</span> marks steps that can run at the same time, within the
-            queue limit.</p>
-          <div class="decision">
-            <h3>Try it on milestone 0 first</h3>
-            <p>Milestone 0 is well specified and low risk. Run it with Grok implementing, and track rounds,
-              escalations, your review time and usage per step in the log. Then decide whether Grok is
-              worth it for milestone 1's frontend steps, and whether any subscription needs upgrading.</p>
-          </div>
           <div class="decision" id="m0-results">
             <h3>What milestone 0 showed</h3>
-            <p><b>Grok gets one frontend step, then you decide.</b> Opus 5.5 took over three of its four
-              steps, but two of those came down mostly to faulty tests or test setup. All four were scripts
-              and tooling, so they say little about how it builds screens. If F1 goes badly, MiniMax M4 is
-              the next one to try.</p>
-            <p><b>Sol reads the screenshots.</b> It caught all 6 planted defects in under 5 minutes. Grok
-              caught 5 in about 13.</p>
-            <p><b>No upgrade yet.</b> No step hit a limit, and the highest Codex readings were 34% of its
-              5-hour window and 11% of its week. On 15 December, Cursor's monthly pool was 1% used, and it
-              resets on 7 January 2027.</p>
+            <p><b>Grok 4.7 is out.</b> Opus 5.5 took over three of its four steps, so it saved little, and no
+              step came near a limit. One of those three came down to a faulty test. The other two were
+              Grok's own bugs.</p>
+            <p><b>The process cost rounds too.</b> Opus 5.5's two steps also had 4 must-fix findings in the
+              first review and 2 after the second. Some were as small as a blank line.</p>
+            <p><b>Opus 5.5 can review.</b> Given step 0.2b's first build without seeing Sol's review, it found
+              all 5 of Sol's must-fix problems. Gemini 4 Neon found 2. That was one run each.</p>
+            <p><b>Sol reads the screenshots.</b> It caught all 6 planted defects in under 5 minutes.</p>
+            <p><b>Most of the wait was between your sessions.</b> Agents spent one to two hours on a step, and
+              four of the six then took between two days and two weeks to finish.</p>
           </div>
 
           <h3 id="limits">Working within the limits</h3>
-          <p>Every limit figure we could find is approximate, and many come from third-party guides. Go by
-            <code>/usage</code> in Claude Code, Codex's usage settings and the Usage &amp; Billing page of Cursor's
-            dashboard.</p>
           <ul>
-            <li><b>Claude sessions stay short.</b> A long session rereads its whole context on every call,
-              and Claude is likely the tightest limit. This plan's own thread averaged about 165,000 tokens
-              a call. So no Opus session outlives its brief or its step.</li>
-            <li><b>Stopping is routine.</b> A limit can cut an agent off without warning, so implementers
-              commit each time another test passes. The next session reads the last commit and anything
-              uncommitted, then keeps or discards that work, and the log records the stop. Tests and reviews
-              never fall to the step's implementer to save waiting.</li>
-            <li><b>Stops don't count as rounds.</b> Rounds are counted from finished review files, so a review
-              cut off partway runs again without counting, and so does a resumed implementer session. A
-              usage limit can't trigger an escalation by accident.</li>
-            <li><b>If Codex runs out.</b> On a Grok step, you can have Opus 5.5 write the tests or do the
-              review so the work keeps moving, and the log notes the switch. On an Opus 5.5 step, tests and
-              reviews wait for Sol.</li>
-            <li><b>Usage is measured on milestone 0.</b> <code>bin/step-next</code> writes each step's usage
-              into its log entry: every agent's tokens, Codex's 5-hour and weekly percentages when the
-              step reaches you, and Claude's when it closes. Cursor's usage against its
-              monthly pool has to be read by hand, from its dashboard's Usage &amp; Billing page, at the end
-              of the milestone. A milestone 1 step that wouldn't fit in one window on those numbers gets
-              split before it starts.</li>
-            <li><b>Grok 4.7 draws from Cursor's own models pool.</b> Cursor's docs confirm this, so it doesn't
-              use the third-party allowance. The pool on your plan is monthly, and extra usage doesn't bill
-              automatically, so running out stops Grok rather than charging you. Cursor publishes no size
-              for the pool, so milestone 0 measures it. Its four Grok steps used 56.4M tokens, so
-              milestone 1's twelve would use about 170M at the same average. The 1% read on 15 December
-              covers between 2.9M and 22.2M tokens, depending on what time the month started on
-              7 December. On the lower figure, 170M is about 60% of a month's pool. Both are rough, so
-              read the percentage again after F1.</li>
-            <li><b>If Grok runs out.</b> A monthly pool could mean weeks of waiting. Either Opus 5.5 takes the
-              remaining Grok steps from the existing tests and work so far, or you turn on extra Cursor
-              usage, whichever milestone 0's numbers make cheaper. Sol's reviews stay independent either
-              way.</li>
-            <li><b>T3 threads run the loop.</b> Each agent stage is a thread you can watch and steer, and it
-              starts the next one when it's done. If a limit cuts a thread off, the chain stops there, and
-              you restart that stage once the limit lifts. Switching a step's model after a long stop stays
-              your call.</li>
+            <li><b>Claude is likely the tightest.</b> Opus 5.5 builds 9 of milestone 1's steps, plus 1.0, 1.1
+              and 1.9, and reviews the other 11.</li>
+            <li><b>Stopping is routine.</b> A limit can cut an agent off without warning, so builders commit
+              each time another test passes. The chain stops there. Once the limit lifts, tell the same
+              thread to carry on.</li>
+            <li><b>Usage is logged.</b> <code>bin/step-next</code> writes each step's tokens into its log
+              entry, with Codex's 5-hour and weekly percentages when the step reaches you and Claude's when
+              it closes. A step that wouldn't fit in one window on those numbers gets split before it
+              starts.</li>
+            <li><b>If one of them runs out,</b> wait, or ask for a step's builder to be swapped. Sol has more
+              room: the highest Codex readings in milestone 0 were 34% of its 5-hour window and 11% of its
+              week.</li>
+            <li><b>If Claude keeps running out,</b> move to the £100 plan for the month you build milestone
+              1.</li>
           </ul>
-          <div class="decision">
-            <h3>If Claude is what runs out</h3>
-            <p>Move to the £100 Claude plan for the month you build milestone 1. Third-party guides put it
-              at about five times Pro's usage per 5-hour window, though the weekly limit still applies and
-              we couldn't find how much it grows. Opus 5.5 can then write the tests on steps Grok
-              implements, which takes load off Codex.</p>
-            <p>Short sessions, the split steps, frequent commits and the usage log all stay. Upgrading Claude
-              doesn't help if Codex or Cursor runs out first.</p>
-          </div>
         </section>
 
         <!-- ============================================================ TEMPLATES -->
         <section id="templates">
           <h2>Templates</h2>
-          <p class="outcome">Step 0.2a copies these into <code>docs/sheet-build/</code>. Change them there
-            once the loop shows what's missing.</p>
-
-          <h3>Step brief</h3>
-<pre><code># Step &lt;id&gt;: &lt;title&gt;
-
-Milestone branch: feature/sheet-m&lt;n&gt;     Step branch: sheet-m&lt;n&gt;/&lt;id&gt;-&lt;slug&gt;
-Implementer: &lt;model&gt;     Depends on: &lt;steps, all merged&gt;
-Expected size: about &lt;n&gt; lines of code, not counting tests
-
-## Read first
-- AGENTS.md, all of it.
-- docs/character-sheet-build-plan.html#ground (rules for every step).
-
-## Outcome
-&lt;One paragraph: what exists when this step is done.&gt;
-
-## Inputs
-- Frames: &lt;phone numbers, d and t numbers&gt;, rendered with ./mockups/shoot.sh character-sheet &lt;frames&gt;
-- Design system: &lt;sections of docs/design-system.html&gt;
-- Fixtures: &lt;paths&gt;
-- Decisions that apply: &lt;copied from the plan, not linked&gt;
-
-## Tests already written
-&lt;Paths. They fail now and must pass. Don't edit them; if one is wrong, say so in the handoff.&gt;
-
-## Allowed paths
-```allowed
-frontend/src/screens/character-sheet/play/**
-frontend/src/screens/character-sheet/play.test.tsx
-docs/sheet-build/**
-```
-
-## Out of scope
-&lt;What a neighbouring step owns.&gt;
-
-## Deliberately not handled
-&lt;Inputs and cases this step won't handle, so nobody builds or reviews them.&gt;
-
-## Known pitfalls
-&lt;From the review checklist and the log: findings that keep coming back.&gt;
-
-## Finish
-Commit each time another test passes, so a usage limit costs little. Run bin/check-step &lt;id&gt;.
-Commit to the step branch as conventional commits.
-Write docs/sheet-build/handoffs/&lt;id&gt;.md from the handoff template.</code></pre>
-
-          <h3>Reviewer prompt</h3>
-<pre><code>You are reviewing step &lt;id&gt; of the character sheet build. You don't edit files.
-
-Read: the brief (docs/sheet-build/briefs/&lt;id&gt;.md), AGENTS.md, the review
-checklist (docs/sheet-build/review-checklist.md), and the diff:
-git diff feature/sheet-m&lt;n&gt;...sheet-m&lt;n&gt;/&lt;id&gt;-&lt;slug&gt;
-
-Earlier rounds: &lt;paste each earlier round's findings and the implementer's
-responses, including anything still disputed&gt;.
-
-Report only problems you can tie to a concrete failure: inputs or state, then
-the wrong output, crash, inaccessible control or broken rule. Reproduce it where
-you can (run the test, the app, or the endpoint) and say whether you did.
-
-Label each finding:
-- must-fix: wrong behaviour, a missing state, an accessibility failure, or a
-  broken rule from AGENTS.md or the brief, in code someone could plausibly
-  write. List rarer cases as should-fix.
-- should-fix: works, but will cost later (duplication, a leaky abstraction).
-- nit: style the linters don't catch.
-- question: needs the person who owns the plan to decide.
-
-Flag code that could be deleted with the brief and tests still satisfied. This
-needs no failure to report, and the handoff's "Code nothing asked for" section
-is the place to start. A whole function, option, file or dependency is must-fix
-in round 1. Anything smaller, and anything in a later round, is should-fix.
-
-Don't report anything the brief lists as deliberately not handled.
-
-Also check: did the step stay inside its allowed paths, did it edit any test it
-was given, and does the handoff brief match the diff?
-
-If docs/sheet-build/comparison/&lt;id&gt;/ exists, check that its commit matches the
-branch head, then compare each app screenshot with its frame. List every
-difference under "Differences from the frames" with the frame number, and give
-them no severity. The person who owns the plan decides which ones matter.
-
-End with the whole round as your final message. It's saved for you to
-docs/sheet-build/reviews/&lt;id&gt;-round-&lt;r&gt;.md.</code></pre>
-
-          <h3>Handoff brief</h3>
-<pre><code># Handoff: step &lt;id&gt;
-
-## What changed
-&lt;A few lines. Not a file list.&gt;
-
-## Decisions the plan didn't cover
-&lt;Each with the option taken and why. These are what the reviewer and you look at first.&gt;
-
-## Departures from the mockup or the plan
-&lt;Each with a frame number and a reason.&gt;
-
-## Code nothing asked for
-&lt;Anything no test or brief line requires, with the reason, or "None". If the step is
-more than 50% over the brief's expected size, say why here too.&gt;
-
-## Least confident about
-&lt;Where to look hardest.&gt;
-
-## Tests I changed
-&lt;None, or each with the reason.&gt;
-
-## Checks
-&lt;bin/check-step output summary&gt;      Comparison page: docs/sheet-build/comparison/&lt;id&gt;/
-
-## Questions for you
-&lt;From the reviewer and from me.&gt;</code></pre>
-
-          <h3>Log entry</h3>
-<pre><code>## &lt;id&gt; &lt;title&gt;       approved &lt;date&gt;
-Implementer: grok-4.7, escalated to opus-5.5 after round 2 (layout plumbing)
-Test writer: gpt-6.1-sol     Reviewer: gpt-6.1-sol
-Rounds: 3     Must-fix found by the loop: 4     Your review: 25 min
-Limit stops: 1, Codex window during round 2, resumed from the last commit
-Codex usage when it reached you: 40% window, 6% week
-Claude usage at closing: 35% window, 12% week
-Agent tokens: opus-5.5 310k; gpt-6.1-sol 900k; grok-4.7 1.4M
-Missed by the loop: tab bar announced twice on web -&gt; added to the checklist</code></pre>
-
-          <h3>Review checklist, seeded from the character list</h3>
-          <p>Each line is a finding from the list's review that a reviewer has to look for because no check
-            catches it yet.</p>
+          <p class="outcome">These live in <code>docs/sheet-build/</code>, and the agents use them from there.
+            Change them there once the loop shows what's missing.</p>
           <ul>
-            <li>Headings have levels on the web, and the web gets the same accessible names as
-              native.</li>
-            <li>Every control has a role, a name, and the state the sheet plan's ARIA decisions give it:
-              tabs with <code>aria-selected</code>, single choices as radios, toggles with
-              <code>aria-pressed</code>, disclosures with <code>aria-expanded</code>, pip rows as one
-              adjustable control.</li>
-            <li>Every control answers across at least 44 by 44, with neighbouring areas meeting at the
-              midpoint.</li>
-            <li>Focus survives a remount: a breakpoint change or a retry doesn't drop keyboard focus.</li>
-            <li>Offline, a missing <code>EXPO_PUBLIC_</code> setting and a 401 each show their own message,
-              not a generic failure.</li>
-            <li>Limits are counted the way the API counts them, in code points, not UTF-16 units.</li>
-            <li>UI copy uses curly quotes where it quotes, American spelling, sentence case and no
-              pronouns.</li>
-            <li>No number on screen is calculated in the app when the API sends it.</li>
+            <li><a href="sheet-build/templates/brief.md">The brief</a>,
+              <a href="sheet-build/templates/handoff.md">the handoff</a> and
+              <a href="sheet-build/templates/log-entry.md">the log entry</a>.</li>
+            <li>The prompts for <a href="sheet-build/templates/build-prompt.md">building</a>,
+              <a href="sheet-build/templates/reviewer-prompt.md">reviewing</a>,
+              <a href="sheet-build/templates/fix-prompt.md">fixing</a> and
+              <a href="sheet-build/templates/fix-check-prompt.md">checking the fixes</a>.</li>
+            <li><a href="sheet-build/review-checklist.md">The review checklist</a>, where each line is
+              something a reviewer has to look for because no check catches it yet.</li>
           </ul>
         </section>
 
@@ -933,7 +718,9 @@ Missed by the loop: tab bar announced twice on web -&gt; added to the checklist<
         <section id="m0">
           <h2><span class="step-no">0</span>Milestone 0: review tooling</h2>
           <p class="outcome">Build the checks before the code they check. Each step here is small, and the
-            whole milestone doubles as the trial run for the agent workflow.</p>
+            whole milestone doubles as the trial run for the agent workflow. Finished on 14 December. The
+            steps below describe what each one built at the time, and the chain has been
+            <a href="#workflow">simplified</a> since.</p>
 
           <h3>0.1 Spelling and style rules <span class="tag grok">Grok 4.7</span></h3>
           <ul>
@@ -959,7 +746,7 @@ Missed by the loop: tab bar announced twice on web -&gt; added to the checklist<
               <code>bin/check-step --quick</code>, but only in a worktree that holds a
               <code>.sheet-step</code> marker file, so ordinary sessions aren't affected. It blocks each stop
               only once, so a check that keeps failing can't keep an unattended agent running.</li>
-            <li><code>docs/sheet-build/</code> with the templates above, a <code>log/</code> folder with one
+            <li><code>docs/sheet-build/</code> with the templates, a <code>log/</code> folder with one
               file per step, so step branches don't conflict over a shared log, and the review
               checklist.</li>
             <li>The spelling tests run cspell once over a folder of example files, rather than once per
@@ -985,10 +772,7 @@ Missed by the loop: tab bar announced twice on web -&gt; added to the checklist<
               <code>~/.codex/sessions</code> give Sol's tokens and its 5-hour and weekly percentages.
               Claude Code's transcripts under <code>~/.claude/projects</code> give Opus 5.5's tokens. A
               message's usage repeats on several lines there, so it counts each message ID once. <code>claude
-              -p "/usage"</code> gives Claude's two percentages. <code>bin/cursor-usage</code> gives Grok's
-              tokens from the account records T3 Code downloads when you open its usage page. If those are
-              older than the step, the line gives the times to match in Cursor's usage export. Steps before
-              this script get the same lines filled in by hand.</li>
+              -p "/usage"</code> gives Claude's two percentages.</li>
             <li><code>bin/step-next &lt;id&gt; --close</code> does what <code>docs/sheet-build/chain.md</code>
               lists under "Closing a step": the log entry, the push, merging the pull request, and
               removing the worktrees of steps that closed earlier. The step's own worktree stays until a
@@ -1429,8 +1213,8 @@ Missed by the loop: tab bar announced twice on web -&gt; added to the checklist<
         <!-- ============================================================ M1 STEPS -->
         <section id="m1-steps">
           <h2>Milestone 1 steps</h2>
-          <p class="outcome">An outline. Each step gets its brief when it starts, written from this list and
-            the sections above. After 1.0 and 1.1, the backend and frontend run as two streams that meet in
+          <p class="outcome">An outline. Each step's builder writes its brief from this list and the
+            sections above. After 1.0 and 1.1, the backend and frontend run as two streams that meet in
             1.9.</p>
 
           <h3>1.0 The missing frames and Vesper <span class="tag strong">Opus 5.5</span></h3>
@@ -1452,60 +1236,54 @@ Missed by the loop: tab bar announced twice on web -&gt; added to the checklist<
 
           <div class="streams">
             <div>
-              <h4>Backend stream</h4>
+              <h4>Backend stream <span class="tag sol">GPT-6.2 Sol</span></h4>
               <ul>
                 <li><b>B1 Character tables.</b> Migrations and models for the character tables listed in
                   scope, with validations for every JSONB payload they write, and
-                  <code>cast_at_level</code> on CharacterSpells. <span class="tag grok">Grok
-                  4.7</span></li>
+                  <code>cast_at_level</code> on CharacterSpells.</li>
                 <li><b>B2 Catalog tables.</b> ContentSources, the homebrew source per user, and the catalog
                   tables in scope, with a nullable <code>summary</code> on Features, Traits, Spells and
-                  Equipment, and <code>attacks_after_casting</code> on Spells. <span class="tag grok">Grok 4.7</span></li>
+                  Equipment, and <code>attacks_after_casting</code> on Spells.</li>
                 <li><b>B3 SRD importer.</b> Those tables, the correction manifest, sentence casing with the
                   proper-noun list, dropping the <code>monk</code> property, the summary manifest's first
-                  entries, and the ATTRIBUTION.md note.
-                  <span class="tag grok">Grok 4.7</span>, escalate early</li>
+                  entries, and the ATTRIBUTION.md note.</li>
                 <li><b>B4 Seeds.</b> Brenna, Alarra, Thorn and Vesper in full, the homebrew spells, casing
                   fixes, Brenna's, Thorn's and Vesper's armour class overrides removed, Alarra's Acolyte background with its
-                  origins, and the list's tests still passing. <span class="tag grok">Grok 4.7</span></li>
+                  origins, and the list's tests still passing.</li>
                 <li><b>B5a Abilities and proficiency.</b> Modifiers, proficiency, saves, skills and
-                  passives, each with a rule table test. A value that can't be worked out is null.
-                  <span class="tag strong">Opus 5.5</span></li>
+                  passives, each with a rule table test. A value that can't be worked out is null.</li>
                 <li><b>B5b Armour class, initiative and speed.</b> Each with a rule table test.
                   <code>Character#effective_armor_class</code> falls back to the calculated value once
-                  there's no override. <span class="tag strong">Opus 5.5</span></li>
+                  there's no override.</li>
                 <li><b>B5c Casting and resources.</b> Casting statistics and resource maximums, each with a
-                  rule table test. <span class="tag strong">Opus 5.5</span></li>
+                  rule table test.</li>
                 <li><b>B6a Attacks and actions.</b> The attack table and action rows. Each of B6a to B6c
-                  builds the handlers listed in <a href="#rules">rules</a> that it's the first to need.
-                  <span class="tag strong">Opus 5.5</span></li>
+                  builds the handlers listed in <a href="#rules">rules</a> that it's the first to need.</li>
                 <li><b>B6b Spell summaries.</b> The spell lines, with damage by level and the spellcasting
-                  modifier. <span class="tag strong">Opus 5.5</span></li>
+                  modifier.</li>
                 <li><b>B6c Feature and item lines.</b> Those lines and the warning checks, with only
-                  <code>missing_ability_scores</code> for now. <span class="tag strong">Opus 5.5</span></li>
+                  <code>missing_ability_scores</code> for now.</li>
                 <li><b>B7 Endpoint.</b> The show action, the 404, the serializer, the golden test against all four fixtures,
-                  and a request test that Kethra's sheet has null scores and the one warning. <span class="tag grok">Grok 4.7</span></li>
+                  and a request test that Kethra's sheet has null scores and the one warning.</li>
               </ul>
             </div>
             <div>
-              <h4>Frontend stream, on fixtures</h4>
+              <h4>Frontend stream, on fixtures <span class="tag strong">Opus 5.5</span></h4>
               <ul>
                 <li><b>F1 Data and navigation.</b> The fetch and query hook, a development fixture mode so
                   screens work before the endpoint exists, the route, the list's hrefs, and the three state
-                  screens. When it's approved, you decide whether Grok builds F3 and F5 to F9.
-                  <span class="tag grok">Grok 4.7</span></li>
+                  screens.</li>
                 <li><b>F2 Plate and tabs.</b> The tall and compact plates, the vitals cutout, the armour ring
                   with its override badge, the rail tiles, marks, and the tab bar with icons, each on
-                  <code>/component-library</code> in every state. <span class="tag strong">Opus 5.5</span></li>
+                  <code>/component-library</code> in every state.</li>
                 <li><b>F3 Blocks and rows.</b> The block card, pip row, attack row, action row, rank shape,
                   skill row, coin tile, item row with container nesting, labelled values and the warning
                   strip, each on <code>/component-library</code>. The strip's button is optional, and its
-                  stories draw frame 6's two strips with their buttons. <span class="tag grok">Grok
-                  4.7</span></li>
+                  stories draw frame 6's two strips with their buttons.</li>
                 <li><b>F4 Sheet shell.</b> The screen: plate, tabs, scrolling, the compact snap, four tabs
-                  without spells, and the centred column on wide screens. <span class="tag strong">Opus 5.5</span></li>
+                  without spells, and the centred column on wide screens.</li>
                 <li><b>F5 to F9 Tabs.</b> Play, Stats, Spells, Gear and Character, one step each, built from
-                  F2 and F3 only. <span class="tag grok">Grok 4.7</span> <span class="tag par">Parallel</span></li>
+                  F2 and F3 only.</li>
               </ul>
             </div>
           </div>
@@ -1518,7 +1296,7 @@ Missed by the loop: tab bar announced twice on web -&gt; added to the checklist<
 
           <div class="decision">
             <h3>Why F2 and F3 come before the tabs</h3>
-            <p>If agents build tabs in parallel before the primitives exist, each invents its own stat tile
+            <p>If agents build tabs before the primitives exist, each invents its own stat tile
               and pip row, and review time goes on merging them. The tab steps' allowed paths exclude
               <code>src/components/</code>, so a tab that needs a new primitive stops and asks.</p>
           </div>
@@ -1557,7 +1335,7 @@ Missed by the loop: tab bar announced twice on web -&gt; added to the checklist<
       </main>
     </div>
 
-    <footer>5e Companion. Character sheet build plan, draft of 8 November 2026.</footer>
+    <footer>5e Companion. Character sheet build plan, draft of 15 December 2026.</footer>
   </div>
 </body>
 </html>

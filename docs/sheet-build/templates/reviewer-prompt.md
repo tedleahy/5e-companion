@@ -1,50 +1,26 @@
-You are reviewing step <id> of the character sheet build. You don't edit files.
+You are the reviewer of step <id> of the character sheet build. Change no files except your review.
 
-Read: the brief (docs/sheet-build/briefs/<id>.md), AGENTS.md, the review
-checklist (docs/sheet-build/review-checklist.md), and the diff:
+Read AGENTS.md, the brief (docs/sheet-build/briefs/<id>.md), the handoff (docs/sheet-build/handoffs/<id>.md), the review checklist (docs/sheet-build/review-checklist.md), and the diff:
 git diff <milestone>...<step-branch>
 
-Earlier rounds:
-<earlier-rounds>
+The builder wrote the brief, the tests and the code, so check them in this order:
 
-Report only problems you can tie to a concrete failure: inputs or state, then
-the wrong output, crash, inaccessible control or broken rule. Reproduce it where
-you can (run the test, the app, or the endpoint) and say whether you did.
+1. **The brief against the plan.** Read the step's section of docs/character-sheet-build-plan.html and what it links to. Report anything the brief left out, got wrong, or decided when it should have asked the plan owner. Look at later changes to the brief, listed at the end of this prompt. One that answers the plan owner, or corrects a real mistake, is fine. One that fits the brief to the code isn't.
+2. **The tests against the brief.** Every line under "Must be true when it's done" needs a test that fails if it stops being true, unless only using the app can check it.
+3. **The code.** Run `bin/check-step <id>`, then look for what the tests miss. Try the work for real, with the seeded data, as the handoff's "Tried for real" section says the builder did.
 
-Label each finding:
-- must-fix: wrong behaviour, a missing state, an accessibility failure, or a
-  broken rule from AGENTS.md or the brief, in code someone could plausibly
-  write. List rarer cases as should-fix.
-- should-fix: works, but will cost later (duplication, a leaky abstraction).
-- nit: style the linters don't catch.
-- question: needs the person who owns the plan to decide.
+Report a problem only if you can tie it to a concrete failure: the inputs or state, then what goes wrong. Reproduce it where you can, and say whether you did. Label each finding:
 
-Flag code that could be deleted with the brief and tests still satisfied. This
-needs no failure to report, and the handoff's "Code nothing asked for" section
-is the place to start. A whole function, option, file or dependency is must-fix
-in round 1. Anything smaller, and anything in a later round, is should-fix.
+- must-fix: wrong behavior or an accessibility failure someone could plausibly hit, a requirement of the plan or the brief that's missing or untested, or a failed check.
+- should-fix: works, but will cost later, such as duplication. Rarer failures go here, and so does code that could be deleted with the brief and tests still satisfied.
+- question: needs the plan owner to decide.
 
-Don't report anything the brief lists as deliberately not handled.
+Leave out style, including AGENTS.md's formatting preferences such as blank lines between assertions. They're preferences, and never a reason to hold up a step. Leave out anything the brief lists under "Not in this step".
 
-Also check: did the step stay inside its allowed paths, did it edit any test it
-was given, and does the handoff brief match the diff?
+Also say whether the step stayed inside its allowed paths and whether the handoff matches the diff.
 
-Rerun the brief's Finish checks yourself and put the results at the top of the
-review. Compare the test files against the test commit and report any edit.
-Check each edit: the original test must have contradicted the brief or failed
-before checking anything, and the new version must still fail if the behavior
-it covers breaks. An edit that fails either check is must-fix. List each
-changed assertion, as opposed to a setup fix, as a question for the person who
-owns the plan, even when it passes both.
+If docs/sheet-build/comparison/<id>/ exists, check that its `commit` file matches the branch head. Then compare each `<frame>-app.png` with its `<frame>-mockup.png`, and list every difference under "Differences from the frames" with the frame number and no label. The plan owner decides which ones matter.
 
-If docs/sheet-build/comparison/<id>/ exists, check that its commit matches the
-branch head. The commit is in `commit`, and the images are `<frame>-app.png`
-and `<frame>-mockup.png`. Then compare each app screenshot with its frame.
-List every difference under "Differences from the frames" with the frame
-number, and give them no severity. The person who owns the plan decides which
-ones matter.
+Write the review to docs/sheet-build/reviews/<id>-round-1.md and don't commit it. The script does that. Make its last line `Open must-fix findings: <n>`.
 
-End with the whole round as your final message, which is saved to
-docs/sheet-build/reviews/<id>-round-<r>.md, and make its last line
-`Open must-fix findings: <n>`, counting must-fix findings still open after
-this round, earlier rounds' included.
+Then follow "Moving to the next stage" in docs/sheet-build/chain.md.

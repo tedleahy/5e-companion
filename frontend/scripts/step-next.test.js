@@ -1,4 +1,4 @@
-// cspell:words NOSYSTEM esac statev
+// cspell:words NOSYSTEM esac
 const { spawnSync } = require('node:child_process');
 const {
     copyFileSync,
@@ -11,7 +11,6 @@ const {
 } = require('node:fs');
 const { tmpdir } = require('node:os');
 const path = require('node:path');
-const { DatabaseSync } = require('node:sqlite');
 
 const repository = path.resolve(__dirname, '../..');
 const id = '0.2b';
@@ -22,11 +21,6 @@ const sheet = 'docs/sheet-build';
 const brief = `${sheet}/briefs/${id}.md`;
 const handoff = `${sheet}/handoffs/${id}.md`;
 const log = `${sheet}/log/${id}.md`;
-const frontTest = 'frontend/scripts/fixture.test.js';
-const backTest = 'backend/test/fixture_test.rb';
-const oldTest = 'frontend/scripts/old.spec.js';
-const approvalSubject = `docs(${id}): approve the brief`;
-const testSubject = `test(${id}): add the failing tests`;
 const repositoryUrl = 'https://github.example.com/team/fixture';
 const pullRequest = `${repositoryUrl}/pull/42`;
 let fixture;
@@ -67,14 +61,11 @@ beforeEach(() => {
             'bin/check-step',
             'bin/compare-frames',
             'frontend/package.json',
-            'frontend/test.cjs',
-            oldTest,
-            'backend/bin/rails',
             ...copyStepFiles(),
         ],
         { cwd: main },
     );
-    runGit(['commit', '-m', 'Fixture base'], { cwd: main, date: '2026-11-16T19:00:00Z' });
+    runGit(['commit', '-m', 'Fixture base'], { cwd: main });
     runGit(['remote', 'add', 'origin', fixture.origin], { cwd: main });
     runGit(['push', 'origin', milestone], { cwd: main });
     // Keep the milestone free, so each closing test decides whether a worktree has it checked out.
@@ -117,38 +108,7 @@ fi
 `,
         0o755,
     );
-    writeFile(
-        path.join(fixture.main, 'frontend/package.json'),
-        JSON.stringify({ scripts: { test: 'node test.cjs' } }),
-    );
-    writeFile(
-        path.join(fixture.main, 'frontend/test.cjs'),
-        `const { appendFileSync } = require('node:fs');
-appendFileSync(process.env.CALLS, 'npm test ' + process.argv.slice(2).join(' ') + ' ' + process.cwd() + '\\n');
-const status = Number(process.env.FRONT_TEST_STATUS ?? 1);
-// Jest's summary line, which bin/step-next reads to tell a failing test from a run that never started.
-process.stderr.write('Test Suites: 1 ' + (status === 0 ? 'passed' : 'failed') + ', 1 total\\n');
-process.exit(status);
-`,
-    );
-    writeFile(path.join(fixture.main, oldTest), '// Previous test\n');
-    writeFile(
-        path.join(fixture.main, 'backend/bin/rails'),
-        `#!/usr/bin/env bash
-printf 'rails %s %s\\n' "$*" "$PWD" >> "$CALLS"
-exit "\${BACK_TEST_STATUS:-1}"
-`,
-        0o755,
-    );
-    stub(
-        'mise',
-        `shift 2
-case "$PWD:$*" in
-    "$FIXTURE_ROOT/step/frontend:npm test "*|"$FIXTURE_ROOT/step/backend:bin/rails test "*) exec "$@" ;;
-esac
-exit 98`,
-    );
-    stub('docker', '');
+    writeFile(path.join(fixture.main, 'frontend/package.json'), '{}');
     stub('codex', 'exit 98');
     stub(
         'claude',
@@ -194,10 +154,10 @@ ${body}
 function copyStepFiles() {
     return [
         'bin/step-next',
-        'bin/cursor-usage',
-        `${sheet}/templates/tests-prompt.md`,
         `${sheet}/templates/build-prompt.md`,
         `${sheet}/templates/reviewer-prompt.md`,
+        `${sheet}/templates/fix-prompt.md`,
+        `${sheet}/templates/fix-check-prompt.md`,
     ].filter((file) => {
         const source = path.join(repository, file);
         if (!existsSync(source)) return false;
@@ -217,13 +177,10 @@ function write(file, content) {
     writeFile(path.join(fixture.worktree, file), content);
 }
 
-/** Runs fixture git commands, with an optional timestamp to make the usage windows predictable. */
-function runGit(args, { cwd = fixture.worktree, date } = {}) {
+function runGit(args, { cwd = fixture.worktree } = {}) {
     const result = spawnSync('git', args, {
         cwd,
-        env: date
-            ? { ...fixture.env, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date }
-            : fixture.env,
+        env: fixture.env,
         encoding: 'utf8',
     });
     if (result.status !== 0) throw new Error(result.stderr || String(result.error));
@@ -234,28 +191,25 @@ function git(...args) {
     return runGit(args);
 }
 
-function commit(subject, files, date) {
+function commit(subject, files) {
     git('add', '--', ...files);
-    runGit(['commit', '-m', subject, '--', ...files], { date });
+    git('commit', '-m', subject, '--', ...files);
 }
 
-function writeBrief(implementer = 'Grok 4.7') {
+function writeBrief(implementer = 'Opus 5.5') {
     write(
         brief,
         `# Step ${id}: ${title}\n\nMilestone branch: ${milestone}     Step branch: ${branch}\nImplementer: ${implementer}     Depends on: none\n`,
     );
-    commit('Fixture brief', [brief], '2026-11-16T19:10:00Z');
+    commit('Fixture brief', [brief]);
 }
 
-function recordTests(date) {
-    write(frontTest, '// Failing fixture test\n');
-    commit(testSubject, [frontTest], date);
-    return git('rev-parse', 'HEAD');
-}
-
-function recordBuild(round = 1, date) {
-    write(handoff, `## What changed\n\nBuilt round ${round}.\n\n## Checks\n\nChecks passed.\n`);
-    commit(`Fixture build round ${round}`, [handoff], date);
+function recordBuild(round = 1) {
+    write(
+        handoff,
+        `# Handoff\n\n## What changed\n\nBuilt round ${round}.\n\n## Choices the plan left open\n\nChose a dash.\n\n## Tried for real\n\nOpened the sheet.\n\n## Checks\n\nChecks passed.\n`,
+    );
+    commit(`Fixture build round ${round}`, [handoff]);
 }
 
 function reviewPath(round) {
@@ -267,9 +221,9 @@ function writeReview(round, findings) {
     write(reviewPath(round), `# Review round ${round}\n\nFinding from round ${round}.\n${footer}`);
 }
 
-function recordReview(round, findings, date) {
+function recordReview(round, findings) {
     writeReview(round, findings);
-    commit(`docs(${id}): record review round ${round}`, [reviewPath(round)], date);
+    commit(`docs(${id}): record review round ${round}`, [reviewPath(round)]);
 }
 
 function calls() {
@@ -291,215 +245,124 @@ function next(args = [id], environment = {}) {
         timeout: 10000,
     });
     if (result.error) throw result.error;
-    // A missing executable is the initial red state, including for tests that expect refusal.
-    if (result.status === 127) throw new Error(result.stderr.trim());
     expect(calls().some((call) => call.startsWith('codex '))).toBe(false);
     return { status: result.status, output: result.stdout + result.stderr };
 }
 
+/**
+ * Checks the stage the script printed, and for an agent's stage, its model and thread.
+ * @param result - What `next` returned.
+ * @param stage - The expected `Next:` value.
+ * @param model - The expected model, or nothing when the stage is the plan owner's.
+ */
 function expectStage(result, stage, model) {
     expect(result.status).toBe(0);
 
     expect(result.output.split('\n')[1]).toBe(`Next: ${stage}`);
 
     if (model) {
-        expect(result.output).toContain(`Model: ${model}\n`);
-
-        expect(result.output).toContain('Prompt:\n');
+        const thread = stage === 'build' || stage === 'fixes' ? 'build' : 'review';
+        expect(result.output).toContain(`Model: ${model}\nThread: Step ${id} ${thread}\nPrompt:\n`);
     } else {
-        expect(result.output).not.toMatch(/^(?:Model|Prompt|Run):/m);
+        expect(result.output).not.toMatch(/^(?:Model|Thread|Prompt):/m);
     }
+}
+
+function promptOf(result) {
+    return result.output.split('Prompt:\n')[1];
 }
 
 function lastCommitFiles() {
     return git('diff-tree', '--no-commit-id', '--name-only', '-r', 'HEAD');
 }
 
-describe('brief approval and tests', () => {
-    it('offers to write a missing brief on Opus 5.5', () => {
-        const result = next();
-        expectStage(result, 'brief', 'Opus 5.5');
+describe('the build', () => {
+    it.each([
+        ['B5a', 'GPT-6.2 Sol'],
+        ['F2', 'Opus 5.5'],
+        ['1.9', 'Opus 5.5'],
+    ])('offers step %s to %s before it has a brief', (step, model) => {
+        const result = next([step]);
+        expect(result.status).toBe(0);
 
         expect(result.output).toContain(
-            `You are the brief stage of step ${id}. Follow docs/sheet-build/chain.md.`,
-        );
-    });
-
-    it('asks for approval and records it in an empty commit before offering tests', () => {
-        writeBrief();
-        const before = next();
-        expectStage(before, 'you');
-
-        expect(before.output).toContain(`Step ${id}: ${title}\n`);
-
-        expect(before.output).toMatch(/^Why:.*--approve/m);
-
-        const head = git('rev-parse', 'HEAD');
-        expectStage(next(['--approve', id]), 'tests', 'GPT-6.2 Sol');
-
-        expect(git('log', '-1', '--format=%s')).toBe(approvalSubject);
-
-        expect(git('rev-parse', 'HEAD^')).toBe(head);
-
-        expect(lastCommitFiles()).toBe('');
-
-        expectStage(next(), 'tests', 'GPT-6.2 Sol');
-    });
-
-    it('refuses approval while a file is staged', () => {
-        writeBrief();
-        write('notes.txt', 'Staged independently\n');
-        git('add', '--', 'notes.txt');
-        const head = git('rev-parse', 'HEAD');
-        const result = next([id, '--approve']);
-        expect(result.status).not.toBe(0);
-
-        expect(result.output).toMatch(/stag/i);
-
-        expect(git('rev-parse', 'HEAD')).toBe(head);
-
-        expect(git('diff', '--cached', '--name-only')).toBe('notes.txt');
-    });
-
-    it('recognizes a test commit as approval on its own', () => {
-        writeBrief();
-        recordTests();
-        expectStage(next(), 'build, round 1', 'Grok 4.7');
-    });
-
-    it('runs each new failing test and commits only the test changes', () => {
-        writeBrief();
-        expectStage(next([id, '--approve']), 'tests', 'GPT-6.2 Sol');
-        write(frontTest, '// New frontend test\n');
-        write(backTest, '# New backend test\n');
-        rmSync(path.join(fixture.worktree, oldTest));
-        write('notes.txt', 'Staged independently\n');
-        git('add', '--', 'notes.txt');
-
-        expectStage(next(), 'build, round 1', 'Grok 4.7');
-
-        const front = `npm test --runTestsByPath scripts/fixture.test.js ${fixture.worktree}/frontend`;
-        const back = `rails test test/fixture_test.rb ${fixture.worktree}/backend`;
-        const docker = `docker compose up -d --wait postgres ${fixture.worktree}`;
-        const recorded = calls();
-        expect(recorded).toEqual(
-            expect.arrayContaining([
-                front,
-                back,
-                docker,
-                `mise exec -- npm test -- --runTestsByPath scripts/fixture.test.js ${fixture.worktree}/frontend`,
-                `mise exec -- bin/rails test test/fixture_test.rb ${fixture.worktree}/backend`,
-            ]),
+            `Step ${step}\nNext: build\nModel: ${model}\nThread: Step ${step} build\nPrompt:\n`,
         );
 
-        expect(recorded.indexOf(docker)).toBeLessThan(recorded.indexOf(back));
+        expect(promptOf(result)).toContain(`${sheet}/briefs/${step}.md`);
 
-        expect(recorded.filter((call) => call.startsWith('npm test '))).toEqual([front]);
-
-        expect(git('log', '-1', '--format=%s')).toBe(testSubject);
-
-        expect(lastCommitFiles().split('\n')).toEqual([backTest, frontTest, oldTest]);
-
-        expect(git('status', '--porcelain')).toBe('A  notes.txt');
+        expect(result.output).not.toMatch(/<(?:id|r|milestone|step-branch|round-start)>/);
     });
 
-    it('sends a passing new test back to the test writer and commits nothing', () => {
-        writeBrief();
-        expectStage(next([id, '--approve']), 'tests', 'GPT-6.2 Sol');
-        const head = git('rev-parse', 'HEAD');
-        write(frontTest, '// New frontend test\n');
-        const result = next([id], { FRONT_TEST_STATUS: '0' });
-        expectStage(result, 'tests', 'GPT-6.2 Sol');
-
-        expect(result.output).toContain(frontTest);
-
-        expect(result.output).toMatch(/(?:should|must|need to) fail/i);
-
-        expect(calls()).toContain(
-            `npm test --runTestsByPath scripts/fixture.test.js ${fixture.worktree}/frontend`,
-        );
-
-        expect(git('rev-parse', 'HEAD')).toBe(head);
-    });
-});
-
-describe('the build gate', () => {
-    it('waits for a handoff committed after the test commit', () => {
-        writeBrief();
-        git('commit', '--allow-empty', '-m', approvalSubject);
+    it('waits for a handoff committed after the brief', () => {
         recordBuild();
-        recordTests();
-        expectStage(next(), 'build, round 1', 'Grok 4.7');
+        writeBrief();
+        expectStage(next(), 'build', 'Opus 5.5');
 
         expect(calls()).toEqual([]);
     });
 
-    it('uses the full check and prepares the first review prompt', () => {
-        writeBrief();
-        recordTests();
+    it('refuses a brief whose implementer it does not know', () => {
+        writeBrief('Grok 4.7');
+        const result = next();
+        expect(result.status).not.toBe(0);
+
+        expect(result.output).toContain('has to name Opus 5.5 or GPT-6.2 Sol');
+    });
+
+    it.each([
+        ['Opus 5.5', 'GPT-6.2 Sol'],
+        ['GPT-6.2 Sol', 'Opus 5.5'],
+    ])('checks what %s built, then offers the review to %s', (implementer, reviewer) => {
+        writeBrief(implementer);
         recordBuild();
         const result = next();
-        expectStage(result, 'review, round 1', 'GPT-6.2 Sol');
+        expectStage(result, 'review', reviewer);
 
         expect(calls()).toEqual([`check-step ${id} ${fixture.worktree}`]);
 
-        expect(result.output).toContain(`Run: codex exec -s read-only -o ${reviewPath(1)}\n`);
+        const prompt = promptOf(result);
+        expect(prompt).toContain(`git diff ${milestone}...${branch}`);
 
-        expect(result.output).toContain(milestone);
+        expect(prompt).toContain(reviewPath(1));
 
-        expect(result.output).toContain(branch);
+        expect(prompt).toContain(
+            'Scope: passed\nFrontend: passed\nAccessibility: passed\nBackend: skipped, no backend changes\nSize: 42 lines added.',
+        );
 
-        expect(result.output).toContain('Scope: passed');
-
-        expect(result.output).toContain('Frontend: passed');
-
-        expect(result.output.split('Prompt:\n')[1]).toMatch(/^Accessibility: passed$/m);
-
-        expect(result.output).toContain('Backend: skipped, no backend changes');
-
-        expect(result.output).toContain('Size: 42 lines added.');
-
-        expect(result.output.match(/\bNone\./g)).toHaveLength(2);
+        expect(prompt).toMatch(/Changes to the brief[^\n]*\n\nNone\.\n$/);
     });
 
-    it('keeps the same build round after a failed check and includes its output verbatim', () => {
+    it('sends a failed check back to the builder with its output', () => {
         writeBrief();
-        recordTests();
         recordBuild();
         const result = next([id], {
             CHECK_STATUS: '1',
             CHECK_FRONTEND: 'failed (lint & spelling)',
         });
-        expectStage(result, 'build, round 1', 'Grok 4.7');
+        expectStage(result, 'build', 'Opus 5.5');
 
-        expect(result.output.split('Prompt:\n')[1]).toContain('Frontend: failed (lint & spelling)');
+        expect(promptOf(result)).toContain('Frontend: failed (lint & spelling)');
     });
 
-    it('sends a dirty worktree back to build even when the check passes', () => {
+    it('sends a dirty worktree back to the builder even when the check passes', () => {
         writeBrief();
-        recordTests();
         recordBuild();
         write('notes.txt', 'Uncommitted\n');
         const result = next();
-        expectStage(result, 'build, round 1', 'Grok 4.7');
+        expectStage(result, 'build', 'Opus 5.5');
 
-        expect(calls()).toEqual([`check-step ${id} ${fixture.worktree}`]);
-
-        expect(result.output.split('Prompt:\n')[1]).toContain('notes.txt');
+        expect(promptOf(result)).toContain('notes.txt');
     });
 
-    it('names tests edited after the test commit and gives its hash', () => {
+    it('shows the reviewer how to see changes to the brief after it was first committed', () => {
         writeBrief();
-        const testCommit = recordTests();
-        write(frontTest, '// Edited test\n');
-        commit('Edit a test during build', [frontTest]);
+        const first = git('rev-parse', 'HEAD');
+        write(brief, `${readFileSync(path.join(fixture.worktree, brief), 'utf8')}\nAdded later.\n`);
+        commit('Change the brief', [brief]);
         recordBuild();
-        const result = next();
-        expectStage(result, 'review, round 1', 'GPT-6.2 Sol');
 
-        expect(result.output.split('Prompt:\n')[1]).toContain(frontTest);
-
-        expect(result.output.split('Prompt:\n')[1]).toContain(testCommit);
+        expect(promptOf(next())).toContain(`git diff ${first} HEAD -- ${brief}`);
     });
 });
 
@@ -523,9 +386,8 @@ describe('comparison before review', () => {
         commit('Set fixture comparison frames', [frames]);
     }
 
-    it('runs the comparison after the passing gate and offers review round 1', () => {
+    it('runs the comparison after the passing gate and offers the review', () => {
         writeBrief();
-        recordTests();
         recordComparisonFrames(id);
         recordBuild();
         const result = next();
@@ -536,18 +398,17 @@ describe('comparison before review', () => {
 
         expect(result.status).toBe(0);
 
-        expect(result.output).toMatch(/^Next: review, round 1$/m);
+        expect(result.output).toMatch(/^Next: review$/m);
     });
 
-    it('returns to the same build round with comparison errors and preserves review round 1', () => {
+    it('returns to the builder with comparison errors, then offers the review', () => {
         writeBrief();
-        recordTests();
         recordComparisonFrames(id);
         recordBuild();
         const result = next([id], { COMPARISON_STATUS: '1' });
-        expectStage(result, 'build, round 1', 'Grok 4.7');
+        expectStage(result, 'build', 'Opus 5.5');
 
-        const prompt = result.output.split('Prompt:\n')[1];
+        const prompt = promptOf(result);
         expect(prompt).toMatch(/comparison failed[^\n]*same round/i);
 
         const errors = prompt.match(/^Comparison error line \d+$/gm);
@@ -560,18 +421,17 @@ describe('comparison before review', () => {
         const retry = next();
         expect(retry.status).toBe(0);
 
-        expect(retry.output).toMatch(/^Next: review, round 1$/m);
+        expect(retry.output).toMatch(/^Next: review$/m);
     });
 
-    it('offers review round 1 and prints the skip message when the step has no frames', () => {
+    it('offers the review and prints the skip message when the step has no frames', () => {
         writeBrief();
-        recordTests();
         recordComparisonFrames('0.3');
         recordBuild();
         const result = next();
         expect(result.status).toBe(0);
 
-        expect(result.output).toMatch(/^Next: review, round 1$/m);
+        expect(result.output).toMatch(/^Next: review$/m);
 
         expect(result.output).toContain('No frames to compare for this step.');
     });
@@ -580,7 +440,6 @@ describe('comparison before review', () => {
 describe('finished reviews', () => {
     it('commits the pending review file on its own', () => {
         writeBrief();
-        recordTests();
         recordBuild();
         writeReview(1, 0);
         write('notes.txt', 'Staged independently\n');
@@ -597,7 +456,6 @@ describe('finished reviews', () => {
 
     it('asks the plan owner to close after a review with no must-fix findings', () => {
         writeBrief();
-        recordTests();
         recordBuild();
         recordReview(1, 0);
         const result = next();
@@ -608,7 +466,6 @@ describe('finished reviews', () => {
 
     it('opens a pull request when the step reaches the plan owner, then keeps it up to date', () => {
         writeBrief();
-        recordTests();
         recordBuild();
         writeReview(1, 0);
         const result = next();
@@ -624,7 +481,11 @@ describe('finished reviews', () => {
             `--base ${milestone} --head ${branch} --title Step ${id}: ${title}`,
         );
 
-        expect(pullRequestBody()).toContain('Built round 1.');
+        expect(pullRequestBody()).toContain(
+            '## What changed\n\nBuilt round 1.\n\n## Choices the plan left open\n\nChose a dash.\n\n## Tried for real\n\nOpened the sheet.\n',
+        );
+
+        expect(pullRequestBody()).not.toContain('Checks passed.');
 
         for (const file of [brief, handoff, reviewPath(1)]) {
             expect(pullRequestBody()).toContain(`${repositoryUrl}/blob/${reviewedHead}/${file}`);
@@ -643,58 +504,47 @@ describe('finished reviews', () => {
         expect(calls().filter((call) => call.startsWith('gh pr create '))).toHaveLength(1);
     });
 
-    it('goes back to the implementer after round 1 and includes that review in round 2', () => {
+    it('sends must-fix findings to the builder, then the fixes to the reviewer', () => {
         writeBrief();
-        recordTests();
         recordBuild();
         recordReview(1, 2);
-        expectStage(next(), 'build, round 2', 'Grok 4.7');
+        const reviewCommit = git('rev-parse', 'HEAD');
+        const fixes = next();
+        expectStage(fixes, 'fixes', 'Opus 5.5');
+
+        expect(promptOf(fixes)).toContain(reviewPath(1));
 
         recordBuild(2);
-        const result = next();
-        expectStage(result, 'review, round 2', 'GPT-6.2 Sol');
+        const failed = next([id], { CHECK_STATUS: '1' });
+        expectStage(failed, 'fixes', 'Opus 5.5');
 
-        expect(result.output).toContain(`Run: codex exec -s read-only -o ${reviewPath(2)}\n`);
+        const check = next();
+        expectStage(check, 'fix check', 'GPT-6.2 Sol');
 
-        expect(result.output.split('Prompt:\n')[1]).toContain('Finding from round 1.');
+        expect(promptOf(check)).toContain(`git diff ${reviewCommit}...${branch}`);
+
+        expect(promptOf(check)).toContain(reviewPath(2));
     });
 
     it.each([
-        ['Grok 4.7', 'build, round 3 (escalation)'],
-        ['Opus 5.5', 'you'],
-    ])('routes a second review with open findings for %s', (implementer, stage) => {
-        writeBrief(implementer);
-        recordTests();
+        [0, /^Why: approve the step.*--close$/m],
+        [1, /^Why: must-fix findings are still open after the fixes: 1$/m],
+    ])('goes to the plan owner after the fix check with %i still open', (open, why) => {
+        writeBrief();
         recordBuild();
         recordReview(1, 2);
         recordBuild(2);
-        recordReview(2, 1);
-        const result = next();
-        expectStage(result, stage, stage === 'you' ? undefined : 'Opus 5.5');
-
-        if (stage === 'you') {
-            expect(result.output).toMatch(/^Why:.*round.*must-fix/m);
-        }
-
-        expect(result.output.includes(`Pull request: ${pullRequest}`)).toBe(stage === 'you');
-    });
-
-    it('returns to the plan owner after round 3 with findings still open', () => {
-        writeBrief();
-        recordTests();
-        for (const round of [1, 2, 3]) {
-            recordBuild(round);
-            recordReview(round, 1);
-        }
+        writeReview(2, open);
         const result = next();
         expectStage(result, 'you');
 
-        expect(result.output).toMatch(/^Why:.*round.*must-fix/m);
+        expect(result.output).toMatch(why);
+
+        expect(result.output).toContain(`Pull request: ${pullRequest}\n`);
     });
 
     it('names a review whose must-fix count is missing', () => {
         writeBrief();
-        recordTests();
         recordBuild();
         recordReview(1);
         const result = next();
@@ -788,60 +638,6 @@ function writeRecords(file, records) {
     writeFile(path.join(fixture.home, file), records.map(JSON.stringify).join('\n') + '\n');
 }
 
-/**
- * Writes T3's record of one Cursor thread in the step's worktree and one in another folder, with a
- * usage cache covering both. Each request is model, session, uncached, cached, written and output.
- * @param fetched - When T3 last fetched the account's usage. The step's thread ended at 20:42.
- */
-function writeCursorUsage(fetched) {
-    const data = path.join(fixture.home, '.t3/userdata');
-    mkdirSync(data, { recursive: true });
-    const database = new DatabaseSync(path.join(data, 'statev2.sqlite'));
-    database.exec(`
-        CREATE TABLE orchestration_v2_projection_threads (thread_id, payload_json);
-        CREATE TABLE orchestration_v2_projection_provider_threads
-            (provider_thread_id, thread_id, driver, payload_json);
-        CREATE TABLE orchestration_v2_projection_provider_turns (provider_thread_id, completed_at);
-    `);
-    for (const [name, worktreePath] of [
-        ['step', fixture.worktree],
-        ['other', fixture.main],
-    ]) {
-        database
-            .prepare('INSERT INTO orchestration_v2_projection_threads VALUES (?, ?)')
-            .run(name, JSON.stringify({ worktreePath }));
-        database
-            .prepare('INSERT INTO orchestration_v2_projection_provider_threads VALUES (?, ?, ?, ?)')
-            .run(
-                name,
-                name,
-                'cursor',
-                JSON.stringify({ nativeThreadRef: { nativeId: `agent-${name}` } }),
-            );
-        database
-            .prepare('INSERT INTO orchestration_v2_projection_provider_turns VALUES (?, ?)')
-            .run(name, '2026-11-16T20:42:00.000Z');
-    }
-    database.close();
-    const at = Date.parse('2026-11-16T19:20:00Z');
-    writeFile(
-        path.join(data, 'usage-cursor-account-cache-v1.json'),
-        JSON.stringify({
-            strings: ['grok-4.7-high-fast', 'agent-step', 'agent-other'],
-            accounts: {
-                'auth.json': {
-                    untilMs: Date.parse(fetched),
-                    records: [
-                        [at, 0, 1, 100000, 1200000, 0, 100000, 0.5, ''],
-                        [at, 0, 1, 10000, 80000, 5000, 5000, 0.1, ''],
-                        [at, 0, 2, 0, 9000000, 0, 0, 0.9, ''],
-                    ],
-                },
-            },
-        }),
-    );
-}
-
 function writeLog() {
     write(
         log,
@@ -852,11 +648,10 @@ function writeLog() {
 describe('closing an approved step', () => {
     it('logs usage, pushes and merges the PR, and removes only the remote step branch', () => {
         writeBrief();
-        recordTests('2026-11-16T19:20:00Z');
-        recordBuild(1, '2026-11-16T19:56:00Z');
-        recordReview(1, 1, '2026-11-16T19:59:00Z');
-        recordBuild(2, '2026-11-16T20:42:00Z');
-        recordReview(2, 0, '2026-11-16T20:46:00Z');
+        recordBuild(1);
+        recordReview(1, 1);
+        recordBuild(2);
+        recordReview(2, 0);
         const reviewedHead = git('rev-parse', 'HEAD');
         writeUsageRecords();
         writeLog();
@@ -878,7 +673,7 @@ describe('closing an approved step', () => {
             'Approved by the plan owner.',
             'Codex usage when it reached you: 6% window, 1% week',
             'Claude usage at closing: 25% window, 2% week',
-            "Agent tokens: claude-opus-5-5 1.5M (1.2M cached); gpt-6.2-astra 920 (100 cached); gpt-6.2-sol 310k (200k cached); grok-4.7 not recorded, to come from Cursor's usage export for build round 1 (16 Nov 19:20-19:56 UTC), build round 2 (16 Nov 19:59-20:42 UTC)",
+            'Agent tokens: claude-opus-5-5 1.5M (1.2M cached); gpt-6.2-astra 920 (100 cached); gpt-6.2-sol 310k (200k cached)',
         ]);
 
         const create = calls().find((call) => call.startsWith('gh pr create '));
@@ -909,7 +704,6 @@ describe('closing an approved step', () => {
 
     it('merges the pull request that is already open, with the log entry in it', () => {
         writeBrief();
-        recordTests();
         recordBuild();
         recordReview(1, 0);
         expectStage(next(), 'you');
@@ -926,30 +720,8 @@ describe('closing an approved step', () => {
         expect(calls().some((call) => call.startsWith(`gh pr merge ${pullRequest} `))).toBe(true);
     });
 
-    it.each([
-        ['is up to date', '2026-11-16T21:00:00Z', /grok-4\.7-high-fast 1\.5M \(1\.3M cached\)$/m],
-        [
-            "misses the step's last run",
-            '2026-11-16T20:00:00Z',
-            /grok-4\.7 not recorded, to come from/,
-        ],
-    ])("logs Grok's tokens when T3's copy of Cursor's usage %s", (_case, fetched, expected) => {
-        writeBrief();
-        recordTests('2026-11-16T19:20:00Z');
-        recordBuild(1, '2026-11-16T20:42:00Z');
-        recordReview(1, 0, '2026-11-16T20:46:00Z');
-        writeCursorUsage(fetched);
-        writeLog();
-
-        expect(next([id, '--close']).status).toBe(0);
-
-        const pushedHead = readFileSync(path.join(fixture.root, 'pushed-head'), 'utf8').trim();
-        expect(runGit(['show', `${pushedHead}:${log}`], { cwd: fixture.main })).toMatch(expected);
-    });
-
     it("closes without Claude's usage when its command fails", () => {
         writeBrief();
-        recordTests();
         recordBuild();
         recordReview(1, 0);
         writeLog();
@@ -972,7 +744,6 @@ describe('closing an approved step', () => {
         const checkout = path.join(fixture.root, 'milestone');
         const mainGit = (...args) => runGit(args, { cwd: fixture.main });
         writeBrief();
-        recordTests();
         recordBuild();
         recordReview(1, 0);
         writeLog();
@@ -1019,7 +790,6 @@ describe('closing an approved step', () => {
         }
         if (setup.dirty) writeFile(path.join(earlier, 'notes.txt'), 'Keep me\n');
         writeBrief();
-        recordTests();
         recordBuild();
         recordReview(1, 0);
         writeLog();
@@ -1036,9 +806,31 @@ describe('closing an approved step', () => {
         expect(existsSync(fixture.worktree)).toBe(true);
     });
 
+    it('starts the next step from the worktree of one that closed', () => {
+        writeBrief();
+        recordBuild();
+        recordReview(1, 0);
+        writeLog();
+        expect(next([id, '--close']).status).toBe(0);
+
+        expect(next(['B2']).output).toContain('Next: build\nModel: GPT-6.2 Sol\n');
+    });
+
+    it.each([[1], [2]])('closes with findings open only after the fix check: round %i', (round) => {
+        writeBrief();
+        recordBuild();
+        recordReview(1, 1);
+        if (round === 2) {
+            recordBuild(2);
+            recordReview(2, 1);
+        }
+        writeLog();
+
+        expect(next([id, '--close']).status === 0).toBe(round === 2);
+    });
+
     it.each([[[id]], [[id, '--close']]])('does nothing more for a closed step: %j', (args) => {
         writeBrief();
-        recordTests();
         recordBuild();
         recordReview(1, 0);
         writeLog();
@@ -1058,7 +850,6 @@ describe('closing an approved step', () => {
 
     it.each(['log entry', 'finished review'])('refuses to close without a %s', (missing) => {
         writeBrief();
-        recordTests();
         recordBuild();
         if (missing === 'log entry') recordReview(1, 0);
         else writeLog();
