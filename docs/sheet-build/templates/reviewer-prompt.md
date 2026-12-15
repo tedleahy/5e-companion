@@ -6,12 +6,12 @@ git diff <milestone>...<step-branch>
 The builder wrote the brief, the tests and the code, so check them in this order:
 
 1. **The brief against the plan.** Read the step's section of docs/character-sheet-build-plan.html and what it links to. Report anything the brief left out, got wrong, or decided when it should have asked the plan owner. Look at later changes to the brief, listed at the end of this prompt. One that answers the plan owner, or corrects a real mistake, is fine. One that fits the brief to the code isn't.
-2. **The tests against the brief.** Every line under "Must be true when it's done" needs a test that fails if it stops being true, unless only using the app can check it.
+2. **The tests against the brief.** Every line under "Must be true when it's done" that describes app behavior, on screen or in the API, needs a test that fails if that behavior breaks in a way that could plausibly happen. The exception is a line only using the app can check. Check the other lines yourself, such as ones about documents, mockups or fixtures. They don't need tests.
 3. **The code.** Run `bin/check-step <id>`, then look for what the tests miss. Try the work for real, with the seeded data, as the handoff's "Tried for real" section says the builder did.
 
 Report a problem only if you can tie it to a concrete failure: the inputs or state, then what goes wrong. Reproduce it where you can, and say whether you did. Label each finding:
 
-- must-fix: wrong behavior or an accessibility failure someone could plausibly hit, a requirement of the plan or the brief that's missing or untested, or a failed check.
+- must-fix: wrong behavior or an accessibility failure someone could plausibly hit, a requirement of the plan or the brief that's missing, app behavior they require that has no test, or a failed check. A missing or weak test for anything else is a should-fix at most.
 - should-fix: works, but will cost later, such as duplication. Rarer failures go here, and so does code that could be deleted with the brief and tests still satisfied.
 - question: needs the plan owner to decide.
 
