@@ -404,6 +404,9 @@ All dated 12 September 2026.
   Character, and no tabs, because whether Spells is a tab depends on the
   character. Not found never says whether the character exists. Not signed in and
   API settings missing reuse the character list's notices. 15 December 2026.
+- A control's accessible name includes the words it shows, so voice control can
+  find it. Frame 62's vitals, armour class and Condition follow this. The same
+  controls in the older frames don't yet. 15 December 2026.
 - A sparse sheet shows what's stored. A value that can't be worked out is a dim
   dash, read out as "Initiative not set". A block with nothing in it doesn't
   show, and neither does Opportunity attack without a melee attack to name.
@@ -412,7 +415,8 @@ All dated 12 September 2026.
   Kethra's seed is like this, so she has no Spells tab and her third tile is her
   proficiency bonus. 15 December 2026.
 - A pool too big for pips shows minus, the count and plus, such as Kethra's 15
-  points of Lay on hands. "Tap a box to spend" shows only when the block has
+  points of Lay on hands. A resource with no summary shows its rest, as the slot
+  grid does. "Tap a box to spend" shows only when the block has
   pips. 15 December 2026.
 - With two classes, each class's features come first, then its own subclass's,
   in class order. Each class has its own hit dice pool, named "Wizard hit dice"
@@ -422,7 +426,14 @@ All dated 12 September 2026.
   otherwise: "Eight prepared, four slots left", "18 prepared, 9 slots left".
   15 December 2026.
 - A wizard's whole spellbook is in the sheet's spells, with the unprepared ones
-  marked so the Spells tab can hide them. 15 December 2026.
+  marked so the Spells tab can hide them. Vesper's 14 are split into eight
+  prepared and six not. 15 December 2026.
+- Vesper's scores are Strength 8, Dexterity 16, Constitution 11, Intelligence 17,
+  Wisdom 13, Charisma 12, and she wears leather armor. Frame 6 already had the
+  initiative, speed and save DC these give, so the only change was her armour class
+  from 12 to 14. 15 December 2026.
+- Vesper has no background. The SRD's only one is Acolyte, which Brenna and Alarra
+  have. 15 December 2026.
 - Divination and Portent aren't in SRD 5.1, so Vesper's subclass and its two
   features are homebrew rows, like Brenna's Hex. Flaming sphere sits in the attack
   table as a bonus action, because moving it into someone is the part that

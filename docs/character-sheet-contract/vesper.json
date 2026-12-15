@@ -466,7 +466,7 @@
       "maximum": 1,
       "reset_on": "long_rest",
       "slot_level": null,
-      "summary": "Regain three slot levels, long rest"
+      "summary": "Up to three slot levels after a short rest, once per long rest"
     },
     {
       "id": "vesper-res-portent",
@@ -945,7 +945,7 @@
         {
           "id": "vesper-ft-arcane-recovery",
           "name": "Arcane recovery",
-          "summary": "Regain three slot levels, long rest",
+          "summary": "Regain up to three slot levels after a short rest",
           "children": []
         }
       ]

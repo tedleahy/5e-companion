@@ -815,7 +815,7 @@ button.mark{font-family:inherit;cursor:pointer}
 .notice > svg{width:18px;height:18px;flex:none;margin-top:2px}
 .notice h3{margin:0 0 5px;font-size:16.5px;font-weight:700;letter-spacing:-.02em;line-height:1.25}
 .notice p{margin:0;font-size:13px;line-height:1.5}
-.retry{margin-top:14px;padding:9px 14px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit}
+.retry{display:inline-block;text-decoration:none;margin-top:14px;padding:9px 14px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit}
 .riso .quiet{color:var(--dim)}
 .riso .spinner circle{stroke:var(--track)}
 .riso .spinner path{stroke:var(--structural)}
@@ -9905,7 +9905,7 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
       <div>
         <h3>Character not found</h3>
         <p>The link may be wrong, or the character may have been deleted or belong to another account.</p>
-        <button class="retry">Back to characters</button>
+        <a class="retry" href="character-list.html">Back to characters</a>
       </div>
     </div>
   </div>
@@ -9924,20 +9924,20 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
       </div>
       <button class="icnbtn" aria-label="Sheet menu" aria-haspopup="dialog" aria-expanded="false"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="3.2" r="1.1"/><circle cx="8" cy="8" r="1.1"/><circle cx="8" cy="12.8" r="1.1"/></svg></button>
     </div>
-    <div class="vitals" role="button" tabindex="0" aria-label="28 of 28 hit points. Open the hit point pad" aria-haspopup="dialog" aria-expanded="false">
+    <div class="vitals" role="button" tabindex="0" aria-haspopup="dialog" aria-expanded="false">
       <div class="hprow">
         <div class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
       </div>
       <p class="hpline"><b>28</b>/28 hit points. Tap to heal or damage.</p>
     </div>
     <div class="rail">
-      <div class="ac has-ovr" role="button" tabindex="0" aria-label="Armor class 18, set by you"><span>18<em>AC</em></span><span class="ovr" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 13l.8-3.2L10.5 3 13 5.5l-6.7 6.7z"/></svg></span></div>
+      <div class="ac has-ovr" role="button" tabindex="0" aria-label="18 AC, armor class set by you"><span>18 <em>AC</em></span><span class="ovr" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 13l.8-3.2L10.5 3 13 5.5l-6.7 6.7z"/></svg></span></div>
       <button class="tile" aria-label="Initiative not set"><b data-unset>&ndash;</b><em>Initiative</em></button>
       <button class="tile" aria-label="Speed not set"><b data-unset>&ndash;</b><em>Speed</em></button>
       <button class="tile"><b>+2</b><em>Proficiency</em></button>
     </div>
     <div class="hmarks">
-      <button class="addmark" aria-label="Open status: inspiration, conditions and exhaustion" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Condition</button>
+      <button class="addmark" aria-label="Condition. Open status: inspiration, conditions and exhaustion" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Condition</button>
       <button class="restbtn">Rest</button>
     </div>
   </div>
@@ -9957,7 +9957,7 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
     <section class="block">
       <h3 class="bhead">Resources</h3>
       <div class="res">
-        <div class="resl"><b>Lay on hands</b></div>
+        <div class="resl"><b>Lay on hands</b><span>Long rest</span></div>
         <div class="pool">
           <button class="step" aria-label="Spend 1 from Lay on hands">&minus;</button>
           <p><b>15</b>/15</p>
