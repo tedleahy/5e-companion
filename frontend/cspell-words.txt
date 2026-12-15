@@ -29,6 +29,7 @@ Pressable
 refetches
 RNSVG
 rrggbb
+spellcasting
 spinbutton
 tailnet
 Tealeaf
