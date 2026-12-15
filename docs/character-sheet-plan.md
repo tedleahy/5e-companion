@@ -400,6 +400,33 @@ All dated 12 September 2026.
   `.riso`, including row rules, pip and meter fills, and token backgrounds.
   Detail titles are 19px in CSS when they sit beside the back button. Text
   hierarchy uses the dim token, never opacity. 14 September 2026.
+- Loading, couldn't load and not found share a plate with Back and the title
+  Character, and no tabs, because whether Spells is a tab depends on the
+  character. Not found never says whether the character exists. Not signed in and
+  API settings missing reuse the character list's notices. 15 December 2026.
+- A sparse sheet shows what's stored. A value that can't be worked out is a dim
+  dash, read out as "Initiative not set". A block with nothing in it doesn't
+  show, and neither does Opportunity attack without a melee attack to name.
+  15 December 2026.
+- A class or race saved only as a name gives no speed, hit dice or spellcasting.
+  Kethra's seed is like this, so she has no Spells tab and her third tile is her
+  proficiency bonus. 15 December 2026.
+- A pool too big for pips shows minus, the count and plus, such as Kethra's 15
+  points of Lay on hands. "Tap a box to spend" shows only when the block has
+  pips. 15 December 2026.
+- With two classes, each class's features come first, then its own subclass's,
+  in class order. Each class has its own hit dice pool, named "Wizard hit dice"
+  and "Rogue hit dice". A casting card shows the class level, not the total.
+  15 December 2026.
+- Cast a spell counts in words when every number is below ten, and in figures
+  otherwise: "Eight prepared, four slots left", "18 prepared, 9 slots left".
+  15 December 2026.
+- A wizard's whole spellbook is in the sheet's spells, with the unprepared ones
+  marked so the Spells tab can hide them. 15 December 2026.
+- Divination and Portent aren't in SRD 5.1, so Vesper's subclass and its two
+  features are homebrew rows, like Brenna's Hex. Flaming sphere sits in the attack
+  table as a bonus action, because moving it into someone is the part that
+  repeats. 15 December 2026.
 
 ## Working rules for the drawing
 
@@ -531,6 +558,13 @@ Rolling dice:
 56. I rolled: entering the dice from the table
 57. Roll in the app: spending hit dice
 58. A death save rolled inside the pad, with Lucky
+
+Sheet states, phone only until milestone 2:
+
+59. Loading
+60. Couldn't load
+61. Character not found
+62. Sparse sheet, Kethra
 
 A Magic Initiate feat gives Brenna a second casting stat block, and Cure wounds
 reaches her twice, once through the feat and once through an attuned Ring of
