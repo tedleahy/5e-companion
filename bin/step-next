@@ -647,16 +647,6 @@ update_pull_request() {
     rm -f "$body"
 }
 
-# The removal deletes this script's worktree. The function is already parsed, and it exits before bash reads further.
-remove_worktree() {
-    local main
-    main=$(git worktree list --porcelain | awk 'NR == 1 { sub(/^worktree /, ""); print; exit }')
-    cd "$main"
-    git worktree remove "$repo_root"
-    git branch -D "$step_branch"
-    git push origin --delete "$step_branch"
-}
-
 # Open findings still lead to a build after round 1, and after round 2 when Grok implements.
 # Callers handle a count of 0 first.
 another_build_round() {
@@ -700,6 +690,44 @@ update_milestone() {
         "$milestone" "$milestone" >&2
 }
 
+# Whether a commit is a closing log entry that has been merged. Takes the commit and its step branch.
+# The log entry is the last thing committed before the merge, so a branch with later work, or one that
+# hasn't closed, doesn't match. The branch has to be named after the same step, because a milestone
+# or the next step's branch can point at the log entry too. Being on another remote branch shows the
+# merge went through, and that deleting the local branch loses nothing.
+is_closed() {
+    local commit=$1 branch=$2 subject refs
+    subject=$(git log -1 --format=%s "$commit")
+    [[ "$subject" =~ ^docs\(([^\)]+)\):\ log\ the\ step$ ]] || return 1
+    [[ "$branch" == */"${BASH_REMATCH[1]}"-* ]] || return 1
+    refs=$(git for-each-ref --contains "$commit" --format='%(refname)' refs/remotes/origin)
+    grep -qvxF -e "refs/remotes/origin/${branch}" -e '' <<< "$refs"
+}
+
+# Removes the worktrees and local branches of steps that closed before this one. This step's own
+# worktree stays, because T3 can't reopen a thread whose folder is gone, and the plan owner often
+# replies after closing. The pull request is already merged by now, so a failure here only warns.
+# Git refuses to remove a worktree with uncommitted files, which keeps them.
+remove_closed_worktrees() {
+    local key value wt= head= branch
+    while read -r key value; do
+        case "$key" in
+            worktree) wt=$value ;;
+            HEAD) head=$value ;;
+            branch)
+                branch=${value#refs/heads/}
+                [[ "$branch" != "$step_branch" ]] || continue
+                is_closed "$head" "$branch" || continue
+                if git worktree remove "$wt" && git branch --quiet -D "$branch"; then
+                    printf 'Removed the worktree of an earlier step: %s\n' "$wt"
+                else
+                    printf 'Could not clean up %s, left by an earlier step.\n' "$wt" >&2
+                fi
+                ;;
+        esac
+    done < <(git worktree list --porcelain)
+}
+
 close_step() {
     local brief="docs/sheet-build/briefs/${id}.md"
     local log_path="docs/sheet-build/log/${id}.md"
@@ -723,13 +751,20 @@ close_step() {
     gh pr merge "$pr_url" --merge --match-head-commit "$(git rev-parse HEAD)"
     update_milestone
     printf '%s\n' "$pr_url"
-    remove_worktree
+    remove_closed_worktrees
+    git push origin --delete "$step_branch"
     exit 0
 }
 
 parse_args "$@"
 step_branch=$(git rev-parse --abbrev-ref HEAD)
 load_brief "docs/sheet-build/briefs/${id}.md"
+
+# A closed step keeps its worktree, so this can be run there again. Carrying on would push the branch
+# back and open a second pull request.
+if is_closed HEAD "$step_branch"; then
+    die "The step on ${step_branch} is already closed."
+fi
 
 if [[ "$flag" == "--close" ]]; then
     close_step

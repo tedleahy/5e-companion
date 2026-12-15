@@ -788,7 +788,7 @@ function writeLog() {
 }
 
 describe('closing an approved step', () => {
-    it('logs usage, pushes and merges the PR, and removes the step worktree and branches', () => {
+    it('logs usage, pushes and merges the PR, and removes only the remote step branch', () => {
         writeBrief();
         recordTests('2026-11-16T19:20:00Z');
         recordBuild(1, '2026-11-16T19:56:00Z');
@@ -836,11 +836,10 @@ describe('closing an approved step', () => {
             expect(body).toContain(`${repositoryUrl}/blob/${pushedHead}/${file}`);
         }
 
-        expect(existsSync(fixture.worktree)).toBe(false);
+        // T3 can't reopen the step's thread without this folder.
+        expect(git('rev-parse', '--abbrev-ref', 'HEAD')).toBe(branch);
 
-        expect(mainGit('worktree', 'list', '--porcelain')).not.toContain(fixture.worktree);
-
-        expect(mainGit('branch', '--list', branch)).toBe('');
+        expect(git('rev-parse', 'HEAD')).toBe(pushedHead);
 
         expect(mainGit('ls-remote', '--heads', 'origin', branch)).toBe('');
     });
@@ -862,8 +861,6 @@ describe('closing an approved step', () => {
         expect(pullRequestBody()).toContain(`${repositoryUrl}/blob/${pushedHead}/${log}`);
 
         expect(calls().some((call) => call.startsWith(`gh pr merge ${pullRequest} `))).toBe(true);
-
-        expect(existsSync(fixture.worktree)).toBe(false);
     });
 
     it.each([
@@ -871,7 +868,7 @@ describe('closing an approved step', () => {
         ['checked out with a file in the way', { checkedOut: true, blocked: true }, false],
         ['not checked out and has diverged', { diverged: true }, false],
         ['impossible to fetch', { env: { MILESTONE_GONE: '1' } }, false],
-    ])('merges and cleans up when the milestone is %s', (_case, setup, updated) => {
+    ])('merges and finishes closing when the milestone is %s', (_case, setup, updated) => {
         const checkout = path.join(fixture.root, 'milestone');
         const mainGit = (...args) => runGit(args, { cwd: fixture.main });
         writeBrief();
@@ -898,9 +895,65 @@ describe('closing an approved step', () => {
 
         expect(result.output.includes(`Could not update the local ${milestone}`)).toBe(!updated);
 
-        expect(existsSync(fixture.worktree)).toBe(false);
+        expect(mainGit('ls-remote', '--heads', 'origin', branch)).toBe('');
+    });
 
-        expect(mainGit('branch', '--list', branch)).toBe('');
+    it.each([
+        ['removes a closed and merged', {}, true],
+        ['keeps an unmerged', { unmerged: true }, false],
+        ['keeps a still open', { subject: 'docs(0.2a): record review round 1' }, false],
+        ['keeps a closed but dirty', { dirty: true }, false],
+    ])('%s earlier step worktree', (_case, setup, removed) => {
+        const earlier = path.join(fixture.root, 'earlier step');
+        const earlierBranch = 'sheet-m0/0.2a-earlier-step';
+        const mainGit = (...args) => runGit(args, { cwd: fixture.main });
+        mainGit('worktree', 'add', '-b', earlierBranch, earlier, milestone);
+        runGit(['commit', '--allow-empty', '-m', setup.subject ?? 'docs(0.2a): log the step'], {
+            cwd: earlier,
+        });
+        // Pushing a step branch leaves a remote ref behind, which must not count as a merge.
+        mainGit('push', 'origin', earlierBranch);
+        if (!setup.unmerged) {
+            mainGit('push', 'origin', `${earlierBranch}:${milestone}`);
+            git('merge', '--ff-only', earlierBranch);
+        }
+        if (setup.dirty) writeFile(path.join(earlier, 'notes.txt'), 'Keep me\n');
+        writeBrief();
+        recordTests();
+        recordBuild();
+        recordReview(1, 0);
+        writeLog();
+
+        const result = next([id, '--close']);
+        expect(result.status).toBe(0);
+
+        expect(existsSync(earlier)).toBe(!removed);
+
+        expect(mainGit('branch', '--list', earlierBranch) === '').toBe(removed);
+
+        expect(result.output.includes(`Could not clean up ${earlier}`)).toBe(Boolean(setup.dirty));
+
+        expect(existsSync(fixture.worktree)).toBe(true);
+    });
+
+    it.each([[[id]], [[id, '--close']]])('does nothing more for a closed step: %j', (args) => {
+        writeBrief();
+        recordTests();
+        recordBuild();
+        recordReview(1, 0);
+        writeLog();
+        expect(next([id, '--close']).status).toBe(0);
+
+        const head = git('rev-parse', 'HEAD');
+        const before = calls();
+        const result = next(args);
+        expect(result.status).not.toBe(0);
+
+        expect(result.output).toContain(`The step on ${branch} is already closed.`);
+
+        expect(git('rev-parse', 'HEAD')).toBe(head);
+
+        expect(calls()).toEqual(before);
     });
 
     it.each(['log entry', 'finished review'])('refuses to close without a %s', (missing) => {

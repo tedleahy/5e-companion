@@ -148,8 +148,10 @@ When the person who owns the plan approves the step, the thread they approve it 
 1. Write `docs/sheet-build/log/<id>.md` from the log entry template, all but the two usage lines.
    Use their review time if they gave it.
 2. Run `bin/step-next <id> --close`. It fills in the usage lines, commits the log entry, pushes the
-   branch, merges the pull request, and removes the worktree and branch. It prints the pull request's
-   URL.
+   branch, merges the pull request, and deletes the branch on GitHub. It prints the pull request's URL.
+   This step's worktree stays, so the plan owner can still reply in its threads. The worktrees and
+   local branches of steps that closed earlier are removed. If it prints `Could not clean up`, tell the
+   plan owner which worktree was left, and carry on.
    If it prints `Could not update the local <milestone>`, the pull request is still merged. Fix that
    branch before step 4, because the next step's scope check compares against the local branch. If you
    can't, stop and tell the plan owner.
@@ -164,5 +166,5 @@ When the person who owns the plan approves the step, the thread they approve it 
 
 `bin/step-next` takes a step's comparison page before each review, when the step has frames in
 `docs/sheet-build/frames.json`. The page is in the step worktree's git-ignored
-`docs/sheet-build/comparison/<id>/`, and closing the step deletes it. Taking one needs Docker and
-Chromium.
+`docs/sheet-build/comparison/<id>/`, and goes with the worktree when a later step closes. Taking
+one needs Docker and Chromium.
