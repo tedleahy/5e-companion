@@ -645,6 +645,127 @@ function writeLog() {
     );
 }
 
+describe('screenshots in the pull request', () => {
+    const comparison = `${sheet}/comparison/${id}`;
+    const phonePair = { frame: '1', mockup: 'character-list', route: '/', viewport: '390x812' };
+
+    /**
+     * Writes the start of a PNG, which is as much as the script reads.
+     * @param file - The file's name in the comparison folder.
+     * @param width - The image's width in pixels.
+     * @param content - Text that makes this image different from the others.
+     */
+    function writeScreenshot(file, width, content = file) {
+        const header = Buffer.alloc(24);
+        header.writeUInt32BE(width, 16);
+        write(`${comparison}/${file}`, Buffer.concat([header, Buffer.from(content)]));
+    }
+
+    /** Records a step that is ready for the plan owner, with these entries in frames.json. */
+    function recordReviewedStep(entries) {
+        writeBrief();
+        // The real repository ignores comparison pages too.
+        write('.gitignore', `${sheet}/comparison/\n`);
+        write(`${sheet}/frames.json`, JSON.stringify({ [id]: entries }));
+        commit('Set fixture comparison frames', ['.gitignore', `${sheet}/frames.json`]);
+        recordBuild();
+        recordReview(1, 0);
+    }
+
+    function originGit(...args) {
+        return runGit(args, { cwd: fixture.origin });
+    }
+
+    it('shows each app screenshot beside its mockup, and the mockup-only frames after them', () => {
+        recordReviewedStep([
+            { frame: '59', mockup: 'character-sheet' },
+            phonePair,
+            { ...phonePair, frame: 'd1', viewport: '1440x900' },
+        ]);
+        for (const side of ['app', 'mockup']) {
+            writeScreenshot(`1-${side}.png`, 780);
+            writeScreenshot(`d1-${side}.png`, 2880);
+        }
+        writeScreenshot('59-mockup.png', 780);
+        write(`${comparison}/commit`, `${git('rev-parse', 'HEAD~1')}\n`);
+        expectStage(next(), 'you');
+
+        const pictures = originGit('rev-parse', 'screenshots');
+        const image = (file, alt, width) =>
+            `<img src="${repositoryUrl}/raw/${pictures}/${file}" alt="${alt}" width="${width}">`;
+        expect(pullRequestBody()).toContain(
+            [
+                '## Screenshots',
+                `Taken at ${git('rev-parse', 'HEAD~1')}.`,
+                '',
+                '| Frame | App | Mockup |',
+                '| --- | --- | --- |',
+                `| 1 | ${image('1-app.png', 'Frame 1, app', 250)} | ${image('1-mockup.png', 'Frame 1, mockup', 250)} |`,
+                `| d1 | ${image('d1-app.png', 'Frame d1, app', 400)} | ${image('d1-mockup.png', 'Frame d1, mockup', 400)} |`,
+                '',
+                'Mockup frames, in order: 59',
+                '',
+                image('59-mockup.png', 'Frame 59, mockup', 250),
+                '',
+            ].join('\n'),
+        );
+
+        // The branch holds the pictures and nothing of the repository's.
+        expect(originGit('ls-tree', '-r', '--name-only', 'screenshots').split('\n')).toEqual([
+            '1-app.png',
+            '1-mockup.png',
+            '59-mockup.png',
+            'd1-app.png',
+            'd1-mockup.png',
+        ]);
+
+        expect(git('status', '--porcelain')).toBe('');
+    });
+
+    it('keeps earlier pictures reachable, and adds no commit when they have not changed', () => {
+        recordReviewedStep([{ frame: '59', mockup: 'character-sheet' }]);
+        writeScreenshot('59-mockup.png', 780, 'first');
+        write(`${comparison}/commit`, 'abc\n');
+        expectStage(next(), 'you');
+        const first = originGit('rev-parse', 'screenshots');
+
+        expectStage(next(), 'you');
+        expect(originGit('rev-parse', 'screenshots')).toBe(first);
+
+        writeScreenshot('59-mockup.png', 780, 'second');
+        expectStage(next(), 'you');
+        const second = originGit('rev-parse', 'screenshots');
+        expect(originGit('rev-parse', `${second}^`)).toBe(first);
+
+        expect(pullRequestBody()).toContain(`/raw/${second}/59-mockup.png`);
+
+        expect(pullRequestBody()).not.toContain(first);
+    });
+
+    it('still shows them after the step closes', () => {
+        recordReviewedStep([{ frame: '59', mockup: 'character-sheet' }]);
+        writeScreenshot('59-mockup.png', 780);
+        write(`${comparison}/commit`, 'abc\n');
+        writeLog();
+        expect(next([id, '--close']).status).toBe(0);
+
+        expect(pullRequestBody()).toContain(
+            `/raw/${originGit('rev-parse', 'screenshots')}/59-mockup.png`,
+        );
+    });
+
+    it('has no section for a step without a finished comparison', () => {
+        recordReviewedStep([{ frame: '59', mockup: 'character-sheet' }]);
+        // A comparison that stopped early leaves pictures but no commit file.
+        writeScreenshot('59-mockup.png', 780);
+        expectStage(next(), 'you');
+
+        expect(pullRequestBody()).not.toContain('Screenshots');
+
+        expect(originGit('branch', '--list', 'screenshots')).toBe('');
+    });
+});
+
 describe('closing an approved step', () => {
     it('logs usage, pushes and merges the PR, and removes only the remote step branch', () => {
         writeBrief();

@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Screenshot each frames.json pair and write one dark comparison page.
+# Screenshot each frames.json pair and write one dark comparison page. An
+# entry with no route is a mockup frame the app doesn't have yet, and gets
+# only its mockup shot.
 # Starts Postgres and Rails when a pair needs the seeded API, and stops
 # whatever this run started, including when a later step fails.
 set -euo pipefail
@@ -268,7 +270,12 @@ shoot_apps() {
         [[ "$seen" == *$'\n'"$key"$'\n'* ]] && continue
         seen+="${key}"$'\n'
         shoot_one_group "$entry"
-    done < <("$jq" -c --arg id "$id" '.[$id][]' "$frames_file")
+    done < <("$jq" -c --arg id "$id" '.[$id][] | select(.route)' "$frames_file")
+}
+
+mockup_shot() {
+    printf '<div class="shot mockup"><p>Mockup</p><img src="data:image/png;base64,%s" alt="Mockup" title="%s"></div>' \
+        "$(base64 -w 0 "${out}/${1}-mockup.png")" "${1}-mockup.png"
 }
 
 write_page() {
@@ -306,6 +313,17 @@ EOF
 
     while IFS= read -r entry; do
         frame=$("$jq" -r '.frame' <<< "$entry")
+        if [[ ! -f "${out}/${frame}-app.png" ]]; then
+            cat >> "${out}/index.html" <<EOF
+<section style="--shot: $(png_width "${out}/${frame}-mockup.png")px">
+<h2>Frame $(html_escape "$frame")</h2>
+<div class="pair">
+$(mockup_shot "$frame")
+</div>
+</section>
+EOF
+            continue
+        fi
         viewport=$("$jq" -r '.viewport' <<< "$entry")
         env_text=$("$jq" -r '(.env // {}) | to_entries | map("\(.key)=\(.value)") | join(", ")' <<< "$entry")
         app_px=$(png_width "${out}/${frame}-app.png")
@@ -329,7 +347,7 @@ EOF
 </div>
 <div class="pair">
 <div class="shot app"><p>App</p><img src="data:image/png;base64,$(base64 -w 0 "${out}/${frame}-app.png")" alt="App" title="${frame}-app.png"></div>
-<div class="shot mockup"><p>Mockup</p><img src="data:image/png;base64,$(base64 -w 0 "${out}/${frame}-mockup.png")" alt="Mockup" title="${frame}-mockup.png"></div>
+$(mockup_shot "$frame")
 </div>
 </section>
 EOF
@@ -337,7 +355,7 @@ EOF
 
     cat >> "${out}/index.html" <<'EOF'
 <script>
-document.querySelectorAll("section").forEach(function (section) {
+document.querySelectorAll("section:has(.controls)").forEach(function (section) {
   var pair = section.querySelector(".pair");
   var toggle = section.querySelector('input[type="checkbox"]');
   var slider = section.querySelector('input[type="range"]');

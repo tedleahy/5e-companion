@@ -80,13 +80,22 @@ that needs Chromium.
 `docs/sheet-build/frames.json`. The page is in the step worktree's git-ignored
 `docs/sheet-build/comparison/<id>/`. Taking one needs Docker and Chromium.
 
+So a step that changes what a screen or a mockup frame looks like lists those frames there. An entry with a
+`route` pairs the app with its mockup frame. One with only `frame` and `mockup` is a mockup frame the app
+doesn't have yet.
+
+When `bin/step-next` opens or refreshes the pull request, it puts the same pictures in the description. It
+pushes them to the `screenshots` branch, which is never merged. The repository is public, so the pictures
+are too: only ever take them of mockups and seeded characters.
+
 ## Changes the plan owner asks for
 
 They review the step on its pull request. The thread they ask in does this:
 
 1. Read their comments if they left any there: `gh pr view <url> --comments` for the general ones, and
    `gh api repos/{owner}/{repo}/pulls/<number>/comments` for the ones on lines.
-2. Make the changes, commit them, and run `bin/check-step <id>`.
+2. Make the changes, commit them, and run `bin/check-step <id>`. If they change how a frame in
+   `frames.json` looks, run `bin/compare-frames <id>` too, so the pull request gets new pictures.
 3. Add what changed to the handoff and commit it. If that settles a must-fix finding, say so in the last
    review file and update its `Open must-fix findings:` line.
 4. Run `bin/step-next <id>`. It pushes the branch and refreshes the pull request's description.
