@@ -19,7 +19,7 @@ Leave out style, including AGENTS.md's formatting preferences such as blank line
 
 Also say whether the step stayed inside its allowed paths and whether the handoff matches the diff.
 
-If docs/sheet-build/comparison/<id>/ exists, check that its `commit` file matches the branch head. Then compare each `<frame>-app.png` with its `<frame>-mockup.png`, and list every difference under "Differences from the frames" with the frame number and no label. The plan owner decides which ones matter.
+If docs/sheet-build/comparison/<id>/ exists, check that its `commit` file matches the branch head. Then compare each `<frame>-app.png` with its `<frame>-mockup.png`, and list every difference under "Differences from the frames" with the frame number and no label. A frame with no app shot is one the step drew in a mockup, so there's nothing to compare it with. The plan owner decides which ones matter.
 
 Write the review to docs/sheet-build/reviews/<id>-round-1.md and don't commit it. The script does that. Make its last line `Open must-fix findings: <n>`.
 
