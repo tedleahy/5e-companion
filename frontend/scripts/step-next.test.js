@@ -681,12 +681,14 @@ describe('screenshots in the pull request', () => {
             { frame: '59', mockup: 'character-sheet' },
             phonePair,
             { ...phonePair, frame: 'd1', viewport: '1440x900' },
+            { frame: '60', mockup: 'character-sheet' },
         ]);
         for (const side of ['app', 'mockup']) {
             writeScreenshot(`1-${side}.png`, 780);
             writeScreenshot(`d1-${side}.png`, 2880);
         }
         writeScreenshot('59-mockup.png', 780);
+        writeScreenshot('60-mockup.png', 780);
         write(`${comparison}/commit`, `${git('rev-parse', 'HEAD~1')}\n`);
         expectStage(next(), 'you');
 
@@ -703,9 +705,10 @@ describe('screenshots in the pull request', () => {
                 `| 1 | ${image('1-app.png', 'Frame 1, app', 250)} | ${image('1-mockup.png', 'Frame 1, mockup', 250)} |`,
                 `| d1 | ${image('d1-app.png', 'Frame d1, app', 400)} | ${image('d1-mockup.png', 'Frame d1, mockup', 400)} |`,
                 '',
-                'Mockup frames, in order: 59',
+                'Mockup frames, in order: 59, 60',
                 '',
-                image('59-mockup.png', 'Frame 59, mockup', 250),
+                // On one line, because GitHub gives an image on its own line a paragraph of its own.
+                `${image('59-mockup.png', 'Frame 59, mockup', 250)} ${image('60-mockup.png', 'Frame 60, mockup', 250)}`,
                 '',
             ].join('\n'),
         );
@@ -715,6 +718,7 @@ describe('screenshots in the pull request', () => {
             '1-app.png',
             '1-mockup.png',
             '59-mockup.png',
+            '60-mockup.png',
             'd1-app.png',
             'd1-mockup.png',
         ]);

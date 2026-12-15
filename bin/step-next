@@ -436,7 +436,9 @@ screenshots_section() {
             rows+="| ${frame} | $(picture "$frame" app) | $(picture "$frame" mockup) |"$'\n'
         elif [[ -f "${dir}/${frame}-mockup.png" ]]; then
             names+="${names:+, }${frame}"
-            alone+="$(picture "$frame" mockup)"$'\n'
+            # On one line, because GitHub gives an image on its own line a paragraph of its own, which
+            # would stack them.
+            alone+="${alone:+ }$(picture "$frame" mockup)"
         fi
     done < <("$jq" -r --arg id "$id" '.[$id][].frame' docs/sheet-build/frames.json)
 
@@ -445,7 +447,7 @@ screenshots_section() {
         printf '\n| Frame | App | Mockup |\n| --- | --- | --- |\n%s' "$rows"
     fi
     if [[ -n "$alone" ]]; then
-        printf '\nMockup frames, in order: %s\n\n%s' "$names" "$alone"
+        printf '\nMockup frames, in order: %s\n\n%s\n' "$names" "$alone"
     fi
 }
 
