@@ -5,3 +5,6 @@ character-sheet-examples/
 srd-json-files/5e-Spells-Custom.json
 
 .env
+
+# Comparison pages and their screenshots, which bin/compare-frames writes.
+docs/sheet-build/comparison/

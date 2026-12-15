@@ -4,6 +4,7 @@ import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-na
 import { clampCharacterSearch } from '@/api/characters';
 import { ClearIcon } from '@/components/clear-icon';
 import { isFocusVisible } from '@/components/focus-visible';
+import { HitArea } from '@/components/hit-area';
 import { SearchIcon } from '@/components/search-icon';
 import { Spinner } from '@/components/spinner';
 import { VisuallyHidden } from '@/components/visually-hidden';
@@ -123,11 +124,17 @@ function ClearButton({ onPress }: { onPress: () => void }) {
             onPress={onPress}
             onFocus={(event) => setFocusVisible(isFocusVisible(event))}
             onBlur={() => setFocusVisible(false)}
-            // Out over the border to the field's edge, so the target is 44 points square. React
-            // Native Web ignores hit slop, so the web target stops at the border.
-            hitSlop={{ top: BORDER_WIDTH, bottom: BORDER_WIDTH, right: BORDER_WIDTH }}
+            // Out over the border to the field's edge, and as far on the left, so the target is 44
+            // points square.
+            hitSlop={{
+                top: BORDER_WIDTH,
+                right: BORDER_WIDTH,
+                bottom: BORDER_WIDTH,
+                left: BORDER_WIDTH,
+            }}
             style={[styles.clear, focusVisible && styles.clearFocusRing]}
         >
+            <HitArea hitSlop={BORDER_WIDTH} />
             <ClearIcon color={colors.structural} />
         </Pressable>
     );

@@ -17,9 +17,10 @@ type CharacterCardProps = {
 };
 
 /**
- * One character in the list. The whole card is a single link named by the character: the token
+ * One character in the list. The whole card is a single link named by everything on it: the token
  * beside the name, the level block at the top right, and the hit points across the bottom.
  * Native screen readers receive the summary on the card itself because they group its descendants.
+ * On the web the card's contents name the link, so it has no label.
  *
  * @param props.character - The character whose identity, level, and hit points to show.
  * @param props.onPress - Opens the character sheet. Leave unset until the sheet route exists.
@@ -31,7 +32,7 @@ export function CharacterCard({ character, onPress, style }: CharacterCardProps)
     const points = hitPoints(character.hit_points);
     const label =
         Platform.OS === 'web'
-            ? character.name
+            ? undefined
             : [
                   character.name,
                   characterSubtitle,

@@ -1,0 +1,104 @@
+/** One window width for each layout in `useBreakpoint()`, in points. */
+const WIDTHS = [390, 820, 1180, 1440];
+
+const CHARACTERS = [
+    {
+        id: '1',
+        name: 'Vesper Quill',
+        ancestry: { race_name: 'Gnome', subrace_name: 'Rock gnome' },
+        classes: [
+            { name: 'Wizard', level: 5, subclass_name: 'Divination' },
+            { name: 'Rogue', level: 2, subclass_name: null },
+        ],
+        total_level: 7,
+        hit_points: { current: 12, maximum: 26, temporary: 5 },
+    },
+    {
+        id: '2',
+        name: 'Bartholomew Thistlewood of the Seven Silver Rivers and the Ashgrove Beyond',
+        ancestry: { race_name: 'Human', subrace_name: null },
+        classes: [{ name: 'Fighter', level: 8, subclass_name: 'Champion' }],
+        total_level: 8,
+        hit_points: { current: 68, maximum: 72, temporary: 0 },
+    },
+    {
+        id: '3',
+        name: 'Corwin Pell',
+        ancestry: { race_name: null, subrace_name: null },
+        classes: [],
+        total_level: 0,
+        hit_points: { current: null, maximum: null, temporary: 0 },
+    },
+];
+
+const DRAFTS = [
+    {
+        id: '10',
+        kind: 'level_up',
+        character_id: '4',
+        character_name: 'Kethra Ironsong',
+        from_level: 3,
+        to_level: 4,
+        completed_choices: 3,
+        total_choices: 5,
+        next_step: 'ability_score_or_feat',
+    },
+    {
+        id: '11',
+        kind: 'creation',
+        name: 'Nyra Ashfall',
+        completed_choices: 2,
+        total_choices: 5,
+        next_step: 'choose_class',
+    },
+];
+
+/** Answers with the whole list, or with only the drafts for any search. */
+function listReply(url) {
+    const characters = url.searchParams.has('q') ? [] : CHARACTERS;
+    return { status: 200, body: { characters, drafts: DRAFTS } };
+}
+
+/** Answers every request with an error, in the API's shape. */
+function errorReply(status) {
+    return () => ({ status, body: { error: { code: 'error', message: 'Failed' } } });
+}
+
+/**
+ * The pages `npm run check:a11y` checks. Add one for every new route, tab and state.
+ *
+ * - `name`: what the output calls the page.
+ * - `route`: the app route to open.
+ * - `shows`: text the page has to show before the checks run, so a blank page or the wrong state
+ *   fails instead of passing with nothing on it.
+ * - `reply`: answers an API request, given its `URL`, with `{ status, body }`, or with null to
+ *   leave it loading. Leave this out on a page that calls no API.
+ * - `type`: types `text` into the input whose `aria-label` is `into`, then waits for `shows`.
+ */
+const PAGES = [
+    { name: 'list', route: '/', shows: 'Corwin Pell', reply: listReply },
+    {
+        name: 'no results',
+        route: '/',
+        shows: 'Corwin Pell',
+        reply: listReply,
+        type: { into: 'Find a character', text: 'Mudge', shows: 'No characters match “Mudge”' },
+    },
+    {
+        name: 'empty',
+        route: '/',
+        shows: 'No characters yet',
+        reply: () => ({ status: 200, body: { characters: [], drafts: [] } }),
+    },
+    { name: 'loading', route: '/', shows: 'Loading characters…', reply: () => null },
+    { name: 'signed out', route: '/', shows: 'Not signed in', reply: errorReply(401) },
+    {
+        name: "couldn't load",
+        route: '/',
+        shows: "Couldn't load your characters",
+        reply: errorReply(500),
+    },
+    { name: 'component library', route: '/component-library', shows: 'SecondaryButton' },
+];
+
+module.exports = { WIDTHS, PAGES };

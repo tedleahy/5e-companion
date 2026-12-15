@@ -199,11 +199,11 @@ describe('Characters', () => {
         expect(screen.getByText('Nyra Ashfall')).toBeOnTheScreen();
 
         expect(
-            screen.getByRole('button', { name: "Resume Kethra Ironsong's level-up" }),
+            screen.getByRole('button', { name: 'Resume level-up for Kethra Ironsong' }),
         ).toBeOnTheScreen();
 
         expect(
-            screen.getByRole('button', { name: 'Resume creating Nyra Ashfall' }),
+            screen.getByRole('button', { name: 'Resume creation of Nyra Ashfall' }),
         ).toBeOnTheScreen();
     });
 
@@ -212,7 +212,7 @@ describe('Characters', () => {
         await renderScreen();
 
         expect(
-            screen.getByRole('button', { name: 'Resume creating a new character' }),
+            screen.getByRole('button', { name: 'Resume creation of a new character' }),
         ).toBeOnTheScreen();
     });
 
@@ -485,12 +485,20 @@ describe('Characters on desktop', () => {
         setWindowWidth(WIDTHS.desktop);
     });
 
-    it('gives each row an Open sheet link named for its character', async () => {
+    it('names each Open sheet link with the character and subtitle', async () => {
         await renderScreen();
 
-        expect(screen.getByRole('link', { name: "Open Thorn Grimsby's sheet" })).toBeOnTheScreen();
+        expect(
+            screen.getByRole('link', {
+                name: 'Open sheet for Thorn Grimsby, Mountain dwarf fighter, Champion',
+            }),
+        ).toBeOnTheScreen();
 
-        expect(screen.getByRole('link', { name: "Open Vesper Quill's sheet" })).toBeOnTheScreen();
+        expect(
+            screen.getByRole('link', {
+                name: 'Open sheet for Vesper Quill, Rock gnome wizard 5 / rogue 2, Divination',
+            }),
+        ).toBeOnTheScreen();
     });
 
     it('makes each row name a heading beside the tray, since rows are not links', async () => {

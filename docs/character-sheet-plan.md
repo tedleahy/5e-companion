@@ -346,6 +346,9 @@ All dated 12 September 2026.
 - On the character list, a card's name is a link stretched over the card, and
   the desktop Open sheet is a link. Filter chips, buttons and links meet the 44
   tap area rule, and the search field is a real 44 tall. 14 September 2026.
+  Since 12 December 2026 the card's link is named by everything on the card,
+  not by the name alone, because two characters with the same name sounded the
+  same and the link's name left out text the card shows.
 - Names of features, feats, subclasses, invocations, spells and items are
   sentence case, keeping proper nouns: Dark One's own luck, Pact of the blade,
   Hunger of Hadar. 14 September 2026.

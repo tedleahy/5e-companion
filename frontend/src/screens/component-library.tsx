@@ -210,7 +210,7 @@ const ENTRIES: Entry[] = [
                         <PrintPressable
                             depth={depth}
                             role="button"
-                            aria-label={`Depth ${depth}`}
+                            aria-label={`Press me, depth ${depth}`}
                             style={styles.pressableDemo}
                         >
                             <Text style={[typography.buttonSecondary, styles.structural]}>
@@ -224,7 +224,7 @@ const ENTRIES: Entry[] = [
                         depth={5}
                         shadowToken="structural"
                         role="button"
-                        aria-label="Structural shadow"
+                        aria-label="Press me, structural shadow"
                         style={styles.pressableDemo}
                     >
                         <Text style={[typography.buttonSecondary, styles.structural]}>
@@ -263,7 +263,7 @@ const ENTRIES: Entry[] = [
                     <Variant label="Medium, as a link">
                         <SecondaryButton
                             label="Open sheet"
-                            aria-label="Open Thorn Grimsby's sheet"
+                            aria-label="Open sheet for Thorn Grimsby, Mountain dwarf fighter, Champion"
                             role="link"
                             size="medium"
                         />
