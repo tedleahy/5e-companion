@@ -650,14 +650,15 @@ applies. A wholly manual resource has no derived maximum, so
 `maximum_override` when set, otherwise the derived maximum. `current` is
 remaining uses.
 
-`reset_on` names which rest or dawn action may recover the resource. It does
-not encode how much is recovered. Recovery math lives in application handlers
+`reset_on` names the shortest rest, or the dawn action, that may recover the
+resource. It does not encode how much is recovered. Recovery math lives in application handlers
 for known keys, such as filling spell slots to the effective maximum and
 restoring half of hit dice, rounded up. Arcane Recovery is a player choice
 that converts slots, not an automatic refill of this table.
 
-A handler runs only for resources whose `reset_on` matches that action. A long
-rest does not recover `short_rest` resources. `manual` means those handlers
+A short rest's handlers run for `short_rest` resources. A long rest's run for
+`long_rest` and `short_rest`, because the SRD brings features such as Second Wind
+and Channel Divinity back on a short or long rest. `manual` means those handlers
 skip the row; the player sets `current` directly.
 
 Recovery must not set `current` above the effective maximum. A full refill sets

@@ -68,5 +68,31 @@
     { "frame": "62", "mockup": "character-sheet" },
     { "frame": "d5", "mockup": "character-sheet" },
     { "frame": "t6", "mockup": "character-sheet" }
+  ],
+  "1.1": [
+    { "frame": "1", "mockup": "character-sheet" },
+    { "frame": "7", "mockup": "character-sheet" },
+    { "frame": "8", "mockup": "character-sheet" },
+    { "frame": "9", "mockup": "character-sheet" },
+    { "frame": "12", "mockup": "character-sheet" },
+    { "frame": "15", "mockup": "character-sheet" },
+    { "frame": "d1", "mockup": "character-sheet" },
+    { "frame": "d2", "mockup": "character-sheet" },
+    { "frame": "d6", "mockup": "character-sheet" },
+    { "frame": "d7", "mockup": "character-sheet" },
+    { "frame": "d8", "mockup": "character-sheet" },
+    { "frame": "d9", "mockup": "character-sheet" },
+    { "frame": "d10", "mockup": "character-sheet" },
+    { "frame": "d11", "mockup": "character-sheet" },
+    { "frame": "d12", "mockup": "character-sheet" },
+    { "frame": "d20", "mockup": "character-sheet" },
+    { "frame": "t1", "mockup": "character-sheet" },
+    { "frame": "t2", "mockup": "character-sheet" },
+    { "frame": "t3", "mockup": "character-sheet" },
+    { "frame": "t7", "mockup": "character-sheet" },
+    { "frame": "t8", "mockup": "character-sheet" },
+    { "frame": "t10", "mockup": "character-sheet" },
+    { "frame": "t15", "mockup": "character-sheet" },
+    { "frame": "t23", "mockup": "character-sheet" }
   ]
 }

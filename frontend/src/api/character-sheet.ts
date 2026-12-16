@@ -1,12 +1,13 @@
 /**
- * Draft contract for `GET /api/v1/characters/:id`, the read behind the whole character sheet.
- *
- * This is a planning draft. Step 1.1 of `docs/character-sheet-build-plan.html` moves it to
- * `frontend/src/api/character-sheet.ts` once it's approved, and the fixtures beside it become the
- * golden files for both sides.
+ * The contract for `GET /api/v1/characters/:id`, the read behind the whole character sheet. The
+ * fixtures in `contracts/character-sheet/` are examples of it, which both the app and the API are
+ * tested against. `docs/character-sheet-build-plan.html` has the rules they follow.
  *
  * Conventions match `GET /api/v1/characters`: snake_case keys, ids as strings, and every key
  * always present, with null for "none". Lists arrive in display order, so the app never sorts.
+ *
+ * An id is only unique within its own list, because each table numbers its rows from 1. A class
+ * and an item can both be `1`.
  *
  * The API sends facts, plus the short display lines that need rules knowledge to write: every
  * `summary`, `label`, `detail` and `marks` field. Those are American English, sentence case, and
@@ -22,7 +23,10 @@ export type Ability = 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha';
 /** How proficient a character is with a skill or tool. No proficiency is null, not a rank. */
 export type Rank = 'half' | 'proficient' | 'expertise';
 
-/** Which rest recovers a resource. `manual` means the player refills it by hand. */
+/**
+ * The shortest rest that recovers a resource. A long rest also recovers a `short_rest` one.
+ * `manual` means the player refills it by hand.
+ */
 export type ResetOn = 'short_rest' | 'long_rest' | 'dawn' | 'manual';
 
 /** The nine alignments. The basic details screen offers them as a three by three grid. */
@@ -88,7 +92,8 @@ export type DamageRoll = {
 /** A saving throw an attack or spell forces. */
 export type SaveRequirement = {
     ability: Ability;
-    dc: number;
+    /** Null when the API can't work it out, such as with no Wisdom score. */
+    dc: number | null;
 };
 
 /** The body of `GET /api/v1/characters/:id`. */
@@ -231,7 +236,7 @@ export type Resource = {
 
 /**
  * One row of the Play tab's attack table: a manual attack action, a weapon, a damaging cantrip, or
- * a levelled spell that keeps attacking after the turn it's cast, such as Spiritual weapon.
+ * a leveled spell that keeps attacking after the turn it's cast, such as Spiritual weapon.
  */
 export type Attack = {
     id: string;
@@ -255,7 +260,7 @@ export type Attack = {
     /** Weapon properties in sentence case, such as `Finesse` or `Versatile (1d10)`. */
     properties: string[];
     /**
-     * Anything else the row says, such as `two beams, pushes 10 ft`, or `at 3rd` for a levelled spell
+     * Anything else the row says, such as `two beams, pushes 10 ft`, or `at 3rd` for a leveled spell
      * whose path casts it above its own level.
      */
     summary: string | null;

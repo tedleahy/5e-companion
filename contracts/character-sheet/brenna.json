@@ -406,9 +406,9 @@
       "name": "Dark One's own luck",
       "current": 1,
       "maximum": 1,
-      "reset_on": "long_rest",
+      "reset_on": "short_rest",
       "slot_level": null,
-      "summary": "Add 1d10, long rest"
+      "summary": "Add 1d10, short rest"
     },
     {
       "id": "brenna-res-hit-dice",
@@ -926,7 +926,7 @@
         {
           "id": "brenna-ft-luck",
           "name": "Dark One's own luck",
-          "summary": "Add 1d10 to a check or save, long rest",
+          "summary": "Add 1d10 to a check or save, short rest",
           "children": []
         }
       ]

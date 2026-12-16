@@ -1,10 +1,10 @@
-// Checks the fixtures against their types, Vesper against the SRD and the plan's rules, and the
-// mockup's frames against both. From frontend/, so mise picks its Node version:
+// Checks Vesper against the SRD and the plan's rules, and the mockup's frames against both. Step B7
+// deletes this once its golden test covers the fixtures. From frontend/, so mise picks its Node
+// version:
 //
-//   env mise exec -- node --test ../docs/character-sheet-contract/contract.test.mjs
+//   env mise exec -- node --test ../contracts/character-sheet/contract.test.mjs
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -13,7 +13,7 @@ const folder = dirname(fileURLToPath(import.meta.url));
 const root = join(folder, '../..');
 const read = (path) => readFileSync(join(root, path), 'utf8');
 const srd = (name) => JSON.parse(read(`srd-json-files/5e-SRD-${name}.json`));
-const fixture = (name) => JSON.parse(read(`docs/character-sheet-contract/${name}.json`));
+const fixture = (name) => JSON.parse(read(`contracts/character-sheet/${name}.json`));
 const mockup = read('mockups/character-sheet.html');
 
 // A function, so a missing fixture fails each test that reads it instead of the whole file.
@@ -46,27 +46,23 @@ const words = (html) =>
         .replace(/ ([.,])/g, '$1')
         .trim();
 
-test('every fixture typechecks against CharacterSheet', () => {
-    // A JSON import widens 'str' to string, so each fixture is pasted into a typed constant.
-    const scratch = mkdtempSync(join(folder, '.typecheck-'));
-    try {
-        for (const name of ['brenna', 'alarra', 'thorn', 'vesper']) {
-            const json = read(`docs/character-sheet-contract/${name}.json`);
-            writeFileSync(
-                join(scratch, `${name}.ts`),
-                `import type { CharacterSheet } from '../character-sheet';\nexport const sheet: CharacterSheet = ${json};\n`,
-            );
-        }
-        const files = ['brenna', 'alarra', 'thorn', 'vesper'].map((name) => join(scratch, `${name}.ts`));
-        const tsc = join(root, 'frontend/node_modules/typescript/bin/tsc');
-        try {
-            execFileSync(process.execPath, [tsc, '--ignoreConfig', '--noEmit', '--strict', ...files]);
-        } catch (error) {
-            assert.fail(error.stdout?.toString() || error.message);
-        }
-    } finally {
-        rmSync(scratch, { recursive: true });
-    }
+test('a feature that comes back on a short or long rest resets on a short rest', () => {
+    const features = srd('Features').filter(({ desc }) => /finish a short or long rest/.test(desc.join(' ')));
+    const checked = ['brenna', 'alarra', 'thorn', 'vesper']
+        .flatMap((name) => fixture(name).resources)
+        .filter(({ name }) =>
+            features.some((feature) => feature.name.toLowerCase().startsWith(name.toLowerCase())),
+        );
+    assert.deepEqual(
+        checked.map(({ name, reset_on }) => [name, reset_on]),
+        [
+            ["Dark One's own luck", 'short_rest'],
+            ['Channel divinity', 'short_rest'],
+            ['Second wind', 'short_rest'],
+            ['Action surge', 'short_rest'],
+        ],
+    );
+    for (const { name, summary } of checked) assert.match(summary, /, short rest$/, name);
 });
 
 test('her scores, levels and ranks give her modifiers, saves, skills and passives', () => {

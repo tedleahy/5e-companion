@@ -894,9 +894,9 @@
         <!-- ============================================================ CONTRACT -->
         <section id="contract">
           <h2>The contract</h2>
-          <p class="outcome">The draft types are in
-            <a href="character-sheet-contract/character-sheet.ts"><code>character-sheet-contract/character-sheet.ts</code></a>,
-            with a JSDoc line on every field. This section explains the shape; the file is the
+          <p class="outcome">The types are in
+            <a href="../frontend/src/api/character-sheet.ts"><code>frontend/src/api/character-sheet.ts</code></a>,
+            with JSDoc on every field that needs it. This section explains the shape; the file is the
             reference.</p>
 
           <h3>Principles</h3>
@@ -947,26 +947,30 @@
           <ul>
             <li>Every string under a key named <code>id</code>, ending in <code>_id</code>, or inside an
               array under a key ending in <code>_ids</code>, becomes a placeholder numbered by first
-              appearance. Fixture ids can stay readable, like <code>brenna-res-pact</code>, and references
+              appearance in the list it belongs to, such as <code>items-2</code>. Numbering per list
+              matters because Rails numbers every table from 1, so a class and an item can share an id.
+              Fixture ids can stay readable, like <code>brenna-res-pact</code>, and references
               still have to point at the right thing.</li>
             <li><code>lock_version</code> only has to be a non-negative integer.</li>
-            <li>Everything else, order included, must match exactly.</li>
+            <li>Everything else, list order included, must match exactly. The order of an object's keys
+              doesn't matter.</li>
           </ul>
-          <p>Jest uses the same files, without normalising, to render each tab. Step 1.1 moves the fixtures
-            to <code>contracts/character-sheet/</code> so both sides read one copy.</p>
+          <p>Jest uses the same files, without normalising, to render each tab. They're in
+            <code>contracts/character-sheet/</code>, so both sides read one copy. Rails normalises with
+            <code>backend/test/support/sheet_normalizer.rb</code>, and Jest loads a fixture with
+            <code>loadSheetFixture</code> in <code>frontend/src/test-utils/sheet-fixtures.ts</code>.</p>
         </section>
 
         <!-- ============================================================ FIXTURES -->
         <section id="fixtures">
           <h2>Fixtures</h2>
           <p class="outcome">Four characters, chosen so that between them every milestone 1 block has
-            something to show. The first three typecheck against the draft types. Step 1.0 writes the
-            fourth.</p>
+            something to show. Jest checks all four against the types.</p>
 
           <table>
             <tr><th>Fixture</th><th>Character</th><th>What it covers</th></tr>
             <tr>
-              <td><a href="character-sheet-contract/brenna.json"><code>brenna.json</code></a></td>
+              <td><a href="../contracts/character-sheet/brenna.json"><code>brenna.json</code></a></td>
               <td>Brenna Duskhollow, half-elf warlock 6, the Fiend</td>
               <td>A pact caster with two casting cards, one from a feat. A spell with two paths, one through
                 an item with its own uses. Two homebrew spells. Concentration, inspiration and temporary hit
@@ -974,20 +978,20 @@
                 manual resource, invocations as children, and a feat group.</td>
             </tr>
             <tr>
-              <td><a href="character-sheet-contract/alarra.json"><code>alarra.json</code></a></td>
+              <td><a href="../contracts/character-sheet/alarra.json"><code>alarra.json</code></a></td>
               <td>Alarra Vane, human cleric 7, Life domain</td>
               <td>A preparing caster at 11 of 11 with 7 domain spells. Spell slots at four levels for the
                 slot grid. An armour class override of 19 over a calculated 18, and a Medicine override of
                 +9 over +7. Channel marks on actions. The Acolyte background.</td>
             </tr>
             <tr>
-              <td><a href="character-sheet-contract/thorn.json"><code>thorn.json</code></a></td>
+              <td><a href="../contracts/character-sheet/thorn.json"><code>thorn.json</code></a></td>
               <td>Thorn Grimsby, mountain dwarf fighter 8, Champion</td>
               <td>No spellcasting, so four tabs and a proficiency tile on the rail. Extra attack, half ranks,
                 tool proficiencies with a rank, and a subrace.</td>
             </tr>
             <tr>
-              <td><code>vesper.json</code>, from step 1.0</td>
+              <td><a href="../contracts/character-sheet/vesper.json"><code>vesper.json</code></a></td>
               <td>Vesper Quill, rock gnome wizard 5 and rogue 2, Divination</td>
               <td>Two classes on the plate. The casting card says Wizard, level 5, and spell slots come from
                 the wizard levels alone, since rogue 2 doesn't cast. Two classes' feature groups, expertise ranks, Portent as a class
@@ -1023,7 +1027,9 @@
             <tr><th>Topic</th><th>Rule</th></tr>
             <tr><td>Attack table</td><td>Manual attack actions first, because the player added them on
               purpose. Then every weapon the character has outside a container, equipped first, in item
-              order. Then cantrips that make an attack roll or force a save and deal damage. Then levelled
+              order. Then cantrips that make an attack roll or force a save and deal damage, in the order
+              they were added. One the character has from several sources goes by the oldest source they
+              still have. Then levelled
               spells that keep attacking after the turn they're cast, by level and then name: Spiritual
               weapon, Flaming sphere, Moonbeam, Heat metal and Arcane sword in the SRD. The summary
               manifest flags these with <code>attacks_after_casting</code> on Spells, because the SRD
@@ -1035,7 +1041,8 @@
             <tr><td>Actions</td><td>Grouped as action, bonus action, reaction and no action needed. Within
               Action: the Attack row when the character makes more than one attack per Attack action, then
               spells, then Cast a spell when the character has a levelled spell, then features, then Common
-              actions. A spell gets a row only when one of its paths has its own uses, like Brenna's Cure
+              actions. Features follow the order of the Character tab's groups, and Turn undead takes
+              Channel divinity's place. A spell gets a row only when one of its paths has its own uses, like Brenna's Cure
               wounds, or when it's the spell being concentrated on and its rules give it a recurring action,
               like Hex. Features get a row when the summary manifest gives them an action type.
               Opportunity attack names the first melee attack.</td></tr>
@@ -1065,6 +1072,9 @@
               as <code>From the Acolyte background</code>.</td></tr>
             <tr><td>Hit dice</td><td><code>reset_on</code> is <code>long_rest</code>, because a long rest
               recovers half. Some current seeds say <code>short_rest</code>.</td></tr>
+            <tr><td>Rests</td><td><code>reset_on</code> is the shortest rest that brings a resource back.
+              A feature the SRD restores on "a short or long rest", such as Second wind or Dark One's own
+              luck, is <code>short_rest</code>, and its lines say "short rest".</td></tr>
             <tr><td>Summaries</td><td>Static lines come from a maintained manifest keyed by catalog type and
               key, like the correction manifest. Lines that depend on the character, such as
               <code>Heal 1d10+8</code> or <code>Two 3rd-level slots</code>, come from rule handlers.</td></tr>
@@ -1089,7 +1099,7 @@
         <!-- ============================================================ DIFFERENCES -->
         <section id="differences">
           <h2>Corrections to the mockup</h2>
-          <p class="outcome">Made on 25 October, rows 16 to 19 on 30 October and row 20 on 1 November, so
+          <p class="outcome">Made on 25 October, rows 16 to 19 on 30 October, row 20 on 1 November, rows 21 to 23 on 15 December and row 24 on 16 December, so
             each fixture and its frames agree. The mockup changed
             in every copy of a frame, phone, desktop and tablet. Where a row says the fixture changed, the
             mockup's version won.</p>
@@ -1157,6 +1167,17 @@
               notes and the typed text of a custom feature keep theirs, as the player wrote them.</td>
               <td>The pronoun decision covers every screen, so later milestones start from frames that
               already follow it.</td></tr>
+            <tr><td>21</td><td>Alarra's Sanctuary</td><td>"1 minute" became "Wis save 15". The fixture
+              changed too.</td><td>The spell summary formula puts a save before the duration, and the
+              correction manifest adds the save the SRD data omits.</td></tr>
+            <tr><td>22</td><td>Alarra's Actions</td><td>Turn undead comes before Preserve life. The
+              fixture changed too.</td><td>Features in Actions follow the Character tab's groups, class
+              before subclass, as Brenna's and Vesper's already did.</td></tr>
+            <tr><td>23</td><td>Alarra's cantrips</td><td>Guidance comes before Sacred
+              flame</td><td>The spell order rule, which the fixture already followed.</td></tr>
+            <tr><td>24</td><td>Brenna's Dark One's own luck</td><td>"long rest" became "short rest", and
+              the row under "Not on a short rest" is gone from the short rest frames. The fixture changed
+              too.</td><td>The SRD brings it back on a short or long rest.</td></tr>
           </table>
         </section>
 
@@ -1264,7 +1285,9 @@
                 <li><b>B6c Feature and item lines.</b> Those lines and the warning checks, with only
                   <code>missing_ability_scores</code> for now.</li>
                 <li><b>B7 Endpoint.</b> The show action, the 404, the serializer, the golden test against all four fixtures,
-                  and a request test that Kethra's sheet has null scores and the one warning.</li>
+                  and a request test that Kethra's sheet has null scores and the one warning. Delete
+                  <code>contracts/character-sheet/contract.test.mjs</code>, which the golden test
+                  replaces.</li>
               </ul>
             </div>
             <div>

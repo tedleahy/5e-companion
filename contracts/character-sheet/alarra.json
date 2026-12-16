@@ -541,11 +541,11 @@
       "marks": []
     },
     {
-      "id": "alarra-act-preserve-life",
+      "id": "alarra-act-turn-undead",
       "type": "action",
       "kind": "feature",
-      "name": "Preserve life",
-      "summary": "Heal 35 hit points, split within 30 ft",
+      "name": "Turn undead",
+      "summary": "Wis save 15, destroys CR 1/2 and below",
       "marks": [
         {
           "label": "Channel",
@@ -554,11 +554,11 @@
       ]
     },
     {
-      "id": "alarra-act-turn-undead",
+      "id": "alarra-act-preserve-life",
       "type": "action",
       "kind": "feature",
-      "name": "Turn undead",
-      "summary": "Wis save 15, destroys CR 1/2 and below",
+      "name": "Preserve life",
+      "summary": "Heal 35 hit points, split within 30 ft",
       "marks": [
         {
           "label": "Channel",
@@ -740,7 +740,7 @@
     {
       "name": "Sanctuary",
       "level": 1,
-      "summary": "Bonus action, 30 ft, 1 minute",
+      "summary": "Bonus action, 30 ft, Wis save 15",
       "marks": [],
       "paths": [
         {
