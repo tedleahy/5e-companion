@@ -98,14 +98,16 @@ export type CharacterListParams = {
 
 /**
  * The golden fixtures when `EXPO_PUBLIC_FIXTURES` is `true`, which then answer instead of the API,
- * or null. They're only loaded here, so a build without the setting leaves them out.
+ * or null.
  */
 function fixtures(): typeof import('./fixtures') | null {
-    if (process.env.EXPO_PUBLIC_FIXTURES !== 'true') return null;
-
-    // Jest can't run import().
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    return require('./fixtures');
+    if (process.env.EXPO_PUBLIC_FIXTURES === 'true') {
+        // Inside the branch, so that a release build without the setting drops the fixtures along
+        // with it. An import() would too, but Jest can't run one.
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        return require('./fixtures');
+    }
+    return null;
 }
 
 /**
