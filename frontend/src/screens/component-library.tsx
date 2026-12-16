@@ -507,12 +507,12 @@ const ENTRIES: Entry[] = [
             'The attached tab bar under the sheet plate. Tap a tab or use arrow keys on web.',
         demo: () => (
             <View style={styles.stack}>
-                <Variant label="Five tabs (spellcaster)" wide>
+                <PlateStory label="Five tabs (spellcaster)">
                     <InteractiveSheetTabs includeSpells />
-                </Variant>
-                <Variant label="Four tabs (no spellcasting)" wide>
+                </PlateStory>
+                <PlateStory label="Four tabs (no spellcasting)">
                     <InteractiveSheetTabs includeSpells={false} />
-                </Variant>
+                </PlateStory>
             </View>
         ),
     },
@@ -578,13 +578,7 @@ function InteractiveSheetTabs({ includeSpells }: { includeSpells: boolean }) {
     const [activeTab, setActiveTab] = useState<SheetTab>('play');
 
     return (
-        <View style={styles.phonePreview}>
-            <SheetTabs
-                activeTab={activeTab}
-                includeSpells={includeSpells}
-                onSelect={setActiveTab}
-            />
-        </View>
+        <SheetTabs activeTab={activeTab} includeSpells={includeSpells} onSelect={setActiveTab} />
     );
 }
 

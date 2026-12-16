@@ -88,11 +88,7 @@ export function SheetPlate({
                     <Heading level={headingLevel} numberOfLines={1} style={styles.name}>
                         {sheet.name}
                     </Heading>
-                    {sub ? (
-                        <Text numberOfLines={1} style={styles.subtitle}>
-                            {sub}
-                        </Text>
-                    ) : null}
+                    {sub ? <Text style={styles.subtitle}>{sub}</Text> : null}
                 </View>
                 <MenuButton onPress={onMenuPress} />
             </View>

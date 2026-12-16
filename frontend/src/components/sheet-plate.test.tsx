@@ -30,7 +30,11 @@ describe('SheetPlate', () => {
 
         expect(heading).toHaveProp('aria-level', 1);
 
-        expect(screen.getByText('Half-elf warlock 6, the Fiend')).toBeOnTheScreen();
+        const subtitle = screen.getByText('Half-elf warlock 6, the Fiend');
+
+        expect(subtitle).toBeOnTheScreen();
+
+        expect(subtitle).not.toHaveProp('numberOfLines', 1);
 
         expect(screen.getByText('B', { includeHiddenElements: true })).toBeOnTheScreen();
 

@@ -51,7 +51,10 @@ export function ArmorRing({
             style={[styles.ring, compact ? styles.compactRing : styles.defaultRing]}
         >
             {/* Nested Text with a newline keeps a space in DOM textContent so Label-in-Name matches "13 AC". */}
-            <Text maxFontSizeMultiplier={1.3} style={styles.textBlock}>
+            <Text
+                maxFontSizeMultiplier={1.3}
+                style={compact ? styles.compactTextBlock : styles.defaultTextBlock}
+            >
                 <Text
                     style={[
                         compact ? styles.compactValue : styles.defaultValue,
@@ -90,8 +93,13 @@ const styles = StyleSheet.create({
         width: 36,
         height: 36,
     },
-    textBlock: {
+    defaultTextBlock: {
         textAlign: 'center',
+        lineHeight: 14,
+    },
+    compactTextBlock: {
+        textAlign: 'center',
+        lineHeight: 11,
     },
     defaultValue: {
         fontFamily: fonts.bold,
