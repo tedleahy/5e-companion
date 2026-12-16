@@ -30,13 +30,29 @@ type DraftSentences = {
 };
 
 /** Formats ancestry, ordered classes and subclasses, leaving out missing parts. */
-export function subtitle(character: CharacterSummary): string {
-    const { ancestry, classes } = character;
+export function subtitle(character: Pick<CharacterSummary, 'ancestry' | 'classes'>): string {
+    return formatSubtitle(character, false);
+}
+
+/**
+ * Formats the character sheet plate subtitle. Unlike the character list, a single class keeps its
+ * level because the level sits on the token badge rather than in its own labeled column.
+ */
+export function sheetSubtitle(character: Pick<CharacterSummary, 'ancestry' | 'classes'>): string {
+    return formatSubtitle(character, true);
+}
+
+function formatSubtitle(
+    { ancestry, classes }: Pick<CharacterSummary, 'ancestry' | 'classes'>,
+    includeSingleLevel: boolean,
+): string {
     const race = ancestry.subrace_name || ancestry.race_name;
 
     const classText = classes
         .map(({ name, level }) =>
-            classes.length > 1 ? `${name.toLowerCase()} ${level}` : name.toLowerCase(),
+            includeSingleLevel || classes.length > 1
+                ? `${name.toLowerCase()} ${level}`
+                : name.toLowerCase(),
         )
         .join(' / ');
     const subclasses = classes.map(({ subclass_name }) => subclass_name).filter(Boolean);
@@ -46,6 +62,26 @@ export function subtitle(character: CharacterSummary): string {
 
     const text = race ? summary : capitalize(summary);
     return subclasses.length ? `${text}, ${subclasses.join(', ')}` : text;
+}
+
+/**
+ * The first whitespace-separated word of a character's name, for the compact sheet header.
+ *
+ * @param name - The character's full name.
+ */
+export function firstName(name: string): string {
+    const trimmed = name.trim();
+    return trimmed.split(/\s+/)[0] ?? '';
+}
+
+/**
+ * Formats a modifier or bonus with an explicit sign (`+2`, `+0`, `-1`), or null when unset.
+ *
+ * @param value - The signed bonus to format, or null when it cannot be derived.
+ */
+export function formatSigned(value: number | null): string | null {
+    if (value === null) return null;
+    return value >= 0 ? `+${value}` : String(value);
 }
 
 /**

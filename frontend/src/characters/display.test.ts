@@ -1,6 +1,15 @@
 import type { CharacterSummary, CreationDraft, LevelUpDraft } from '@/api/characters';
 
-import { draftCopy, hitPoints, initial, subtitle, type HitPointDisplay } from './display';
+import {
+    draftCopy,
+    firstName,
+    formatSigned,
+    hitPoints,
+    initial,
+    sheetSubtitle,
+    subtitle,
+    type HitPointDisplay,
+} from './display';
 
 /** Builds an API character with overrides for one display example. */
 function character(overrides: Partial<CharacterSummary> = {}): CharacterSummary {
@@ -249,6 +258,60 @@ describe('subtitle', () => {
         const value = character({ ancestry: { race_name: 'Dwarf', subrace_name: '' } });
 
         expect(subtitle(value)).toBe('Dwarf fighter, Champion');
+    });
+});
+
+describe('sheetSubtitle', () => {
+    it('includes the level on single-class and multiclass sheets', () => {
+        expect(
+            sheetSubtitle(
+                character({
+                    ancestry: { race_name: 'Half-elf', subrace_name: null },
+                    classes: [{ name: 'Warlock', level: 6, subclass_name: 'the Fiend' }],
+                }),
+            ),
+        ).toBe('Half-elf warlock 6, the Fiend');
+
+        expect(
+            sheetSubtitle(
+                character({
+                    ancestry: { race_name: 'Gnome', subrace_name: 'Rock gnome' },
+                    classes: [
+                        { name: 'Wizard', level: 5, subclass_name: 'Divination' },
+                        { name: 'Rogue', level: 2, subclass_name: null },
+                    ],
+                }),
+            ),
+        ).toBe('Rock gnome wizard 5 / rogue 2, Divination');
+
+        expect(
+            sheetSubtitle(
+                character({
+                    ancestry: { race_name: null, subrace_name: null },
+                    classes: [],
+                }),
+            ),
+        ).toBe('Race and class not set');
+    });
+});
+
+describe('firstName', () => {
+    it('returns the first whitespace-separated word of a trimmed name', () => {
+        expect(firstName('Brenna Duskhollow')).toBe('Brenna');
+
+        expect(firstName('  Mudge  ')).toBe('Mudge');
+    });
+});
+
+describe('formatSigned', () => {
+    it('adds a plus to positive numbers and zero, keeps minus, and leaves null null', () => {
+        expect(formatSigned(2)).toBe('+2');
+
+        expect(formatSigned(0)).toBe('+0');
+
+        expect(formatSigned(-1)).toBe('-1');
+
+        expect(formatSigned(null)).toBeNull();
     });
 });
 

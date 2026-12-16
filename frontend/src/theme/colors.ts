@@ -144,7 +144,7 @@ function ensure(fn: (t: number) => string, ts: number[], backgrounds: string[]):
  * @param bg - The ink behind the text that needs an AA contrast ratio.
  * @param paper - The paper color used to choose a matching light text color.
  */
-function onInk(bg: string, paper: string): string {
+export function onInk(bg: string, paper: string): string {
     const light = luminance(paper) > 0.65 ? mix(paper, '#ffffff', 0.4) : '#ffffff';
     if (contrast(light, bg) >= AA) return light;
     const dark = ensure((t) => mix(bg, '#140c08', t), steps(0.6, 1, 0.02), [bg]);

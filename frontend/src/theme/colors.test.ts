@@ -1,4 +1,4 @@
-import { contrast, deriveColors, duskBlueDustyRose } from './colors';
+import { contrast, deriveColors, duskBlueDustyRose, onInk } from './colors';
 
 describe('deriveColors', () => {
     const colors = deriveColors(duskBlueDustyRose);
@@ -35,4 +35,15 @@ describe('deriveColors', () => {
     ] as const)('gives %s on %s at least 4.5:1 contrast', (text, surface) => {
         expect(contrast(colors[text], colors[surface])).toBeGreaterThanOrEqual(4.5);
     });
+});
+
+describe('onInk', () => {
+    it.each(['#2560b0', '#e0689c', '#5c3d88', '#2f6a4a', '#f0ece4'])(
+        'picks text with at least 4.5:1 contrast on %s',
+        (fill) => {
+            expect(contrast(onInk(fill, duskBlueDustyRose.paper), fill)).toBeGreaterThanOrEqual(
+                4.5,
+            );
+        },
+    );
 });
