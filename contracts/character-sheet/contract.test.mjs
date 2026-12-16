@@ -46,6 +46,25 @@ const words = (html) =>
         .replace(/ ([.,])/g, '$1')
         .trim();
 
+test('a feature that comes back on a short or long rest resets on a short rest', () => {
+    const features = srd('Features').filter(({ desc }) => /finish a short or long rest/.test(desc.join(' ')));
+    const checked = ['brenna', 'alarra', 'thorn', 'vesper']
+        .flatMap((name) => fixture(name).resources)
+        .filter(({ name }) =>
+            features.some((feature) => feature.name.toLowerCase().startsWith(name.toLowerCase())),
+        );
+    assert.deepEqual(
+        checked.map(({ name, reset_on }) => [name, reset_on]),
+        [
+            ["Dark One's own luck", 'short_rest'],
+            ['Channel divinity', 'short_rest'],
+            ['Second wind', 'short_rest'],
+            ['Action surge', 'short_rest'],
+        ],
+    );
+    for (const { name, summary } of checked) assert.match(summary, /, short rest$/, name);
+});
+
 test('her scores, levels and ranks give her modifiers, saves, skills and passives', () => {
     const sheet = vesper();
     assert.equal(sheet.total_level, 7);
