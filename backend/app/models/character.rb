@@ -6,6 +6,8 @@ class Character < ApplicationRecord
 
   belongs_to :user
 
+  has_many :character_proficiencies, dependent: :destroy
+  has_many :character_languages, dependent: :destroy
   has_many :character_classes, dependent: :destroy
   has_many :character_resources, dependent: :destroy
   has_many :character_features, dependent: :destroy

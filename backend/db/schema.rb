@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_16_090100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_16_090200) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -68,13 +68,51 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_090100) do
     t.bigint "character_id", null: false
     t.datetime "created_at", null: false
     t.text "description"
+    t.bigint "feature_id"
     t.text "name", null: false
     t.integer "position", default: 0, null: false
     t.jsonb "state", default: {}, null: false
+    t.bigint "trait_id"
     t.datetime "updated_at", null: false
+    t.index ["character_id", "feature_id"], name: "index_character_features_on_character_id_and_feature_id", unique: true, where: "(feature_id IS NOT NULL)"
+    t.index ["character_id", "id"], name: "index_character_features_on_character_id_and_id", unique: true
+    t.index ["character_id", "trait_id"], name: "index_character_features_on_character_id_and_trait_id", unique: true, where: "(trait_id IS NOT NULL)"
     t.index ["character_id"], name: "index_character_features_on_character_id"
+    t.index ["feature_id"], name: "index_character_features_on_feature_id"
+    t.index ["trait_id"], name: "index_character_features_on_trait_id"
     t.check_constraint "\"position\" >= 0", name: "character_features_position_check"
     t.check_constraint "jsonb_typeof(state) = 'object'::text", name: "character_features_state_object_check"
+    t.check_constraint "num_nonnulls(feature_id, trait_id) <= 1", name: "character_features_catalog_link_check"
+  end
+
+  create_table "character_languages", force: :cascade do |t|
+    t.bigint "character_id", null: false
+    t.datetime "created_at", null: false
+    t.bigint "language_id"
+    t.text "name", null: false
+    t.datetime "updated_at", null: false
+    t.index ["character_id", "language_id"], name: "index_character_languages_on_character_id_and_language_id", unique: true
+    t.index ["character_id"], name: "index_character_languages_on_character_id"
+    t.index ["language_id"], name: "index_character_languages_on_language_id"
+  end
+
+  create_table "character_proficiencies", force: :cascade do |t|
+    t.text "ability"
+    t.integer "bonus_override"
+    t.text "category", null: false
+    t.bigint "character_id", null: false
+    t.datetime "created_at", null: false
+    t.text "name", null: false
+    t.bigint "proficiency_id"
+    t.text "rank", null: false
+    t.text "rank_override"
+    t.datetime "updated_at", null: false
+    t.index ["character_id", "proficiency_id"], name: "idx_on_character_id_proficiency_id_01d8b43b4b", unique: true
+    t.index ["character_id"], name: "index_character_proficiencies_on_character_id"
+    t.index ["proficiency_id"], name: "index_character_proficiencies_on_proficiency_id"
+    t.check_constraint "(rank = ANY (ARRAY['half'::text, 'proficient'::text, 'expertise'::text])) AND (rank_override = ANY (ARRAY['half'::text, 'proficient'::text, 'expertise'::text]))", name: "character_proficiencies_rank_check"
+    t.check_constraint "ability = ANY (ARRAY['str'::text, 'dex'::text, 'con'::text, 'int'::text, 'wis'::text, 'cha'::text])", name: "character_proficiencies_ability_check"
+    t.check_constraint "category = ANY (ARRAY['skill'::text, 'saving_throw'::text, 'weapon'::text, 'armor'::text, 'tool'::text, 'other'::text])", name: "character_proficiencies_category_check"
   end
 
   create_table "character_resources", force: :cascade do |t|
@@ -170,6 +208,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_090100) do
   add_foreign_key "character_drafts", "users", on_delete: :cascade
   add_foreign_key "character_effects", "characters", on_delete: :cascade
   add_foreign_key "character_features", "characters", on_delete: :cascade
+  add_foreign_key "character_languages", "characters", on_delete: :cascade
+  add_foreign_key "character_proficiencies", "characters", on_delete: :cascade
   add_foreign_key "character_resources", "character_classes", column: ["character_id", "character_class_id"], primary_key: ["character_id", "id"], on_delete: :cascade
   add_foreign_key "character_resources", "characters", on_delete: :cascade
   add_foreign_key "characters", "users", on_delete: :cascade

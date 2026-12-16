@@ -2,6 +2,7 @@
 module CharacterPayloads
   extend ActiveSupport::Concern
   ABILITIES = %w[str dex con int wis cha].freeze
+  RANKS = %w[half proficient expertise].freeze
 
   PROFILE_FIELDS = %w[age height appearance personality_traits ideals bonds flaws allies enemies].index_with(String).freeze
 
@@ -32,6 +33,12 @@ module CharacterPayloads
     object?(payload, 'content_type' => content_type, 'source_key' => String,
       'external_key' => String, 'name' => String) &&
       payload.stringify_keys.values_at('content_type', 'source_key', 'external_key').all?(&:present?)
+  end
+
+  def self.feature_state?(payload)
+    object?(payload, 'known_forms' => ->(forms) {
+      forms.is_a?(Array) && forms.all? { |reference| catalog_reference?(reference, content_type: 'monster') }
+    })
   end
 
   def self.effect_state?(payload)

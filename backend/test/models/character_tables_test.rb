@@ -90,6 +90,62 @@ class CharacterTablesTest < ActiveSupport::TestCase
     assert CharacterResource.exists?(shared_pool.id)
   end
 
+  test 'training and features preserve manual rows and enforce catalog identity' do
+    character = characters(:one)
+    proficiency = character.character_proficiencies.create!(
+      proficiency_id: 1, name: 'Arcana', category: 'skill', ability: 'int',
+      rank: 'proficient', rank_override: 'expertise', bonus_override: 8
+    )
+    manual_proficiency = proficiency.dup
+    manual_proficiency.update!(proficiency_id: nil, name: 'Local history')
+    language = character.character_languages.create!(language_id: 1, name: 'Common')
+    character.character_languages.create!(name: 'Hand signs')
+    feature = character.character_features.create!(
+      feature_id: 1, name: 'Wild Shape', state: {
+        known_forms: [{
+          content_type: 'monster', source_key: '5e851408-20be-46b1-b4e2-99f5a82ce8c6',
+          external_key: 'brown-bear', name: 'Brown Bear',
+        }],
+      }
+    )
+    trait = character.character_features.create!(trait_id: 1, name: 'Darkvision')
+    character.character_features.create!(name: 'Manual feature')
+
+    assert_equal 'Brown Bear', feature.reload.state.fetch('known_forms').sole.fetch('name')
+
+    assert_equal ['expertise', 8], proficiency.reload.attributes.values_at('rank_override', 'bonus_override')
+
+    assert_database_rejects { proficiency.update_column(:category, 'language') }
+
+    assert_database_rejects { proficiency.update_column(:ability, 'luck') }
+
+    assert_database_rejects { proficiency.update_column(:rank, 'trained') }
+
+    assert_database_rejects { proficiency.update_column(:rank_override, 'trained') }
+
+    assert_database_rejects(ActiveRecord::RecordNotUnique) do
+      CharacterProficiency.insert!(proficiency.reload.attributes.except('id'))
+    end
+
+    assert_database_rejects(ActiveRecord::RecordNotUnique) do
+      CharacterLanguage.insert!(language.attributes.except('id'))
+    end
+
+    assert_database_rejects(ActiveRecord::RecordNotUnique) do
+      CharacterFeature.insert!(feature.attributes.except('id'))
+    end
+
+    assert_database_rejects(ActiveRecord::RecordNotUnique) do
+      CharacterFeature.insert!(trait.attributes.except('id'))
+    end
+
+    assert_database_rejects { feature.update_column(:trait_id, 2) }
+
+    feature.state = { known_forms: [{ content_type: 'monster', external_key: 'brown-bear' }] }
+
+    assert_invalid_attribute feature, :state
+  end
+
   private
 
   def assert_invalid_attribute(record, attribute)
