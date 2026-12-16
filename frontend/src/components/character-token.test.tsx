@@ -5,12 +5,15 @@ import { colors, contrast, onInk } from '@/theme';
 import { CharacterToken } from './character-token';
 
 describe('CharacterToken', () => {
-    it('shows the initial but hides it from screen readers', async () => {
+    it('shows the initial without capping list font scaling and hides it from screen readers', async () => {
         await render(<CharacterToken name="Thorn Grimsby" />);
+        const initialText = screen.getByText('T', { includeHiddenElements: true });
 
         expect(screen.queryByText('T')).toBeNull();
 
-        expect(screen.getByText('T', { includeHiddenElements: true })).toBeOnTheScreen();
+        expect(initialText).toBeOnTheScreen();
+
+        expect(initialText.props.maxFontSizeMultiplier).toBeUndefined();
     });
 
     it('is empty for an unnamed draft', async () => {
@@ -19,12 +22,12 @@ describe('CharacterToken', () => {
         expect(screen.queryByText(/./, { includeHiddenElements: true })).toBeNull();
     });
 
-    it('uses the stored ink with a contrast-targeted initial, level badge, and plate ring', async () => {
-        const ink = '#2f6a4a';
+    it('uses the stored ink with a contrast-targeted initial, pinned level badge, and plate ring', async () => {
+        const ink = '#777777';
         await render(<CharacterToken name="Fenn Mosswright" ink={ink} level={8} onPlate />);
         const initialText = screen.getByText('F', { includeHiddenElements: true });
         const token = initialText.parent;
-        const badge = screen.getByText('8', { includeHiddenElements: true });
+        const badgeText = screen.getByText('8', { includeHiddenElements: true });
 
         expect(token).toHaveStyle({
             backgroundColor: ink,
@@ -35,7 +38,13 @@ describe('CharacterToken', () => {
 
         expect(contrast(onInk(ink, colors.paper), ink)).toBeGreaterThanOrEqual(4.5);
 
-        expect(badge).toBeOnTheScreen();
+        expect(badgeText.parent).toHaveStyle({
+            position: 'absolute',
+            bottom: -7,
+            right: -7,
+            width: 23,
+            height: 23,
+        });
     });
 
     it('omits the level badge when total level is zero', async () => {

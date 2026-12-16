@@ -54,7 +54,6 @@ export function CharacterToken({
         >
             <Text
                 aria-hidden
-                maxFontSizeMultiplier={1.3}
                 style={[
                     size === 64 ? typography.initialDesktop : typography.initialPhone,
                     draft ? styles.draftInitial : { color: initialColor },

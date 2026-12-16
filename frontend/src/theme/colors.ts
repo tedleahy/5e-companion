@@ -139,7 +139,8 @@ function ensure(fn: (t: number) => string, ts: number[], backgrounds: string[]):
 }
 
 /**
- * Light text if it passes AA on the ink, otherwise the lightest darkened ink that does.
+ * Light text if it passes AA on the ink, otherwise the lightest darkened ink that does, falling
+ * back to pure white or black for midtones where neither tinted endpoint reaches 4.5:1.
  *
  * @param bg - The ink behind the text that needs an AA contrast ratio.
  * @param paper - The paper color used to choose a matching light text color.
@@ -148,7 +149,8 @@ export function onInk(bg: string, paper: string): string {
     const light = luminance(paper) > 0.65 ? mix(paper, '#ffffff', 0.4) : '#ffffff';
     if (contrast(light, bg) >= AA) return light;
     const dark = ensure((t) => mix(bg, '#140c08', t), steps(0.6, 1, 0.02), [bg]);
-    return contrast(dark, bg) >= contrast(light, bg) ? dark : light;
+    if (contrast(dark, bg) >= AA) return dark;
+    return contrast('#000000', bg) >= contrast('#ffffff', bg) ? '#000000' : '#ffffff';
 }
 
 /** Derives every color token from the five source inks. */

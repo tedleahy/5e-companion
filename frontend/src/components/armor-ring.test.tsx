@@ -20,6 +20,8 @@ describe('ArmorRing', () => {
             boxShadow: offsetShadow(3, 'accent'),
         });
 
+        expect(screen.queryByTestId('override-badge', { includeHiddenElements: true })).toBeNull();
+
         await fireEvent(ring, 'pressIn');
 
         expect(ring).toHaveStyle({ transform: [{ translateX: 3 }, { translateY: 3 }] });
@@ -69,5 +71,23 @@ describe('ArmorRing', () => {
         expect(screen.getByRole('button', { name: 'AC not set, armor class' })).toBeOnTheScreen();
 
         expect(screen.getByText('\u2013')).toHaveStyle({ color: colors.dim });
+    });
+
+    it('renders a keyboard focus ring with no onPress handler', async () => {
+        jest.replaceProperty(Platform, 'OS', 'web');
+        const { rerender } = await render(<ArmorRing value={13} />);
+        const ring = screen.getByRole('button', { name: '13 AC, armor class' });
+
+        await fireEvent(ring, 'focus', { currentTarget: { matches: () => true } });
+
+        expect(ring).toHaveStyle({ outlineColor: colors.onStructural, outlineWidth: 2 });
+
+        await rerender(<ArmorRing value={13} onPlate={false} />);
+
+        expect(ring).toHaveStyle({ outlineColor: colors.structural, outlineWidth: 2 });
+
+        await fireEvent(ring, 'blur');
+
+        expect(ring).not.toHaveStyle({ outlineWidth: 2 });
     });
 });

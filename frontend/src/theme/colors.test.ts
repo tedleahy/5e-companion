@@ -38,12 +38,17 @@ describe('deriveColors', () => {
 });
 
 describe('onInk', () => {
-    it.each(['#2560b0', '#e0689c', '#5c3d88', '#2f6a4a', '#f0ece4'])(
-        'picks text with at least 4.5:1 contrast on %s',
-        (fill) => {
-            expect(contrast(onInk(fill, duskBlueDustyRose.paper), fill)).toBeGreaterThanOrEqual(
-                4.5,
-            );
-        },
-    );
+    it.each([
+        '#2560b0',
+        '#e0689c',
+        '#5c3d88',
+        '#2f6a4a',
+        '#f0ece4',
+        '#757575',
+        '#767676',
+        '#777777',
+        '#787878',
+    ])('picks text with at least 4.5:1 contrast on %s', (fill) => {
+        expect(contrast(onInk(fill, duskBlueDustyRose.paper), fill)).toBeGreaterThanOrEqual(4.5);
+    });
 });
