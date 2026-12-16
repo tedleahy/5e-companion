@@ -1,0 +1,58 @@
+# Application schemas for the character-owned JSONB columns in docs/data-model.md.
+module CharacterPayloads
+  extend ActiveSupport::Concern
+
+  PROFILE_FIELDS = %w[age height appearance personality_traits ideals bonds flaws allies enemies].index_with(String).freeze
+
+  class_methods do
+    # @param attribute [Symbol] - The JSONB column to validate.
+    # @param schema [Proc] - A predicate over the assigned payload, returning true for valid data.
+    def validates_character_payload(attribute, &schema)
+      validate do
+        errors.add(attribute, 'has an invalid shape or value') unless schema.call(public_send(attribute))
+      end
+    end
+  end
+
+  # @param payload [Object] - The incoming JSON object, which may have symbol keys before saving.
+  # @param fields [Hash] - Optional fields and their matchers. A field without a matcher is rejected.
+  def self.object?(payload, fields)
+    payload.is_a?(Hash) && payload.all? do |key, value|
+      matcher = fields[key.to_s]
+      matcher && matcher === value
+    end
+  end
+
+  def self.overrides?(payload)
+    object?(payload, 'armor_class' => Integer, 'speed' => ->(speed) { object?(speed, 'walk' => Integer) })
+  end
+
+  def self.catalog_reference?(payload, content_type: String)
+    object?(payload, 'content_type' => content_type, 'source_key' => String,
+      'external_key' => String, 'name' => String) &&
+      payload.stringify_keys.values_at('content_type', 'source_key', 'external_key').all?(&:present?)
+  end
+
+  def self.effect_state?(payload)
+    return false unless payload.is_a?(Hash)
+    return true if payload.empty?
+
+    if payload.stringify_keys.key?('level')
+      return object?(payload, 'level' => ->(level) { level.is_a?(Integer) && (1..6).cover?(level) })
+    end
+
+    # A form's identity and both HP values travel together; its overrides are optional.
+    fields = {
+      'form_monster' => ->(reference) { catalog_reference?(reference, content_type: 'monster') },
+      'current_form_hit_points' => method(:nonnegative_integer?),
+      'maximum_form_hit_points' => method(:nonnegative_integer?),
+      'overrides' => method(:overrides?),
+    }
+    object?(payload, fields) &&
+      payload.stringify_keys.values_at('form_monster', 'current_form_hit_points', 'maximum_form_hit_points').none?(&:nil?)
+  end
+
+  def self.nonnegative_integer?(value)
+    value.is_a?(Integer) && value >= 0
+  end
+end

@@ -31,7 +31,42 @@ class CharacterTablesTest < ActiveSupport::TestCase
     assert_database_rejects { character.update_column(:death_save_failures, -1) }
   end
 
+  test 'character and form overrides and profiles enforce their JSON fields' do
+    character = characters(:one)
+    overrides = { armor_class: 18, speed: { walk: 35 } }
+    character.update!(overrides: overrides, profile: { appearance: 'Green coat', flaws: '' })
+    effect = character_effects(:two)
+    form = {
+      form_monster: {
+        content_type: 'monster', source_key: '5e851408-20be-46b1-b4e2-99f5a82ce8c6',
+        external_key: 'brown-bear',
+      },
+      current_form_hit_points: 21, maximum_form_hit_points: 34, overrides: overrides,
+    }
+    effect.update!(state: form)
+
+    character.overrides = { initiative: 2 }
+
+    assert_invalid_attribute character, :overrides
+
+    character.profile = { appearance: nil }
+
+    assert_invalid_attribute character, :profile
+
+    effect.state = form.merge(overrides: { speed: { walk: '40' } })
+
+    assert_invalid_attribute effect, :state
+
+    assert_database_rejects { character.update_column(:profile, []) }
+  end
+
   private
+
+  def assert_invalid_attribute(record, attribute)
+    assert_not record.valid?
+
+    assert record.errors[attribute].any?, "Expected #{attribute} errors, got #{record.errors.full_messages.inspect}"
+  end
 
   def assert_database_rejects(error = ActiveRecord::StatementInvalid, &operation)
     assert_raises(error) { ApplicationRecord.transaction(requires_new: true, &operation) }
