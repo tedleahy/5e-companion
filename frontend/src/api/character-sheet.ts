@@ -23,7 +23,10 @@ export type Ability = 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha';
 /** How proficient a character is with a skill or tool. No proficiency is null, not a rank. */
 export type Rank = 'half' | 'proficient' | 'expertise';
 
-/** Which rest recovers a resource. `manual` means the player refills it by hand. */
+/**
+ * The shortest rest that recovers a resource. A long rest also recovers a `short_rest` one.
+ * `manual` means the player refills it by hand.
+ */
 export type ResetOn = 'short_rest' | 'long_rest' | 'dawn' | 'manual';
 
 /** The nine alignments. The basic details screen offers them as a three by three grid. */
@@ -89,7 +92,8 @@ export type DamageRoll = {
 /** A saving throw an attack or spell forces. */
 export type SaveRequirement = {
     ability: Ability;
-    dc: number;
+    /** Null when the API can't work it out, such as with no Wisdom score. */
+    dc: number | null;
 };
 
 /** The body of `GET /api/v1/characters/:id`. */
