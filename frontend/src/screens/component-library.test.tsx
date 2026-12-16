@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import { ComponentLibrary } from './component-library';
 
@@ -24,14 +24,44 @@ describe('ComponentLibrary', () => {
             'PrintPressable',
             'PrimaryButton',
             'SecondaryButton',
+            'OverrideBadge',
+            'ArmorRing',
+            'VitalsCutout',
+            'RailTile',
+            'Mark',
+            'SheetTabs',
+            'SheetPlate',
+            'CompactSheetPlate',
         ]);
     });
 
-    it('renders the components themselves', async () => {
+    it('renders the existing and F2 sheet header components in their states', async () => {
         await render(<ComponentLibrary />);
 
         expect(screen.getByText('68/72 hit points')).toBeOnTheScreen();
 
         expect(screen.getByRole('button', { name: 'Sort: name' })).toBeOnTheScreen();
+
+        expect(screen.getByRole('heading', { name: 'Brenna Duskhollow' })).toHaveProp(
+            'aria-level',
+            3,
+        );
+
+        expect(screen.getByRole('heading', { name: 'Thorn Grimsby' })).toBeOnTheScreen();
+
+        expect(screen.getByRole('heading', { name: 'Alarra Vane' })).toBeOnTheScreen();
+
+        expect(screen.getByRole('heading', { name: 'Vesper Quill' })).toBeOnTheScreen();
+
+        expect(screen.getByText('Poisoned +1')).toBeOnTheScreen();
+
+        const tablists = screen.getAllByLabelText('Sheet sections');
+
+        expect(tablists.length).toBeGreaterThanOrEqual(2);
+
+        const spellsTabs = screen.getAllByRole('tab', { name: 'Spells' });
+        await fireEvent.press(spellsTabs[0]);
+
+        expect(spellsTabs[0]).toHaveProp('accessibilityState', { selected: true });
     });
 });
