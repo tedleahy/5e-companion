@@ -209,6 +209,48 @@ class CharacterTablesTest < ActiveSupport::TestCase
     assert CharacterSpell.exists?(item_path.id)
   end
 
+  test 'inventory round-trips item details and keeps containers local and acyclic' do
+    character = characters(:one)
+    backpack = character.character_items.create!(name: 'Backpack')
+    pouch = character.character_items.create!(name: 'Pouch', container_item: backpack)
+    wand = character.character_items.create!(
+      name: 'Wand', equipment_id: 1, quantity: 2, equipped: true, equipped_slot: 'hand',
+      attuned: true, container_item: pouch, state: { current_charges: 0 }, position: 4, notes: 'From the tower'
+    )
+    other_pack = characters(:two).character_items.create!(name: 'Other pack')
+
+    assert_equal [1, false, false, 0, {}], backpack.reload.attributes.values_at(
+      'quantity', 'equipped', 'attuned', 'position', 'state'
+    )
+
+    assert_equal [1, 2, true, 'hand', true, pouch.id, { 'current_charges' => 0 }, 4, 'From the tower'],
+      wand.reload.attributes.values_at('equipment_id', 'quantity', 'equipped', 'equipped_slot',
+        'attuned', 'container_item_id', 'state', 'position', 'notes')
+
+    assert_database_rejects { wand.update_column(:quantity, 0) }
+
+    assert_database_rejects { wand.update_column(:position, -1) }
+
+    assert_database_rejects { wand.update_column(:state, []) }
+
+    assert_database_rejects(ActiveRecord::InvalidForeignKey) do
+      wand.update_column(:container_item_id, other_pack.id)
+    end
+
+    error = assert_database_rejects { backpack.delete }
+
+    assert_instance_of PG::RestrictViolation, error.cause
+
+    backpack = CharacterItem.find(backpack.id)
+    backpack.container_item = wand.reload
+
+    assert_invalid_attribute backpack, :container_item
+
+    wand.state = { current_charges: -1 }
+
+    assert_invalid_attribute wand, :state
+  end
+
   private
 
   def assert_invalid_attribute(record, attribute)

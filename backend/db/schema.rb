@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_16_090300) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_16_090400) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -83,6 +83,28 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_090300) do
     t.check_constraint "\"position\" >= 0", name: "character_features_position_check"
     t.check_constraint "jsonb_typeof(state) = 'object'::text", name: "character_features_state_object_check"
     t.check_constraint "num_nonnulls(feature_id, trait_id) <= 1", name: "character_features_catalog_link_check"
+  end
+
+  create_table "character_items", force: :cascade do |t|
+    t.boolean "attuned", default: false, null: false
+    t.bigint "character_id", null: false
+    t.bigint "container_item_id"
+    t.datetime "created_at", null: false
+    t.bigint "equipment_id"
+    t.boolean "equipped", default: false, null: false
+    t.text "equipped_slot"
+    t.text "name", null: false
+    t.text "notes"
+    t.integer "position", default: 0, null: false
+    t.integer "quantity", default: 1, null: false
+    t.jsonb "state", default: {}, null: false
+    t.datetime "updated_at", null: false
+    t.index ["character_id", "id"], name: "index_character_items_on_character_id_and_id", unique: true
+    t.index ["character_id"], name: "index_character_items_on_character_id"
+    t.index ["container_item_id"], name: "index_character_items_on_container_item_id"
+    t.index ["equipment_id"], name: "index_character_items_on_equipment_id"
+    t.check_constraint "jsonb_typeof(state) = 'object'::text", name: "character_items_state_object_check"
+    t.check_constraint "quantity > 0 AND \"position\" >= 0", name: "character_items_quantity_and_position_check"
   end
 
   create_table "character_languages", force: :cascade do |t|
@@ -239,6 +261,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_090300) do
   add_foreign_key "character_drafts", "users", on_delete: :cascade
   add_foreign_key "character_effects", "characters", on_delete: :cascade
   add_foreign_key "character_features", "characters", on_delete: :cascade
+  add_foreign_key "character_items", "character_items", column: ["character_id", "container_item_id"], primary_key: ["character_id", "id"], on_delete: :restrict
+  add_foreign_key "character_items", "characters", on_delete: :cascade
   add_foreign_key "character_languages", "characters", on_delete: :cascade
   add_foreign_key "character_proficiencies", "characters", on_delete: :cascade
   add_foreign_key "character_resources", "character_classes", column: ["character_id", "character_class_id"], primary_key: ["character_id", "id"], on_delete: :cascade
