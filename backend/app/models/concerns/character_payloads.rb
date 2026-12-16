@@ -4,6 +4,7 @@ module CharacterPayloads
   ABILITIES = %w[str dex con int wis cha].freeze
   RANKS = %w[half proficient expertise].freeze
 
+  SOURCE_KEY = /\A[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\z/i
   PROFILE_FIELDS = %w[age height appearance personality_traits ideals bonds flaws allies enemies].index_with(String).freeze
 
   class_methods do
@@ -13,6 +14,11 @@ module CharacterPayloads
       validate do
         errors.add(attribute, 'has an invalid shape or value') unless schema.call(public_send(attribute))
       end
+    end
+
+    # @param contribution [Hash] - The optional table-specific contribution key and its matcher.
+    def validates_character_origins(**contribution)
+      validates_character_payload(:origins) { |value| CharacterPayloads.origins?(value, contribution.stringify_keys) }
     end
   end
 
@@ -29,10 +35,40 @@ module CharacterPayloads
     object?(payload, 'armor_class' => Integer, 'speed' => ->(speed) { object?(speed, 'walk' => Integer) })
   end
 
+  # @param payload [Object] - A saved catalog identity and optional display name.
+  # @param content_type [String, Class] - An exact type when the field requires one, or String for any type.
   def self.catalog_reference?(payload, content_type: String)
-    object?(payload, 'content_type' => content_type, 'source_key' => String,
+    object?(payload, 'content_type' => content_type, 'source_key' => SOURCE_KEY,
       'external_key' => String, 'name' => String) &&
       payload.stringify_keys.values_at('content_type', 'source_key', 'external_key').all?(&:present?)
+  end
+
+  # @param payload [Object] - The provenance entries for one owned row.
+  # @param contribution [Hash] - The allowed contribution field and matcher, if any.
+  def self.origins?(payload, contribution)
+    return false unless payload.is_a?(Array)
+
+    fields = {
+      'grant_key' => String, 'kind' => String, 'source' => method(:catalog_reference?),
+      'level' => method(:positive_integer?),
+    }
+    if contribution.any?
+      fields['contribution'] = ->(value) { object?(value, contribution) && value.size == 1 }
+    end
+
+    keys = payload.map do |origin|
+      return false unless object?(origin, fields)
+
+      grant_key, kind, source = origin.stringify_keys.values_at('grant_key', 'kind', 'source')
+      return false unless grant_key.present? && kind.present? && (kind == 'manual' || source)
+
+      grant_key
+    end
+    keys.uniq == keys
+  end
+
+  def self.positive_integer?(value)
+    value.is_a?(Integer) && value.positive?
   end
 
   def self.feature_state?(payload)

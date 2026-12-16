@@ -13,6 +13,7 @@ class CharacterItem < ApplicationRecord
   validates_character_payload(:state) do |value|
     CharacterPayloads.object?(value, 'current_charges' => CharacterPayloads.method(:nonnegative_integer?))
   end
+  validates_character_origins quantity: CharacterPayloads.method(:positive_integer?)
 
   private
 

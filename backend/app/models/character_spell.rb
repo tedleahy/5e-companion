@@ -13,6 +13,7 @@ class CharacterSpell < ApplicationRecord
   validate :validate_fixed_slot_level
   validate :validate_roles
   validates_character_payload(:state) { |value| value == {} }
+  validates_character_origins roles: CharacterPayloads.method(:string_set?)
 
   private
 

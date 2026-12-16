@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_16_090400) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_16_090500) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -70,6 +70,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_090400) do
     t.text "description"
     t.bigint "feature_id"
     t.text "name", null: false
+    t.jsonb "origins", default: [], null: false
     t.integer "position", default: 0, null: false
     t.jsonb "state", default: {}, null: false
     t.bigint "trait_id"
@@ -81,6 +82,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_090400) do
     t.index ["feature_id"], name: "index_character_features_on_feature_id"
     t.index ["trait_id"], name: "index_character_features_on_trait_id"
     t.check_constraint "\"position\" >= 0", name: "character_features_position_check"
+    t.check_constraint "jsonb_typeof(origins) = 'array'::text", name: "character_features_origins_array_check"
     t.check_constraint "jsonb_typeof(state) = 'object'::text", name: "character_features_state_object_check"
     t.check_constraint "num_nonnulls(feature_id, trait_id) <= 1", name: "character_features_catalog_link_check"
   end
@@ -95,6 +97,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_090400) do
     t.text "equipped_slot"
     t.text "name", null: false
     t.text "notes"
+    t.jsonb "origins", default: [], null: false
     t.integer "position", default: 0, null: false
     t.integer "quantity", default: 1, null: false
     t.jsonb "state", default: {}, null: false
@@ -103,6 +106,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_090400) do
     t.index ["character_id"], name: "index_character_items_on_character_id"
     t.index ["container_item_id"], name: "index_character_items_on_container_item_id"
     t.index ["equipment_id"], name: "index_character_items_on_equipment_id"
+    t.check_constraint "jsonb_typeof(origins) = 'array'::text", name: "character_items_origins_array_check"
     t.check_constraint "jsonb_typeof(state) = 'object'::text", name: "character_items_state_object_check"
     t.check_constraint "quantity > 0 AND \"position\" >= 0", name: "character_items_quantity_and_position_check"
   end
@@ -112,10 +116,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_090400) do
     t.datetime "created_at", null: false
     t.bigint "language_id"
     t.text "name", null: false
+    t.jsonb "origins", default: [], null: false
     t.datetime "updated_at", null: false
     t.index ["character_id", "language_id"], name: "index_character_languages_on_character_id_and_language_id", unique: true
     t.index ["character_id"], name: "index_character_languages_on_character_id"
     t.index ["language_id"], name: "index_character_languages_on_language_id"
+    t.check_constraint "jsonb_typeof(origins) = 'array'::text", name: "character_languages_origins_array_check"
   end
 
   create_table "character_proficiencies", force: :cascade do |t|
@@ -125,6 +131,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_090400) do
     t.bigint "character_id", null: false
     t.datetime "created_at", null: false
     t.text "name", null: false
+    t.jsonb "origins", default: [], null: false
     t.bigint "proficiency_id"
     t.text "rank", null: false
     t.text "rank_override"
@@ -135,6 +142,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_090400) do
     t.check_constraint "(rank = ANY (ARRAY['half'::text, 'proficient'::text, 'expertise'::text])) AND (rank_override = ANY (ARRAY['half'::text, 'proficient'::text, 'expertise'::text]))", name: "character_proficiencies_rank_check"
     t.check_constraint "ability = ANY (ARRAY['str'::text, 'dex'::text, 'con'::text, 'int'::text, 'wis'::text, 'cha'::text])", name: "character_proficiencies_ability_check"
     t.check_constraint "category = ANY (ARRAY['skill'::text, 'saving_throw'::text, 'weapon'::text, 'armor'::text, 'tool'::text, 'other'::text])", name: "character_proficiencies_category_check"
+    t.check_constraint "jsonb_typeof(origins) = 'array'::text", name: "character_proficiencies_origins_array_check"
   end
 
   create_table "character_resources", force: :cascade do |t|
@@ -145,12 +153,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_090400) do
     t.text "key", null: false
     t.integer "maximum_override"
     t.text "name", null: false
+    t.jsonb "origins", default: [], null: false
     t.text "reset_on", null: false
     t.jsonb "state", default: {}, null: false
     t.datetime "updated_at", null: false
     t.index ["character_class_id"], name: "index_character_resources_on_character_class_id"
     t.index ["character_id", "character_class_id", "key"], name: "idx_on_character_id_character_class_id_key_6ae544b517", unique: true, nulls_not_distinct: true
     t.check_constraint "current >= 0", name: "character_resources_current_check"
+    t.check_constraint "jsonb_typeof(origins) = 'array'::text", name: "character_resources_origins_array_check"
     t.check_constraint "jsonb_typeof(state) = 'object'::text", name: "character_resources_state_object_check"
     t.check_constraint "maximum_override IS NULL OR maximum_override >= 0", name: "character_resources_maximum_override_check"
     t.check_constraint "reset_on = ANY (ARRAY['short_rest'::text, 'long_rest'::text, 'dawn'::text, 'manual'::text])", name: "character_resources_reset_on_check"
@@ -165,6 +175,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_090400) do
     t.integer "level"
     t.text "name", null: false
     t.text "notes"
+    t.jsonb "origins", default: [], null: false
     t.boolean "prepared", default: false, null: false
     t.text "roles", default: [], null: false, array: true
     t.integer "spell_attack_bonus"
@@ -183,6 +194,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_090400) do
     t.index ["spell_id"], name: "index_character_spells_on_spell_id"
     t.check_constraint "(spellcasting_ability = ANY (ARRAY['str'::text, 'dex'::text, 'con'::text, 'int'::text, 'wis'::text, 'cha'::text])) AND (spellcasting_ability_override = ANY (ARRAY['str'::text, 'dex'::text, 'con'::text, 'int'::text, 'wis'::text, 'cha'::text]))", name: "character_spells_casting_ability_check"
     t.check_constraint "cast_at_level >= 1 AND cast_at_level <= 9", name: "character_spells_cast_at_level_check"
+    t.check_constraint "jsonb_typeof(origins) = 'array'::text", name: "character_spells_origins_array_check"
     t.check_constraint "jsonb_typeof(state) = 'object'::text", name: "character_spells_state_object_check"
     t.check_constraint "num_nonnulls(character_class_id, spellcasting_ability) <= 1", name: "character_spells_casting_path_check"
   end

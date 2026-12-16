@@ -3,6 +3,8 @@
 # means derive normally. reset_on names which rest recovers it, and key is
 # stable per character and class.
 class CharacterResource < ApplicationRecord
+  include CharacterPayloads
+
   belongs_to :character
   belongs_to :character_class, optional: true
 
@@ -12,4 +14,5 @@ class CharacterResource < ApplicationRecord
     numericality: { only_integer: true, greater_than_or_equal_to: 0 }, allow_nil: true
   validates :reset_on, inclusion: { in: %w[short_rest long_rest dawn manual] }
   validates :key, uniqueness: { scope: [ :character_id, :character_class_id ] }
+  validates_character_origins rule_key: ->(key) { key.is_a?(String) && key.present? }
 end

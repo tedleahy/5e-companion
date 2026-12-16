@@ -251,6 +251,55 @@ class CharacterTablesTest < ActiveSupport::TestCase
     assert_invalid_attribute wand, :state
   end
 
+  test 'grant origins validate their common fields and table-specific contributions' do
+    character = characters(:one)
+    manual = { grant_key: 'custom', kind: 'manual' }
+    grant = {
+      grant_key: 'class:skill:one', kind: 'class', level: 1,
+      source: {
+        content_type: 'class', source_key: '5e851408-20be-46b1-b4e2-99f5a82ce8c6', external_key: 'cleric',
+      },
+    }
+    records = [
+      [character.character_proficiencies.create!(name: 'Religion', category: 'skill', rank: 'proficient'),
+        { rank: 'proficient' }],
+      [character.character_languages.create!(name: 'Celestial'), nil],
+      [character.character_features.create!(name: 'Channel divinity'), nil],
+      [character.character_spells.create!(access_key: 'grant', name: 'Bless'), { roles: ['known'] }],
+      [character.character_resources.create!(name: 'Slots', key: 'spell_slot_1', current: 1, reset_on: 'long_rest'),
+        { rule_key: 'spell_slots' }],
+      [character.character_items.create!(name: 'Holy symbol'), { quantity: 1 }],
+    ]
+
+    records.each do |record, contribution|
+      assert_equal [], record.origins
+
+      origin = contribution ? grant.merge(contribution: contribution) : grant
+      record.update!(origins: [manual, origin])
+
+      assert_equal [manual.deep_stringify_keys, origin.deep_stringify_keys], record.reload.origins
+
+      assert_database_rejects { record.update_column(:origins, {}) }
+
+      record.origins = [grant.merge(contribution: { undocumented: 1 })]
+
+      assert_invalid_attribute record, :origins
+    end
+
+    language = records[1].first
+    [
+      [manual, manual],
+      [grant.except(:source)],
+      [grant.merge(level: 0)],
+      [grant.merge(source: grant[:source].merge(name: nil))],
+      [manual.merge(undocumented: true)],
+    ].each do |origins|
+      language.origins = origins
+
+      assert_invalid_attribute language, :origins
+    end
+  end
+
   private
 
   def assert_invalid_attribute(record, attribute)

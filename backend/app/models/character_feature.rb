@@ -9,4 +9,5 @@ class CharacterFeature < ApplicationRecord
   validates :name, presence: true
   validates :position, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
   validates_character_payload(:state, &CharacterPayloads.method(:feature_state?))
+  validates_character_origins
 end
