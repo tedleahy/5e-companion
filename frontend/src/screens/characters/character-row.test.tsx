@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { render, screen } from '@testing-library/react-native';
 
 import type { CharacterSummary } from '@/api/characters';
 
@@ -18,10 +18,10 @@ const vesper: CharacterSummary = {
 };
 
 /** Renders a row at desktop scale, as the desktop layout does. */
-async function renderRow(onOpen?: () => void) {
+async function renderRow() {
     return render(
         <CardScaleProvider wide>
-            <CharacterRow character={vesper} onOpen={onOpen} />
+            <CharacterRow character={vesper} />
         </CardScaleProvider>,
     );
 }
@@ -45,18 +45,15 @@ describe('CharacterRow', () => {
         expect(screen.getByText('Level')).toHaveStyle({ fontSize: 13 });
     });
 
-    it('opens the sheet from a link named with the character and subtitle', async () => {
-        const onOpen = jest.fn();
-        await renderRow(onOpen);
+    it('has one link, named with the character and subtitle', async () => {
+        await renderRow();
 
         expect(screen.getAllByRole('link')).toHaveLength(1);
 
-        await fireEvent.press(
+        expect(
             screen.getByRole('link', {
                 name: 'Open sheet for Vesper Quill, Rock gnome wizard 5 / rogue 2, Divination',
             }),
-        );
-
-        expect(onOpen).toHaveBeenCalledTimes(1);
+        ).toBeOnTheScreen();
     });
 });

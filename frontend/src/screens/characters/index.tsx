@@ -216,13 +216,13 @@ function ListContent({ state, onRetry, breakpoint }: ListContentProps) {
 
     switch (state.kind) {
         case 'loading':
-            return <Loading />;
+            return <Loading status="Loading characters…" />;
         case 'misconfigured':
             return <MisconfiguredNotice variable={state.variable} />;
         case 'signedOut':
             return <SignedOutNotice />;
         case 'failed':
-            return <FailedNotice onRetry={onRetry} />;
+            return <FailedNotice title="Couldn't load your characters" onRetry={onRetry} />;
         case 'empty':
             return (
                 <EmptyCard
