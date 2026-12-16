@@ -1,0 +1,41 @@
+# F1 review, round 1
+
+Reviewed `44d8eb4d298b3fb161b7fed25ddb52806bb987ed` against `feature/sheet-m1`.
+
+## Brief against the plan
+
+F1 covers the fetch, query hook, fixture mode, route, list links and three pre-load states. Keeping the sparse sheet and centered wide column for F4 agrees with the step split. The linked list plan calls for real anchors with keyboard activation. The sheet plan calls for a shared plate, a 404 that preserves ambiguity about whether the character exists, and the list's two development notices. Frame 59's notes also specify reduced motion, which the brief references through the frame and the existing shared spinner test covers.
+
+The only later brief edit removed `frontend/.env.example` from the allowlist. It narrowed the allowed paths and left every acceptance criterion intact. The linked plan leaves room for the command-line fixture flag, the fixture list and the Back link. No decision needs the plan owner's input for this round.
+
+## Tests against the brief
+
+1. **must-fix — Cover each of the four fixture sheet lookups (criterion 3).** [fixtures.test.ts](../../../frontend/src/api/fixtures.test.ts#L27) checks all four IDs in the list and only fetches Brenna's sheet. The list could still contain Alarra, Vesper and Thorn if their sheet lookups returned 404 or returned Brenna, and these tests would pass. I opened all four real fixture routes in Chromium and each currently showed the correct name. This is a coverage finding.
+2. **must-fix — Assert that Back replaces a directly opened sheet (criterion 6).** The [direct-entry test](../../../frontend/src/screens/character-sheet/index.test.tsx#L126) only checks the new URL and the Characters heading. A push to the list would satisfy both assertions and leave the sheet one browser Back away. In Chromium, a direct entry to Vesper followed by the plate's Back replaced the current history entry. Browser Back went to the earlier Alarra page. This is a coverage finding.
+3. **must-fix — Assert the state controls and alert semantics (criteria 7, 9 and 10).** The [state tests](../../../frontend/src/screens/character-sheet/index.test.tsx#L137) would pass if either error notice lost its alert role, because they check headings, copy and the native announcement. They would also pass if the generic error lost the plate's Back link, or if a tab bar appeared on an unloaded sheet without introducing a heading. The current browser states have the controls and roles. This is a coverage finding.
+4. **must-fix — Run the missing-settings state through the standard accessibility check (criteria 11 and 13).** [pages.js](../../../frontend/scripts/a11y/pages.js#L101) includes 401 and the other sheet states. The build always supplies an API URL and token, so the standard run never opens the missing-settings sheet. An accessibility or hit-area regression confined to that screen could pass `bin/check-step F1`. I exercised the missing-token state in Chromium and ran the existing accessibility checker on it manually at 390, 820, 1180 and 1440. It currently has zero violations.
+
+## Code and real-app findings
+
+5. **must-fix — Keep malformed IDs inside the sheet endpoint (criterion 1).** [fetchCharacterSheet](../../../frontend/src/api/characters.ts#L152) applies `encodeURIComponent`, which leaves a dot-only segment unchanged once the route has decoded it. In Chromium, opening `/characters/%252e%252e` sent the request to `/api/v1/` instead of the character endpoint. The app happened to show the expected 404 because that parent path also returned 404. The existing test includes a slash and question mark in its odd ID and never exercises URL normalization. Reproduced against seeded Rails.
+6. **must-fix — Keep fixtures out of a release after turning fixture mode off (criterion 4).** I exported a web release with `EXPO_PUBLIC_FIXTURES=true` and `--clear`, then unset the variable and exported an ordinary release using the same Metro cache. Both exports produced the identical web bundle, and both contained all four fixture names. The second release can still show the fixture list even though the setting is absent. [The README](../../../frontend/README.md#L17) covers clearing the development server's cache when switching modes. The brief's exclusion also needs to hold for release exports. Reproduced by inspecting the bundles.
+7. **must-fix — Preserve the list's scroll position when returning from a sheet (criterion 6).** At 390 × 560 in Chromium with the six Rails seeds, I scrolled the list to the bottom, opened Kethra, then followed the plate's Back link. The list's scroll offset moved from 617 to 532 CSS pixels and the scrollable height stayed 1177 pixels. The user has to scroll back down to reach the same part of the list. Reproduced. Search text survived a separate Back trial.
+8. **must-fix — Preserve focus on the character link when crossing a breakpoint (review checklist).** At 1440 wide, I focused Thorn's desktop Open sheet link, then resized to 1180 wide. Thorn's card replaced that link and `document.activeElement` became `BODY`. The user must tab from the start to reach the character again. The existing list switches layouts at the breakpoint and the new sheet links do not carry focus across the switch. Reproduced in Chromium.
+
+## Checks, scope and handoff
+
+- `bin/check-step F1` passed scope, frontend and accessibility. All 618 Jest tests passed. The standard accessibility run reported zero violations on 12 pages at four widths. Backend was skipped because the diff has no backend changes. The script counted 401 added lines against about 420 in the brief.
+- Every changed path is inside the brief's allowlist. The handoff describes the route, fixture flag, state handling and file changes accurately. Its claim that Back restores the list and its description of fixture exclusion need the qualifications in findings 6 and 7. The frame comparison also shows differences beyond those noted in the handoff.
+- In local headless Chromium, all four golden fixtures loaded with zero API requests. I exercised phone and desktop anchors, double-click, Enter, Ctrl-click, browser Back and Forward, app Back with a search, direct entry, persistent loading and fixture 404. The T3 preview could not launch because AppArmor blocked its browser sandbox.
+- On a disposable seeded Rails database, the six links requested `/api/v1/characters/1` through `/api/v1/characters/6` and displayed the expected pre-B7 404. Back canceled the pending request while Rails was frozen. Stopping Rails and forcing the browser offline each produced the generic failure after retries. Enter and Space on Try again moved focus to the sheet body without a ring, and the next Tab reached Try again after a second failure. I checked the 401 and missing-token notices and dropped the review database.
+- The fixture-enabled release contained all four fixtures in the web, iOS and Android bundles after clearing Metro. The web release made from a cleared cache with the setting unset contained none of the four fixtures' distinctive item IDs. I did not run Expo Go, a physical device or a native screen reader.
+
+## Differences from the frames
+
+The comparison `commit` matches the reviewed branch head. I inspected each app and mockup pair at 390 × 812, with pixel differences checked on the original 2× captures.
+
+- **59** — The plate chevron is a link in the app and a button in the mockup. The spinner's blue arc is at a slightly different angle and its ring edges rasterize slightly differently. The loading label has slightly different glyph antialiasing, and the paper grid has small color differences along its lines and dots.
+- **60** — The plate chevron is a link in the app and a button in the mockup. The app source uses straight apostrophes in the notice heading and body, where the mockup uses curly ones. The plate title, notice heading and body, and Try again label have slightly different glyph antialiasing. The paper grid has the same small color differences along lines and dots.
+- **61** — The plate chevron is a link in the app and a button in the mockup. The plate title, notice heading and body, and Back to characters label have slightly different glyph antialiasing. The paper grid has the same small color differences along lines and dots.
+
+Open must-fix findings: 8
