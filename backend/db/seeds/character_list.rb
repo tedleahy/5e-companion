@@ -179,6 +179,9 @@ ActiveRecord::Base.transaction do
     data.fetch(:effects, []).each do |effect_data|
       effect = character.character_effects.find_or_initialize_by(effect_key: effect_data[:effect_key])
       if effect_data[:is_concentration]
+        other_effects = character.character_effects.where.not(effect_key: effect.effect_key)
+        next if other_effects.exists?(is_concentration: true)
+
         effect.source_instance_key ||= SecureRandom.uuid
       end
       effect.update!(effect_data.merge(state: {}))

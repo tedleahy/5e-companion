@@ -61,4 +61,22 @@ class CharacterSeedsTest < ActiveSupport::TestCase
     capture_io { load seed }
     assert_equal counts, models.map(&:count)
   end
+
+  test "reruns preserve a different active concentration effect" do
+    seed = Rails.root.join("db/seeds/character_list.rb")
+    capture_io { load seed }
+
+    demo = User.find_by!(email: "demo@example.test")
+    brenna = demo.characters.find_by!(name: "Brenna Duskhollow")
+    brenna.character_effects.find_by!(effect_key: "hex").destroy!
+    bless = brenna.character_effects.create!(
+      effect_key: "bless", name: "Bless", is_concentration: true, source_instance_key: "bless-activation"
+    )
+
+    capture_io { load seed }
+
+    assert_equal bless.id, brenna.character_effects.where(is_concentration: true).sole.id
+
+    assert_not brenna.character_effects.exists?(effect_key: "hex")
+  end
 end
