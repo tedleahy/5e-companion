@@ -10,6 +10,7 @@ class Character < ApplicationRecord
   has_many :character_languages, dependent: :destroy
   has_many :character_classes, dependent: :destroy
   has_many :character_resources, dependent: :destroy
+  has_many :character_spells, dependent: :destroy
   has_many :character_features, dependent: :destroy
   has_many :character_effects, dependent: :destroy
   has_one :character_draft, dependent: :destroy

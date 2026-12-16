@@ -60,6 +60,10 @@ module CharacterPayloads
       payload.stringify_keys.values_at('form_monster', 'current_form_hit_points', 'maximum_form_hit_points').none?(&:nil?)
   end
 
+  def self.string_set?(values)
+    values.is_a?(Array) && values.all?(String) && values.uniq == values
+  end
+
   def self.nonnegative_integer?(value)
     value.is_a?(Integer) && value >= 0
   end

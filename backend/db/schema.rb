@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_16_090200) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_16_090300) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -134,6 +134,37 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_090200) do
     t.check_constraint "reset_on = ANY (ARRAY['short_rest'::text, 'long_rest'::text, 'dawn'::text, 'manual'::text])", name: "character_resources_reset_on_check"
   end
 
+  create_table "character_spells", force: :cascade do |t|
+    t.text "access_key", null: false
+    t.integer "cast_at_level"
+    t.bigint "character_class_id"
+    t.bigint "character_id", null: false
+    t.datetime "created_at", null: false
+    t.integer "level"
+    t.text "name", null: false
+    t.text "notes"
+    t.boolean "prepared", default: false, null: false
+    t.text "roles", default: [], null: false, array: true
+    t.integer "spell_attack_bonus"
+    t.integer "spell_attack_bonus_override"
+    t.bigint "spell_id"
+    t.integer "spell_save_dc"
+    t.integer "spell_save_dc_override"
+    t.text "spellcasting_ability"
+    t.text "spellcasting_ability_override"
+    t.jsonb "state", default: {}, null: false
+    t.datetime "updated_at", null: false
+    t.index ["character_class_id"], name: "index_character_spells_on_character_class_id"
+    t.index ["character_id", "access_key"], name: "index_character_spells_on_character_id_and_access_key", unique: true
+    t.index ["character_id", "id"], name: "index_character_spells_on_character_id_and_id", unique: true
+    t.index ["character_id"], name: "index_character_spells_on_character_id"
+    t.index ["spell_id"], name: "index_character_spells_on_spell_id"
+    t.check_constraint "(spellcasting_ability = ANY (ARRAY['str'::text, 'dex'::text, 'con'::text, 'int'::text, 'wis'::text, 'cha'::text])) AND (spellcasting_ability_override = ANY (ARRAY['str'::text, 'dex'::text, 'con'::text, 'int'::text, 'wis'::text, 'cha'::text]))", name: "character_spells_casting_ability_check"
+    t.check_constraint "cast_at_level >= 1 AND cast_at_level <= 9", name: "character_spells_cast_at_level_check"
+    t.check_constraint "jsonb_typeof(state) = 'object'::text", name: "character_spells_state_object_check"
+    t.check_constraint "num_nonnulls(character_class_id, spellcasting_ability) <= 1", name: "character_spells_casting_path_check"
+  end
+
   create_table "characters", force: :cascade do |t|
     t.text "alignment"
     t.bigint "background_id"
@@ -212,6 +243,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_090200) do
   add_foreign_key "character_proficiencies", "characters", on_delete: :cascade
   add_foreign_key "character_resources", "character_classes", column: ["character_id", "character_class_id"], primary_key: ["character_id", "id"], on_delete: :cascade
   add_foreign_key "character_resources", "characters", on_delete: :cascade
+  add_foreign_key "character_spells", "character_classes", column: ["character_id", "character_class_id"], primary_key: ["character_id", "id"], on_delete: :cascade
+  add_foreign_key "character_spells", "characters", on_delete: :cascade
   add_foreign_key "characters", "users", on_delete: :cascade
   add_foreign_key "sessions", "users", on_delete: :cascade
 end

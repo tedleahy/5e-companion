@@ -146,6 +146,69 @@ class CharacterTablesTest < ActiveSupport::TestCase
     assert_invalid_attribute feature, :state
   end
 
+  test 'spell access paths keep their casting details and class ownership' do
+    character = characters(:one)
+    character_class = character_classes(:one)
+    class_path = character.character_spells.create!(
+      character_class: character_class, spell_id: 1, access_key: 'cleric:cure-wounds',
+      name: 'Cure wounds', level: 1, roles: ['known', 'borrowed'], prepared: true
+    )
+    item_path = character.character_spells.create!(
+      spell_id: 1, access_key: 'ring:cure-wounds', name: 'Cure wounds', level: 1,
+      spellcasting_ability: 'wis', spell_save_dc: 13, spell_attack_bonus: 5,
+      spellcasting_ability_override: 'cha', spell_save_dc_override: 14, spell_attack_bonus_override: 6,
+      cast_at_level: 2, notes: 'Stored in the ring'
+    )
+    hand_written = character.character_spells.create!(access_key: 'manual', name: 'A new spell')
+
+    assert_nil hand_written.reload.level
+
+    assert_equal ['known', 'borrowed'], class_path.reload.roles
+
+    assert class_path.prepared?
+
+    assert_nil class_path.cast_at_level
+
+    assert_equal ['wis', 13, 5, 'cha', 14, 6, 2, 'Stored in the ring'], item_path.reload.attributes.values_at(
+      'spellcasting_ability', 'spell_save_dc', 'spell_attack_bonus', 'spellcasting_ability_override',
+      'spell_save_dc_override', 'spell_attack_bonus_override', 'cast_at_level', 'notes'
+    )
+
+    assert_database_rejects(ActiveRecord::RecordNotUnique) do
+      CharacterSpell.insert!(item_path.attributes.except('id'))
+    end
+
+    assert_database_rejects(ActiveRecord::InvalidForeignKey) do
+      class_path.update_column(:character_class_id, character_classes(:two).id)
+    end
+
+    assert_database_rejects { class_path.update_column(:spellcasting_ability, 'wis') }
+
+    assert_database_rejects { item_path.update_column(:spellcasting_ability_override, 'luck') }
+
+    assert_database_rejects { item_path.update_column(:cast_at_level, 10) }
+
+    assert_database_rejects { item_path.update_column(:state, []) }
+
+    item_path.reload.assign_attributes(level: 3, cast_at_level: 2, roles: ['known', 'known'], state: { wrong: true })
+
+    assert_invalid_attribute item_path, :cast_at_level
+
+    assert_invalid_attribute item_path, :roles
+
+    assert_invalid_attribute item_path, :state
+
+    item_path.roles = ['known', nil]
+
+    assert_invalid_attribute item_path, :roles
+
+    character_class.delete
+
+    assert_not CharacterSpell.exists?(class_path.id)
+
+    assert CharacterSpell.exists?(item_path.id)
+  end
+
   private
 
   def assert_invalid_attribute(record, attribute)
