@@ -24,10 +24,16 @@ describe('fixture mode', () => {
         expect(drafts).toEqual([]);
     });
 
-    it('answers with the fixture whose id was asked for', async () => {
-        await expect(fetchCharacterSheet('brenna')).resolves.toMatchObject({
-            name: 'Brenna Duskhollow',
-            background_name: 'Acolyte',
+    it.each([
+        ['thorn', 'Thorn Grimsby'],
+        ['alarra', 'Alarra Vane'],
+        ['vesper', 'Vesper Quill'],
+        ['brenna', 'Brenna Duskhollow'],
+    ])('answers %s with that whole sheet', async (id, name) => {
+        await expect(fetchCharacterSheet(id)).resolves.toMatchObject({
+            id,
+            name,
+            abilities: expect.any(Array),
         });
     });
 

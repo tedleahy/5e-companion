@@ -1,7 +1,7 @@
 import { splitGraphemes } from 'unicode-segmenter/grapheme';
 
 import type { CharacterSheet } from './character-sheet';
-import { apiFetch } from './client';
+import { ApiError, apiFetch } from './client';
 
 /** `level` puts the highest total level first. Both sorts then order by name. */
 export type CharacterSort = 'level' | 'name';
@@ -155,6 +155,9 @@ export async function fetchCharacterSheet(
 ): Promise<CharacterSheet> {
     const fixtureMode = fixtures();
     if (fixtureMode) return fixtureMode.fixtureSheet(id);
+
+    // Encoding leaves dots alone, and the URL would resolve these to a different endpoint.
+    if (id === '.' || id === '..') throw new ApiError(404, 'not_found', 'Not a character id.');
 
     return apiFetch<CharacterSheet>(`/api/v1/characters/${encodeURIComponent(id)}`, { signal });
 }

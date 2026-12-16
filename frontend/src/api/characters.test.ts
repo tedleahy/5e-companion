@@ -88,4 +88,9 @@ describe('fetchCharacterSheet', () => {
             'http://api.test/api/v1/characters/..%2Fsessions%3Fall%3D1',
         );
     });
+    it.each(['.', '..'])('answers not found for %s, which would climb the path', async (id) => {
+        await expect(fetchCharacterSheet(id)).rejects.toMatchObject({ status: 404 });
+
+        expect(globalThis.fetch).not.toHaveBeenCalled();
+    });
 });

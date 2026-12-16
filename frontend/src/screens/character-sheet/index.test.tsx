@@ -1,6 +1,6 @@
 import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { Stack } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { AccessibilityInfo, Platform, View } from 'react-native';
 
 import CharacterSheetRoute from '@/app/characters/[id]';
@@ -131,10 +131,20 @@ describe('opening a sheet from the list', () => {
         expect(pathname()).toBe('/');
 
         expect(screen.getByRole('heading', { name: 'Characters' })).toBeOnTheScreen();
+
+        // The list took the sheet's place, rather than going on top of it.
+        expect(router.canGoBack()).toBe(false);
     });
 });
 
 describe('a sheet that has not arrived', () => {
+    /** Whether the text `title` is inside something with the alert role. */
+    function isAlert(title: string) {
+        let element = screen.getByText(title).parent;
+        while (element && element.props.role !== 'alert') element = element.parent;
+        return element !== null;
+    }
+
     /** Every heading on screen with its level, in order. */
     function headings() {
         return screen
@@ -146,6 +156,22 @@ describe('a sheet that has not arrived', () => {
 
     beforeEach(() => {
         announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    });
+
+    it.each([
+        ['loading', null],
+        ["couldn't load", 500],
+        ['not found', 404],
+        ['signed out', 401],
+    ])('has Back on the plate and no tabs while %s', async (_state, status) => {
+        sheetStatus = status;
+        const { pathname } = await open('/characters/brenna');
+
+        expect(screen.queryAllByRole('tab')).toEqual([]);
+
+        await follow('Back to characters');
+
+        expect(pathname()).toBe('/');
     });
 
     it('shows the loading status, with Back already there', async () => {
@@ -173,6 +199,8 @@ describe('a sheet that has not arrived', () => {
         ]);
 
         expect(screen.getByText(/^Check your connection and try again\./)).toBeOnTheScreen();
+
+        expect(isAlert("Couldn't load this character")).toBe(true);
 
         expect(announce).toHaveBeenCalledWith("Couldn't load this character");
 
@@ -216,6 +244,8 @@ describe('a sheet that has not arrived', () => {
                 'The link may be wrong, or the character may have been deleted or belong to another account.',
             ),
         ).toBeOnTheScreen();
+
+        expect(isAlert('Character not found')).toBe(true);
 
         expect(announce).toHaveBeenCalledWith('Character not found');
 

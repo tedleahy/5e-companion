@@ -129,6 +129,7 @@ function PhoneLayout({ searchState, state, onRetry }: LayoutProps) {
     return (
         <>
             <ScrollView
+                testID="phone-list"
                 keyboardShouldPersistTaps="handled"
                 keyboardDismissMode="on-drag"
                 contentContainerStyle={[
@@ -145,7 +146,11 @@ function PhoneLayout({ searchState, state, onRetry }: LayoutProps) {
             </ScrollView>
             {hasFooter && (
                 <CreateFooter
-                    onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)}
+                    onLayout={({ nativeEvent: { layout } }) => {
+                        // On the web, a sheet on top hides this screen and its footer measures 0.
+                        // Dropping the padding then would shorten the list and move its scroll.
+                        if (layout.height > 0) setFooterHeight(layout.height);
+                    }}
                 />
             )}
         </>
