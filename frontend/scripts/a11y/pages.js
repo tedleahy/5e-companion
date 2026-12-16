@@ -1,3 +1,5 @@
+const brenna = require('../../../contracts/character-sheet/brenna.json');
+
 /** One window width for each layout in `useBreakpoint()`, in points. */
 const WIDTHS = [390, 820, 1180, 1440];
 
@@ -73,6 +75,7 @@ function errorReply(status) {
  *   fails instead of passing with nothing on it.
  * - `reply`: answers an API request, given its `URL`, with `{ status, body }`, or with null to
  *   leave it loading. Leave this out on a page that calls no API.
+ * - `unset`: a setting to open the page without, such as `EXPO_PUBLIC_API_TOKEN`.
  * - `type`: types `text` into the input whose `aria-label` is `into`, then waits for `shows`.
  */
 const PAGES = [
@@ -97,6 +100,42 @@ const PAGES = [
         route: '/',
         shows: "Couldn't load your characters",
         reply: errorReply(500),
+    },
+    {
+        name: 'sheet',
+        route: '/characters/brenna',
+        shows: 'Brenna Duskhollow',
+        reply: () => ({ status: 200, body: brenna }),
+    },
+    {
+        name: 'sheet loading',
+        route: '/characters/brenna',
+        shows: 'Loading character…',
+        reply: () => null,
+    },
+    {
+        name: "sheet couldn't load",
+        route: '/characters/brenna',
+        shows: "Couldn't load this character",
+        reply: errorReply(500),
+    },
+    {
+        name: 'sheet not found',
+        route: '/characters/999',
+        shows: 'Character not found',
+        reply: errorReply(404),
+    },
+    {
+        name: 'sheet signed out',
+        route: '/characters/brenna',
+        shows: 'Not signed in',
+        reply: errorReply(401),
+    },
+    {
+        name: 'sheet without settings',
+        route: '/characters/brenna',
+        shows: 'API settings missing',
+        unset: 'EXPO_PUBLIC_API_TOKEN',
     },
     { name: 'component library', route: '/component-library', shows: 'SecondaryButton' },
 ];

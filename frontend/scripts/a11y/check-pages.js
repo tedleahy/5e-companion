@@ -114,6 +114,8 @@ async function openTab(browser) {
     const { targetId } = await browser.send('Target.createTarget', { url: 'about:blank' });
     const { sessionId } = await browser.send('Target.attachToTarget', { targetId, flatten: true });
     const send = (method, params) => browser.send(method, params, sessionId);
+    // Scripts added for a new document only run once this is on.
+    await send('Page.enable');
 
     return {
         send,
@@ -149,11 +151,20 @@ async function openTab(browser) {
     };
 }
 
-async function checkPage(tab, origin, { route, shows, reply, type }, width) {
+async function checkPage(tab, origin, { route, shows, reply, type, unset }, width) {
     await resize(tab, width, START_HEIGHT);
     if (reply) await tab.answerApi(origin, reply);
+    // A development build defines each setting on process.env as it starts, so this drops one then.
+    const script = await tab.send('Page.addScriptToEvaluateOnNewDocument', {
+        source: `window.process = { env: new Proxy({}, {
+            defineProperty: (env, name, descriptor) =>
+                name === ${JSON.stringify(unset ?? null)} ||
+                Reflect.defineProperty(env, name, descriptor),
+        }) };`,
+    });
     await tab.send('Page.navigate', { url: origin + route });
     await waitForText(tab, shows);
+    await tab.send('Page.removeScriptToEvaluateOnNewDocument', script);
     if (type) {
         const input = JSON.stringify(`input[aria-label="${type.into}"]`);
         await tab.evaluate(`document.querySelector(${input}).focus()`);
