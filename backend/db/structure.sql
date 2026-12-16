@@ -524,7 +524,7 @@ CREATE TABLE public.characters (
     notes text,
     CONSTRAINT characters_alignment_check CHECK ((alignment = ANY (ARRAY['lawful_good'::text, 'neutral_good'::text, 'chaotic_good'::text, 'lawful_neutral'::text, 'neutral'::text, 'chaotic_neutral'::text, 'lawful_evil'::text, 'neutral_evil'::text, 'chaotic_evil'::text]))),
     CONSTRAINT characters_current_hp_check CHECK (((current_hit_points IS NULL) OR (current_hit_points >= 0))),
-    CONSTRAINT characters_death_saves_check CHECK ((((death_save_successes >= 0) AND (death_save_successes <= 3)) AND ((death_save_failures >= 0) AND (death_save_failures <= 3)))),
+    CONSTRAINT characters_death_saves_check CHECK (((death_save_successes >= 0) AND (death_save_successes <= 3) AND (death_save_failures >= 0) AND (death_save_failures <= 3))),
     CONSTRAINT characters_lock_version_check CHECK ((lock_version >= 0)),
     CONSTRAINT characters_maximum_hp_check CHECK (((maximum_hit_points IS NULL) OR (maximum_hit_points >= 0))),
     CONSTRAINT characters_overrides_object_check CHECK ((jsonb_typeof(overrides) = 'object'::text)),
@@ -1014,13 +1014,6 @@ CREATE INDEX index_character_features_on_trait_id ON public.character_features U
 
 
 --
--- Name: index_character_items_on_character_id; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX index_character_items_on_character_id ON public.character_items USING btree (character_id);
-
-
---
 -- Name: index_character_items_on_character_id_and_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1042,13 +1035,6 @@ CREATE INDEX index_character_items_on_equipment_id ON public.character_items USI
 
 
 --
--- Name: index_character_languages_on_character_id; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX index_character_languages_on_character_id ON public.character_languages USING btree (character_id);
-
-
---
 -- Name: index_character_languages_on_character_id_and_language_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1060,13 +1046,6 @@ CREATE UNIQUE INDEX index_character_languages_on_character_id_and_language_id ON
 --
 
 CREATE INDEX index_character_languages_on_language_id ON public.character_languages USING btree (language_id);
-
-
---
--- Name: index_character_proficiencies_on_character_id; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX index_character_proficiencies_on_character_id ON public.character_proficiencies USING btree (character_id);
 
 
 --
@@ -1088,13 +1067,6 @@ CREATE INDEX index_character_resources_on_character_class_id ON public.character
 --
 
 CREATE INDEX index_character_spells_on_character_class_id ON public.character_spells USING btree (character_class_id);
-
-
---
--- Name: index_character_spells_on_character_id; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX index_character_spells_on_character_id ON public.character_spells USING btree (character_id);
 
 
 --
@@ -1341,6 +1313,7 @@ ALTER TABLE ONLY public.character_spells
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261216090800'),
 ('20261216090700'),
 ('20261216090600'),
 ('20261216090500'),
@@ -1358,3 +1331,4 @@ INSERT INTO "schema_migrations" (version) VALUES
 ('20260917214104'),
 ('20260915114041'),
 ('20260915112126');
+
