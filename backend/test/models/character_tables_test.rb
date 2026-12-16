@@ -14,7 +14,7 @@ class CharacterTablesTest < ActiveSupport::TestCase
 
     facts = {
       race_id: 1, subrace_id: 2, background_id: 3, background_name: "Acolyte",
-      alignment: "neutral_good", experience_points: 9_000, strength: 8, dexterity: 12,
+      alignment: "lawful_evil", experience_points: 9_000, strength: 8, dexterity: 12,
       constitution: 14, intelligence: 10, wisdom: 18, charisma: 11,
       death_save_successes: 3, death_save_failures: 2, inspiration: true,
       copper_pieces: 1, silver_pieces: 2, electrum_pieces: 3, gold_pieces: 4, platinum_pieces: 5,
@@ -34,7 +34,10 @@ class CharacterTablesTest < ActiveSupport::TestCase
   test "character and form overrides and profiles enforce their JSON fields" do
     character = characters(:one)
     overrides = { armor_class: 18, speed: { walk: 35 } }
-    character.update!(overrides: overrides, profile: { appearance: "Green coat", flaws: "" })
+    character.profile = { appearance: "Green coat", flaws: "" }
+    character.profile[:ideals] = "Keep promises"
+    character.profile[:bonds] = "The village"
+    character.update!(overrides: overrides)
     effect = character_effects(:two)
     form = {
       form_monster: {
@@ -49,6 +52,10 @@ class CharacterTablesTest < ActiveSupport::TestCase
 
     assert_invalid_attribute character, :overrides
 
+    character.overrides = { armor_class: "18" }
+
+    assert_invalid_attribute character, :overrides
+
     character.profile = { appearance: nil }
 
     assert_invalid_attribute character, :profile
@@ -56,6 +63,12 @@ class CharacterTablesTest < ActiveSupport::TestCase
     effect.state = form.merge(overrides: { speed: { walk: "40" } })
 
     assert_invalid_attribute effect, :state
+
+    %i[current_form_hit_points maximum_form_hit_points].each do |attribute|
+      effect.state = form.merge(attribute => -1)
+
+      assert_invalid_attribute effect, :state
+    end
 
     assert_database_rejects { character.update_column(:profile, []) }
   end
@@ -111,7 +124,9 @@ class CharacterTablesTest < ActiveSupport::TestCase
     trait = character.character_features.create!(trait_id: 1, name: "Darkvision")
     character.character_features.create!(name: "Manual feature")
 
-    assert_equal "Brown Bear", feature.reload.state.fetch("known_forms").sole.fetch("name")
+    known_form = feature.reload.state.fetch("known_forms").sole
+
+    assert_equal "Brown Bear", known_form.fetch("name")
 
     assert_equal [ "expertise", 8 ], proficiency.reload.attributes.values_at("rank_override", "bonus_override")
 
@@ -142,6 +157,10 @@ class CharacterTablesTest < ActiveSupport::TestCase
     assert_database_rejects { feature.update_column(:trait_id, 2) }
 
     feature.state = { known_forms: [ { content_type: "monster", external_key: "brown-bear" } ] }
+
+    assert_invalid_attribute feature, :state
+
+    feature.state = { known_forms: [ known_form.merge("content_type" => "spell") ] }
 
     assert_invalid_attribute feature, :state
   end
@@ -184,9 +203,13 @@ class CharacterTablesTest < ActiveSupport::TestCase
 
     assert_database_rejects { class_path.update_column(:spellcasting_ability, "wis") }
 
+    assert_database_rejects { item_path.update_column(:spellcasting_ability, "luck") }
+
     assert_database_rejects { item_path.update_column(:spellcasting_ability_override, "luck") }
 
-    assert_database_rejects { item_path.update_column(:cast_at_level, 10) }
+    [ 0, 10 ].each do |level|
+      assert_database_rejects { item_path.update_column(:cast_at_level, level) }
+    end
 
     assert_database_rejects { item_path.update_column(:state, []) }
 
@@ -262,16 +285,17 @@ class CharacterTablesTest < ActiveSupport::TestCase
     }
     records = [
       [ character.character_proficiencies.create!(name: "Religion", category: "skill", rank: "proficient"),
-        { rank: "proficient" }, ],
+        { rank: "proficient" }, { rank: "bogus" }, ],
       [ character.character_languages.create!(name: "Celestial"), nil ],
       [ character.character_features.create!(name: "Channel divinity"), nil ],
-      [ character.character_spells.create!(access_key: "grant", name: "Bless"), { roles: [ "known" ] } ],
+      [ character.character_spells.create!(access_key: "grant", name: "Bless"),
+        { roles: [ "known" ] }, { roles: [ "known", "known" ] }, { roles: [ "known", nil ] }, ],
       [ character.character_resources.create!(name: "Slots", key: "spell_slot_1", current: 1, reset_on: "long_rest"),
-        { rule_key: "spell_slots" }, ],
-      [ character.character_items.create!(name: "Holy symbol"), { quantity: 1 } ],
+        { rule_key: "spell_slots" }, { rule_key: 1 }, ],
+      [ character.character_items.create!(name: "Holy symbol"), { quantity: 1 }, { quantity: 0 } ],
     ]
 
-    records.each do |record, contribution|
+    records.each do |record, contribution, *invalid_contributions|
       assert_equal [], record.origins
 
       origin = contribution ? grant.merge(contribution: contribution) : grant
@@ -284,6 +308,12 @@ class CharacterTablesTest < ActiveSupport::TestCase
       record.origins = [ grant.merge(contribution: { undocumented: 1 }) ]
 
       assert_invalid_attribute record, :origins
+
+      invalid_contributions.each do |invalid_contribution|
+        record.origins = [ grant.merge(contribution: invalid_contribution) ]
+
+        assert_invalid_attribute record, :origins
+      end
     end
 
     language = records[1].first
@@ -338,6 +368,10 @@ class CharacterTablesTest < ActiveSupport::TestCase
 
     assert_invalid_attribute action, :state
 
+    resource.state = { hit_die: "10" }
+
+    assert_invalid_attribute resource, :state
+
     resource.state = { slot_level: 10 }
 
     assert_invalid_attribute resource, :state
@@ -389,15 +423,23 @@ class CharacterTablesTest < ActiveSupport::TestCase
 
     assert_database_rejects { anchor.update_column(:expiry_triggers, [ "concentration_end" ]) }
 
+    assert_database_rejects { anchor.update_column(:source_kind, "external") }
+
+    assert_database_rejects do
+      anchor.update_columns(source_kind: "character_spell", source_character_id: target.id)
+    end
+
     effect.reload.expiry_triggers = [ "short_rest", "short_rest" ]
 
     assert_invalid_attribute effect, :expiry_triggers
 
     ordinary = character_effects(:two)
     ordinary.update!(state: { level: 1 })
-    ordinary.state = { level: 7 }
+    [ 0, 7 ].each do |level|
+      ordinary.state = { level: level }
 
-    assert_invalid_attribute ordinary, :state
+      assert_invalid_attribute ordinary, :state
+    end
 
     ordinary.state = { form_monster: { content_type: "monster",
       source_key: "5e851408-20be-46b1-b4e2-99f5a82ce8c6", external_key: "brown-bear", } }
@@ -417,6 +459,31 @@ class CharacterTablesTest < ActiveSupport::TestCase
     assert_equal [ nil, nil, "character:#{source.id}", "Bless", "bless-activation", "end_of_source_turn" ],
       effect.reload.attributes.values_at("source_character_id", "source_character_feature_id",
         "source_actor_key", "source_name", "source_instance_key", "rounds_tick_on")
+  end
+
+  test "deleting an effect's feature or item preserves the source actor and activation" do
+    source = characters(:one)
+    target = characters(:two)
+    details = {
+      "character_feature" => source.character_features.create!(name: "Preserve life"),
+      "character_item" => source.character_items.create!(name: "Wand"),
+    }
+
+    details.each do |source_kind, detail|
+      link = "source_#{source_kind}"
+      actor_key = "character:#{source.id}"
+      effect = target.character_effects.create!(
+        effect_key: "#{source_kind}-effect", name: "Blessed", source_kind: source_kind,
+        source_character: source, link => detail, source_name: detail.name,
+        source_actor_key: actor_key, source_instance_key: "#{source_kind}-activation"
+      )
+
+      detail.delete
+
+      assert_equal [ source.id, nil, detail.name, actor_key, "#{source_kind}-activation" ],
+        effect.reload.attributes.values_at("source_character_id", "#{link}_id", "source_name",
+          "source_actor_key", "source_instance_key")
+    end
   end
 
   test "legacy effects retain their rows and newest concentration when upgraded" do
@@ -468,6 +535,17 @@ class CharacterTablesTest < ActiveSupport::TestCase
     end
 
     assert CharacterItem.exists?(unrelated_item.id)
+  end
+
+  test "destroying a character through Rails removes its nested inventory" do
+    character = characters(:one)
+    items = character.character_items.load
+    backpack = items.create!(name: "Backpack")
+    items.create!(name: "Pouch", container_item: backpack)
+
+    character.destroy!
+
+    assert_empty CharacterItem.where(character_id: character.id)
   end
 
   private
