@@ -75,6 +75,7 @@ function errorReply(status) {
  *   fails instead of passing with nothing on it.
  * - `reply`: answers an API request, given its `URL`, with `{ status, body }`, or with null to
  *   leave it loading. Leave this out on a page that calls no API.
+ * - `unset`: a setting to open the page without, such as `EXPO_PUBLIC_API_TOKEN`.
  * - `type`: types `text` into the input whose `aria-label` is `into`, then waits for `shows`.
  */
 const PAGES = [
@@ -129,6 +130,12 @@ const PAGES = [
         route: '/characters/brenna',
         shows: 'Not signed in',
         reply: errorReply(401),
+    },
+    {
+        name: 'sheet without settings',
+        route: '/characters/brenna',
+        shows: 'API settings missing',
+        unset: 'EXPO_PUBLIC_API_TOKEN',
     },
     { name: 'component library', route: '/component-library', shows: 'SecondaryButton' },
 ];
