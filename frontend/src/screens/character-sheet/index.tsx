@@ -109,7 +109,9 @@ const styles = StyleSheet.create({
         paddingTop: 17,
         paddingHorizontal: 12,
         paddingBottom: 16,
-        // It only takes focus from Try again, so a ring around it would mean nothing.
+        // It only takes focus from Try again, so a ring around it would mean nothing. The browser's
+        // own ring has the style auto, which ignores the width.
+        outlineStyle: 'solid',
         outlineWidth: 0,
     },
     backToCharacters: {
