@@ -1,8 +1,8 @@
 # Step <id>: <title>
 
 Milestone branch: feature/sheet-m<n>     Step branch: sheet-m<n>/<id>-<slug>
-Implementer: <name>     Provider: <omit this field unless a provider was named>
-Reviewer: <name>     Provider: <omit this field unless a provider was named>
+Implementer: <copied from the build prompt>
+Reviewer: <copied from the build prompt>
 Depends on: <steps, all merged>
 Expected size: about <n> lines of code, not counting tests
 

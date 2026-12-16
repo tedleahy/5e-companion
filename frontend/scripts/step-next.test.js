@@ -196,25 +196,13 @@ function commit(subject, files) {
     git('commit', '-m', subject, '--', ...files);
 }
 
-/**
- * Commits a brief. Reviewer and provider fields are written only when `options` has them.
- * @param implementer - The name on the Implementer line.
- * @param options - Extra model fields to record.
- * @param options.reviewer - The name on its own Reviewer line.
- * @param options.provider - Where the implementer runs, on the Implementer line.
- * @param options.reviewerProvider - Where the reviewer runs, on the Reviewer line.
- */
-function writeBrief(implementer = 'Opus 5.5', options = {}) {
-    const provider = options.provider ? `     Provider: ${options.provider}` : '';
-    const reviewerProvider = options.reviewerProvider
-        ? `     Provider: ${options.reviewerProvider}`
-        : '';
-    const reviewerLine = options.reviewer
-        ? `\nReviewer: ${options.reviewer}${reviewerProvider}`
-        : '';
+function writeBrief(
+    implementer = 'Opus 5.5',
+    reviewer = implementer === 'Opus 5.5' ? 'GPT-6.2 Sol' : 'Opus 5.5',
+) {
     write(
         brief,
-        `# Step ${id}: ${title}\n\nMilestone branch: ${milestone}     Step branch: ${branch}\nImplementer: ${implementer}${provider}     Depends on: none${reviewerLine}\n`,
+        `# Step ${id}: ${title}\n\nMilestone branch: ${milestone}     Step branch: ${branch}\nImplementer: ${implementer}\nReviewer: ${reviewer}\nDepends on: none\n`,
     );
     commit('Fixture brief', [brief]);
 }
@@ -318,14 +306,12 @@ describe('the build', () => {
     });
 
     it('offers a named implementer and keeps the default reviewer', () => {
-        const result = next(['F2', '--implementer', 'Gemini 4 Neon', '--provider', 'Cursor']);
+        const result = next(['F2', '--implementer', 'Gemini 4 Neon on Cursor']);
         expect(result.status).toBe(0);
 
-        expect(result.output).toContain(
-            'Model: Gemini 4 Neon\nProvider: Cursor\nThread: Step F2 build\n',
-        );
+        expect(result.output).toContain('Model: Gemini 4 Neon on Cursor\nThread: Step F2 build\n');
 
-        expect(promptOf(result)).toContain('Implementer: Gemini 4 Neon     Provider: Cursor');
+        expect(promptOf(result)).toContain('Implementer: Gemini 4 Neon on Cursor');
 
         expect(promptOf(result)).toContain('Reviewer: GPT-6.2 Sol');
     });
@@ -342,30 +328,72 @@ describe('the build', () => {
     });
 
     it('tells the builder where a named reviewer runs', () => {
-        const result = next(['F2', '--reviewer', 'Gemini 4 Neon', '--reviewer-provider', 'Cursor']);
+        const result = next(['F2', '--reviewer', 'Gemini 4 Neon on Cursor']);
         expect(result.status).toBe(0);
 
         expect(result.output).toContain('Model: Opus 5.5\nThread: Step F2 build\n');
 
-        expect(promptOf(result)).toContain('Reviewer: Gemini 4 Neon     Provider: Cursor');
+        expect(promptOf(result)).toContain('Reviewer: Gemini 4 Neon on Cursor');
     });
 
-    it('asks for a reviewer when the brief names someone outside the usual pair', () => {
-        writeBrief('Gemini 4 Neon');
+    it.each([
+        ['F2', 'GPT-6.2 Sol', 'Opus 5.5'],
+        ['F2', 'GPT-6.2 Sol on Cursor', 'Opus 5.5'],
+        ['B5a', 'Opus 5.5, max effort', 'GPT-6.2 Sol'],
+    ])('swaps the pair when step %s is built by %s', (step, implementer, reviewer) => {
+        const result = next([step, '--implementer', implementer]);
+        expect(result.status).toBe(0);
+
+        expect(promptOf(result)).toContain(`Implementer: ${implementer}\nReviewer: ${reviewer}\n`);
+    });
+
+    it.each([
+        [['--reviewer', 'Opus 5.5']],
+        [['--implementer', 'Gemini 4 Neon on Cursor', '--reviewer', 'Gemini 4 Neon']],
+    ])('refuses a model reviewing its own work: %j', (flags) => {
+        const result = next(['F2', ...flags]);
+        expect(result.status).not.toBe(0);
+
+        expect(result.output).toContain("can't review its own work");
+    });
+
+    it('refuses a brief changed so that a model reviews its own work', () => {
+        writeBrief('GPT-6.2 Sol on Cursor', 'GPT-6.2 Sol');
         const result = next();
         expect(result.status).not.toBe(0);
 
-        expect(result.output).toContain('has no Reviewer line');
+        expect(result.output).toContain("can't review its own work");
+    });
+
+    it('gives the model lines only to a builder who has no brief yet', () => {
+        expect(promptOf(next())).toContain('Copy these lines into the brief exactly');
+
+        writeBrief();
+        expect(promptOf(next())).not.toContain('Copy these lines into the brief exactly');
+    });
+
+    it('follows a brief whose implementer changed partway through', () => {
+        writeBrief();
+        recordBuild();
+        recordReview(1, 1);
+        writeBrief('Gemini 4 Neon on Cursor', 'GPT-6.2 Sol');
+        expectStage(next(), 'fixes', 'Gemini 4 Neon on Cursor');
+    });
+
+    it('asks for a reviewer when the brief names someone outside the usual pair', () => {
+        writeBrief('Gemini 4 Neon', '');
+        const result = next();
+        expect(result.status).not.toBe(0);
+
+        expect(result.output).toContain('needs an Implementer line and a Reviewer line');
     });
 
     it('follows a brief that names its own implementer, reviewer and provider', () => {
-        writeBrief('Gemini 4 Neon', { reviewer: 'GPT-6.2 Sol', provider: 'Cursor' });
+        writeBrief('Gemini 4 Neon on Cursor', 'GPT-6.2 Sol');
         const build = next();
         expect(build.status).toBe(0);
 
-        expect(build.output).toContain(
-            'Model: Gemini 4 Neon\nProvider: Cursor\nThread: Step 0.2b build\n',
-        );
+        expect(build.output).toContain('Model: Gemini 4 Neon on Cursor\nThread: Step 0.2b build\n');
 
         recordBuild();
         const review = next();
@@ -375,11 +403,11 @@ describe('the build', () => {
     });
 
     it('refuses a command that names someone other than the brief', () => {
-        writeBrief('Opus 5.5', { reviewer: 'GPT-6.2 Sol' });
+        writeBrief('Opus 5.5', 'GPT-6.2 Sol');
         const result = next([id, '--implementer', 'Gemini 4 Neon']);
         expect(result.status).not.toBe(0);
 
-        expect(result.output).toContain("records the implementer as 'Opus 5.5'");
+        expect(result.output).toContain('already recorded in');
     });
 
     it.each([

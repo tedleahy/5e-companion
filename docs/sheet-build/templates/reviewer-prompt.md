@@ -5,7 +5,7 @@ git diff <milestone>...<step-branch>
 
 The builder wrote the brief, the tests and the code, so check them in this order:
 
-1. **The brief against the plan.** Read the step's section of docs/character-sheet-build-plan.html and what it links to. Report anything the brief left out, got wrong, or decided when it should have asked the plan owner. Look at later changes to the brief, listed at the end of this prompt. One that answers the plan owner, or corrects a real mistake, is fine. One that fits the brief to the code isn't. The Implementer and Reviewer lines are the models the plan owner chose for this step. Treat those names as given.
+1. **The brief against the plan.** Read the step's section of docs/character-sheet-build-plan.html and what it links to. Report anything the brief left out, got wrong, or decided when it should have asked the plan owner. Look at later changes to the brief, listed at the end of this prompt. One that answers the plan owner, or corrects a real mistake, is fine. One that fits the brief to the code isn't. The Implementer and Reviewer lines name the models for this step. Treat those names as given, including any change to them.
 2. **The tests against the brief.** Every line under "Must be true when it's done" that describes app behavior, on screen or in the API, needs a test that fails if that behavior breaks in a way that could plausibly happen. The exception is a line only using the app can check. Check the other lines yourself, such as ones about documents, mockups or fixtures. They don't need tests.
 3. **The code.** Run `bin/check-step <id>`, then look for what the tests miss. Try the work for real, with the seeded data, as the handoff's "Tried for real" section says the builder did.
 
