@@ -1,5 +1,5 @@
 ## <id> <title>       approved <date>
-Implementer: opus-5.5     Reviewer: gpt-6.2-sol
+Implementer: <the brief's implementer>     Reviewer: <the brief's reviewer>
 Must-fix in the review: 4     Open after the fixes: 0     Your review: 25 min
 Limit stops: 1, Claude window during the build, resumed from the last commit
 Size: 310 lines against the brief's 250

@@ -419,7 +419,7 @@
         <!-- ============================================================ DECISIONS -->
         <section id="decisions">
           <h2>Decisions</h2>
-          <p class="outcome">Settled in conversation on 19, 20, 24, 25, 29 and 30 October, 1, 5 and 8 November and 14 and 15 December 2026.</p>
+          <p class="outcome">Settled in conversation on 19, 20, 24, 25, 29 and 30 October, 1, 5 and 8 November and 14, 15 and 16 December 2026.</p>
 
           <table class="compact">
             <tr><th>Topic</th><th>Decision</th></tr>
@@ -447,9 +447,10 @@
               once.</td></tr>
             <tr><td>Agents</td><td>One agent writes a step's brief, tests and code, and a different model
               reviews it. Opus 5.5 builds the frontend and GPT-6.2 Sol reviews it, including the screenshots.
-              Sol builds the backend and Opus reviews it. You approve every step. Changed on 15 December,
-              after <a href="#m0-results">milestone 0</a>. See <a href="#workflow">agent
-              workflow</a>.</td></tr>
+              Sol builds the backend and Opus reviews it. You can name another implementer or reviewer, and
+              a provider such as Cursor, when a step starts. The brief records that choice. You approve
+              every step. Changed on 15 December, after <a href="#m0-results">milestone 0</a>, and the model
+              choice on 16 December. See <a href="#workflow">agent workflow</a>.</td></tr>
             <tr><td>Subscription limits</td><td>The workflow is written for the £20 Claude and ChatGPT plans.
               B5 and B6 are split and stopping at a limit is routine. No subscription is upgraded yet. See
               <a href="#limits">working within the limits</a>.</td></tr>
@@ -611,9 +612,9 @@
           <table class="compact">
             <tr><th>Role</th><th>Model</th><th>Does</th></tr>
             <tr><td>Builder</td><td>Opus 5.5 on the frontend and on steps outside the two streams, GPT-6.2
-              Sol on the backend</td><td>Writes a one-page brief, then the tests, then the code. Tries the
+              Sol on the backend, or the implementer named when the step starts</td><td>Writes a one-page brief, then the tests, then the code. Tries the
               result for real, writes the handoff, and fixes what the review finds.</td></tr>
-            <tr><td>Reviewer</td><td>The other one</td><td>Checks the brief against this plan, the tests
+            <tr><td>Reviewer</td><td>The other of those two, or the reviewer named when the step starts</td><td>Checks the brief against this plan, the tests
               against the brief, and the code by running it. On UI steps, compares each screenshot with its
               frame. Checks the fixes afterwards. Changes nothing.</td></tr>
             <tr><td>You</td><td></td><td>Answer the questions a step can't settle, decide which differences
@@ -688,7 +689,7 @@
               entry, with Codex's 5-hour and weekly percentages when the step reaches you and Claude's when
               it closes. A step that wouldn't fit in one window on those numbers gets split before it
               starts.</li>
-            <li><b>If one of them runs out,</b> wait, or ask for a step's builder to be swapped. Sol has more
+            <li><b>If one of them runs out,</b> wait, or name another implementer when the step starts. Sol has more
               room: the highest Codex readings in milestone 0 were 34% of its 5-hour window and 11% of its
               week.</li>
             <li><b>If Claude keeps running out,</b> move to the £100 plan for the month you build milestone
@@ -1358,7 +1359,7 @@
       </main>
     </div>
 
-    <footer>5e Companion. Character sheet build plan, draft of 15 December 2026.</footer>
+    <footer>5e Companion. Character sheet build plan, draft of 16 December 2026.</footer>
   </div>
 </body>
 </html>

@@ -23,7 +23,9 @@ flowchart TD
 
 - **Who does what:** Opus 5.5 builds the frontend steps and any step outside the two streams, and GPT-6.2
   Sol reviews them. GPT-6.2 Sol builds the backend steps, whose ids start with B, and Opus 5.5 reviews
-  them. To swap a step, the plan owner asks for the other name on the brief's `Implementer:` line.
+  them. To use someone else, pass `--implementer` or `--reviewer` when the step starts. Leave a flag off
+  to keep that role's default. `--provider` and `--reviewer-provider` say where that model runs, such as
+  Cursor. The brief records the names, and later stages follow the brief.
 - **Streams:** one backend step and one frontend step can be open at once, each in its own worktree.
 - **One round of fixes:** whatever is still open after the fix check goes to the plan owner.
 
@@ -57,18 +59,24 @@ when the check fails after a build.
    - `message`: the prompt.
    - `workspaceStrategy`:
      `{"type":"existing_worktree","worktreePath":"<this worktree's absolute path>","branch":"<this branch>"}`
-   - `modelSelection`: the one below for the `Model:` value.
+   - `modelSelection`: resolved from the `Model:` line, as below.
 
    If the call errors, check `t3_thread_list` before retrying, because the thread may already exist.
 
 If neither works, say in your final message that the handover failed and which stage comes next.
 
-Model selections:
+The `Model:` line is who does this stage. Launch a model you can run whose name matches it.
 
-- Opus 5.5:
+- A `Provider:` line says where. `Cursor` means that plan's model list, `instanceId` `cursor`. Match the
+  name to a model that provider can run. Use the effort the plan owner asked for, or high when they
+  didn't.
+- Opus 5.5, when no provider is printed:
   `{"instanceId":"claudeAgent","model":"claude-opus-5-5","options":[{"id":"effort","value":"high"},{"id":"fastMode","value":false}]}`
-- GPT-6.2 Sol:
+- GPT-6.2 Sol, when no provider is printed:
   `{"instanceId":"codex","model":"gpt-6.2-sol","options":[{"id":"reasoningEffort","value":"high"}]}`
+- Any other name, when no provider is printed: match it to a model you can launch. If the request that
+  started this step named a provider, use that one. If none match, or more than one matches and the
+  request didn't say which, stop and say so.
 
 ## Building
 
@@ -107,7 +115,7 @@ When the plan owner approves the step, the thread they approve it in does this:
 1. If the milestone branch has moved since the step started, merge it into the step branch and run
    `bin/check-step <id>`. If that takes more than a trivial conflict to settle, tell the plan owner first.
 2. Write `docs/sheet-build/log/<id>.md` from the log entry template, all but the three usage lines. Use
-   their review time if they gave it.
+   the brief's implementer and reviewer, and their review time if they gave it.
 3. Run `bin/step-next <id> --close`. It fills in the usage lines, commits the log entry, pushes the
    branch, merges the pull request, and deletes the branch on GitHub. This step's worktree stays, so the
    plan owner can still reply in its threads. The worktrees and local branches of steps that closed
@@ -132,3 +140,12 @@ The milestone's first step needs its branch. Create a local `feature/sheet-m<n>`
 Run `bin/step-next <next id>` to get the `Model:`, `Thread:` and prompt, and launch the thread with them as
 above, but with this `workspaceStrategy`:
 `{"type":"worktree","baseRef":"feature/sheet-m<n>","branch":"sheet-m<n>/<next id>-<slug>","startFromOrigin":true}`
+
+When the plan owner names who should build or review, pass that on the command. A provider they name, such
+as their Cursor plan, is `--provider` for the implementer or `--reviewer-provider` for the reviewer:
+
+```
+bin/step-next F2 --implementer "Gemini 4 Neon" --provider Cursor
+```
+
+Launch the printed `Model:`. The brief then records those names, so the review and the fixes use them too.

@@ -1,7 +1,9 @@
 # Step <id>: <title>
 
 Milestone branch: feature/sheet-m<n>     Step branch: sheet-m<n>/<id>-<slug>
-Implementer: <Opus 5.5 or GPT-6.2 Sol>     Depends on: <steps, all merged>
+Implementer: <name>     Provider: <omit this field unless a provider was named>
+Reviewer: <name>     Provider: <omit this field unless a provider was named>
+Depends on: <steps, all merged>
 Expected size: about <n> lines of code, not counting tests
 
 <!-- Keep this to about a page. Say what has to be true, not how to build it. -->

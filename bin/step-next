@@ -13,52 +13,181 @@ close=0
 title=
 milestone=
 implementer=
+reviewer=
+implementer_provider=
+reviewer_provider=
+implementer_flag=
+reviewer_flag=
+provider_flag=
+reviewer_provider_flag=
 step_branch=
 base=
 R=0
 round=1
 round_start=
 pr_url=
+usage='Usage: bin/step-next <id> [--close] [--implementer NAME] [--reviewer NAME] [--provider NAME] [--reviewer-provider NAME]'
 
 die() {
     printf '%s\n' "$*" >&2
     exit 1
 }
 
+trim() {
+    local value=$1
+    value=${value#"${value%%[![:space:]]*}"}
+    value=${value%"${value##*[![:space:]]}"}
+    printf '%s' "$value"
+}
+
+# The next argument is a model or provider name. A flag or a blank is a broken command.
+take_name() {
+    local value
+    [[ -n "${1-}" && "$1" != --* ]] || die "$usage"
+    value=$(trim "$1")
+    [[ -n "$value" ]] || die "$usage"
+    printf '%s' "$value"
+}
+
 parse_args() {
-    local arg
-    for arg in "$@"; do
-        case "$arg" in
-            --close) close=1 ;;
-            --*) die "Unknown option: ${arg}" ;;
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --close)
+                close=1
+                shift
+                ;;
+            --implementer)
+                shift
+                implementer_flag=$(take_name "${1-}")
+                shift
+                ;;
+            --reviewer)
+                shift
+                reviewer_flag=$(take_name "${1-}")
+                shift
+                ;;
+            --provider)
+                shift
+                provider_flag=$(take_name "${1-}")
+                shift
+                ;;
+            --reviewer-provider)
+                shift
+                reviewer_provider_flag=$(take_name "${1-}")
+                shift
+                ;;
+            --*) die "Unknown option: $1" ;;
             *)
-                [[ -z "$id" ]] || die "Unexpected argument: ${arg}"
-                id=$arg
+                [[ -z "$id" ]] || die "Unexpected argument: $1"
+                id=$1
+                shift
                 ;;
         esac
     done
-    [[ -n "$id" ]] || die "Usage: bin/step-next <id> [--close]"
+    [[ -n "$id" ]] || die "$usage"
 }
 
-# Before the builder has written the brief, the step's id says who builds it: ids starting with B are
-# the backend's. After that, the brief's Implementer line does, so the plan owner can switch a step.
+# A B step's usual builder is Sol. Every other step's is Opus. The reviewer is the other of those two.
+default_implementer() {
+    if [[ "$id" == B* ]]; then
+        printf 'GPT-6.2 Sol'
+    else
+        printf 'Opus 5.5'
+    fi
+}
+
+default_reviewer() {
+    if [[ "$id" == B* ]]; then
+        printf 'Opus 5.5'
+    else
+        printf 'GPT-6.2 Sol'
+    fi
+}
+
+# Older briefs name only an implementer. For the original pair, the one left out is the reviewer.
+reviewer_for_known_pair() {
+    case "$implementer" in
+        "Opus 5.5") printf 'GPT-6.2 Sol' ;;
+        "GPT-6.2 Sol") printf 'Opus 5.5' ;;
+        *) return 1 ;;
+    esac
+}
+
+# Brief lines separate fields with five spaces, so a name can contain ordinary spaces.
+# $1 is the whole line. $2 is the label, including its colon, such as "Implementer:".
+line_field() {
+    local line=$1 label=$2 chunk value
+    while [[ -n "$line" ]]; do
+        chunk=${line%%     *}
+        if [[ "$chunk" == "$label"* ]]; then
+            value=${chunk#"$label"}
+            trim "$value"
+            return 0
+        fi
+        [[ "$line" == *"     "* ]] || return 0
+        line=${line#*     }
+    done
+}
+
+# A flag after the brief exists has to repeat what the brief records. The brief is the record.
+require_match() {
+    local role=$1 recorded=$2 given=$3
+    [[ -z "$given" || "$given" == "$recorded" ]] ||
+        die "The brief records the ${role} as '${recorded}', and this command says '${given}'."
+}
+
+# Flags apply only while the brief is still unwritten. Afterwards the brief's lines win.
+apply_role_flags() {
+    [[ -z "$implementer_flag" ]] || implementer=$implementer_flag
+    [[ -z "$reviewer_flag" ]] || reviewer=$reviewer_flag
+    [[ -z "$provider_flag" ]] || implementer_provider=$provider_flag
+    [[ -z "$reviewer_provider_flag" ]] || reviewer_provider=$reviewer_provider_flag
+}
+
+# The lines the builder copies into the brief. Five spaces match line_field.
+model_lines() {
+    local implementer_line="Implementer: ${implementer}" reviewer_line="Reviewer: ${reviewer}"
+    [[ -z "$implementer_provider" ]] || implementer_line+="     Provider: ${implementer_provider}"
+    [[ -z "$reviewer_provider" ]] || reviewer_line+="     Provider: ${reviewer_provider}"
+    printf '%s\n%s' "$implementer_line" "$reviewer_line"
+}
+
+# Before the brief exists, the step id picks the usual pair and flags replace either role.
+# After it exists, the Implementer and Reviewer lines say who does the work.
 load_brief() {
-    local brief=$1 line
-    implementer="Opus 5.5"
-    [[ "$id" != B* ]] || implementer="GPT-6.2 Sol"
-    [[ -f "$brief" ]] || return 0
+    local brief=$1 line reviewer_line
+    implementer=$(default_implementer)
+    reviewer=$(default_reviewer)
+    implementer_provider=
+    reviewer_provider=
+    [[ -f "$brief" ]] || {
+        apply_role_flags
+        return 0
+    }
     line=$(head -n 1 "$brief")
     title=${line#"# Step ${id}: "}
     line=$(grep -m 1 '^Milestone branch:' "$brief" || true)
     milestone=${line#Milestone branch: }
     milestone=${milestone%%[[:space:]]*}
     line=$(grep -m 1 '^Implementer:' "$brief" || true)
-    case "$line" in
-        "Implementer: Opus 5.5"*) implementer="Opus 5.5" ;;
-        "Implementer: GPT-6.2 Sol"*) implementer="GPT-6.2 Sol" ;;
-        # The reviewer is whichever of the two didn't build, so it can't be worked out from another name.
-        *) die "The Implementer line in ${brief} has to name Opus 5.5 or GPT-6.2 Sol." ;;
-    esac
+    [[ -n "$line" ]] || die "The brief ${brief} has no Implementer line."
+    implementer=$(line_field "$line" "Implementer:")
+    [[ -n "$implementer" ]] || die "The Implementer line in ${brief} names nobody."
+    implementer_provider=$(line_field "$line" "Provider:")
+    reviewer=$(line_field "$line" "Reviewer:")
+    reviewer_line=$(grep -m 1 '^Reviewer:' "$brief" || true)
+    if [[ -n "$reviewer_line" ]]; then
+        reviewer=$(line_field "$reviewer_line" "Reviewer:")
+        reviewer_provider=$(line_field "$reviewer_line" "Provider:")
+    fi
+    if [[ -z "$reviewer" ]]; then
+        reviewer=$(reviewer_for_known_pair) ||
+            die "The brief names ${implementer} and has no Reviewer line, so the reviewer cannot be worked out."
+    fi
+    require_match "implementer" "$implementer" "$implementer_flag"
+    require_match "reviewer" "$reviewer" "$reviewer_flag"
+    require_match "implementer provider" "$implementer_provider" "$provider_flag"
+    require_match "reviewer provider" "$reviewer_provider" "$reviewer_provider_flag"
 }
 
 read_state() {
@@ -94,11 +223,25 @@ fill_template() {
 }
 
 # The two threads a step uses are found again by title, so each keeps its context for the fixes.
+# Provider is printed only for the model about to be launched, so a relaunch uses the same place.
+provider_for() {
+    local model=$1
+    if [[ "$model" == "$implementer" && -n "$implementer_provider" ]]; then
+        printf '%s' "$implementer_provider"
+    elif [[ "$model" == "$reviewer" && -n "$reviewer_provider" ]]; then
+        printf '%s' "$reviewer_provider"
+    fi
+}
+
 emit() {
-    local next=$1 model=$2 thread=$3 prompt=$4
+    local next=$1 model=$2 thread=$3 prompt=$4 provider
+    provider=$(provider_for "$model")
     print_step
     printf 'Next: %s\n' "$next"
     printf 'Model: %s\n' "$model"
+    if [[ -n "$provider" ]]; then
+        printf 'Provider: %s\n' "$provider"
+    fi
     printf 'Thread: Step %s %s\n' "$id" "$thread"
     printf 'Prompt:\n%s\n' "$prompt"
     exit 0
@@ -144,6 +287,11 @@ offer_build() {
         template=fix-prompt.md
     fi
     prompt=$(fill_template "docs/sheet-build/templates/${template}")
+    # Round 1's prompt tells the builder these lines are at the end. Fixes already have a brief.
+    if [[ "$stage" == build ]]; then
+        prompt+=$'\n\nThe plan owner chose these models for this step. Copy these lines into the brief exactly:'
+        prompt+=$'\n\n'"$(model_lines)"
+    fi
     if [[ -n "$extra" ]]; then
         prompt+=$'\n\n'"$extra"
     fi
@@ -155,8 +303,7 @@ summary_lines() {
 }
 
 offer_review() {
-    local check_output=$1 stage=review template=reviewer-prompt.md reviewer="Opus 5.5" prompt
-    [[ "$implementer" != "Opus 5.5" ]] || reviewer="GPT-6.2 Sol"
+    local check_output=$1 stage=review template=reviewer-prompt.md prompt
     if [[ "$round" -eq 2 ]]; then
         stage="fix check"
         template=fix-check-prompt.md
