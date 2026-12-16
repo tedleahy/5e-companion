@@ -55,9 +55,9 @@ describe('ComponentLibrary', () => {
 
         expect(screen.getByText('Poisoned +1')).toBeOnTheScreen();
 
-        const tablists = screen.getAllByLabelText('Sheet sections');
+        const tabBars = screen.getAllByLabelText('Sheet sections');
 
-        expect(tablists.length).toBeGreaterThanOrEqual(2);
+        expect(tabBars.length).toBeGreaterThanOrEqual(2);
 
         const spellsTabs = screen.getAllByRole('tab', { name: 'Spells' });
         await fireEvent.press(spellsTabs[0]);

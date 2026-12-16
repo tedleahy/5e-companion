@@ -59,11 +59,13 @@ export function RailTile({
                 ],
             ]}
         >
-            <Text numberOfLines={1} style={[styles.value, value === null && styles.unset]}>
-                {value ?? '\u2013'}
-            </Text>
-            <Text numberOfLines={1} style={styles.caption}>
-                {label}
+            {/* Nested Text with a newline keeps a space in DOM textContent so Label-in-Name matches "+2 Initiative". */}
+            <Text style={styles.textBlock}>
+                <Text style={[styles.value, value === null && styles.unset]}>
+                    {value ?? '\u2013'}
+                </Text>
+                {'\n'}
+                <Text style={styles.caption}>{label}</Text>
             </Text>
             {overridden && <OverrideBadge pinned />}
         </Pressable>
@@ -91,6 +93,9 @@ const styles = StyleSheet.create({
         outlineWidth: 2,
         outlineOffset: 3,
     },
+    textBlock: {
+        textAlign: 'center',
+    },
     value: {
         fontFamily: fonts.bold,
         fontSize: 17,
@@ -101,10 +106,9 @@ const styles = StyleSheet.create({
         color: colors.dim,
     },
     caption: {
-        marginTop: 2,
         fontFamily: fonts.semiBold,
         fontSize: 10,
-        lineHeight: 12,
+        lineHeight: 14,
         color: colors.dim,
     },
 });

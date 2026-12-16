@@ -31,9 +31,11 @@ describe('VitalsCutout', () => {
 
         expect(screen.queryByTestId('vitals-temp')).toBeNull();
 
-        expect(
-            screen.getByTestId('vitals-temp', { includeHiddenElements: true }),
-        ).toHaveStyle({ width: 40, height: 13, backgroundColor: colors.overprint });
+        expect(screen.getByTestId('vitals-temp', { includeHiddenElements: true })).toHaveStyle({
+            width: 40,
+            height: 13,
+            backgroundColor: colors.overprint,
+        });
     });
 
     it('switches to hurt ink and omits the temporary block when temporary is zero', async () => {

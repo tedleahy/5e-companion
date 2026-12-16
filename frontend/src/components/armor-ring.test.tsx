@@ -52,11 +52,15 @@ describe('ArmorRing', () => {
     it('pins the override badge and says set by you when overridden', async () => {
         await render(<ArmorRing value={19} overridden />);
 
-        expect(screen.getByRole('button', { name: '19 AC, armor class set by you' })).toBeOnTheScreen();
-
         expect(
-            screen.getByTestId('override-badge', { includeHiddenElements: true }),
-        ).toHaveStyle({ position: 'absolute', top: -7, right: -7 });
+            screen.getByRole('button', { name: '19 AC, armor class set by you' }),
+        ).toBeOnTheScreen();
+
+        expect(screen.getByTestId('override-badge', { includeHiddenElements: true })).toHaveStyle({
+            position: 'absolute',
+            top: -7,
+            right: -7,
+        });
     });
 
     it('shows a dim dash and announces AC not set when value is null', async () => {

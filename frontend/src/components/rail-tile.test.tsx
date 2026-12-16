@@ -33,8 +33,10 @@ describe('RailTile', () => {
 
         expect(screen.getByRole('button', { name: '35 Speed, set by you' })).toBeOnTheScreen();
 
-        expect(
-            screen.getByTestId('override-badge', { includeHiddenElements: true }),
-        ).toHaveStyle({ position: 'absolute', top: -7, right: -7 });
+        expect(screen.getByTestId('override-badge', { includeHiddenElements: true })).toHaveStyle({
+            position: 'absolute',
+            top: -7,
+            right: -7,
+        });
     });
 });

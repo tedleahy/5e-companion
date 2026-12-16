@@ -636,9 +636,7 @@ function PlateStory({ label, children }: { label: string; children: ReactNode })
     return (
         <View style={styles.plateStory}>
             <Text style={[typography.smallLabel, styles.label]}>{label}</Text>
-            <View style={isPhone ? styles.phonePreviewBleed : styles.phonePreview}>
-                {children}
-            </View>
+            <View style={isPhone ? styles.phonePreviewBleed : styles.phonePreview}>{children}</View>
         </View>
     );
 }

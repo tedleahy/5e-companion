@@ -16,11 +16,7 @@ type OverrideBadgeProps = {
  */
 export function OverrideBadge({ pinned = false }: OverrideBadgeProps) {
     return (
-        <View
-            aria-hidden
-            testID="override-badge"
-            style={[styles.badge, pinned && styles.pinned]}
-        >
+        <View aria-hidden testID="override-badge" style={[styles.badge, pinned && styles.pinned]}>
             <Svg width={11} height={11} viewBox="0 0 16 16" fill="none" strokeWidth={1.8}>
                 <Path d="M3 13l.8-3.2L10.5 3 13 5.5l-6.7 6.7z" stroke={colors.accentText} />
             </Svg>

@@ -26,12 +26,7 @@ type VitalsCutoutProps = {
  * @param props.onPress - Runs when pressed. Leave unset until the hit point pad exists.
  * @param props.style - Additional layout styles for the cutout surface.
  */
-export function VitalsCutout({
-    hitPoints,
-    onPlate = true,
-    onPress,
-    style,
-}: VitalsCutoutProps) {
+export function VitalsCutout({ hitPoints, onPlate = true, onPress, style }: VitalsCutoutProps) {
     const [pressed, setPressed] = useState(false);
     const [focusVisible, setFocusVisible] = useState(false);
 

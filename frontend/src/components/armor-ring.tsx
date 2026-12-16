@@ -50,20 +50,22 @@ export function ArmorRing({
             onPress={onPress}
             style={[styles.ring, compact ? styles.compactRing : styles.defaultRing]}
         >
-            <Text
-                maxFontSizeMultiplier={1.3}
-                style={[
-                    compact ? styles.compactValue : styles.defaultValue,
-                    value === null ? styles.unset : styles.valueColor,
-                ]}
-            >
-                {value === null ? '\u2013' : value}
-            </Text>
-            <Text
-                maxFontSizeMultiplier={1.3}
-                style={[typography.ringLabel, styles.caption, compact && styles.compactCaption]}
-            >
-                AC
+            {/* Nested Text with a newline keeps a space in DOM textContent so Label-in-Name matches "13 AC". */}
+            <Text maxFontSizeMultiplier={1.3} style={styles.textBlock}>
+                <Text
+                    style={[
+                        compact ? styles.compactValue : styles.defaultValue,
+                        value === null ? styles.unset : styles.valueColor,
+                    ]}
+                >
+                    {value === null ? '\u2013' : value}
+                </Text>
+                {'\n'}
+                <Text
+                    style={[typography.ringLabel, styles.caption, compact && styles.compactCaption]}
+                >
+                    AC
+                </Text>
             </Text>
             {overridden && <OverrideBadge pinned />}
         </PrintPressable>
@@ -88,6 +90,9 @@ const styles = StyleSheet.create({
         width: 36,
         height: 36,
     },
+    textBlock: {
+        textAlign: 'center',
+    },
     defaultValue: {
         fontFamily: fonts.bold,
         fontSize: 17,
@@ -105,10 +110,10 @@ const styles = StyleSheet.create({
         color: colors.dim,
     },
     caption: {
-        marginTop: 1,
+        lineHeight: 10,
         color: colors.structural,
     },
     compactCaption: {
-        marginTop: 0,
+        lineHeight: 9,
     },
 });

@@ -67,9 +67,7 @@ describe('SheetPlate', () => {
 
         expect(handlers.onFourthTilePress).toHaveBeenCalledTimes(1);
 
-        await fireEvent.press(
-            screen.getByRole('button', { name: 'Concentrating: Hex, open Hex' }),
-        );
+        await fireEvent.press(screen.getByRole('button', { name: 'Concentrating: Hex, open Hex' }));
 
         expect(handlers.onConcentrationPress).toHaveBeenCalledTimes(1);
 
@@ -143,9 +141,7 @@ describe('SheetPlate', () => {
             screen.getByRole('button', { name: '19 AC, armor class set by you' }),
         ).toBeOnTheScreen();
 
-        expect(
-            screen.getByRole('button', { name: '+2 Initiative, set by you' }),
-        ).toBeOnTheScreen();
+        expect(screen.getByRole('button', { name: '+2 Initiative, set by you' })).toBeOnTheScreen();
     });
 
     it('drops its bottom shadow when attached and restores it when standalone', async () => {
@@ -270,9 +266,7 @@ describe('CompactSheetPlate', () => {
             boxShadow: dropShadow(5, 'accent'),
         });
 
-        await rerender(
-            <CompactSheetPlate sheet={thorn} attached={false} testID="compact-plate" />,
-        );
+        await rerender(<CompactSheetPlate sheet={thorn} attached={false} testID="compact-plate" />);
 
         expect(screen.getByTestId('compact-plate')).toHaveStyle({
             boxShadow: dropShadow(5, 'accent'),
