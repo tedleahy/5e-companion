@@ -10,21 +10,30 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_16_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_16_090100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
   create_table "character_classes", force: :cascade do |t|
     t.bigint "character_id", null: false
+    t.bigint "class_id"
     t.datetime "created_at", null: false
     t.integer "level", null: false
     t.text "name", null: false
     t.integer "position", null: false
+    t.integer "spell_attack_bonus_override"
+    t.integer "spell_save_dc_override"
+    t.text "spellcasting_ability_override"
+    t.bigint "subclass_id"
     t.text "subclass_name"
     t.datetime "updated_at", null: false
+    t.index ["character_id", "id"], name: "index_character_classes_on_character_id_and_id", unique: true
     t.index ["character_id", "position"], name: "index_character_classes_on_character_id_and_position", unique: true
+    t.index ["class_id"], name: "index_character_classes_on_class_id"
+    t.index ["subclass_id"], name: "index_character_classes_on_subclass_id"
     t.check_constraint "\"position\" >= 0", name: "character_classes_position_check"
     t.check_constraint "level > 0", name: "character_classes_level_check"
+    t.check_constraint "spellcasting_ability_override = ANY (ARRAY['str'::text, 'dex'::text, 'con'::text, 'int'::text, 'wis'::text, 'cha'::text])", name: "character_classes_casting_ability_check"
   end
 
   create_table "character_drafts", force: :cascade do |t|
@@ -161,7 +170,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_090000) do
   add_foreign_key "character_drafts", "users", on_delete: :cascade
   add_foreign_key "character_effects", "characters", on_delete: :cascade
   add_foreign_key "character_features", "characters", on_delete: :cascade
-  add_foreign_key "character_resources", "character_classes", on_delete: :cascade
+  add_foreign_key "character_resources", "character_classes", column: ["character_id", "character_class_id"], primary_key: ["character_id", "id"], on_delete: :cascade
   add_foreign_key "character_resources", "characters", on_delete: :cascade
   add_foreign_key "characters", "users", on_delete: :cascade
   add_foreign_key "sessions", "users", on_delete: :cascade

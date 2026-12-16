@@ -1,6 +1,7 @@
 # Application schemas for the character-owned JSONB columns in docs/data-model.md.
 module CharacterPayloads
   extend ActiveSupport::Concern
+  ABILITIES = %w[str dex con int wis cha].freeze
 
   PROFILE_FIELDS = %w[age height appearance personality_traits ideals bonds flaws allies enemies].index_with(String).freeze
 

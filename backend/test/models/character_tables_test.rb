@@ -60,6 +60,36 @@ class CharacterTablesTest < ActiveSupport::TestCase
     assert_database_rejects { character.update_column(:profile, []) }
   end
 
+  test 'casting overrides are per class and deleting a class drops only its pools' do
+    character_class = character_classes(:one)
+    character = character_class.character
+    class_pool = character_resources(:one)
+    shared_pool = character.character_resources.create!(
+      key: 'spell_slot_1', name: 'Spell slots', current: 1, reset_on: 'long_rest'
+    )
+    character_class.update!(
+      class_id: 1, subclass_id: 2, spellcasting_ability_override: 'cha',
+      spell_save_dc_override: 15, spell_attack_bonus_override: 7
+    )
+
+    assert_equal [1, 2, 'cha', 15, 7], character_class.reload.attributes.values_at(
+      'class_id', 'subclass_id', 'spellcasting_ability_override', 'spell_save_dc_override',
+      'spell_attack_bonus_override'
+    )
+
+    assert_database_rejects { character_class.update_column(:spellcasting_ability_override, 'luck') }
+
+    assert_database_rejects(ActiveRecord::InvalidForeignKey) do
+      class_pool.update_column(:character_class_id, character_classes(:two).id)
+    end
+
+    character_class.delete
+
+    assert_not CharacterResource.exists?(class_pool.id)
+
+    assert CharacterResource.exists?(shared_pool.id)
+  end
+
   private
 
   def assert_invalid_attribute(record, attribute)
