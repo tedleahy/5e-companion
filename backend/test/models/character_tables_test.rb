@@ -237,7 +237,7 @@ class CharacterTablesTest < ActiveSupport::TestCase
       wand.update_column(:container_item_id, other_pack.id)
     end
 
-    error = assert_database_rejects { backpack.delete }
+    error = assert_database_rejects(ActiveRecord::StatementInvalid) { backpack.delete }
 
     assert_instance_of PG::RestrictViolation, error.cause
 
@@ -343,6 +343,133 @@ class CharacterTablesTest < ActiveSupport::TestCase
     assert_invalid_attribute resource, :state
   end
 
+  test 'effects protect source ownership, expiry and concentration and retain context' do
+    source = characters(:one)
+    target = characters(:two)
+    spell = source.character_spells.create!(access_key: 'bless', name: 'Bless')
+    other_spell = target.character_spells.create!(access_key: 'bless', name: 'Bless')
+    effect = target.character_effects.create!(
+      effect_key: 'bless', name: 'Blessed', source_kind: 'character_spell',
+      source_character: source, source_character_spell: spell, source_name: 'Bless',
+      source_actor_key: "character:#{source.id}", source_instance_key: 'bless-activation',
+      expiry_triggers: ['concentration_end'], remaining_rounds: 3, rounds_tick_on: 'end_of_source_turn',
+      notes: 'From the cleric'
+    )
+
+    assert_equal ['character_spell', spell.id, 'bless-activation', ['concentration_end'], 3, 'end_of_source_turn',
+      'From the cleric'], effect.reload.attributes.values_at('source_kind', 'source_character_spell_id',
+        'source_instance_key', 'expiry_triggers', 'remaining_rounds', 'rounds_tick_on', 'notes')
+
+    assert_database_rejects(ActiveRecord::InvalidForeignKey) do
+      effect.update_column(:source_character_spell_id, other_spell.id)
+    end
+
+    assert_database_rejects { effect.update_column(:source_kind, 'external') }
+
+    assert_database_rejects { effect.update_column(:source_monster_id, 1) }
+
+    assert_database_rejects { effect.update_column(:expiry_triggers, ['next_year']) }
+
+    assert_database_rejects { effect.update_column(:source_instance_key, nil) }
+
+    assert_database_rejects { effect.update_column(:rounds_tick_on, nil) }
+
+    assert_database_rejects { effect.update_column(:remaining_rounds, 0) }
+
+    assert_database_rejects { effect.update_column(:source_actor_key, nil) }
+
+    anchor = character_effects(:one)
+    assert_database_rejects(ActiveRecord::RecordNotUnique) do
+      CharacterEffect.insert!(anchor.attributes.except('id').merge('effect_key' => 'second-anchor'))
+    end
+
+    assert_database_rejects { anchor.update_column(:condition_id, 1) }
+
+    assert_database_rejects { anchor.update_column(:source_instance_key, nil) }
+
+    assert_database_rejects { anchor.update_column(:expiry_triggers, ['concentration_end']) }
+
+    effect.reload.expiry_triggers = ['short_rest', 'short_rest']
+
+    assert_invalid_attribute effect, :expiry_triggers
+
+    ordinary = character_effects(:two)
+    ordinary.update!(state: { level: 1 })
+    ordinary.state = { level: 7 }
+
+    assert_invalid_attribute ordinary, :state
+
+    ordinary.state = { form_monster: { content_type: 'monster',
+      source_key: '5e851408-20be-46b1-b4e2-99f5a82ce8c6', external_key: 'brown-bear' } }
+
+    assert_invalid_attribute ordinary, :state
+
+    spell.delete
+
+    assert_equal [source.id, nil, 'Bless', 'bless-activation'], effect.reload.attributes.values_at(
+      'source_character_id', 'source_character_spell_id', 'source_name', 'source_instance_key'
+    )
+
+    feature = source.character_features.create!(name: 'Preserve life')
+    effect.update!(source_kind: 'character_feature', source_character_feature: feature)
+    source.delete
+
+    assert_equal [nil, nil, "character:#{source.id}", 'Bless', 'bless-activation', 'end_of_source_turn'],
+      effect.reload.attributes.values_at('source_character_id', 'source_character_feature_id',
+        'source_actor_key', 'source_name', 'source_instance_key', 'rounds_tick_on')
+  end
+
+  test 'legacy effects retain their rows and newest concentration when upgraded' do
+    require Rails.root.join('db/migrate/20261216090700_expand_character_effects')
+    migration = ExpandCharacterEffects.new
+    connection = CharacterEffect.connection
+    caster = characters(:one)
+    old_anchor = character_effects(:one)
+    migration.suppress_messages { migration.migrate(:down) }
+
+    connection.execute(<<~SQL)
+      INSERT INTO character_effects (character_id, effect_key, name, is_concentration, created_at, updated_at)
+      VALUES (#{caster.id}, 'new-hex', 'New hex', true, timestamp '2099-01-01', timestamp '2099-01-01')
+    SQL
+
+    migration.suppress_messages { migration.migrate(:up) }
+    rows = connection.select_all(<<~SQL).to_a.index_by { |row| row.fetch('effect_key') }
+      SELECT effect_key, name, source_kind, source_instance_key, is_concentration
+      FROM character_effects WHERE character_id = #{caster.id}
+    SQL
+
+    assert_equal [old_anchor.effect_key, 'new-hex'].sort, rows.keys.sort
+
+    assert_equal 'Hex', rows.fetch(old_anchor.effect_key).fetch('name')
+
+    assert_equal false, rows.fetch(old_anchor.effect_key).fetch('is_concentration')
+
+    assert_equal 'manual', rows.fetch('new-hex').fetch('source_kind')
+
+    assert rows.fetch('new-hex').fetch('is_concentration')
+
+    assert rows.fetch('new-hex').fetch('source_instance_key').present?
+  end
+
+  test 'deleting a character removes owned sheet rows including nested inventory' do
+    character = characters(:one)
+    proficiency = character.character_proficiencies.create!(name: 'Religion', category: 'skill', rank: 'half')
+    language = character.character_languages.create!(name: 'Celestial')
+    spell = character.character_spells.create!(access_key: 'bless', name: 'Bless')
+    backpack = character.character_items.create!(name: 'Backpack')
+    pouch = character.character_items.create!(name: 'Pouch', container_item: backpack)
+    action = character.character_actions.create!(name: 'Call for help', action_type: 'action')
+    unrelated_item = characters(:two).character_items.create!(name: 'Rope')
+
+    character.delete
+
+    [proficiency, language, spell, backpack, pouch, action].each do |row|
+      assert_not row.class.exists?(row.id)
+    end
+
+    assert CharacterItem.exists?(unrelated_item.id)
+  end
+
   private
 
   def assert_invalid_attribute(record, attribute)
@@ -351,7 +478,7 @@ class CharacterTablesTest < ActiveSupport::TestCase
     assert record.errors[attribute].any?, "Expected #{attribute} errors, got #{record.errors.full_messages.inspect}"
   end
 
-  def assert_database_rejects(error = ActiveRecord::StatementInvalid, &operation)
+  def assert_database_rejects(error = ActiveRecord::CheckViolation, &operation)
     assert_raises(error) { ApplicationRecord.transaction(requires_new: true, &operation) }
   end
 end

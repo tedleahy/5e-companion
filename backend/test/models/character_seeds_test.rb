@@ -24,7 +24,23 @@ class CharacterSeedsTest < ActiveSupport::TestCase
     assert_equal "level_up", draft.kind
     assert_equal "Kethra Ironsong", draft.character.name
 
+    brenna = demo.characters.find_by!(name: "Brenna Duskhollow")
+    hex = brenna.character_effects.find_by!(effect_key: "hex")
+    anchor_key = hex.source_instance_key
+
+    assert hex.is_concentration?
+
+    assert anchor_key.present?
+
+    mudge = demo.characters.find_by!(name: "Mudge Tealeaf")
+
+    assert_nil mudge.dexterity
+
+    assert_empty mudge.character_spells
+
     vesper = demo.characters.find_by!(name: "Vesper Quill")
+    assert_equal [ "Wizard", "Rogue" ], vesper.character_classes.order(:position).pluck(:name)
+
     rogue = vesper.character_classes.find_by!(name: "Rogue")
     vesper.character_resources.find_by!(key: "portent").destroy!
     extra = vesper.character_resources.create!(
@@ -35,6 +51,8 @@ class CharacterSeedsTest < ActiveSupport::TestCase
     capture_io { load seed }
     assert_equal "Keep me", extra.reload.name
     assert_equal "Blessed", effect.reload.name
+
+    assert_equal anchor_key, hex.reload.source_instance_key
     portent = vesper.character_resources.find_by!(key: "portent", character_class: vesper.character_classes.find_by!(name: "Wizard"))
     assert_equal "Portent", portent.name
 
