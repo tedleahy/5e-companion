@@ -10,7 +10,8 @@ afterEach(() => {
 });
 
 describe('SheetTabs', () => {
-    it('renders all five tabs in a tablist with selected styling and roving tabIndex', async () => {
+    it('renders all five tabs with 16-point outline icons, selected styling, and web roving tabIndex', async () => {
+        jest.replaceProperty(Platform, 'OS', 'web');
         const onSelect = jest.fn();
         await render(<SheetTabs activeTab="play" onSelect={onSelect} />);
         const tablist = screen.getByLabelText('Sheet sections');
@@ -25,16 +26,28 @@ describe('SheetTabs', () => {
 
         expect(tabs).toHaveLength(5);
 
+        for (const tabKey of ['play', 'stats', 'spells', 'gear', 'character'] as const) {
+            const icon = screen.getByTestId(`tab-icon-${tabKey}`, { includeHiddenElements: true });
+
+            expect(icon).toHaveProp('width', 16);
+
+            expect(icon).toHaveProp('height', 16);
+
+            expect(icon).toHaveProp('strokeWidth', 1.8);
+        }
+
         expect(tabs[0]).toHaveProp('accessibilityState', { selected: true });
 
         expect(tabs[0]).toHaveProp('tabIndex', 0);
 
-        expect(tabs[0]).toHaveStyle({ backgroundColor: colors.card });
+        expect(tabs[0]).toHaveStyle({ backgroundColor: colors.card, minWidth: 'auto' });
 
         expect(screen.getByText('Play')).toHaveStyle({
             color: colors.structural,
             fontFamily: fonts.bold,
         });
+
+        expect(screen.getByText('Character').props.numberOfLines).toBeUndefined();
 
         expect(tabs[1]).toHaveProp('accessibilityState', { selected: false });
 
@@ -45,23 +58,48 @@ describe('SheetTabs', () => {
         await fireEvent.press(tabs[2]);
 
         expect(onSelect).toHaveBeenCalledWith('spells');
+
+        await fireEvent(tabs[0], 'focus', { currentTarget: { matches: () => true } });
+
+        expect(tabs[0]).toHaveStyle({ outlineColor: colors.onStructural, outlineWidth: 2 });
     });
 
-    it('omits Spells when includeSpells is false', async () => {
+    it.each(['android', 'ios'] as const)(
+        'omits tabIndex on %s so unselected tabs stay activatable',
+        async (os) => {
+            jest.replaceProperty(Platform, 'OS', os);
+            await render(<SheetTabs activeTab="play" onSelect={jest.fn()} />);
+
+            for (const tab of screen.getAllByRole('tab')) {
+                expect(tab.props.tabIndex).toBeUndefined();
+            }
+        },
+    );
+
+    it('omits Spells without leaving an empty slot and widens the remaining four tabs', async () => {
         await render(<SheetTabs activeTab="play" onSelect={jest.fn()} includeSpells={false} />);
+        const tablist = screen.getByLabelText('Sheet sections');
         const tabs = screen.getAllByRole('tab');
 
+        expect(tablist.children).toHaveLength(4);
+
         expect(tabs).toHaveLength(4);
+
+        for (const tab of tabs) {
+            expect(tab).toHaveStyle({ flexGrow: 1 });
+        }
 
         expect(screen.queryByRole('tab', { name: 'Spells' })).toBeNull();
     });
 
-    it('moves selection and focus with Arrow, Home, and End keys on web', async () => {
+    it('moves selection and focus to the exact destination tab with Arrow, Home, and End keys on web', async () => {
         jest.replaceProperty(Platform, 'OS', 'web');
-        const focus = jest.mocked(
-            (View as unknown as { prototype: { focus: () => void } }).prototype.focus,
-        );
-        focus.mockClear();
+        const focusedTabIds: Array<string | undefined> = [];
+        const focusSpy = jest
+            .spyOn(View.prototype, 'focus')
+            .mockImplementation(function (this: { props?: { testID?: string } }) {
+                focusedTabIds.push(this.props?.testID);
+            });
 
         const selected: SheetTab[] = [];
         const { rerender } = await render(
@@ -81,7 +119,7 @@ describe('SheetTabs', () => {
             return preventDefault;
         };
 
-        // Without Spells, ArrowRight from Stats jumps straight to Gear.
+        // Without Spells, ArrowRight from Stats jumps straight to Gear and focuses Gear.
         expect(await keyDown('Stats', 'ArrowRight')).toHaveBeenCalled();
 
         expect(selected.at(-1)).toBe('gear');
@@ -105,6 +143,13 @@ describe('SheetTabs', () => {
 
         expect(selected.at(-1)).toBe('play');
 
-        expect(focus).toHaveBeenCalledTimes(4);
+        expect(focusedTabIds).toEqual([
+            'sheet-tab-gear',
+            'sheet-tab-character',
+            'sheet-tab-character',
+            'sheet-tab-play',
+        ]);
+
+        expect(focusSpy).toHaveBeenCalledTimes(4);
     });
 });

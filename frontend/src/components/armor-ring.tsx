@@ -78,6 +78,7 @@ export function ArmorRing({
 const styles = StyleSheet.create({
     ring: {
         position: 'relative',
+        flexShrink: 0,
         borderRadius: 999,
         alignItems: 'center',
         justifyContent: 'center',

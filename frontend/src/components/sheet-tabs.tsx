@@ -96,14 +96,19 @@ function TabButton({ tab, selected, focusable, tabRef, onPress, onKeyDown }: Tab
     const [pressed, setPressed] = useState(false);
     const [focusVisible, setFocusVisible] = useState(false);
     const ink = selected ? colors.structural : colors.onStructural;
-    const webKeyProps = Platform.OS === 'web' ? ({ onKeyDown } as object) : undefined;
+    // Roving tabIndex is web-only: on Android React Native maps tabIndex=-1 to focusable=false,
+    // which clears the click listener and blocks TalkBack activation.
+    const webProps =
+        Platform.OS === 'web'
+            ? ({ tabIndex: focusable ? 0 : -1, onKeyDown } as object)
+            : undefined;
 
     return (
         <Pressable
             ref={tabRef}
+            testID={`sheet-tab-${tab.key}`}
             role="tab"
             aria-selected={selected}
-            tabIndex={focusable ? 0 : -1}
             onPress={onPress}
             onPressIn={() => setPressed(true)}
             onPressOut={() => setPressed(false)}
@@ -115,13 +120,10 @@ function TabButton({ tab, selected, focusable, tabRef, onPress, onKeyDown }: Tab
                 pressed && { boxShadow: `inset 0 0 0 2px ${ink}` },
                 focusVisible && styles.focusRing,
             ]}
-            {...webKeyProps}
+            {...webProps}
         >
             <TabIcon tab={tab.key} color={ink} />
-            <Text
-                numberOfLines={1}
-                style={[styles.label, selected ? styles.labelSelected : styles.labelIdle]}
-            >
+            <Text style={[styles.label, selected ? styles.labelSelected : styles.labelIdle]}>
                 {tab.label}
             </Text>
         </Pressable>
@@ -130,7 +132,15 @@ function TabButton({ tab, selected, focusable, tabRef, onPress, onKeyDown }: Tab
 
 function TabIcon({ tab, color }: { tab: SheetTab; color: string }) {
     return (
-        <Svg aria-hidden width={16} height={16} viewBox="0 0 16 16" fill="none" strokeWidth={1.8}>
+        <Svg
+            aria-hidden
+            testID={`tab-icon-${tab}`}
+            width={16}
+            height={16}
+            viewBox="0 0 16 16"
+            fill="none"
+            strokeWidth={1.8}
+        >
             {tab === 'play' && <Path d="M13 3 5.5 10.5M3.5 8.5l4 4M5 11l-2.5 2.5" stroke={color} />}
             {tab === 'stats' && (
                 <>
@@ -171,7 +181,12 @@ const styles = StyleSheet.create({
         boxShadow: dropShadow(5, 'accent'),
     },
     tab: {
-        flex: 1,
+        flexGrow: 1,
+        flexShrink: 1,
+        flexBasis: 0,
+        // Restores CSS flex: 1's natural content floor so "Character" stays readable at 320 wide
+        // while all tabs stay equal width at 390 wide and up.
+        minWidth: 'auto',
         minHeight: 44,
         paddingTop: 8,
         paddingBottom: 7,

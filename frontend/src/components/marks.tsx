@@ -1,5 +1,12 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+    Pressable,
+    StyleSheet,
+    Text,
+    View,
+    type StyleProp,
+    type ViewStyle,
+} from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import type { Mark as ApiMark } from '@/api/character-sheet';
@@ -19,6 +26,15 @@ const TONE_COLORS: Record<MarkTone, { border: string; ink: string }> = {
 
 const MARK_BORDER_WIDTH = 1.5;
 const VERTICAL_HIT_SLOP = 10;
+
+// Marks are ~24 points tall, so 10 points above and below reaches 44 without intruding sideways
+// into a 6-point or 9-point row gap; minWidth: 44 guarantees horizontal target size even for 1-char labels.
+const MARK_BUTTON_HIT_SLOP = {
+    top: VERTICAL_HIT_SLOP,
+    bottom: VERTICAL_HIT_SLOP,
+    left: 0,
+    right: 0,
+};
 
 type MarkProps = {
     label: string;
@@ -49,43 +65,36 @@ type MarkButtonProps = {
     tone?: MarkTone;
     'aria-label': string;
     opensDialog?: boolean;
-    horizontalHitSlop?: number;
     onPlate?: boolean;
     onPress?: () => void;
+    style?: StyleProp<ViewStyle>;
 };
 
 /**
  * Interactive mark used on the sheet header plates. Shows an inset press ring in its own ink color
- * and extends its hit area vertically (and optionally horizontally) to reach 44 by 44.
+ * and guarantees a 44-by-44 hit area via `minWidth: 44` and vertical hit slop.
  *
  * @param props.label - Short visible status text.
  * @param props.tone - Ink role for border, text, and pressed inset ring. Defaults to `ok`.
  * @param props['aria-label'] - Accessible name including the visible text and what pressing opens.
  * @param props.opensDialog - Whether pressing opens a modal sheet (sets `aria-haspopup="dialog"`).
- * @param props.horizontalHitSlop - Extra horizontal hit slop in points for short marks like "Hex".
  * @param props.onPlate - Whether the mark sits on the structural plate and needs a light focus ring.
  * @param props.onPress - Runs when pressed. Leave unset until status/detail screens exist.
+ * @param props.style - Optional layout overrides, such as `maxWidth` and `flexShrink` on the
+ *   compact plate.
  */
 export function MarkButton({
     label,
     tone = 'ok',
     'aria-label': ariaLabel,
     opensDialog = false,
-    horizontalHitSlop = 0,
     onPlate = true,
     onPress,
+    style,
 }: MarkButtonProps) {
     const [pressed, setPressed] = useState(false);
     const [focusVisible, setFocusVisible] = useState(false);
     const { border, ink } = TONE_COLORS[tone];
-    // Marks are ~24 points tall, so 10 points above and below reaches 44 without intruding sideways
-    // into a 6-point row gap unless a short compact label explicitly requests horizontal slop.
-    const hitSlop = {
-        top: VERTICAL_HIT_SLOP,
-        bottom: VERTICAL_HIT_SLOP,
-        left: horizontalHitSlop,
-        right: horizontalHitSlop,
-    };
 
     return (
         <Pressable
@@ -93,7 +102,7 @@ export function MarkButton({
             aria-label={ariaLabel}
             aria-haspopup={opensDialog ? 'dialog' : undefined}
             aria-expanded={opensDialog ? false : undefined}
-            hitSlop={hitSlop}
+            hitSlop={MARK_BUTTON_HIT_SLOP}
             onPress={onPress}
             onPressIn={() => setPressed(true)}
             onPressOut={() => setPressed(false)}
@@ -101,15 +110,17 @@ export function MarkButton({
             onBlur={() => setFocusVisible(false)}
             style={[
                 styles.mark,
+                styles.markButton,
                 { borderColor: border },
                 pressed && { boxShadow: `inset 0 0 0 2px ${ink}` },
                 focusVisible && [
                     styles.focusRing,
                     { outlineColor: onPlate ? colors.onStructural : colors.structural },
                 ],
+                style,
             ]}
         >
-            <HitArea hitSlop={hitSlop} borderWidth={MARK_BORDER_WIDTH} />
+            <HitArea hitSlop={MARK_BUTTON_HIT_SLOP} borderWidth={MARK_BORDER_WIDTH} />
             <Text numberOfLines={1} style={[typography.mark, styles.markText, { color: ink }]}>
                 {label}
             </Text>
@@ -119,13 +130,6 @@ export function MarkButton({
 
 type ConditionButtonProps = {
     onPress?: () => void;
-};
-
-const CONDITION_HIT_SLOP = {
-    top: VERTICAL_HIT_SLOP,
-    bottom: VERTICAL_HIT_SLOP,
-    left: 0,
-    right: 0,
 };
 
 /**
@@ -144,7 +148,7 @@ export function ConditionButton({ onPress }: ConditionButtonProps) {
             aria-label="Condition. Open status: inspiration, conditions and exhaustion"
             aria-haspopup="dialog"
             aria-expanded={false}
-            hitSlop={CONDITION_HIT_SLOP}
+            hitSlop={MARK_BUTTON_HIT_SLOP}
             onPress={onPress}
             onPressIn={() => setPressed(true)}
             onPressOut={() => setPressed(false)}
@@ -156,7 +160,7 @@ export function ConditionButton({ onPress }: ConditionButtonProps) {
                 focusVisible && [styles.focusRing, { outlineColor: colors.onStructural }],
             ]}
         >
-            <HitArea hitSlop={CONDITION_HIT_SLOP} borderWidth={MARK_BORDER_WIDTH} />
+            <HitArea hitSlop={MARK_BUTTON_HIT_SLOP} borderWidth={MARK_BORDER_WIDTH} />
             <Svg
                 aria-hidden
                 width={11}
@@ -165,7 +169,11 @@ export function ConditionButton({ onPress }: ConditionButtonProps) {
                 fill="none"
                 strokeWidth={1.8}
             >
-                <Path d="M8 3v10M3 8h10" stroke={colors.onStructural} />
+                <Path
+                    testID="condition-plus"
+                    d="M8 3v10M3 8h10"
+                    stroke={colors.onStructural}
+                />
             </Svg>
             <Text numberOfLines={1} style={styles.conditionText}>
                 Condition
@@ -183,7 +191,12 @@ const styles = StyleSheet.create({
         backgroundColor: colors.card,
         alignSelf: 'flex-start',
     },
+    markButton: {
+        minWidth: 44,
+        alignItems: 'center',
+    },
     markText: {
+        maxWidth: '100%',
         lineHeight: 15,
     },
     condition: {

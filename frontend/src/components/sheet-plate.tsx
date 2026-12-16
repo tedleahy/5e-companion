@@ -4,7 +4,12 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import type { CharacterSheet } from '@/api/character-sheet';
-import { firstName, formatSigned, sheetSubtitle } from '@/characters/display';
+import {
+    firstName,
+    formatSigned,
+    hitPoints as formatHitPoints,
+    sheetSubtitle,
+} from '@/characters/display';
 import { colors, dropShadow, fonts } from '@/theme';
 
 import { ArmorRing } from './armor-ring';
@@ -145,7 +150,6 @@ export function SheetPlate({
                         tone="bad"
                         aria-label={`${condition.name}, open status`}
                         opensDialog
-                        horizontalHitSlop={condition.name.length < 4 ? 3 : 0}
                         onPress={onStatusPress}
                     />
                 ))}
@@ -235,7 +239,7 @@ export function CompactSheetPlate({
                     tone={status.tone}
                     aria-label={status.ariaLabel}
                     opensDialog={status.opensDialog}
-                    horizontalHitSlop={4}
+                    style={styles.compactStatusMark}
                     onPress={status.onPress}
                 />
             ) : null}
@@ -449,7 +453,8 @@ function CompactHpButton({
 }) {
     const [pressed, setPressed] = useState(false);
     const [focusVisible, setFocusVisible] = useState(false);
-    const isSet = current !== null && maximum !== null;
+    // Shares hitPoints()'s unset rule so a 0 maximum matches VitalsCutout as unset.
+    const isSet = formatHitPoints({ current, maximum, temporary }).meter !== null;
     const ariaLabel = !isSet
         ? 'Hit points not set. Open the hit point pad'
         : temporary > 0
@@ -550,11 +555,15 @@ const styles = StyleSheet.create({
     },
     compactName: {
         flex: 1,
-        minWidth: 0,
+        minWidth: 48,
         fontFamily: fonts.bold,
         fontSize: 14.5,
         letterSpacing: -0.29,
         color: colors.onStructural,
+    },
+    compactStatusMark: {
+        flexShrink: 1,
+        maxWidth: 112,
     },
     iconButton: {
         position: 'relative',

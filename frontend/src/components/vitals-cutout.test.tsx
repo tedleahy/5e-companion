@@ -1,9 +1,13 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 
 import { colors } from '@/theme';
 
 import { VitalsCutout } from './vitals-cutout';
+
+afterEach(() => {
+    jest.restoreAllMocks();
+});
 
 function segmentColors() {
     return screen
@@ -18,6 +22,8 @@ describe('VitalsCutout', () => {
             name: '31/44 hit points, 5 temporary. Tap to heal or damage.',
         });
 
+        expect(button).toHaveStyle({ backgroundColor: colors.card });
+
         expect(button).toHaveProp('aria-haspopup', 'dialog');
 
         expect(button).toHaveProp('accessibilityState', { expanded: false });
@@ -31,11 +37,15 @@ describe('VitalsCutout', () => {
 
         expect(screen.queryByTestId('vitals-temp')).toBeNull();
 
-        expect(screen.getByTestId('vitals-temp', { includeHiddenElements: true })).toHaveStyle({
+        const tempBlock = screen.getByTestId('vitals-temp', { includeHiddenElements: true });
+
+        expect(tempBlock).toHaveStyle({
             width: 40,
             height: 13,
             backgroundColor: colors.overprint,
         });
+
+        expect(tempBlock.parent).toHaveStyle({ gap: 13 });
     });
 
     it('switches to hurt ink and omits the temporary block when temporary is zero', async () => {
@@ -78,5 +88,27 @@ describe('VitalsCutout', () => {
         await fireEvent(button, 'pressOut');
 
         expect(button).not.toHaveStyle({ boxShadow: `inset 0 0 0 2px ${colors.structural}` });
+    });
+
+    it('renders a keyboard focus ring with no onPress handler', async () => {
+        jest.replaceProperty(Platform, 'OS', 'web');
+        const { rerender } = await render(
+            <VitalsCutout hitPoints={{ current: 38, maximum: 52, temporary: 0 }} />,
+        );
+        const button = screen.getByRole('button');
+
+        await fireEvent(button, 'focus', { currentTarget: { matches: () => true } });
+
+        expect(button).toHaveStyle({ outlineColor: colors.onStructural, outlineWidth: 2 });
+
+        await rerender(
+            <VitalsCutout hitPoints={{ current: 38, maximum: 52, temporary: 0 }} onPlate={false} />,
+        );
+
+        expect(button).toHaveStyle({ outlineColor: colors.structural, outlineWidth: 2 });
+
+        await fireEvent(button, 'blur');
+
+        expect(button).not.toHaveStyle({ outlineWidth: 2 });
     });
 });

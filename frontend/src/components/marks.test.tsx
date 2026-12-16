@@ -29,37 +29,67 @@ describe('Mark', () => {
 });
 
 describe('MarkButton', () => {
-    it('shows an inset press ring in its tone ink and extends its hit area to 44 tall', async () => {
+    it.each([
+        ['ok', colors.structural],
+        ['bad', colors.accentText],
+        ['conc', colors.overprint],
+    ] as const)(
+        'shows an inset press ring in its %s text ink and guarantees a 44-by-44 target even for a 1-char label',
+        async (tone, pressInk) => {
+            jest.replaceProperty(Platform, 'OS', 'web');
+            await render(<MarkButton label="X" tone={tone} aria-label="X, open status" />);
+            const button = screen.getByRole('button', { name: 'X, open status' });
+
+            expect(button).toHaveStyle({ minWidth: 44 });
+
+            await fireEvent(button, 'pressIn');
+
+            expect(button).toHaveStyle({ boxShadow: `inset 0 0 0 2px ${pressInk}` });
+
+            await fireEvent(button, 'pressOut');
+
+            expect(button).not.toHaveStyle({ boxShadow: `inset 0 0 0 2px ${pressInk}` });
+
+            expect(button).toHaveProp('hitSlop', { top: 10, bottom: 10, left: 0, right: 0 });
+
+            expect(
+                StyleSheet.flatten(
+                    screen.getByTestId('hit-area', { includeHiddenElements: true }).props.style,
+                ),
+            ).toMatchObject({ top: -11.5, bottom: -11.5 });
+        },
+    );
+
+    it('renders a keyboard focus ring with no onPress handler', async () => {
         jest.replaceProperty(Platform, 'OS', 'web');
-        await render(
+        const { rerender } = await render(
+            <MarkButton label="Inspired" tone="ok" aria-label="Inspired, open status" />,
+        );
+        const button = screen.getByRole('button', { name: 'Inspired, open status' });
+
+        await fireEvent(button, 'focus', { currentTarget: { matches: () => true } });
+
+        expect(button).toHaveStyle({ outlineColor: colors.onStructural, outlineWidth: 2 });
+
+        await rerender(
             <MarkButton
-                label="Concentrating: Hex"
-                tone="conc"
-                aria-label="Concentrating: Hex, open Hex"
+                label="Inspired"
+                tone="ok"
+                aria-label="Inspired, open status"
+                onPlate={false}
             />,
         );
-        const button = screen.getByRole('button', { name: 'Concentrating: Hex, open Hex' });
 
-        await fireEvent(button, 'pressIn');
+        expect(button).toHaveStyle({ outlineColor: colors.structural, outlineWidth: 2 });
 
-        expect(button).toHaveStyle({ boxShadow: `inset 0 0 0 2px ${colors.overprint}` });
+        await fireEvent(button, 'blur');
 
-        await fireEvent(button, 'pressOut');
-
-        expect(button).not.toHaveStyle({ boxShadow: `inset 0 0 0 2px ${colors.overprint}` });
-
-        expect(button).toHaveProp('hitSlop', { top: 10, bottom: 10, left: 0, right: 0 });
-
-        expect(
-            StyleSheet.flatten(
-                screen.getByTestId('hit-area', { includeHiddenElements: true }).props.style,
-            ),
-        ).toMatchObject({ top: -11.5, bottom: -11.5 });
+        expect(button).not.toHaveStyle({ outlineWidth: 2 });
     });
 });
 
 describe('ConditionButton', () => {
-    it('renders the dashed on-plate Condition button with dialog semantics and press ring', async () => {
+    it('renders the dashed on-plate Condition button with plus artwork, dialog semantics, press ring, and focus ring', async () => {
         jest.replaceProperty(Platform, 'OS', 'web');
         await render(<ConditionButton />);
         const button = screen.getByRole('button', {
@@ -75,10 +105,20 @@ describe('ConditionButton', () => {
             borderColor: colors.onStructural,
         });
 
+        expect(screen.getByText('Condition')).toBeOnTheScreen();
+
+        expect(
+            screen.getByTestId('condition-plus', { includeHiddenElements: true }),
+        ).toHaveProp('d', 'M8 3v10M3 8h10');
+
         expect(button).toHaveProp('hitSlop', { top: 10, bottom: 10, left: 0, right: 0 });
 
         await fireEvent(button, 'pressIn');
 
         expect(button).toHaveStyle({ boxShadow: `inset 0 0 0 2px ${colors.onStructural}` });
+
+        await fireEvent(button, 'focus', { currentTarget: { matches: () => true } });
+
+        expect(button).toHaveStyle({ outlineColor: colors.onStructural, outlineWidth: 2 });
     });
 });

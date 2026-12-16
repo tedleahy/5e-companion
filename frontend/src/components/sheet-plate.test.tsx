@@ -1,9 +1,14 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { Platform } from 'react-native';
 
 import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
 import { colors, dropShadow } from '@/theme';
 
 import { CompactSheetPlate, SheetPlate } from './sheet-plate';
+
+afterEach(() => {
+    jest.restoreAllMocks();
+});
 
 describe('SheetPlate', () => {
     it('renders identity, vitals, spell save rail, and marks for a spellcaster', async () => {
@@ -25,6 +30,8 @@ describe('SheetPlate', () => {
         const back = screen.getByRole('link', { name: 'Back to characters' });
 
         expect(back).toBeOnTheScreen();
+
+        expect(back).toHaveProp('href', '/');
 
         const heading = screen.getByRole('heading', { name: 'Brenna Duskhollow' });
 
@@ -71,11 +78,25 @@ describe('SheetPlate', () => {
 
         expect(handlers.onFourthTilePress).toHaveBeenCalledTimes(1);
 
-        await fireEvent.press(screen.getByRole('button', { name: 'Concentrating: Hex, open Hex' }));
+        const concentration = screen.getByRole('button', {
+            name: 'Concentrating: Hex, open Hex',
+        });
+
+        expect(concentration).toHaveStyle({ borderColor: colors.overprint });
+
+        expect(screen.getByText('Concentrating: Hex')).toHaveStyle({ color: colors.overprint });
+
+        await fireEvent.press(concentration);
 
         expect(handlers.onConcentrationPress).toHaveBeenCalledTimes(1);
 
-        await fireEvent.press(screen.getByRole('button', { name: 'Inspired, open status' }));
+        const inspired = screen.getByRole('button', { name: 'Inspired, open status' });
+
+        expect(inspired).toHaveStyle({ borderColor: colors.structural });
+
+        expect(screen.getByText('Inspired')).toHaveStyle({ color: colors.structural });
+
+        await fireEvent.press(inspired);
 
         expect(handlers.onStatusPress).toHaveBeenCalledTimes(1);
 
@@ -109,19 +130,19 @@ describe('SheetPlate', () => {
         const brenna = loadSheetFixture('brenna');
         brenna.conditions = [
             { key: 'poisoned', name: 'Poisoned', instances: 1 },
-            { key: 'prone', name: 'Prone', instances: 1 },
+            { key: 'custom-x', name: 'X', instances: 1 },
         ];
         brenna.exhaustion_level = 2;
 
         await render(<SheetPlate sheet={brenna} />);
 
         const poisoned = screen.getByRole('button', { name: 'Poisoned, open status' });
-        const prone = screen.getByRole('button', { name: 'Prone, open status' });
+        const shortCondition = screen.getByRole('button', { name: 'X, open status' });
         const exhaustion = screen.getByRole('button', { name: 'Exhaustion 2, open status' });
 
         expect(poisoned).toHaveStyle({ borderColor: colors.accent });
 
-        expect(prone).toHaveStyle({ borderColor: colors.accent });
+        expect(shortCondition).toHaveStyle({ borderColor: colors.accent, minWidth: 44 });
 
         expect(exhaustion).toHaveStyle({ borderColor: colors.accent });
 
@@ -145,7 +166,29 @@ describe('SheetPlate', () => {
             screen.getByRole('button', { name: '19 AC, armor class set by you' }),
         ).toBeOnTheScreen();
 
-        expect(screen.getByRole('button', { name: '+2 Initiative, set by you' })).toBeOnTheScreen();
+        expect(
+            screen.getByRole('button', { name: '+2 Initiative, set by you' }),
+        ).toBeOnTheScreen();
+    });
+
+    it('renders keyboard focus rings on Back, Sheet menu, and Rest with no handlers', async () => {
+        jest.replaceProperty(Platform, 'OS', 'web');
+        const thorn = loadSheetFixture('thorn');
+        await render(<SheetPlate sheet={thorn} />);
+
+        for (const control of [
+            screen.getByRole('link', { name: 'Back to characters' }),
+            screen.getByRole('button', { name: 'Sheet menu' }),
+            screen.getByRole('button', { name: 'Rest' }),
+        ]) {
+            await fireEvent(control, 'focus', { currentTarget: { matches: () => true } });
+
+            expect(control).toHaveStyle({ outlineColor: colors.onStructural, outlineWidth: 2 });
+
+            await fireEvent(control, 'blur');
+
+            expect(control).not.toHaveStyle({ outlineWidth: 2 });
+        }
     });
 
     it('drops its bottom shadow when attached and restores it when standalone', async () => {
@@ -165,7 +208,7 @@ describe('SheetPlate', () => {
 });
 
 describe('CompactSheetPlate', () => {
-    it('renders Back, first name, concentration mark, compact HP with temp, and compact AC', async () => {
+    it('renders Back to /, first name, concentration mark, compact HP with temp, and compact AC', async () => {
         const brenna = loadSheetFixture('brenna');
         const onConcentrationPress = jest.fn();
         const onVitalsPress = jest.fn();
@@ -180,15 +223,21 @@ describe('CompactSheetPlate', () => {
             />,
         );
 
-        expect(screen.getByRole('link', { name: 'Back to characters' })).toBeOnTheScreen();
+        const back = screen.getByRole('link', { name: 'Back to characters' });
+
+        expect(back).toBeOnTheScreen();
+
+        expect(back).toHaveProp('href', '/');
 
         const heading = screen.getByRole('heading', { name: 'Brenna' });
 
         expect(heading).toHaveProp('aria-level', 1);
 
+        expect(heading).toHaveStyle({ minWidth: 48 });
+
         const conc = screen.getByRole('button', { name: 'Concentrating on Hex, open Hex' });
 
-        expect(conc).toHaveStyle({ borderColor: colors.overprint });
+        expect(conc).toHaveStyle({ borderColor: colors.overprint, minWidth: 44 });
 
         await fireEvent.press(conc);
 
@@ -206,11 +255,35 @@ describe('CompactSheetPlate', () => {
 
         const ac = screen.getByRole('button', { name: '13 AC, armor class' });
 
-        expect(ac).toHaveStyle({ width: 36, height: 36 });
+        expect(ac).toHaveStyle({ width: 36, height: 36, flexShrink: 0 });
 
         await fireEvent.press(ac);
 
         expect(onArmorPress).toHaveBeenCalledTimes(1);
+    });
+
+    it('constrains long status names and preserves a 44-point target for short names', async () => {
+        const brenna = loadSheetFixture('brenna');
+        brenna.concentration = {
+            effect_id: 'long-conc',
+            name: 'Protection from energy and other elemental hazards',
+            spell_path_id: null,
+        };
+
+        const { rerender } = await render(<CompactSheetPlate sheet={brenna} />);
+
+        const longMark = screen.getByRole('button', {
+            name: /Protection from energy and other elemental hazards/,
+        });
+
+        expect(longMark).toHaveStyle({ flexShrink: 1, maxWidth: 112, minWidth: 44 });
+
+        brenna.conditions = [{ key: 'x', name: 'X', instances: 1 }];
+        await rerender(<CompactSheetPlate sheet={{ ...brenna }} />);
+
+        expect(screen.getByRole('button', { name: 'X, open status' })).toHaveStyle({
+            minWidth: 44,
+        });
     });
 
     it('picks at most one status mark in priority order: bad, then conc, then ok', async () => {
@@ -252,28 +325,55 @@ describe('CompactSheetPlate', () => {
         expect(screen.queryByText('Inspired')).not.toBeOnTheScreen();
     });
 
-    it('shows an en dash when hit points are unset and toggles bottom shadow with attached', async () => {
-        const thorn = loadSheetFixture('thorn');
-        thorn.hit_points = { current: null, maximum: null, temporary: 0 };
+    it.each([
+        ['null values', { current: null, maximum: null, temporary: 0 }],
+        ['zero maximum', { current: 0, maximum: 0, temporary: 0 }],
+    ] as const)(
+        'shows a dim en dash when hit points are unset (%s) and toggles bottom shadow with attached',
+        async (_label, hp) => {
+            const thorn = loadSheetFixture('thorn');
+            thorn.hit_points = hp;
 
-        const { rerender } = await render(
-            <CompactSheetPlate sheet={thorn} headingLevel={3} testID="compact-plate" />,
-        );
+            const { rerender } = await render(
+                <CompactSheetPlate sheet={thorn} headingLevel={3} testID="compact-plate" />,
+            );
 
-        expect(screen.getByRole('heading', { name: 'Thorn' })).toHaveProp('aria-level', 3);
+            expect(screen.getByRole('heading', { name: 'Thorn' })).toHaveProp('aria-level', 3);
 
-        expect(screen.getByRole('button', { name: /Hit points not set/ })).toBeOnTheScreen();
+            expect(screen.getByRole('button', { name: /Hit points not set/ })).toBeOnTheScreen();
 
-        expect(screen.getByText('–')).toHaveStyle({ color: colors.dim });
+            expect(screen.getByText('–')).toHaveStyle({ color: colors.dim });
 
-        expect(screen.getByTestId('compact-plate')).not.toHaveStyle({
-            boxShadow: dropShadow(5, 'accent'),
-        });
+            expect(screen.getByTestId('compact-plate')).not.toHaveStyle({
+                boxShadow: dropShadow(5, 'accent'),
+            });
 
-        await rerender(<CompactSheetPlate sheet={thorn} attached={false} testID="compact-plate" />);
+            await rerender(
+                <CompactSheetPlate sheet={thorn} attached={false} testID="compact-plate" />,
+            );
 
-        expect(screen.getByTestId('compact-plate')).toHaveStyle({
-            boxShadow: dropShadow(5, 'accent'),
-        });
+            expect(screen.getByTestId('compact-plate')).toHaveStyle({
+                boxShadow: dropShadow(5, 'accent'),
+            });
+        },
+    );
+
+    it('renders keyboard focus rings on Back and compact HP with no handlers', async () => {
+        jest.replaceProperty(Platform, 'OS', 'web');
+        const brenna = loadSheetFixture('brenna');
+        await render(<CompactSheetPlate sheet={brenna} />);
+
+        for (const control of [
+            screen.getByRole('link', { name: 'Back to characters' }),
+            screen.getByRole('button', { name: /31\/44 \+5 temp/ }),
+        ]) {
+            await fireEvent(control, 'focus', { currentTarget: { matches: () => true } });
+
+            expect(control).toHaveStyle({ outlineColor: colors.onStructural, outlineWidth: 2 });
+
+            await fireEvent(control, 'blur');
+
+            expect(control).not.toHaveStyle({ outlineWidth: 2 });
+        }
     });
 });
