@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_09_22_015721) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_16_090000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -88,23 +88,51 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_22_015721) do
   end
 
   create_table "characters", force: :cascade do |t|
+    t.text "alignment"
+    t.bigint "background_id"
+    t.text "background_name"
+    t.integer "charisma"
+    t.integer "constitution"
+    t.integer "copper_pieces", default: 0, null: false
     t.datetime "created_at", null: false
     t.integer "current_hit_points"
+    t.integer "death_save_failures", default: 0, null: false
+    t.integer "death_save_successes", default: 0, null: false
+    t.integer "dexterity"
+    t.integer "electrum_pieces", default: 0, null: false
+    t.integer "experience_points"
+    t.integer "gold_pieces", default: 0, null: false
+    t.boolean "inspiration", default: false, null: false
+    t.integer "intelligence"
     t.integer "lock_version", default: 0, null: false
     t.integer "maximum_hit_points"
     t.text "name", null: false
+    t.text "notes"
     t.jsonb "overrides", default: {}, null: false
+    t.integer "platinum_pieces", default: 0, null: false
+    t.jsonb "profile", default: {}, null: false
+    t.bigint "race_id"
     t.text "race_name"
     t.text "rules_version", null: false
+    t.integer "silver_pieces", default: 0, null: false
+    t.integer "strength"
+    t.bigint "subrace_id"
     t.text "subrace_name"
     t.integer "temporary_hit_points", default: 0, null: false
     t.text "token_ink", null: false
     t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
+    t.integer "wisdom"
+    t.index ["background_id"], name: "index_characters_on_background_id"
+    t.index ["race_id"], name: "index_characters_on_race_id"
+    t.index ["subrace_id"], name: "index_characters_on_subrace_id"
     t.index ["user_id", "id"], name: "index_characters_on_user_id_and_id", unique: true
+    t.check_constraint "alignment = ANY (ARRAY['lawful_good'::text, 'neutral_good'::text, 'chaotic_good'::text, 'lawful_neutral'::text, 'neutral'::text, 'chaotic_neutral'::text, 'lawful_evil'::text, 'neutral_evil'::text, 'chaotic_evil'::text])", name: "characters_alignment_check"
     t.check_constraint "char_length(token_ink) = 7 AND token_ink ~ '^#[0-9A-Fa-f]{6}$'::text", name: "characters_token_ink_check"
     t.check_constraint "current_hit_points IS NULL OR current_hit_points >= 0", name: "characters_current_hp_check"
+    t.check_constraint "death_save_successes >= 0 AND death_save_successes <= 3 AND death_save_failures >= 0 AND death_save_failures <= 3", name: "characters_death_saves_check"
     t.check_constraint "jsonb_typeof(overrides) = 'object'::text", name: "characters_overrides_object_check"
+    t.check_constraint "jsonb_typeof(profile) = 'object'::text", name: "characters_profile_object_check"
     t.check_constraint "lock_version >= 0", name: "characters_lock_version_check"
     t.check_constraint "maximum_hit_points IS NULL OR maximum_hit_points >= 0", name: "characters_maximum_hp_check"
     t.check_constraint "temporary_hit_points >= 0", name: "characters_temporary_hp_check"
