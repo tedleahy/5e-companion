@@ -121,7 +121,7 @@ describe('ComponentLibrary', () => {
             });
         } finally {
             globals.__DEV__ = originalDev;
-            jest.dontMock('@/test-utils/sheet-fixtures');
+            jest.unmock('@/test-utils/sheet-fixtures');
         }
 
         expect(loadSheetFixture).not.toHaveBeenCalled();

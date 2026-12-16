@@ -140,7 +140,7 @@ function ensure(fn: (t: number) => string, ts: number[], backgrounds: string[]):
 
 /**
  * Light text if it passes AA on the ink, otherwise the lightest darkened ink that does, falling
- * back to pure white or black for midtones where neither tinted endpoint reaches 4.5:1.
+ * back to pure white or black for mid-tones where neither tinted endpoint reaches 4.5:1.
  *
  * @param bg - The ink behind the text that needs an AA contrast ratio.
  * @param paper - The paper color used to choose a matching light text color.
