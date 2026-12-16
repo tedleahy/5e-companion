@@ -41,73 +41,77 @@ type DemoSheets = {
  * `EXPO_PUBLIC_FIXTURES` drops the fixture JSON payloads along with this branch.
  */
 function loadDemoSheets(): DemoSheets | null {
-    if (!__DEV__) return null;
+    if (__DEV__) {
+        // Inside the __DEV__ branch (not after an early return) so Metro's dead-code elimination
+        // removes the require() before dependency collection in release builds.
+        const { loadSheetFixture } =
+            // eslint-disable-next-line @typescript-eslint/no-require-imports
+            require('@/test-utils/sheet-fixtures') as typeof import('@/test-utils/sheet-fixtures');
+        const brenna = loadSheetFixture('brenna');
+        const thorn = loadSheetFixture('thorn');
+        const alarra = loadSheetFixture('alarra');
+        const alarraInspired: CharacterSheet = {
+            ...loadSheetFixture('alarra'),
+            inspiration: true,
+        };
+        const vesperAfflicted: CharacterSheet = {
+            ...loadSheetFixture('vesper'),
+            conditions: [{ key: 'poisoned', name: 'Poisoned', instances: 1 }],
+            exhaustion_level: 2,
+        };
+        // Frame 62: a sparse character with missing ability scores who still has saved HP, an AC
+        // override, and a proficiency bonus.
+        const kethraSparse: CharacterSheet = {
+            ...loadSheetFixture('thorn'),
+            id: 'kethra-sparse',
+            name: 'Kethra Ironsong',
+            token_ink: colors.overprint,
+            ancestry: { race_name: 'Dwarf', subrace_name: 'Hill dwarf' },
+            classes: [{ id: '1', name: 'Paladin', level: 3, subclass_name: 'Oath of devotion' }],
+            total_level: 3,
+            proficiency_bonus: 2,
+            hit_points: { current: 28, maximum: 28, temporary: 0 },
+            armor_class: { value: 18, calculated: null, override: 18 },
+            initiative: { value: null, calculated: null, override: null },
+            speed: { value: null, calculated: null, override: null },
+            spellcasting: [],
+            concentration: null,
+            inspiration: false,
+            conditions: [],
+            exhaustion_level: 0,
+        };
+        const nyraUnset: CharacterSheet = {
+            ...loadSheetFixture('thorn'),
+            id: 'sparse',
+            name: 'Nyra Ashfall',
+            token_ink: colors.overprint,
+            ancestry: { race_name: 'Elf', subrace_name: null },
+            classes: [],
+            total_level: 0,
+            proficiency_bonus: 2,
+            hit_points: { current: null, maximum: null, temporary: 0 },
+            armor_class: { value: null, calculated: null, override: null },
+            initiative: { value: null, calculated: null, override: null },
+            speed: { value: null, calculated: null, override: null },
+            spellcasting: [],
+            concentration: null,
+            inspiration: false,
+            conditions: [],
+            exhaustion_level: 0,
+        };
 
-    const { loadSheetFixture } =
-        // eslint-disable-next-line @typescript-eslint/no-require-imports
-        require('@/test-utils/sheet-fixtures') as typeof import('@/test-utils/sheet-fixtures');
-    const brenna = loadSheetFixture('brenna');
-    const thorn = loadSheetFixture('thorn');
-    const alarra = loadSheetFixture('alarra');
-    const alarraInspired: CharacterSheet = {
-        ...loadSheetFixture('alarra'),
-        inspiration: true,
-    };
-    const vesperAfflicted: CharacterSheet = {
-        ...loadSheetFixture('vesper'),
-        conditions: [{ key: 'poisoned', name: 'Poisoned', instances: 1 }],
-        exhaustion_level: 2,
-    };
-    // Frame 62: a sparse character with missing ability scores who still has saved HP, an AC
-    // override, and a proficiency bonus.
-    const kethraSparse: CharacterSheet = {
-        ...loadSheetFixture('thorn'),
-        id: 'kethra-sparse',
-        name: 'Kethra Ironsong',
-        token_ink: colors.overprint,
-        ancestry: { race_name: 'Dwarf', subrace_name: 'Hill dwarf' },
-        classes: [{ id: '1', name: 'Paladin', level: 3, subclass_name: 'Oath of devotion' }],
-        total_level: 3,
-        proficiency_bonus: 2,
-        hit_points: { current: 28, maximum: 28, temporary: 0 },
-        armor_class: { value: 18, calculated: null, override: 18 },
-        initiative: { value: null, calculated: null, override: null },
-        speed: { value: null, calculated: null, override: null },
-        spellcasting: [],
-        concentration: null,
-        inspiration: false,
-        conditions: [],
-        exhaustion_level: 0,
-    };
-    const nyraUnset: CharacterSheet = {
-        ...loadSheetFixture('thorn'),
-        id: 'sparse',
-        name: 'Nyra Ashfall',
-        token_ink: colors.overprint,
-        ancestry: { race_name: 'Elf', subrace_name: null },
-        classes: [],
-        total_level: 0,
-        proficiency_bonus: 2,
-        hit_points: { current: null, maximum: null, temporary: 0 },
-        armor_class: { value: null, calculated: null, override: null },
-        initiative: { value: null, calculated: null, override: null },
-        speed: { value: null, calculated: null, override: null },
-        spellcasting: [],
-        concentration: null,
-        inspiration: false,
-        conditions: [],
-        exhaustion_level: 0,
-    };
+        return {
+            brenna,
+            thorn,
+            alarra,
+            alarraInspired,
+            vesperAfflicted,
+            kethraSparse,
+            nyraUnset,
+        };
+    }
 
-    return {
-        brenna,
-        thorn,
-        alarra,
-        alarraInspired,
-        vesperAfflicted,
-        kethraSparse,
-        nyraUnset,
-    };
+    return null;
 }
 
 const DEMO_SHEETS = loadDemoSheets();
