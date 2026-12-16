@@ -166,9 +166,7 @@ describe('SheetPlate', () => {
             screen.getByRole('button', { name: '19 AC, armor class set by you' }),
         ).toBeOnTheScreen();
 
-        expect(
-            screen.getByRole('button', { name: '+2 Initiative, set by you' }),
-        ).toBeOnTheScreen();
+        expect(screen.getByRole('button', { name: '+2 Initiative, set by you' })).toBeOnTheScreen();
     });
 
     it('renders keyboard focus rings on Back, Sheet menu, and Rest with no handlers', async () => {

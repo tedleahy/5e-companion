@@ -24,40 +24,93 @@ import { VisuallyHidden } from '@/components/visually-hidden';
 import { VitalsCutout } from '@/components/vitals-cutout';
 import { WarningIcon } from '@/components/warning-icon';
 import { useBreakpoint } from '@/hooks/use-breakpoint';
-import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
 import { colors, offsetShadow, typography } from '@/theme';
 
-const BRENNA_SHEET = loadSheetFixture('brenna');
-const THORN_SHEET = loadSheetFixture('thorn');
-const ALARRA_SHEET = loadSheetFixture('alarra');
-const ALARRA_INSPIRED_SHEET: CharacterSheet = {
-    ...loadSheetFixture('alarra'),
-    inspiration: true,
+type DemoSheets = {
+    brenna: CharacterSheet;
+    thorn: CharacterSheet;
+    alarra: CharacterSheet;
+    alarraInspired: CharacterSheet;
+    vesperAfflicted: CharacterSheet;
+    kethraSparse: CharacterSheet;
+    nyraUnset: CharacterSheet;
 };
-const VESPER_AFFLICTED_SHEET: CharacterSheet = {
-    ...loadSheetFixture('vesper'),
-    conditions: [{ key: 'poisoned', name: 'Poisoned', instances: 1 }],
-    exhaustion_level: 2,
-};
-const SPARSE_SHEET: CharacterSheet = {
-    ...loadSheetFixture('thorn'),
-    id: 'sparse',
-    name: 'Nyra Ashfall',
-    token_ink: colors.overprint,
-    ancestry: { race_name: 'Elf', subrace_name: null },
-    classes: [],
-    total_level: 0,
-    proficiency_bonus: 2,
-    hit_points: { current: null, maximum: null, temporary: 0 },
-    armor_class: { value: null, calculated: null, override: null },
-    initiative: { value: null, calculated: null, override: null },
-    speed: { value: null, calculated: null, override: null },
-    spellcasting: [],
-    concentration: null,
-    inspiration: false,
-    conditions: [],
-    exhaustion_level: 0,
-};
+
+/**
+ * Loads the golden sheet fixtures only in development so a production release build without
+ * `EXPO_PUBLIC_FIXTURES` drops the fixture JSON payloads along with this branch.
+ */
+function loadDemoSheets(): DemoSheets | null {
+    if (!__DEV__) return null;
+
+    const { loadSheetFixture } =
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        require('@/test-utils/sheet-fixtures') as typeof import('@/test-utils/sheet-fixtures');
+    const brenna = loadSheetFixture('brenna');
+    const thorn = loadSheetFixture('thorn');
+    const alarra = loadSheetFixture('alarra');
+    const alarraInspired: CharacterSheet = {
+        ...loadSheetFixture('alarra'),
+        inspiration: true,
+    };
+    const vesperAfflicted: CharacterSheet = {
+        ...loadSheetFixture('vesper'),
+        conditions: [{ key: 'poisoned', name: 'Poisoned', instances: 1 }],
+        exhaustion_level: 2,
+    };
+    // Frame 62: a sparse character with missing ability scores who still has saved HP, an AC
+    // override, and a proficiency bonus.
+    const kethraSparse: CharacterSheet = {
+        ...loadSheetFixture('thorn'),
+        id: 'kethra-sparse',
+        name: 'Kethra Ironsong',
+        token_ink: colors.overprint,
+        ancestry: { race_name: 'Dwarf', subrace_name: 'Hill dwarf' },
+        classes: [{ id: '1', name: 'Paladin', level: 3, subclass_name: 'Oath of devotion' }],
+        total_level: 3,
+        proficiency_bonus: 2,
+        hit_points: { current: 28, maximum: 28, temporary: 0 },
+        armor_class: { value: 18, calculated: null, override: 18 },
+        initiative: { value: null, calculated: null, override: null },
+        speed: { value: null, calculated: null, override: null },
+        spellcasting: [],
+        concentration: null,
+        inspiration: false,
+        conditions: [],
+        exhaustion_level: 0,
+    };
+    const nyraUnset: CharacterSheet = {
+        ...loadSheetFixture('thorn'),
+        id: 'sparse',
+        name: 'Nyra Ashfall',
+        token_ink: colors.overprint,
+        ancestry: { race_name: 'Elf', subrace_name: null },
+        classes: [],
+        total_level: 0,
+        proficiency_bonus: 2,
+        hit_points: { current: null, maximum: null, temporary: 0 },
+        armor_class: { value: null, calculated: null, override: null },
+        initiative: { value: null, calculated: null, override: null },
+        speed: { value: null, calculated: null, override: null },
+        spellcasting: [],
+        concentration: null,
+        inspiration: false,
+        conditions: [],
+        exhaustion_level: 0,
+    };
+
+    return {
+        brenna,
+        thorn,
+        alarra,
+        alarraInspired,
+        vesperAfflicted,
+        kethraSparse,
+        nyraUnset,
+    };
+}
+
+const DEMO_SHEETS = loadDemoSheets();
 
 /** One component on the page: where it lives, what it's for, and its variants rendered live. */
 type Entry = {
@@ -520,57 +573,85 @@ const ENTRIES: Entry[] = [
         name: 'SheetPlate',
         path: 'src/components/sheet-plate.tsx',
         description: 'The tall character sheet header in its full set of character states.',
-        demo: () => (
-            <View style={styles.stack}>
-                <PlateStory label="Brenna Duskhollow (with attached tabs)">
-                    <AttachedPlateDemo sheet={BRENNA_SHEET} includeSpells />
-                </PlateStory>
-                <PlateStory label="Thorn Grimsby (no spellcasting, four tabs)">
-                    <AttachedPlateDemo sheet={THORN_SHEET} includeSpells={false} />
-                </PlateStory>
-                <PlateStory label="Alarra Vane (overridden armor class, standalone)">
-                    <SheetPlate sheet={ALARRA_SHEET} headingLevel={3} attached={false} />
-                </PlateStory>
-                <PlateStory label="Vesper Quill (multiclass, hurt, conditions and exhaustion)">
-                    <SheetPlate sheet={VESPER_AFFLICTED_SHEET} headingLevel={3} attached={false} />
-                </PlateStory>
-                <PlateStory label="Sparse character (unset values, level 0)">
-                    <SheetPlate sheet={SPARSE_SHEET} headingLevel={3} attached={false} />
-                </PlateStory>
-            </View>
-        ),
+        demo: () =>
+            DEMO_SHEETS ? (
+                <View style={styles.stack}>
+                    <PlateStory label="Brenna Duskhollow (with attached tabs)">
+                        <AttachedPlateDemo sheet={DEMO_SHEETS.brenna} includeSpells />
+                    </PlateStory>
+                    <PlateStory label="Thorn Grimsby (no spellcasting, four tabs)">
+                        <AttachedPlateDemo sheet={DEMO_SHEETS.thorn} includeSpells={false} />
+                    </PlateStory>
+                    <PlateStory label="Alarra Vane (overridden armor class, standalone)">
+                        <SheetPlate sheet={DEMO_SHEETS.alarra} headingLevel={3} attached={false} />
+                    </PlateStory>
+                    <PlateStory label="Vesper Quill (multiclass, hurt, conditions and exhaustion)">
+                        <SheetPlate
+                            sheet={DEMO_SHEETS.vesperAfflicted}
+                            headingLevel={3}
+                            attached={false}
+                        />
+                    </PlateStory>
+                    <PlateStory label="Kethra Ironsong (saved HP and AC override, missing scores)">
+                        <AttachedPlateDemo sheet={DEMO_SHEETS.kethraSparse} includeSpells={false} />
+                    </PlateStory>
+                    <PlateStory label="Nyra Ashfall (level 0, unset HP and stats)">
+                        <SheetPlate
+                            sheet={DEMO_SHEETS.nyraUnset}
+                            headingLevel={3}
+                            attached={false}
+                        />
+                    </PlateStory>
+                </View>
+            ) : null,
     },
     {
         name: 'CompactSheetPlate',
         path: 'src/components/sheet-plate.tsx',
         description: 'The single-row compact plate with priority status mark collapsing.',
-        demo: () => (
-            <View style={styles.stack}>
-                <PlateStory label="Brenna (concentration, temporary HP, attached tabs)">
-                    <AttachedCompactPlateDemo sheet={BRENNA_SHEET} includeSpells />
-                </PlateStory>
-                <PlateStory label="Vesper (multiple bad marks collapsed to +1)">
-                    <CompactSheetPlate
-                        sheet={VESPER_AFFLICTED_SHEET}
-                        headingLevel={3}
-                        attached={false}
-                    />
-                </PlateStory>
-                <PlateStory label="Alarra (overridden AC, inspired)">
-                    <CompactSheetPlate
-                        sheet={ALARRA_INSPIRED_SHEET}
-                        headingLevel={3}
-                        attached={false}
-                    />
-                </PlateStory>
-                <PlateStory label="Thorn (no status marks, standalone)">
-                    <CompactSheetPlate sheet={THORN_SHEET} headingLevel={3} attached={false} />
-                </PlateStory>
-                <PlateStory label="Sparse (unset HP and AC)">
-                    <CompactSheetPlate sheet={SPARSE_SHEET} headingLevel={3} attached={false} />
-                </PlateStory>
-            </View>
-        ),
+        demo: () =>
+            DEMO_SHEETS ? (
+                <View style={styles.stack}>
+                    <PlateStory label="Brenna (concentration, temporary HP, attached tabs)">
+                        <AttachedCompactPlateDemo sheet={DEMO_SHEETS.brenna} includeSpells />
+                    </PlateStory>
+                    <PlateStory label="Vesper (multiple bad marks collapsed to +1)">
+                        <CompactSheetPlate
+                            sheet={DEMO_SHEETS.vesperAfflicted}
+                            headingLevel={3}
+                            attached={false}
+                        />
+                    </PlateStory>
+                    <PlateStory label="Alarra (overridden AC, inspired)">
+                        <CompactSheetPlate
+                            sheet={DEMO_SHEETS.alarraInspired}
+                            headingLevel={3}
+                            attached={false}
+                        />
+                    </PlateStory>
+                    <PlateStory label="Thorn (no status marks, standalone)">
+                        <CompactSheetPlate
+                            sheet={DEMO_SHEETS.thorn}
+                            headingLevel={3}
+                            attached={false}
+                        />
+                    </PlateStory>
+                    <PlateStory label="Kethra (saved HP, overridden AC)">
+                        <CompactSheetPlate
+                            sheet={DEMO_SHEETS.kethraSparse}
+                            headingLevel={3}
+                            attached={false}
+                        />
+                    </PlateStory>
+                    <PlateStory label="Nyra (unset HP and AC)">
+                        <CompactSheetPlate
+                            sheet={DEMO_SHEETS.nyraUnset}
+                            headingLevel={3}
+                            attached={false}
+                        />
+                    </PlateStory>
+                </View>
+            ) : null,
     },
 ];
 

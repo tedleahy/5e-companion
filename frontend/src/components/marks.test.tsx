@@ -107,9 +107,10 @@ describe('ConditionButton', () => {
 
         expect(screen.getByText('Condition')).toBeOnTheScreen();
 
-        expect(
-            screen.getByTestId('condition-plus', { includeHiddenElements: true }),
-        ).toHaveProp('d', 'M8 3v10M3 8h10');
+        expect(screen.getByTestId('condition-plus', { includeHiddenElements: true })).toHaveProp(
+            'd',
+            'M8 3v10M3 8h10',
+        );
 
         expect(button).toHaveProp('hitSlop', { top: 10, bottom: 10, left: 0, right: 0 });
 

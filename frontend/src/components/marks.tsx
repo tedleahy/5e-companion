@@ -1,12 +1,5 @@
 import { useState } from 'react';
-import {
-    Pressable,
-    StyleSheet,
-    Text,
-    View,
-    type StyleProp,
-    type ViewStyle,
-} from 'react-native';
+import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import type { Mark as ApiMark } from '@/api/character-sheet';
@@ -169,11 +162,7 @@ export function ConditionButton({ onPress }: ConditionButtonProps) {
                 fill="none"
                 strokeWidth={1.8}
             >
-                <Path
-                    testID="condition-plus"
-                    d="M8 3v10M3 8h10"
-                    stroke={colors.onStructural}
-                />
+                <Path testID="condition-plus" d="M8 3v10M3 8h10" stroke={colors.onStructural} />
             </Svg>
             <Text numberOfLines={1} style={styles.conditionText}>
                 Condition

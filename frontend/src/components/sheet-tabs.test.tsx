@@ -94,12 +94,12 @@ describe('SheetTabs', () => {
 
     it('moves selection and focus to the exact destination tab with Arrow, Home, and End keys on web', async () => {
         jest.replaceProperty(Platform, 'OS', 'web');
-        const focusedTabIds: Array<string | undefined> = [];
-        const focusSpy = jest
-            .spyOn(View.prototype, 'focus')
-            .mockImplementation(function (this: { props?: { testID?: string } }) {
-                focusedTabIds.push(this.props?.testID);
-            });
+        const focusedTabIds: (string | undefined)[] = [];
+        const focusSpy = jest.spyOn(View.prototype, 'focus').mockImplementation(function (this: {
+            props?: { testID?: string };
+        }) {
+            focusedTabIds.push(this.props?.testID);
+        });
 
         const selected: SheetTab[] = [];
         const { rerender } = await render(

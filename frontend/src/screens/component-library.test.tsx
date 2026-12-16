@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 
 import { ComponentLibrary } from './component-library';
 
@@ -55,13 +55,75 @@ describe('ComponentLibrary', () => {
 
         expect(screen.getByText('Poisoned +1')).toBeOnTheScreen();
 
+        // Frame 62 saved-data sparse plate (Kethra) and level-0 fully unset plate (Nyra).
+        expect(screen.getByRole('heading', { name: 'Kethra Ironsong' })).toBeOnTheScreen();
+
+        expect(screen.getByText('Hill dwarf paladin 3, Oath of devotion')).toBeOnTheScreen();
+
+        expect(
+            screen.getByRole('button', { name: '28/28 hit points. Tap to heal or damage.' }),
+        ).toBeOnTheScreen();
+
+        expect(
+            screen.getAllByRole('button', { name: '18 AC, armor class set by you' }).length,
+        ).toBeGreaterThanOrEqual(2);
+
+        expect(screen.getByRole('heading', { name: 'Nyra Ashfall' })).toBeOnTheScreen();
+
+        expect(screen.getByRole('heading', { name: 'Nyra' })).toBeOnTheScreen();
+
+        expect(
+            screen.getAllByRole('button', { name: 'Hit points not set' }).length,
+        ).toBeGreaterThanOrEqual(2);
+
+        expect(
+            screen.getAllByRole('button', { name: 'AC not set, armor class' }).length,
+        ).toBeGreaterThanOrEqual(4);
+
+        // Interactive ConditionButton in the Mark section and on every tall plate.
+        const conditionButtons = screen.getAllByRole('button', {
+            name: 'Condition. Open status: inspiration, conditions and exhaustion',
+        });
+
+        expect(conditionButtons.length).toBeGreaterThanOrEqual(7);
+
+        expect(conditionButtons[0]).toHaveProp('aria-haspopup', 'dialog');
+
+        // Both 5-tab and 4-tab interactive SheetTabs demos update selection when pressed.
         const tabBars = screen.getAllByLabelText('Sheet sections');
 
         expect(tabBars.length).toBeGreaterThanOrEqual(2);
 
-        const spellsTabs = screen.getAllByRole('tab', { name: 'Spells' });
-        await fireEvent.press(spellsTabs[0]);
+        const fiveTabSpells = within(tabBars[0]).getByRole('tab', { name: 'Spells' });
+        await fireEvent.press(fiveTabSpells);
 
-        expect(spellsTabs[0]).toHaveProp('accessibilityState', { selected: true });
+        expect(fiveTabSpells).toHaveProp('accessibilityState', { selected: true });
+
+        expect(within(tabBars[1]).queryByRole('tab', { name: 'Spells' })).toBeNull();
+
+        const fourTabGear = within(tabBars[1]).getByRole('tab', { name: 'Gear' });
+        await fireEvent.press(fourTabGear);
+
+        expect(fourTabGear).toHaveProp('accessibilityState', { selected: true });
+    });
+
+    it('does not load sheet fixtures when __DEV__ is false', () => {
+        const globals = globalThis as unknown as { __DEV__: boolean };
+        const originalDev = globals.__DEV__;
+        const loadSheetFixture = jest.fn();
+
+        globals.__DEV__ = false;
+        try {
+            jest.isolateModules(() => {
+                jest.doMock('@/test-utils/sheet-fixtures', () => ({ loadSheetFixture }));
+                // eslint-disable-next-line @typescript-eslint/no-require-imports
+                require('./component-library');
+            });
+        } finally {
+            globals.__DEV__ = originalDev;
+            jest.dontMock('@/test-utils/sheet-fixtures');
+        }
+
+        expect(loadSheetFixture).not.toHaveBeenCalled();
     });
 });

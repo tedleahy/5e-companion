@@ -99,9 +99,7 @@ function TabButton({ tab, selected, focusable, tabRef, onPress, onKeyDown }: Tab
     // Roving tabIndex is web-only: on Android React Native maps tabIndex=-1 to focusable=false,
     // which clears the click listener and blocks TalkBack activation.
     const webProps =
-        Platform.OS === 'web'
-            ? ({ tabIndex: focusable ? 0 : -1, onKeyDown } as object)
-            : undefined;
+        Platform.OS === 'web' ? ({ tabIndex: focusable ? 0 : -1, onKeyDown } as object) : undefined;
 
     return (
         <Pressable
