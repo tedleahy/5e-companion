@@ -48,7 +48,8 @@ module SheetNormalizer
       target = REFERENCED_LISTS.fetch(key, key)
       value.is_a?(Array) ? value.map { |id| placeholder(id, target, placeholders) } : placeholder(value, target, placeholders)
     when "lock_version"
-      value.is_a?(Integer) && value >= 0 ? "any version" : value
+      # A symbol, because no string in a response can equal it.
+      value.is_a?(Integer) && value >= 0 ? :any_version : value
     else
       normalize_value(value, key, placeholders)
     end

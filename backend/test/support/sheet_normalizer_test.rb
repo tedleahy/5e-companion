@@ -78,7 +78,7 @@ class SheetNormalizerTest < ActiveSupport::TestCase
 
     assert_differs("a missing reference") { |sheet| sheet["items"][1]["container_id"] = nil }
 
-    [ -1, "0", nil ].each do |version|
+    [ -1, "0", "any version", nil ].each do |version|
       assert_differs("lock version #{version.inspect}") { |sheet| sheet["lock_version"] = version }
     end
   end
