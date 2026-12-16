@@ -112,7 +112,7 @@ describe('opening a sheet from the list', () => {
 
     it('goes back to the list as it was, search included', async () => {
         const { pathname } = await open('/');
-        await fireEvent.changeText(screen.getByLabelText('Find a character'), 'bren');
+        await fireEvent.changeText(screen.getByLabelText('Find a character'), 'brenna');
         await advance(SEARCH_DEBOUNCE_MS);
         await follow(/^Brenna Duskhollow\./);
 
@@ -120,7 +120,7 @@ describe('opening a sheet from the list', () => {
 
         expect(pathname()).toBe('/');
 
-        expect(screen.getByLabelText('Find a character')).toHaveDisplayValue('bren');
+        expect(screen.getByLabelText('Find a character')).toHaveDisplayValue('brenna');
     });
 
     it('goes back to the list when the sheet was opened from a link', async () => {
