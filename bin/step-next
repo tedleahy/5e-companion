@@ -13,12 +13,14 @@ close=0
 title=
 milestone=
 implementer=
+reviewer=
 step_branch=
 base=
 R=0
 round=1
 round_start=
 pr_url=
+usage='Usage: bin/step-next <id> [--close] [--implementer NAME] [--reviewer NAME]'
 
 die() {
     printf '%s\n' "$*" >&2
@@ -26,39 +28,63 @@ die() {
 }
 
 parse_args() {
-    local arg
-    for arg in "$@"; do
-        case "$arg" in
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
             --close) close=1 ;;
-            --*) die "Unknown option: ${arg}" ;;
+            --implementer | --reviewer)
+                [[ -n "${2:-}" && "$2" != --* ]] || die "$usage"
+                if [[ "$1" == --implementer ]]; then implementer=$2; else reviewer=$2; fi
+                shift
+                ;;
+            --*) die "Unknown option: $1" ;;
             *)
-                [[ -z "$id" ]] || die "Unexpected argument: ${arg}"
-                id=$arg
+                [[ -z "$id" ]] || die "Unexpected argument: $1"
+                id=$1
                 ;;
         esac
+        shift
     done
-    [[ -n "$id" ]] || die "Usage: bin/step-next <id> [--close]"
+    [[ -n "$id" ]] || die "$usage"
 }
 
-# Before the builder has written the brief, the step's id says who builds it: ids starting with B are
-# the backend's. After that, the brief's Implementer line does, so the plan owner can switch a step.
+# Fills in whichever role wasn't named. Ids starting with B are the backend's, which Sol builds.
+choose_models() {
+    local builder="Opus 5.5" other="GPT-6.2 Sol"
+    [[ "$id" != B* ]] || { builder="GPT-6.2 Sol" other="Opus 5.5"; }
+    implementer=${implementer:-$builder}
+    # Naming the usual reviewer as the builder swaps the pair.
+    [[ "$(bare_name "$implementer")" != "$other" ]] || other=$builder
+    reviewer=${reviewer:-$other}
+}
+
+# Drops the provider and effort from a name such as 'Opus 5.5 on Cursor, max effort', because neither
+# makes it a different model.
+bare_name() {
+    local name=${1%%,*}
+    printf '%s' "${name%% on *}"
+}
+
+# Once the brief exists, its Implementer and Reviewer lines are the record of who does the work.
 load_brief() {
     local brief=$1 line
-    implementer="Opus 5.5"
-    [[ "$id" != B* ]] || implementer="GPT-6.2 Sol"
-    [[ -f "$brief" ]] || return 0
-    line=$(head -n 1 "$brief")
-    title=${line#"# Step ${id}: "}
-    line=$(grep -m 1 '^Milestone branch:' "$brief" || true)
-    milestone=${line#Milestone branch: }
-    milestone=${milestone%%[[:space:]]*}
-    line=$(grep -m 1 '^Implementer:' "$brief" || true)
-    case "$line" in
-        "Implementer: Opus 5.5"*) implementer="Opus 5.5" ;;
-        "Implementer: GPT-6.2 Sol"*) implementer="GPT-6.2 Sol" ;;
-        # The reviewer is whichever of the two didn't build, so it can't be worked out from another name.
-        *) die "The Implementer line in ${brief} has to name Opus 5.5 or GPT-6.2 Sol." ;;
-    esac
+    if [[ ! -f "$brief" ]]; then
+        choose_models
+    else
+        [[ -z "${implementer}${reviewer}" ]] || die "The models are already recorded in ${brief}. Change them there."
+        line=$(head -n 1 "$brief")
+        title=${line#"# Step ${id}: "}
+        milestone=$(brief_field "Milestone branch")
+        implementer=$(brief_field Implementer)
+        reviewer=$(brief_field Reviewer)
+        [[ -n "$implementer" && -n "$reviewer" ]] || die "${brief} needs an Implementer line and a Reviewer line."
+    fi
+    [[ "$(bare_name "$implementer")" != "$(bare_name "$reviewer")" ]] ||
+        die "${implementer} can't review its own work. Name a different implementer or reviewer."
+}
+
+# Reads the field that starts a line of the brief. Five spaces separate it from the next one.
+brief_field() {
+    sed -n "s/^$1: *//p" "docs/sheet-build/briefs/${id}.md" | sed 's/     .*//; s/ *$//; q'
 }
 
 read_state() {
@@ -144,6 +170,11 @@ offer_build() {
         template=fix-prompt.md
     fi
     prompt=$(fill_template "docs/sheet-build/templates/${template}")
+    # Once the brief exists, it already has these lines.
+    if [[ ! -f "docs/sheet-build/briefs/${id}.md" ]]; then
+        prompt+=$'\n\nThe models for this step are below. Copy these lines into the brief exactly:'
+        prompt+=$'\n\n'"Implementer: ${implementer}"$'\n'"Reviewer: ${reviewer}"
+    fi
     if [[ -n "$extra" ]]; then
         prompt+=$'\n\n'"$extra"
     fi
@@ -155,8 +186,7 @@ summary_lines() {
 }
 
 offer_review() {
-    local check_output=$1 stage=review template=reviewer-prompt.md reviewer="Opus 5.5" prompt
-    [[ "$implementer" != "Opus 5.5" ]] || reviewer="GPT-6.2 Sol"
+    local check_output=$1 stage=review template=reviewer-prompt.md prompt
     if [[ "$round" -eq 2 ]]; then
         stage="fix check"
         template=fix-check-prompt.md

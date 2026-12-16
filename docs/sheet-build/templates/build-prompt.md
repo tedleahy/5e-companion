@@ -2,7 +2,7 @@ You are the builder of step <id> of the character sheet build. You write its bri
 
 Read AGENTS.md, docs/sheet-build/chain.md, and these parts of docs/character-sheet-build-plan.html: `#ground`, the step's own section, and whatever that section links to.
 
-1. Write the brief at docs/sheet-build/briefs/<id>.md from docs/sheet-build/templates/brief.md, and commit it before you write any code. The reviewer checks it against the plan, then checks your work against it.
+1. Write the brief at docs/sheet-build/briefs/<id>.md from docs/sheet-build/templates/brief.md, and commit it before you write any code. The reviewer checks it against the plan, then checks your work against it. If this prompt ends with Implementer and Reviewer lines, copy them into the brief exactly.
 2. If anything is under "Needs the plan owner", stop and ask them in your final message. When they answer, update the brief, commit it and carry on. Otherwise don't wait for approval.
 3. Write tests for everything under "Must be true when it's done", and see each one fail for the reason you expect before you write the code it covers. If the brief turns out to be wrong, change it in its own commit and say why in the handoff.
 4. Build until the tests and `bin/check-step <id>` pass. Commit each time another test passes, so a usage limit costs little.

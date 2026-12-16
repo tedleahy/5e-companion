@@ -23,7 +23,12 @@ flowchart TD
 
 - **Who does what:** Opus 5.5 builds the frontend steps and any step outside the two streams, and GPT-6.2
   Sol reviews them. GPT-6.2 Sol builds the backend steps, whose ids start with B, and Opus 5.5 reviews
-  them. To swap a step, the plan owner asks for the other name on the brief's `Implementer:` line.
+  them. To use someone else, pass `--implementer` or `--reviewer` when the step starts. Leave a flag off
+  to keep that role's default. `--implementer` with the usual reviewer's name swaps the two. A model never
+  reviews its own work. The brief records the names, and later stages follow the brief.
+- **Changing models partway through:** once the brief exists, the flags are refused. When the plan owner
+  asks for a different model, edit the brief's `Implementer:` or `Reviewer:` line, commit it, and run
+  `bin/step-next <id>` again.
 - **Streams:** one backend step and one frontend step can be open at once, each in its own worktree.
 - **One round of fixes:** whatever is still open after the fix check goes to the plan owner.
 
@@ -45,30 +50,35 @@ what comes next.
 it also prints `Pull request:`, the step is ready for them: link it to this thread with
 `link_pull_request` and put its URL in your final message.
 
-**If the `Thread:` line is this thread's own title,** carry on here with the printed prompt. That happens
-when the check fails after a build.
+**If the `Thread:` line is this thread's own title,** and you are the model on the `Model:` line, carry on
+here with the printed prompt. That happens when the check fails after a build.
 
 **Otherwise,** hand the printed prompt to the thread on the `Thread:` line, then finish:
 
-1. Look for that title with `t3_thread_list`. If this step already has that thread, send it the prompt
-   with `t3_thread_send`. It still has the context from its last stage.
-2. If not, call `t3_thread_launch` once, with:
+1. Look for that title with `t3_thread_list`. If this step already has that thread, and it runs the model
+   and provider on the `Model:` line, send it the prompt with `t3_thread_send`. It still has the context
+   from its last stage. If several threads have the title, use the newest.
+2. If not, or if the models were changed since that thread started, call `t3_thread_launch` once, with:
    - `title`: the `Thread:` value.
    - `message`: the prompt.
    - `workspaceStrategy`:
      `{"type":"existing_worktree","worktreePath":"<this worktree's absolute path>","branch":"<this branch>"}`
-   - `modelSelection`: the one below for the `Model:` value.
+   - `modelSelection`: resolved from the `Model:` line, as below.
 
    If the call errors, check `t3_thread_list` before retrying, because the thread may already exist.
 
 If neither works, say in your final message that the handover failed and which stage comes next.
 
-Model selections:
+The `Model:` line is who does this stage. It can also say where the model runs and at what effort, such as
+`Gemini 4 Neon on Cursor, xhigh effort`. Use high effort when it doesn't say.
 
-- Opus 5.5:
+- Opus 5.5, with no provider:
   `{"instanceId":"claudeAgent","model":"claude-opus-5-5","options":[{"id":"effort","value":"high"},{"id":"fastMode","value":false}]}`
-- GPT-6.2 Sol:
+- GPT-6.2 Sol, with no provider:
   `{"instanceId":"codex","model":"gpt-6.2-sol","options":[{"id":"reasoningEffort","value":"high"}]}`
+- Anything else: find it in `orchestrator_capabilities`, under the named provider if there is one. If
+  nothing matches, or several providers have it and the line doesn't say which, stop and ask the plan
+  owner.
 
 ## Building
 
@@ -107,7 +117,9 @@ When the plan owner approves the step, the thread they approve it in does this:
 1. If the milestone branch has moved since the step started, merge it into the step branch and run
    `bin/check-step <id>`. If that takes more than a trivial conflict to settle, tell the plan owner first.
 2. Write `docs/sheet-build/log/<id>.md` from the log entry template, all but the three usage lines. Use
-   their review time if they gave it.
+   the brief's implementer and reviewer, and their review time if they gave it. The usage lines cover
+   only Claude and Codex, so if a model ran on another provider, say in the entry that its usage isn't
+   recorded.
 3. Run `bin/step-next <id> --close`. It fills in the usage lines, commits the log entry, pushes the
    branch, merges the pull request, and deletes the branch on GitHub. This step's worktree stays, so the
    plan owner can still reply in its threads. The worktrees and local branches of steps that closed
@@ -132,3 +144,12 @@ The milestone's first step needs its branch. Create a local `feature/sheet-m<n>`
 Run `bin/step-next <next id>` to get the `Model:`, `Thread:` and prompt, and launch the thread with them as
 above, but with this `workspaceStrategy`:
 `{"type":"worktree","baseRef":"feature/sheet-m<n>","branch":"sheet-m<n>/<next id>-<slug>","startFromOrigin":true}`
+
+When the plan owner names who should build or review, pass that on the command. Put any provider after
+`on`, and any effort after a comma, because later stages only see what the brief records:
+
+```
+bin/step-next F2 --implementer "Gemini 4 Neon on Cursor"
+```
+
+Launch the printed `Model:`. The brief then records those names, so the review and the fixes use them too.

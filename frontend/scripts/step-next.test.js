@@ -196,10 +196,13 @@ function commit(subject, files) {
     git('commit', '-m', subject, '--', ...files);
 }
 
-function writeBrief(implementer = 'Opus 5.5') {
+function writeBrief(
+    implementer = 'Opus 5.5',
+    reviewer = implementer === 'Opus 5.5' ? 'GPT-6.2 Sol' : 'Opus 5.5',
+) {
     write(
         brief,
-        `# Step ${id}: ${title}\n\nMilestone branch: ${milestone}     Step branch: ${branch}\nImplementer: ${implementer}     Depends on: none\n`,
+        `# Step ${id}: ${title}\n\nMilestone branch: ${milestone}     Step branch: ${branch}\nImplementer: ${implementer}\nReviewer: ${reviewer}\nDepends on: none\n`,
     );
     commit('Fixture brief', [brief]);
 }
@@ -302,12 +305,109 @@ describe('the build', () => {
         expect(calls()).toEqual([]);
     });
 
-    it('refuses a brief whose implementer it does not know', () => {
-        writeBrief('Grok 4.7');
+    it('offers a named implementer and keeps the default reviewer', () => {
+        const result = next(['F2', '--implementer', 'Gemini 4 Neon on Cursor']);
+        expect(result.status).toBe(0);
+
+        expect(result.output).toContain('Model: Gemini 4 Neon on Cursor\nThread: Step F2 build\n');
+
+        expect(promptOf(result)).toContain('Implementer: Gemini 4 Neon on Cursor');
+
+        expect(promptOf(result)).toContain('Reviewer: GPT-6.2 Sol');
+    });
+
+    it('keeps the backend reviewer when only the implementer is named', () => {
+        const result = next(['B5a', '--implementer', 'Gemini 4 Neon']);
+        expect(result.status).toBe(0);
+
+        expect(result.output).toContain('Model: Gemini 4 Neon\nThread: Step B5a build\n');
+
+        expect(result.output).not.toContain('Provider:');
+
+        expect(promptOf(result)).toContain('Reviewer: Opus 5.5');
+    });
+
+    it('tells the builder where a named reviewer runs', () => {
+        const result = next(['F2', '--reviewer', 'Gemini 4 Neon on Cursor']);
+        expect(result.status).toBe(0);
+
+        expect(result.output).toContain('Model: Opus 5.5\nThread: Step F2 build\n');
+
+        expect(promptOf(result)).toContain('Reviewer: Gemini 4 Neon on Cursor');
+    });
+
+    it.each([
+        ['F2', 'GPT-6.2 Sol', 'Opus 5.5'],
+        ['F2', 'GPT-6.2 Sol on Cursor', 'Opus 5.5'],
+        ['B5a', 'Opus 5.5, max effort', 'GPT-6.2 Sol'],
+    ])('swaps the pair when step %s is built by %s', (step, implementer, reviewer) => {
+        const result = next([step, '--implementer', implementer]);
+        expect(result.status).toBe(0);
+
+        expect(promptOf(result)).toContain(`Implementer: ${implementer}\nReviewer: ${reviewer}\n`);
+    });
+
+    it.each([
+        [['--reviewer', 'Opus 5.5']],
+        [['--implementer', 'Gemini 4 Neon on Cursor', '--reviewer', 'Gemini 4 Neon']],
+    ])('refuses a model reviewing its own work: %j', (flags) => {
+        const result = next(['F2', ...flags]);
+        expect(result.status).not.toBe(0);
+
+        expect(result.output).toContain("can't review its own work");
+    });
+
+    it('refuses a brief changed so that a model reviews its own work', () => {
+        writeBrief('GPT-6.2 Sol on Cursor', 'GPT-6.2 Sol');
         const result = next();
         expect(result.status).not.toBe(0);
 
-        expect(result.output).toContain('has to name Opus 5.5 or GPT-6.2 Sol');
+        expect(result.output).toContain("can't review its own work");
+    });
+
+    it('gives the model lines only to a builder who has no brief yet', () => {
+        expect(promptOf(next())).toContain('Copy these lines into the brief exactly');
+
+        writeBrief();
+        expect(promptOf(next())).not.toContain('Copy these lines into the brief exactly');
+    });
+
+    it('follows a brief whose implementer changed partway through', () => {
+        writeBrief();
+        recordBuild();
+        recordReview(1, 1);
+        writeBrief('Gemini 4 Neon on Cursor', 'GPT-6.2 Sol');
+        expectStage(next(), 'fixes', 'Gemini 4 Neon on Cursor');
+    });
+
+    it('asks for a reviewer when the brief names someone outside the usual pair', () => {
+        writeBrief('Gemini 4 Neon', '');
+        const result = next();
+        expect(result.status).not.toBe(0);
+
+        expect(result.output).toContain('needs an Implementer line and a Reviewer line');
+    });
+
+    it('follows a brief that names its own implementer, reviewer and provider', () => {
+        writeBrief('Gemini 4 Neon on Cursor', 'GPT-6.2 Sol');
+        const build = next();
+        expect(build.status).toBe(0);
+
+        expect(build.output).toContain('Model: Gemini 4 Neon on Cursor\nThread: Step 0.2b build\n');
+
+        recordBuild();
+        const review = next();
+        expectStage(review, 'review', 'GPT-6.2 Sol');
+
+        expect(review.output).not.toContain('Provider:');
+    });
+
+    it('refuses a command that names someone other than the brief', () => {
+        writeBrief('Opus 5.5', 'GPT-6.2 Sol');
+        const result = next([id, '--implementer', 'Gemini 4 Neon']);
+        expect(result.status).not.toBe(0);
+
+        expect(result.output).toContain('already recorded in');
     });
 
     it.each([
