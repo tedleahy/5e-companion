@@ -300,6 +300,49 @@ class CharacterTablesTest < ActiveSupport::TestCase
     end
   end
 
+  test 'manual actions and resource state validate their JSON payloads' do
+    character = characters(:one)
+    action = character.character_actions.create!(
+      name: 'Throw stones', action_type: 'free_action', origin: { table: { entry: 'house rule' } },
+      state: {
+        attack_bonus: -1, damage: '1d4', damage_type: 'bludgeoning', range: '20 ft',
+        save_dc: 12, display_text: 'Throws three stones',
+      }
+    )
+    resource = character_resources(:one)
+    resource.update!(state: { hit_die: 10 })
+
+    assert_equal({ 'hit_die' => 10 }, resource.reload.state)
+
+    resource.update!(state: { slot_level: 9 })
+
+    assert_equal({ 'slot_level' => 9 }, resource.reload.state)
+
+    assert_equal 'free_action', action.reload.action_type
+
+    assert_equal({ 'table' => { 'entry' => 'house rule' } }, action.origin)
+
+    assert_equal(-1, action.state.fetch('attack_bonus'))
+
+    assert_database_rejects { action.update_column(:origin, []) }
+
+    assert_database_rejects { action.update_column(:state, []) }
+
+    assert_database_rejects { resource.update_column(:state, []) }
+
+    action.origin = { table: [nil] }
+
+    assert_invalid_attribute action, :origin
+
+    action.state = { attack_bonus: '1' }
+
+    assert_invalid_attribute action, :state
+
+    resource.state = { slot_level: 10 }
+
+    assert_invalid_attribute resource, :state
+  end
+
   private
 
   def assert_invalid_attribute(record, attribute)

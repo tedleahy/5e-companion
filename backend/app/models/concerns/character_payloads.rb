@@ -31,6 +31,15 @@ module CharacterPayloads
     end
   end
 
+  # Checks descriptive JSON metadata, whose nested keys are open-ended.
+  def self.null_free?(value)
+    case value
+    when Hash then value.values.all? { |entry| null_free?(entry) }
+    when Array then value.all? { |entry| null_free?(entry) }
+    else !value.nil?
+    end
+  end
+
   def self.overrides?(payload)
     object?(payload, 'armor_class' => Integer, 'speed' => ->(speed) { object?(speed, 'walk' => Integer) })
   end

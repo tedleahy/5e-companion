@@ -10,9 +10,22 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_16_090500) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_16_090600) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
+
+  create_table "character_actions", force: :cascade do |t|
+    t.text "action_type", null: false
+    t.bigint "character_id", null: false
+    t.datetime "created_at", null: false
+    t.text "name", null: false
+    t.jsonb "origin", default: {}, null: false
+    t.jsonb "state", default: {}, null: false
+    t.datetime "updated_at", null: false
+    t.index ["character_id"], name: "index_character_actions_on_character_id"
+    t.check_constraint "jsonb_typeof(origin) = 'object'::text", name: "character_actions_origin_object_check"
+    t.check_constraint "jsonb_typeof(state) = 'object'::text", name: "character_actions_state_object_check"
+  end
 
   create_table "character_classes", force: :cascade do |t|
     t.bigint "character_id", null: false
@@ -268,6 +281,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_090500) do
     t.index "lower(email)", name: "index_users_on_lower_email", unique: true
   end
 
+  add_foreign_key "character_actions", "characters", on_delete: :cascade
   add_foreign_key "character_classes", "characters", on_delete: :cascade
   add_foreign_key "character_drafts", "characters", column: ["user_id", "character_id"], primary_key: ["user_id", "id"], on_delete: :cascade
   add_foreign_key "character_drafts", "users", on_delete: :cascade

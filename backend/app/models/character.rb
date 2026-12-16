@@ -12,6 +12,7 @@ class Character < ApplicationRecord
   has_many :character_resources, dependent: :destroy
   has_many :character_spells, dependent: :destroy
   has_many :character_items, dependent: :delete_all
+  has_many :character_actions, dependent: :destroy
   has_many :character_features, dependent: :destroy
   has_many :character_effects, dependent: :destroy
   has_one :character_draft, dependent: :destroy

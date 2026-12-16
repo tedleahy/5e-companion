@@ -15,4 +15,9 @@ class CharacterResource < ApplicationRecord
   validates :reset_on, inclusion: { in: %w[short_rest long_rest dawn manual] }
   validates :key, uniqueness: { scope: [ :character_id, :character_class_id ] }
   validates_character_origins rule_key: ->(key) { key.is_a?(String) && key.present? }
+  validates_character_payload(:state) do |value|
+    CharacterPayloads.object?(value,
+      "hit_die" => CharacterPayloads.method(:positive_integer?),
+      "slot_level" => ->(level) { level.is_a?(Integer) && (0..9).cover?(level) })
+  end
 end
