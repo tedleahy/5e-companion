@@ -1,3 +1,5 @@
+const brenna = require('../../../contracts/character-sheet/brenna.json');
+
 /** One window width for each layout in `useBreakpoint()`, in points. */
 const WIDTHS = [390, 820, 1180, 1440];
 
@@ -97,6 +99,36 @@ const PAGES = [
         route: '/',
         shows: "Couldn't load your characters",
         reply: errorReply(500),
+    },
+    {
+        name: 'sheet',
+        route: '/characters/brenna',
+        shows: 'Brenna Duskhollow',
+        reply: () => ({ status: 200, body: brenna }),
+    },
+    {
+        name: 'sheet loading',
+        route: '/characters/brenna',
+        shows: 'Loading character…',
+        reply: () => null,
+    },
+    {
+        name: "sheet couldn't load",
+        route: '/characters/brenna',
+        shows: "Couldn't load this character",
+        reply: errorReply(500),
+    },
+    {
+        name: 'sheet not found',
+        route: '/characters/999',
+        shows: 'Character not found',
+        reply: errorReply(404),
+    },
+    {
+        name: 'sheet signed out',
+        route: '/characters/brenna',
+        shows: 'Not signed in',
+        reply: errorReply(401),
     },
     { name: 'component library', route: '/component-library', shows: 'SecondaryButton' },
 ];

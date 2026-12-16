@@ -14,6 +14,16 @@ Then press `w` to open the web build. The app reads the characters of the demo u
 
 `.env` sets where the API is and the development bearer token. Expo builds both into the bundle when Metro starts, so restart Metro after changing them.
 
+### Fixture mode
+
+The app can run on the golden fixtures in `contracts/character-sheet` instead of the API, so Rails can be off:
+
+```bash
+EXPO_PUBLIC_FIXTURES=true npx expo start
+```
+
+The list shows the four fixture characters and ignores search and sort. Each fixture's sheet is at its name, such as `/characters/brenna`. `/characters/loading` never finishes loading, and any other id is not found. If you turn the mode on or off and nothing changes, start Expo with `--clear`.
+
 ## Running on your phone over Tailscale
 
 The phone can be on a different network from this computer, as long as both are on the tailnet. This works in Expo Go and in the phone's browser.
