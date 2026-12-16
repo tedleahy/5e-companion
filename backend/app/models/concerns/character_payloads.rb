@@ -12,7 +12,7 @@ module CharacterPayloads
     # @param schema [Proc] - A predicate over the assigned payload, returning true for valid data.
     def validates_character_payload(attribute, &schema)
       validate do
-        errors.add(attribute, 'has an invalid shape or value') unless schema.call(public_send(attribute))
+        errors.add(attribute, "has an invalid shape or value") unless schema.call(public_send(attribute))
       end
     end
 
@@ -41,15 +41,15 @@ module CharacterPayloads
   end
 
   def self.overrides?(payload)
-    object?(payload, 'armor_class' => Integer, 'speed' => ->(speed) { object?(speed, 'walk' => Integer) })
+    object?(payload, "armor_class" => Integer, "speed" => ->(speed) { object?(speed, "walk" => Integer) })
   end
 
   # @param payload [Object] - A saved catalog identity and optional display name.
   # @param content_type [String, Class] - An exact type when the field requires one, or String for any type.
   def self.catalog_reference?(payload, content_type: String)
-    object?(payload, 'content_type' => content_type, 'source_key' => SOURCE_KEY,
-      'external_key' => String, 'name' => String) &&
-      payload.stringify_keys.values_at('content_type', 'source_key', 'external_key').all?(&:present?)
+    object?(payload, "content_type" => content_type, "source_key" => SOURCE_KEY,
+      "external_key" => String, "name" => String) &&
+      payload.stringify_keys.values_at("content_type", "source_key", "external_key").all?(&:present?)
   end
 
   # @param payload [Object] - The provenance entries for one owned row.
@@ -58,18 +58,18 @@ module CharacterPayloads
     return false unless payload.is_a?(Array)
 
     fields = {
-      'grant_key' => String, 'kind' => String, 'source' => method(:catalog_reference?),
-      'level' => method(:positive_integer?),
+      "grant_key" => String, "kind" => String, "source" => method(:catalog_reference?),
+      "level" => method(:positive_integer?),
     }
     if contribution.any?
-      fields['contribution'] = ->(value) { object?(value, contribution) && value.size == 1 }
+      fields["contribution"] = ->(value) { object?(value, contribution) && value.size == 1 }
     end
 
     keys = payload.map do |origin|
       return false unless object?(origin, fields)
 
-      grant_key, kind, source = origin.stringify_keys.values_at('grant_key', 'kind', 'source')
-      return false unless grant_key.present? && kind.present? && (kind == 'manual' || source)
+      grant_key, kind, source = origin.stringify_keys.values_at("grant_key", "kind", "source")
+      return false unless grant_key.present? && kind.present? && (kind == "manual" || source)
 
       grant_key
     end
@@ -81,8 +81,8 @@ module CharacterPayloads
   end
 
   def self.feature_state?(payload)
-    object?(payload, 'known_forms' => ->(forms) {
-      forms.is_a?(Array) && forms.all? { |reference| catalog_reference?(reference, content_type: 'monster') }
+    object?(payload, "known_forms" => ->(forms) {
+      forms.is_a?(Array) && forms.all? { |reference| catalog_reference?(reference, content_type: "monster") }
     })
   end
 
@@ -90,19 +90,19 @@ module CharacterPayloads
     return false unless payload.is_a?(Hash)
     return true if payload.empty?
 
-    if payload.stringify_keys.key?('level')
-      return object?(payload, 'level' => ->(level) { level.is_a?(Integer) && (1..6).cover?(level) })
+    if payload.stringify_keys.key?("level")
+      return object?(payload, "level" => ->(level) { level.is_a?(Integer) && (1..6).cover?(level) })
     end
 
     # A form's identity and both HP values travel together; its overrides are optional.
     fields = {
-      'form_monster' => ->(reference) { catalog_reference?(reference, content_type: 'monster') },
-      'current_form_hit_points' => method(:nonnegative_integer?),
-      'maximum_form_hit_points' => method(:nonnegative_integer?),
-      'overrides' => method(:overrides?),
+      "form_monster" => ->(reference) { catalog_reference?(reference, content_type: "monster") },
+      "current_form_hit_points" => method(:nonnegative_integer?),
+      "maximum_form_hit_points" => method(:nonnegative_integer?),
+      "overrides" => method(:overrides?),
     }
     object?(payload, fields) &&
-      payload.stringify_keys.values_at('form_monster', 'current_form_hit_points', 'maximum_form_hit_points').none?(&:nil?)
+      payload.stringify_keys.values_at("form_monster", "current_form_hit_points", "maximum_form_hit_points").none?(&:nil?)
   end
 
   def self.string_set?(values)

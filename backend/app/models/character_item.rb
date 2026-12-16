@@ -3,15 +3,15 @@ class CharacterItem < ApplicationRecord
   include CharacterPayloads
 
   belongs_to :character
-  belongs_to :container_item, class_name: 'CharacterItem', optional: true, inverse_of: :contained_items
-  has_many :contained_items, class_name: 'CharacterItem', foreign_key: :container_item_id, inverse_of: :container_item
+  belongs_to :container_item, class_name: "CharacterItem", optional: true, inverse_of: :contained_items
+  has_many :contained_items, class_name: "CharacterItem", foreign_key: :container_item_id, inverse_of: :container_item
 
   validates :name, presence: true
   validates :quantity, numericality: { only_integer: true, greater_than: 0 }
   validates :position, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
   validate :validate_container
   validates_character_payload(:state) do |value|
-    CharacterPayloads.object?(value, 'current_charges' => CharacterPayloads.method(:nonnegative_integer?))
+    CharacterPayloads.object?(value, "current_charges" => CharacterPayloads.method(:nonnegative_integer?))
   end
   validates_character_origins quantity: CharacterPayloads.method(:positive_integer?)
 
@@ -20,7 +20,7 @@ class CharacterItem < ApplicationRecord
   def validate_container
     return unless container_item
     if container_item == self || cyclic_container?
-      errors.add(:container_item, 'would create a cycle')
+      errors.add(:container_item, "would create a cycle")
     end
   end
 

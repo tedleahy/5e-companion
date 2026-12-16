@@ -1358,4 +1358,3 @@ INSERT INTO "schema_migrations" (version) VALUES
 ('20260917214104'),
 ('20260915114041'),
 ('20260915112126');
-

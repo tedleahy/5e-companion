@@ -12,12 +12,12 @@ class CreateCharacterItems < ActiveRecord::Migration[8.1]
       t.jsonb :state, default: {}, null: false
       t.timestamps
 
-      t.index [:character_id, :id], unique: true
+      t.index [ :character_id, :id ], unique: true
       t.check_constraint 'quantity > 0 AND position >= 0', name: :character_items_quantity_and_position_check
       t.check_constraint "jsonb_typeof(state) = 'object'", name: :character_items_state_object_check
     end
 
     add_foreign_key :character_items, :character_items,
-      column: [:character_id, :container_item_id], primary_key: [:character_id, :id], on_delete: :restrict
+      column: [ :character_id, :container_item_id ], primary_key: [ :character_id, :id ], on_delete: :restrict
   end
 end

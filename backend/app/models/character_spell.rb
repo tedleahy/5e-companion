@@ -20,10 +20,10 @@ class CharacterSpell < ApplicationRecord
   def validate_fixed_slot_level
     return unless cast_at_level && level && cast_at_level < level
 
-    errors.add(:cast_at_level, 'must be at least the spell level')
+    errors.add(:cast_at_level, "must be at least the spell level")
   end
 
   def validate_roles
-    errors.add(:roles, 'must contain distinct strings') unless CharacterPayloads.string_set?(roles)
+    errors.add(:roles, "must contain distinct strings") unless CharacterPayloads.string_set?(roles)
   end
 end

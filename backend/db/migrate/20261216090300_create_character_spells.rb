@@ -15,8 +15,8 @@ class CreateCharacterSpells < ActiveRecord::Migration[8.1]
       t.text :notes
       t.timestamps
 
-      t.index [:character_id, :access_key], unique: true
-      t.index [:character_id, :id], unique: true
+      t.index [ :character_id, :access_key ], unique: true
+      t.index [ :character_id, :id ], unique: true
       t.check_constraint 'num_nonnulls(character_class_id, spellcasting_ability) <= 1',
         name: :character_spells_casting_path_check
       t.check_constraint "spellcasting_ability IN ('str', 'dex', 'con', 'int', 'wis', 'cha')
@@ -27,6 +27,6 @@ class CreateCharacterSpells < ActiveRecord::Migration[8.1]
     end
 
     add_foreign_key :character_spells, :character_classes,
-      column: [:character_id, :character_class_id], primary_key: [:character_id, :id], on_delete: :cascade
+      column: [ :character_id, :character_class_id ], primary_key: [ :character_id, :id ], on_delete: :cascade
   end
 end
