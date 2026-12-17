@@ -34,6 +34,16 @@ class SrdImporter
 
   private
 
+  # Preserve whole names only, so Orc does not change the spelling of torch.
+  PROPER_NAMES = [ "Hadar", "Ioun", "Dark One", "CR", "STR", "DEX", "CON", "INT", "WIS", "CHA",
+    "Common", "Dwarvish", "Elvish", "Giant", "Gnomish", "Goblin", "Halfling", "Orc", "Abyssal",
+    "Celestial", "Draconic", "Deep Speech", "Infernal", "Primordial", "Sylvan", "Undercommon" ].index_by(&:downcase)
+  PROPER_PATTERN = /\b(?:#{Regexp.union(PROPER_NAMES.keys)})\b/
+
+  def sentence_case(name)
+    name.downcase.delete(".").gsub(PROPER_PATTERN, PROPER_NAMES).gsub(/(?:\A|:\s*)[a-z]/, &:upcase)
+  end
+
   def read_files
     digest = Digest::SHA256.new
     @files = FILES.to_h do |file|
@@ -59,7 +69,7 @@ class SrdImporter
         raise ArgumentError, "Missing name for #{key}" unless name.is_a?(String) && name.present?
         attributes = yield row
         attributes[:description] = Array(row["desc"]).join("\n\n").presence if model.column_names.include?("description")
-        attributes.merge(content_source_id: @source.id, external_key: key, name: name, retired_at: nil)
+        attributes.merge(content_source_id: @source.id, external_key: key, name: sentence_case(name), retired_at: nil)
       end
     end
     result = model.upsert_all(rows, unique_by: %i[content_source_id external_key], returning: %w[external_key id])
