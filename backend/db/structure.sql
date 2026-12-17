@@ -87,11 +87,11 @@ ALTER SEQUENCE public.character_actions_id_seq OWNED BY public.character_actions
 CREATE TABLE public.character_classes (
     id bigint NOT NULL,
     character_id bigint NOT NULL,
-    name text NOT NULL,
-    subclass_name text,
-    level integer NOT NULL,
-    "position" integer NOT NULL,
     created_at timestamp(6) with time zone NOT NULL,
+    level integer NOT NULL,
+    name text NOT NULL,
+    "position" integer NOT NULL,
+    subclass_name text,
     updated_at timestamp(6) with time zone NOT NULL,
     class_id bigint,
     subclass_id bigint,
@@ -129,13 +129,13 @@ ALTER SEQUENCE public.character_classes_id_seq OWNED BY public.character_classes
 
 CREATE TABLE public.character_drafts (
     id bigint NOT NULL,
-    user_id bigint NOT NULL,
-    character_id bigint,
-    kind text NOT NULL,
     base_character_lock_version integer,
-    state jsonb DEFAULT '{}'::jsonb NOT NULL,
+    character_id bigint,
     created_at timestamp(6) with time zone NOT NULL,
+    kind text NOT NULL,
+    state jsonb DEFAULT '{}'::jsonb NOT NULL,
     updated_at timestamp(6) with time zone NOT NULL,
+    user_id bigint NOT NULL,
     CONSTRAINT character_drafts_base_lock_version_check CHECK (((base_character_lock_version IS NULL) OR (base_character_lock_version >= 0))),
     CONSTRAINT character_drafts_kind_check CHECK ((kind = ANY (ARRAY['creation'::text, 'level_up'::text]))),
     CONSTRAINT character_drafts_kind_requirements_check CHECK ((((kind = 'creation'::text) AND (character_id IS NULL) AND (base_character_lock_version IS NULL)) OR ((kind = 'level_up'::text) AND (character_id IS NOT NULL) AND (base_character_lock_version IS NOT NULL)))),
@@ -169,11 +169,11 @@ ALTER SEQUENCE public.character_drafts_id_seq OWNED BY public.character_drafts.i
 CREATE TABLE public.character_effects (
     id bigint NOT NULL,
     character_id bigint NOT NULL,
-    effect_key text NOT NULL,
-    name text NOT NULL,
-    is_concentration boolean DEFAULT false NOT NULL,
-    state jsonb DEFAULT '{}'::jsonb NOT NULL,
     created_at timestamp(6) with time zone NOT NULL,
+    effect_key text NOT NULL,
+    is_concentration boolean DEFAULT false NOT NULL,
+    name text NOT NULL,
+    state jsonb DEFAULT '{}'::jsonb NOT NULL,
     updated_at timestamp(6) with time zone NOT NULL,
     condition_id bigint,
     source_character_id bigint,
@@ -226,11 +226,11 @@ ALTER SEQUENCE public.character_effects_id_seq OWNED BY public.character_effects
 CREATE TABLE public.character_features (
     id bigint NOT NULL,
     character_id bigint NOT NULL,
-    name text NOT NULL,
-    description text,
-    state jsonb DEFAULT '{}'::jsonb NOT NULL,
-    "position" integer DEFAULT 0 NOT NULL,
     created_at timestamp(6) with time zone NOT NULL,
+    description text,
+    name text NOT NULL,
+    "position" integer DEFAULT 0 NOT NULL,
+    state jsonb DEFAULT '{}'::jsonb NOT NULL,
     updated_at timestamp(6) with time zone NOT NULL,
     feature_id bigint,
     trait_id bigint,
@@ -390,15 +390,15 @@ ALTER SEQUENCE public.character_proficiencies_id_seq OWNED BY public.character_p
 
 CREATE TABLE public.character_resources (
     id bigint NOT NULL,
-    character_id bigint NOT NULL,
     character_class_id bigint,
-    key text NOT NULL,
-    name text NOT NULL,
+    character_id bigint NOT NULL,
+    created_at timestamp(6) with time zone NOT NULL,
     current integer NOT NULL,
+    key text NOT NULL,
     maximum_override integer,
+    name text NOT NULL,
     reset_on text NOT NULL,
     state jsonb DEFAULT '{}'::jsonb NOT NULL,
-    created_at timestamp(6) with time zone NOT NULL,
     updated_at timestamp(6) with time zone NOT NULL,
     origins jsonb DEFAULT '[]'::jsonb NOT NULL,
     CONSTRAINT character_resources_current_check CHECK ((current >= 0)),
@@ -487,19 +487,19 @@ ALTER SEQUENCE public.character_spells_id_seq OWNED BY public.character_spells.i
 
 CREATE TABLE public.characters (
     id bigint NOT NULL,
-    user_id bigint NOT NULL,
-    name text NOT NULL,
-    token_ink text NOT NULL,
-    rules_version text NOT NULL,
-    race_name text,
-    subrace_name text,
-    maximum_hit_points integer,
-    current_hit_points integer,
-    temporary_hit_points integer DEFAULT 0 NOT NULL,
-    overrides jsonb DEFAULT '{}'::jsonb NOT NULL,
-    lock_version integer DEFAULT 0 NOT NULL,
     created_at timestamp(6) with time zone NOT NULL,
+    current_hit_points integer,
+    lock_version integer DEFAULT 0 NOT NULL,
+    maximum_hit_points integer,
+    name text NOT NULL,
+    overrides jsonb DEFAULT '{}'::jsonb NOT NULL,
+    race_name text,
+    rules_version text NOT NULL,
+    subrace_name text,
+    temporary_hit_points integer DEFAULT 0 NOT NULL,
+    token_ink text NOT NULL,
     updated_at timestamp(6) with time zone NOT NULL,
+    user_id bigint NOT NULL,
     race_id bigint,
     subrace_id bigint,
     background_id bigint,
@@ -554,6 +554,37 @@ ALTER SEQUENCE public.characters_id_seq OWNED BY public.characters.id;
 
 
 --
+-- Name: classes; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.classes (
+    id bigint NOT NULL,
+    content_source_id bigint NOT NULL,
+    external_key text NOT NULL,
+    name text NOT NULL,
+    data jsonb DEFAULT '{}'::jsonb NOT NULL,
+    retired_at timestamp with time zone,
+    hit_die integer NOT NULL,
+    CONSTRAINT classes_data_object CHECK ((jsonb_typeof(data) = 'object'::text)),
+    CONSTRAINT classes_positive_hit_die CHECK ((hit_die > 0))
+);
+
+
+--
+-- Name: classes_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.classes ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.classes_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
 -- Name: content_sources; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -588,6 +619,209 @@ ALTER TABLE public.content_sources ALTER COLUMN id ADD GENERATED BY DEFAULT AS I
 
 
 --
+-- Name: equipment; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.equipment (
+    id bigint NOT NULL,
+    content_source_id bigint NOT NULL,
+    external_key text NOT NULL,
+    name text NOT NULL,
+    data jsonb DEFAULT '{}'::jsonb NOT NULL,
+    retired_at timestamp with time zone,
+    equipment_category_id bigint,
+    description text,
+    is_magic boolean DEFAULT false NOT NULL,
+    rarity text,
+    summary text,
+    CONSTRAINT equipment_data_object CHECK ((jsonb_typeof(data) = 'object'::text)),
+    CONSTRAINT equipment_rarity CHECK ((rarity = ANY (ARRAY['common'::text, 'uncommon'::text, 'rare'::text, 'very_rare'::text, 'legendary'::text, 'artifact'::text, 'varies'::text])))
+);
+
+
+--
+-- Name: equipment_categories; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.equipment_categories (
+    id bigint NOT NULL,
+    content_source_id bigint NOT NULL,
+    external_key text NOT NULL,
+    name text NOT NULL,
+    data jsonb DEFAULT '{}'::jsonb NOT NULL,
+    retired_at timestamp with time zone,
+    CONSTRAINT equipment_categories_data_object CHECK ((jsonb_typeof(data) = 'object'::text))
+);
+
+
+--
+-- Name: equipment_categories_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.equipment_categories ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.equipment_categories_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: equipment_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.equipment ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.equipment_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: features; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.features (
+    id bigint NOT NULL,
+    content_source_id bigint NOT NULL,
+    external_key text NOT NULL,
+    name text NOT NULL,
+    data jsonb DEFAULT '{}'::jsonb NOT NULL,
+    retired_at timestamp with time zone,
+    class_id bigint,
+    subclass_id bigint,
+    parent_feature_id bigint,
+    level integer NOT NULL,
+    is_automatic boolean DEFAULT false NOT NULL,
+    source_position integer,
+    description text,
+    summary text,
+    CONSTRAINT features_data_object CHECK ((jsonb_typeof(data) = 'object'::text)),
+    CONSTRAINT features_level_range CHECK (((level >= 1) AND (level <= 20))),
+    CONSTRAINT features_one_owner CHECK ((num_nonnulls(class_id, subclass_id) = 1)),
+    CONSTRAINT features_source_position CHECK ((source_position >= 0))
+);
+
+
+--
+-- Name: features_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.features ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.features_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: languages; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.languages (
+    id bigint NOT NULL,
+    content_source_id bigint NOT NULL,
+    external_key text NOT NULL,
+    name text NOT NULL,
+    data jsonb DEFAULT '{}'::jsonb NOT NULL,
+    retired_at timestamp with time zone,
+    language_type text NOT NULL,
+    script text,
+    CONSTRAINT languages_data_object CHECK ((jsonb_typeof(data) = 'object'::text))
+);
+
+
+--
+-- Name: languages_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.languages ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.languages_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: proficiencies; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.proficiencies (
+    id bigint NOT NULL,
+    content_source_id bigint NOT NULL,
+    external_key text NOT NULL,
+    name text NOT NULL,
+    data jsonb DEFAULT '{}'::jsonb NOT NULL,
+    retired_at timestamp with time zone,
+    category text NOT NULL,
+    ability text,
+    equipment_id bigint,
+    equipment_category_id bigint,
+    CONSTRAINT proficiencies_ability CHECK ((ability = ANY (ARRAY['str'::text, 'dex'::text, 'con'::text, 'int'::text, 'wis'::text, 'cha'::text]))),
+    CONSTRAINT proficiencies_category CHECK ((category = ANY (ARRAY['skill'::text, 'saving_throw'::text, 'weapon'::text, 'armor'::text, 'tool'::text, 'other'::text]))),
+    CONSTRAINT proficiencies_data_object CHECK ((jsonb_typeof(data) = 'object'::text)),
+    CONSTRAINT proficiencies_one_target CHECK ((num_nonnulls(equipment_id, equipment_category_id) <= 1))
+);
+
+
+--
+-- Name: proficiencies_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.proficiencies ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.proficiencies_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: races; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.races (
+    id bigint NOT NULL,
+    content_source_id bigint NOT NULL,
+    external_key text NOT NULL,
+    name text NOT NULL,
+    data jsonb DEFAULT '{}'::jsonb NOT NULL,
+    retired_at timestamp with time zone,
+    walking_speed integer NOT NULL,
+    size text NOT NULL,
+    CONSTRAINT races_data_object CHECK ((jsonb_typeof(data) = 'object'::text)),
+    CONSTRAINT races_size CHECK ((size = ANY (ARRAY['tiny'::text, 'small'::text, 'medium'::text, 'large'::text, 'huge'::text, 'gargantuan'::text])))
+);
+
+
+--
+-- Name: races_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.races ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.races_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
 -- Name: schema_migrations; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -602,11 +836,11 @@ CREATE TABLE public.schema_migrations (
 
 CREATE TABLE public.sessions (
     id bigint NOT NULL,
-    user_id bigint NOT NULL,
-    token_digest text NOT NULL,
-    expires_at timestamp(6) with time zone,
     created_at timestamp(6) with time zone NOT NULL,
-    updated_at timestamp(6) with time zone NOT NULL
+    expires_at timestamp(6) with time zone,
+    token_digest text NOT NULL,
+    updated_at timestamp(6) with time zone NOT NULL,
+    user_id bigint NOT NULL
 );
 
 
@@ -630,14 +864,146 @@ ALTER SEQUENCE public.sessions_id_seq OWNED BY public.sessions.id;
 
 
 --
+-- Name: spells; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.spells (
+    id bigint NOT NULL,
+    content_source_id bigint NOT NULL,
+    external_key text NOT NULL,
+    name text NOT NULL,
+    data jsonb DEFAULT '{}'::jsonb NOT NULL,
+    retired_at timestamp with time zone,
+    level integer NOT NULL,
+    school text NOT NULL,
+    is_ritual boolean DEFAULT false NOT NULL,
+    requires_concentration boolean DEFAULT false NOT NULL,
+    attacks_after_casting boolean DEFAULT false NOT NULL,
+    description text,
+    summary text,
+    CONSTRAINT spells_data_object CHECK ((jsonb_typeof(data) = 'object'::text)),
+    CONSTRAINT spells_level_range CHECK (((level >= 0) AND (level <= 9)))
+);
+
+
+--
+-- Name: spells_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.spells ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.spells_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: subclasses; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.subclasses (
+    id bigint NOT NULL,
+    content_source_id bigint NOT NULL,
+    external_key text NOT NULL,
+    name text NOT NULL,
+    data jsonb DEFAULT '{}'::jsonb NOT NULL,
+    retired_at timestamp with time zone,
+    class_id bigint NOT NULL,
+    subclass_flavor text,
+    description text,
+    CONSTRAINT subclasses_data_object CHECK ((jsonb_typeof(data) = 'object'::text))
+);
+
+
+--
+-- Name: subclasses_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.subclasses ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.subclasses_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: subraces; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.subraces (
+    id bigint NOT NULL,
+    content_source_id bigint NOT NULL,
+    external_key text NOT NULL,
+    name text NOT NULL,
+    data jsonb DEFAULT '{}'::jsonb NOT NULL,
+    retired_at timestamp with time zone,
+    race_id bigint NOT NULL,
+    description text,
+    CONSTRAINT subraces_data_object CHECK ((jsonb_typeof(data) = 'object'::text))
+);
+
+
+--
+-- Name: subraces_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.subraces ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.subraces_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: traits; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.traits (
+    id bigint NOT NULL,
+    content_source_id bigint NOT NULL,
+    external_key text NOT NULL,
+    name text NOT NULL,
+    data jsonb DEFAULT '{}'::jsonb NOT NULL,
+    retired_at timestamp with time zone,
+    parent_trait_id bigint,
+    description text,
+    summary text,
+    CONSTRAINT traits_data_object CHECK ((jsonb_typeof(data) = 'object'::text))
+);
+
+
+--
+-- Name: traits_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.traits ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.traits_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
 -- Name: users; Type: TABLE; Schema: public; Owner: -
 --
 
 CREATE TABLE public.users (
     id bigint NOT NULL,
+    created_at timestamp(6) with time zone NOT NULL,
     email text NOT NULL,
     password_digest text NOT NULL,
-    created_at timestamp(6) with time zone NOT NULL,
     updated_at timestamp(6) with time zone NOT NULL
 );
 
@@ -849,11 +1215,67 @@ ALTER TABLE ONLY public.characters
 
 
 --
+-- Name: classes classes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.classes
+    ADD CONSTRAINT classes_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: content_sources content_sources_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.content_sources
     ADD CONSTRAINT content_sources_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: equipment_categories equipment_categories_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.equipment_categories
+    ADD CONSTRAINT equipment_categories_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: equipment equipment_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.equipment
+    ADD CONSTRAINT equipment_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: features features_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.features
+    ADD CONSTRAINT features_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: languages languages_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.languages
+    ADD CONSTRAINT languages_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: proficiencies proficiencies_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.proficiencies
+    ADD CONSTRAINT proficiencies_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: races races_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.races
+    ADD CONSTRAINT races_pkey PRIMARY KEY (id);
 
 
 --
@@ -870,6 +1292,38 @@ ALTER TABLE ONLY public.schema_migrations
 
 ALTER TABLE ONLY public.sessions
     ADD CONSTRAINT sessions_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: spells spells_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.spells
+    ADD CONSTRAINT spells_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: subclasses subclasses_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.subclasses
+    ADD CONSTRAINT subclasses_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: subraces subraces_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.subraces
+    ADD CONSTRAINT subraces_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: traits traits_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.traits
+    ADD CONSTRAINT traits_pkey PRIMARY KEY (id);
 
 
 --
@@ -899,6 +1353,13 @@ CREATE UNIQUE INDEX idx_on_character_id_character_class_id_key_6ae544b517 ON pub
 --
 
 CREATE UNIQUE INDEX idx_on_character_id_proficiency_id_01d8b43b4b ON public.character_proficiencies USING btree (character_id, proficiency_id);
+
+
+--
+-- Name: idx_on_content_source_id_external_key_e6462e6596; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX idx_on_content_source_id_external_key_e6462e6596 ON public.equipment_categories USING btree (content_source_id, external_key);
 
 
 --
@@ -1161,6 +1622,13 @@ CREATE UNIQUE INDEX index_characters_on_user_id_and_id ON public.characters USIN
 
 
 --
+-- Name: index_classes_on_content_source_id_and_external_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_classes_on_content_source_id_and_external_key ON public.classes USING btree (content_source_id, external_key);
+
+
+--
 -- Name: index_content_sources_on_homebrew_owner; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1182,6 +1650,83 @@ CREATE UNIQUE INDEX index_content_sources_on_reference_key ON public.content_sou
 
 
 --
+-- Name: index_equipment_on_content_source_id_and_external_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_equipment_on_content_source_id_and_external_key ON public.equipment USING btree (content_source_id, external_key);
+
+
+--
+-- Name: index_equipment_on_equipment_category_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_equipment_on_equipment_category_id ON public.equipment USING btree (equipment_category_id);
+
+
+--
+-- Name: index_features_on_class_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_features_on_class_id ON public.features USING btree (class_id);
+
+
+--
+-- Name: index_features_on_content_source_id_and_external_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_features_on_content_source_id_and_external_key ON public.features USING btree (content_source_id, external_key);
+
+
+--
+-- Name: index_features_on_parent_feature_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_features_on_parent_feature_id ON public.features USING btree (parent_feature_id);
+
+
+--
+-- Name: index_features_on_subclass_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_features_on_subclass_id ON public.features USING btree (subclass_id);
+
+
+--
+-- Name: index_languages_on_content_source_id_and_external_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_languages_on_content_source_id_and_external_key ON public.languages USING btree (content_source_id, external_key);
+
+
+--
+-- Name: index_proficiencies_on_content_source_id_and_external_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_proficiencies_on_content_source_id_and_external_key ON public.proficiencies USING btree (content_source_id, external_key);
+
+
+--
+-- Name: index_proficiencies_on_equipment_category_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_proficiencies_on_equipment_category_id ON public.proficiencies USING btree (equipment_category_id);
+
+
+--
+-- Name: index_proficiencies_on_equipment_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_proficiencies_on_equipment_id ON public.proficiencies USING btree (equipment_id);
+
+
+--
+-- Name: index_races_on_content_source_id_and_external_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_races_on_content_source_id_and_external_key ON public.races USING btree (content_source_id, external_key);
+
+
+--
 -- Name: index_sessions_on_token_digest; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1193,6 +1738,55 @@ CREATE UNIQUE INDEX index_sessions_on_token_digest ON public.sessions USING btre
 --
 
 CREATE INDEX index_sessions_on_user_id ON public.sessions USING btree (user_id);
+
+
+--
+-- Name: index_spells_on_content_source_id_and_external_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_spells_on_content_source_id_and_external_key ON public.spells USING btree (content_source_id, external_key);
+
+
+--
+-- Name: index_subclasses_on_class_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_subclasses_on_class_id ON public.subclasses USING btree (class_id);
+
+
+--
+-- Name: index_subclasses_on_content_source_id_and_external_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_subclasses_on_content_source_id_and_external_key ON public.subclasses USING btree (content_source_id, external_key);
+
+
+--
+-- Name: index_subraces_on_content_source_id_and_external_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_subraces_on_content_source_id_and_external_key ON public.subraces USING btree (content_source_id, external_key);
+
+
+--
+-- Name: index_subraces_on_race_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_subraces_on_race_id ON public.subraces USING btree (race_id);
+
+
+--
+-- Name: index_traits_on_content_source_id_and_external_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_traits_on_content_source_id_and_external_key ON public.traits USING btree (content_source_id, external_key);
+
+
+--
+-- Name: index_traits_on_parent_trait_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_traits_on_parent_trait_id ON public.traits USING btree (parent_trait_id);
 
 
 --
@@ -1234,11 +1828,51 @@ ALTER TABLE ONLY public.character_effects
 
 
 --
+-- Name: proficiencies fk_rails_03dcc95cbe; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.proficiencies
+    ADD CONSTRAINT fk_rails_03dcc95cbe FOREIGN KEY (equipment_category_id) REFERENCES public.equipment_categories(id) ON DELETE SET NULL;
+
+
+--
+-- Name: subclasses fk_rails_0e23d6d90d; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.subclasses
+    ADD CONSTRAINT fk_rails_0e23d6d90d FOREIGN KEY (content_source_id) REFERENCES public.content_sources(id) ON DELETE RESTRICT;
+
+
+--
 -- Name: character_classes fk_rails_0f31415874; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.character_classes
     ADD CONSTRAINT fk_rails_0f31415874 FOREIGN KEY (character_id) REFERENCES public.characters(id) ON DELETE CASCADE;
+
+
+--
+-- Name: features fk_rails_1b931906e8; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.features
+    ADD CONSTRAINT fk_rails_1b931906e8 FOREIGN KEY (subclass_id) REFERENCES public.subclasses(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: features fk_rails_1e493c2cd2; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.features
+    ADD CONSTRAINT fk_rails_1e493c2cd2 FOREIGN KEY (content_source_id) REFERENCES public.content_sources(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: features fk_rails_28ead7ec9c; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.features
+    ADD CONSTRAINT fk_rails_28ead7ec9c FOREIGN KEY (class_id) REFERENCES public.classes(id) ON DELETE RESTRICT;
 
 
 --
@@ -1250,11 +1884,59 @@ ALTER TABLE ONLY public.character_items
 
 
 --
+-- Name: traits fk_rails_3327c2705d; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.traits
+    ADD CONSTRAINT fk_rails_3327c2705d FOREIGN KEY (parent_trait_id) REFERENCES public.traits(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: spells fk_rails_3db255753e; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.spells
+    ADD CONSTRAINT fk_rails_3db255753e FOREIGN KEY (content_source_id) REFERENCES public.content_sources(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: equipment fk_rails_3fd603825c; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.equipment
+    ADD CONSTRAINT fk_rails_3fd603825c FOREIGN KEY (content_source_id) REFERENCES public.content_sources(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: features fk_rails_4b0aab3eca; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.features
+    ADD CONSTRAINT fk_rails_4b0aab3eca FOREIGN KEY (parent_feature_id) REFERENCES public.features(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: proficiencies fk_rails_4ba66fdf17; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.proficiencies
+    ADD CONSTRAINT fk_rails_4ba66fdf17 FOREIGN KEY (equipment_id) REFERENCES public.equipment(id) ON DELETE SET NULL;
+
+
+--
 -- Name: character_resources fk_rails_4d3f3d44f5; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.character_resources
     ADD CONSTRAINT fk_rails_4d3f3d44f5 FOREIGN KEY (character_id) REFERENCES public.characters(id) ON DELETE CASCADE;
+
+
+--
+-- Name: subclasses fk_rails_4f3998bde4; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.subclasses
+    ADD CONSTRAINT fk_rails_4f3998bde4 FOREIGN KEY (class_id) REFERENCES public.classes(id) ON DELETE RESTRICT;
 
 
 --
@@ -1271,6 +1953,14 @@ ALTER TABLE ONLY public.character_proficiencies
 
 ALTER TABLE ONLY public.character_features
     ADD CONSTRAINT fk_rails_5344752ca8 FOREIGN KEY (character_id) REFERENCES public.characters(id) ON DELETE CASCADE;
+
+
+--
+-- Name: equipment fk_rails_53a04ae928; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.equipment
+    ADD CONSTRAINT fk_rails_53a04ae928 FOREIGN KEY (equipment_category_id) REFERENCES public.equipment_categories(id) ON DELETE SET NULL;
 
 
 --
@@ -1298,6 +1988,14 @@ ALTER TABLE ONLY public.sessions
 
 
 --
+-- Name: proficiencies fk_rails_78a7a67717; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.proficiencies
+    ADD CONSTRAINT fk_rails_78a7a67717 FOREIGN KEY (content_source_id) REFERENCES public.content_sources(id) ON DELETE RESTRICT;
+
+
+--
 -- Name: character_effects fk_rails_90fdb6fac5; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1306,11 +2004,27 @@ ALTER TABLE ONLY public.character_effects
 
 
 --
+-- Name: equipment_categories fk_rails_910274e931; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.equipment_categories
+    ADD CONSTRAINT fk_rails_910274e931 FOREIGN KEY (content_source_id) REFERENCES public.content_sources(id) ON DELETE RESTRICT;
+
+
+--
 -- Name: character_languages fk_rails_9c28cd1d09; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.character_languages
     ADD CONSTRAINT fk_rails_9c28cd1d09 FOREIGN KEY (character_id) REFERENCES public.characters(id) ON DELETE CASCADE;
+
+
+--
+-- Name: races fk_rails_9d92c9e9ca; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.races
+    ADD CONSTRAINT fk_rails_9d92c9e9ca FOREIGN KEY (content_source_id) REFERENCES public.content_sources(id) ON DELETE RESTRICT;
 
 
 --
@@ -1346,6 +2060,14 @@ ALTER TABLE ONLY public.character_items
 
 
 --
+-- Name: traits fk_rails_c725288955; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.traits
+    ADD CONSTRAINT fk_rails_c725288955 FOREIGN KEY (content_source_id) REFERENCES public.content_sources(id) ON DELETE RESTRICT;
+
+
+--
 -- Name: content_sources fk_rails_d0b6dfc305; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1354,11 +2076,43 @@ ALTER TABLE ONLY public.content_sources
 
 
 --
+-- Name: classes fk_rails_d7514d8fbe; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.classes
+    ADD CONSTRAINT fk_rails_d7514d8fbe FOREIGN KEY (content_source_id) REFERENCES public.content_sources(id) ON DELETE RESTRICT;
+
+
+--
 -- Name: character_drafts fk_rails_d87fc2b72b; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.character_drafts
     ADD CONSTRAINT fk_rails_d87fc2b72b FOREIGN KEY (user_id, character_id) REFERENCES public.characters(user_id, id) ON DELETE CASCADE;
+
+
+--
+-- Name: subraces fk_rails_e3148dd492; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.subraces
+    ADD CONSTRAINT fk_rails_e3148dd492 FOREIGN KEY (content_source_id) REFERENCES public.content_sources(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: languages fk_rails_f64c7663dc; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.languages
+    ADD CONSTRAINT fk_rails_f64c7663dc FOREIGN KEY (content_source_id) REFERENCES public.content_sources(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: subraces fk_rails_f9050f5682; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.subraces
+    ADD CONSTRAINT fk_rails_f9050f5682 FOREIGN KEY (race_id) REFERENCES public.races(id) ON DELETE RESTRICT;
 
 
 --
@@ -1384,6 +2138,7 @@ ALTER TABLE ONLY public.character_spells
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261217090100'),
 ('20261217090000'),
 ('20261216090800'),
 ('20261216090700'),
