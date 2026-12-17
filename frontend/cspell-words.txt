@@ -50,3 +50,4 @@ worklets
 avdmanager
 cmdline
 sdkmanager
+waterskin
