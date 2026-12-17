@@ -30,6 +30,23 @@ describe('Block', () => {
         });
     });
 
+    it('puts the note at the right of the heading, and nothing there without one', async () => {
+        await render(<Block title="Attuned" note="1 of 3" />);
+        const head = () => screen.getByTestId('block-head');
+
+        expect(head()).toHaveStyle({ flexDirection: 'row', alignItems: 'center' });
+
+        expect(head()).toHaveTextContent('Attuned1 of 3');
+
+        expect(screen.getByText('1 of 3')).toHaveStyle({ marginLeft: 'auto' });
+
+        await screen.rerender(<Block title="Attuned" />);
+
+        expect(head()).toHaveTextContent('Attuned');
+
+        expect(head().children).toHaveLength(1);
+    });
+
     it('takes a deeper heading level', async () => {
         await render(<Block title="Attacks" headingLevel={3} />);
 

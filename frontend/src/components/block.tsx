@@ -23,7 +23,7 @@ type BlockProps = {
 export function Block({ title, note, headingLevel = 2, children }: BlockProps) {
     return (
         <View testID="block" style={styles.block}>
-            <View style={styles.head}>
+            <View testID="block-head" style={styles.head}>
                 <Heading level={headingLevel} style={[typography.blockTitle, styles.title]}>
                     {title}
                 </Heading>

@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react-native';
 
 import type { Item } from '@/api/character-sheet';
 import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
+import { colors } from '@/theme';
 
 import { ItemRow } from './item-row';
 
@@ -70,7 +71,19 @@ describe('ItemRow', () => {
             container_id: 'pouch',
         };
         await render(<ItemRow item={named('Backpack')} items={[...items, pouch, gem]} />);
-        const [, inner] = screen.getAllByTestId('nest');
+        const [outer, ...others] = screen.getAllByTestId('nest');
+        const inner = within(outer).getByTestId('nest');
+
+        expect(others).toEqual([inner]);
+
+        for (const nest of [outer, inner]) {
+            expect(nest).toHaveStyle({
+                marginLeft: 10,
+                paddingLeft: 12,
+                borderLeftWidth: 2,
+                borderLeftColor: colors.rule,
+            });
+        }
 
         expect(within(inner).getByText('Gem')).toBeOnTheScreen();
 
