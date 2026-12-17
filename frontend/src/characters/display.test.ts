@@ -1,11 +1,16 @@
+import type { Attack, Item, Resource } from '@/api/character-sheet';
 import type { CharacterSummary, CreationDraft, LevelUpDraft } from '@/api/characters';
+import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
 
 import {
+    attackLine,
     draftCopy,
     firstName,
     formatSigned,
     hitPoints,
     initial,
+    itemMark,
+    resourceSummary,
     sheetSubtitle,
     subtitle,
     type HitPointDisplay,
@@ -478,5 +483,103 @@ describe('draftCopy', () => {
         expect(detail).toBe(
             `${compact ? 'Creation, one' : 'One'} of one choice made. Nothing is added to your list until you confirm.`,
         );
+    });
+});
+
+describe('attackLine', () => {
+    it.each([
+        // The first three are what frames 1, 7 and d20 draw.
+        [
+            'brenna',
+            [
+                'Melee, 5 ft, finesse',
+                '20/60 ft thrown, finesse',
+                '120 ft, two beams, pushes 10 ft',
+                '120 ft, no healing for a turn',
+                '60 ft, ignores cover, from the feat',
+            ],
+        ],
+        ['alarra', ['Melee, 5 ft', '60 ft, ignores cover', 'Bonus action, 60 ft']],
+        ['thorn', ['Melee, 5 ft, versatile 1d10', '20/60 ft thrown']],
+        ['vesper', ['80/320 ft', '20/60 ft thrown, finesse', '120 ft', 'Bonus action, 60 ft']],
+    ] as const)("writes %s's lines", (name, lines) => {
+        expect(loadSheetFixture(name).attacks.map(attackLine)).toEqual(lines);
+    });
+
+    const bare: Attack = {
+        id: '1',
+        name: 'Tentacle',
+        action_type: 'action',
+        reach: null,
+        range: null,
+        attack_bonus: 5,
+        save: null,
+        damage: [],
+        properties: [],
+        summary: null,
+    };
+
+    it('capitalizes a summary that has nothing before it', () => {
+        expect(attackLine({ ...bare, summary: 'grapples on a hit' })).toBe('Grapples on a hit');
+    });
+
+    it('is null when the attack has nothing to say', () => {
+        expect(attackLine(bare)).toBeNull();
+    });
+});
+
+describe('resourceSummary', () => {
+    const resource: Resource = {
+        id: '1',
+        kind: 'other',
+        name: 'Lay on hands',
+        current: 15,
+        maximum: 15,
+        reset_on: 'long_rest',
+        slot_level: null,
+        summary: null,
+    };
+
+    it("uses the API's summary", () => {
+        expect(resourceSummary({ ...resource, summary: 'Heal 15, long rest' })).toBe(
+            'Heal 15, long rest',
+        );
+    });
+
+    it.each([
+        ['short_rest', 'Short rest'],
+        ['long_rest', 'Long rest'],
+        ['dawn', 'Dawn'],
+        ['manual', 'By hand'],
+    ] as const)('falls back to the rest for %s', (reset_on, label) => {
+        expect(resourceSummary({ ...resource, reset_on })).toBe(label);
+    });
+});
+
+describe('itemMark', () => {
+    const item: Item = {
+        id: '1',
+        name: 'Ring',
+        quantity: 1,
+        equipped: true,
+        equipped_slot: null,
+        attuned: false,
+        container_id: null,
+        is_container: false,
+        summary: null,
+    };
+
+    it.each([
+        ['worn', 'Worn'],
+        ['in_hand', 'In hand'],
+        ['belt', 'Belt'],
+        ['Left boot', 'Left boot'],
+        [null, null],
+    ])('shows the slot %s as %s', (equipped_slot, label) => {
+        expect(itemMark({ ...item, equipped_slot })).toBe(label);
+    });
+
+    it('says Attuned instead of the slot', () => {
+        expect(itemMark({ ...item, equipped_slot: 'worn', attuned: true })).toBe('Attuned');
     });
 });
