@@ -28,6 +28,9 @@ class SrdImporter
         { language_type: row.fetch("type"), script: row["script"], data: row.slice("typical_speakers") }
       end
       memberships
+      @ids.each do |model, ids|
+        model.active.where(content_source: @source).where.not(id: ids.values).update_all(retired_at: Time.current)
+      end
       @source.update!(upstream_revision: @revision, imported_at: Time.current)
       @source
     end
