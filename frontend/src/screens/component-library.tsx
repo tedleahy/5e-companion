@@ -2,11 +2,14 @@ import { useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import type { CharacterSheet, Item, ResetOn } from '@/api/character-sheet';
+import type { Attack, CharacterSheet, Item, ResetOn } from '@/api/character-sheet';
 import {
     ACTION_TYPE_LABELS,
+    castingTiles,
     firstName,
+    formatSigned,
     hitPoints,
+    passiveTiles,
     resourceSummary,
     savingThrowRows,
 } from '@/characters/display';
@@ -22,6 +25,7 @@ import { Heading } from '@/components/heading';
 import { HitPoints } from '@/components/hit-points';
 import { ItemRow } from '@/components/item-row';
 import { LabeledValues } from '@/components/labeled-values';
+import { NumberTiles } from '@/components/number-tiles';
 import { LevelBlock } from '@/components/level-block';
 import { ConditionButton, Mark, MarkButton } from '@/components/marks';
 import { OverrideBadge } from '@/components/override-badge';
@@ -884,6 +888,44 @@ const ENTRIES: Entry[] = [
         ),
     },
     {
+        name: 'NumberTiles',
+        path: 'src/components/number-tiles.tsx',
+        description:
+            'Numbers over their captions, on casting cards, passive scores and detail cards. Enlarged text stacks them.',
+        demo: () => (
+            <View style={styles.stack}>
+                <SheetBlocks title="Casting" names={['brenna']}>
+                    {({ spellcasting }) =>
+                        spellcasting.map((source, index) => (
+                            <View key={source.id}>
+                                <GroupLabel first={index === 0}>{source.name}</GroupLabel>
+                                <NumberTiles tiles={castingTiles(source)} />
+                            </View>
+                        ))
+                    }
+                </SheetBlocks>
+                <SheetBlocks title="Passive scores" names={['alarra']}>
+                    {({ passives }) => <NumberTiles tiles={passiveTiles(passives)} />}
+                </SheetBlocks>
+                <SheetBlocks title="Dagger" names={['brenna']}>
+                    {({ attacks }) => <NumberTiles tiles={daggerTiles(attacks)} />}
+                </SheetBlocks>
+                <SheetBlocks title="Not set" names={['brenna']}>
+                    {({ spellcasting: [pactMagic] }) => (
+                        <NumberTiles
+                            tiles={castingTiles({
+                                ...pactMagic,
+                                ability: null,
+                                save_dc: { value: null, calculated: null, override: null },
+                                attack_bonus: { value: null, calculated: null, override: null },
+                            })}
+                        />
+                    )}
+                </SheetBlocks>
+            </View>
+        ),
+    },
+    {
         name: 'ItemRow',
         path: 'src/components/item-row.tsx',
         description:
@@ -1003,6 +1045,19 @@ function nestedItems(items: Item[]): Item[] {
             },
         ]),
         ...find('Tinderbox').map((tinderbox) => ({ ...tinderbox, container_id: 'pouch' })),
+    ];
+}
+
+/** Frame 17's numbers for a thrown dagger: to hit, damage and range. */
+function daggerTiles(attacks: Attack[]) {
+    const dagger = attacks.find(({ name }) => name === 'Dagger');
+    if (!dagger) return [];
+    const [{ dice, type }] = dagger.damage;
+
+    return [
+        { label: 'To hit', value: formatSigned(dagger.attack_bonus) },
+        { label: `${type[0].toUpperCase()}${type.slice(1)}`, value: dice },
+        { label: 'Thrown, ft', value: `${dagger.range?.normal}/${dagger.range?.long}` },
     ];
 }
 

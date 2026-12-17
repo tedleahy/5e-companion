@@ -45,6 +45,7 @@ describe('ComponentLibrary', () => {
             'RankShape',
             'SkillRows',
             'CoinTiles',
+            'NumberTiles',
             'ItemRow',
             'LabeledValues',
             'WarningStrip',
@@ -185,6 +186,25 @@ describe('ComponentLibrary', () => {
         // Resources with no summary say when they come back.
         for (const rest of ['Short rest', 'Long rest', 'Dawn', 'By hand']) {
             expect(screen.getByText(rest)).toBeOnTheScreen();
+        }
+
+        // Casting cards, passive scores, a detail card's numbers, and numbers nobody can work out.
+        for (const name of [
+            'Ability Cha',
+            'Save DC 15',
+            'Attack +7',
+            'Ability Wis',
+            'Save DC 12',
+            'Perception 14',
+            'Insight 17',
+            'To hit +5',
+            'Piercing 1d4+2',
+            'Thrown, ft 20/60',
+            'Ability not set',
+            'Save DC not set',
+            'Attack not set',
+        ]) {
+            expect(screen.getByLabelText(name)).toBeOnTheScreen();
         }
 
         const nests = screen.getAllByTestId('nest');
