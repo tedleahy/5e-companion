@@ -19,17 +19,19 @@ const COINS: [keyof Money, string][] = [
  * @param props.money - How many of each coin the character has.
  */
 export function CoinTiles({ money }: { money: Money }) {
-    // Enlarged names need different widths and more than one line, so equal tiles would split them.
+    // Five enlarged names don't fit across, so the tiles wrap to rows of three.
     const enlarged = useWindowDimensions().fontScale > 1;
 
     return (
         <View style={styles.tiles}>
             {COINS.map(([key, label]) => (
-                <InsetPressable key={key} style={[styles.tile, enlarged && styles.tileFitsText]}>
+                <InsetPressable key={key} style={[styles.tile, enlarged && styles.third]}>
                     <Text style={styles.count}>{money[key]}</Text>
                     <Text style={styles.label}>{label}</Text>
                 </InsetPressable>
             ))}
+            {/* Takes the sixth place, so the last two tiles stay as wide as the first three. */}
+            {enlarged && <View aria-hidden testID="coin-spacer" style={styles.third} />}
         </View>
     );
 }
@@ -52,9 +54,11 @@ const styles = StyleSheet.create({
         backgroundColor: colors.wash,
         boxShadow: `inset 0 0 0 1.5px ${colors.rule}`,
     },
-    tileFitsText: {
-        flexBasis: 'auto',
-        paddingHorizontal: 8,
+    third: {
+        // Too wide for four in a line, and growing evenly makes three equal columns.
+        flexGrow: 1,
+        flexShrink: 1,
+        flexBasis: '30%',
     },
     count: {
         fontFamily: fonts.bold,

@@ -27,22 +27,41 @@ describe('CoinTiles', () => {
             [2, 'Platinum'],
         ]);
 
-        expect(tiles[3]).toHaveStyle({
-            minHeight: 52,
-            flexBasis: 0,
-            backgroundColor: colors.wash,
-            boxShadow: `inset 0 0 0 1.5px ${colors.rule}`,
-        });
+        for (const [index, name] of [
+            '5 Copper',
+            '30 Silver',
+            '0 Electrum',
+            '112 Gold',
+            '2 Platinum',
+        ].entries()) {
+            expect(tiles[index]).toHaveAccessibleName(name);
+
+            expect(tiles[index]).toHaveStyle({
+                minHeight: 52,
+                flexGrow: 1,
+                flexBasis: 0,
+                backgroundColor: colors.wash,
+                boxShadow: `inset 0 0 0 1.5px ${colors.rule}`,
+            });
+        }
+
+        expect(screen.queryByTestId('coin-spacer', { includeHiddenElements: true })).toBeNull();
 
         expect(screen.getByText('112')).toHaveStyle({ color: colors.structural });
 
         expect(screen.getByText('Gold')).toHaveStyle({ color: colors.dim });
     });
 
-    it('sizes tiles to their words, wrapping, when text is enlarged', async () => {
+    it('wraps to rows of three equal tiles when text is enlarged', async () => {
         await setFontScale(2);
         await render(<CoinTiles money={loadSheetFixture('brenna').money} />);
 
-        expect(screen.getAllByRole('button')[0]).toHaveStyle({ flexBasis: 'auto' });
+        // Three of these fit across and four don't. The spacer takes the sixth place, so the last
+        // two don't grow wider than the rest.
+        const spacer = screen.getByTestId('coin-spacer', { includeHiddenElements: true });
+
+        for (const tile of [...screen.getAllByRole('button'), spacer]) {
+            expect(tile).toHaveStyle({ flexBasis: '30%', flexGrow: 1 });
+        }
     });
 });
