@@ -25,11 +25,7 @@ export function CoinTiles({ money }: { money: Money }) {
     return (
         <View style={styles.tiles}>
             {COINS.map(([key, label]) => (
-                <InsetPressable
-                    key={key}
-                    aria-label={`${money[key]} ${label}`}
-                    style={[styles.tile, enlarged && styles.tileFitsText]}
-                >
+                <InsetPressable key={key} style={[styles.tile, enlarged && styles.tileFitsText]}>
                     <Text style={styles.count}>{money[key]}</Text>
                     <Text style={styles.label}>{label}</Text>
                 </InsetPressable>

@@ -43,4 +43,15 @@ describe('GroupLabel', () => {
 
         expect(screen.getByText('Bonus action')).toHaveStyle({ color: colors.dim, fontSize: 10.5 });
     });
+
+    it('sits 11 points under a title, as it does under a row', async () => {
+        await render(<GroupLabel first>Action</GroupLabel>);
+
+        // The title already leaves 9.
+        expect(screen.getByText('Action')).toHaveStyle({ marginTop: 2 });
+
+        await screen.rerender(<GroupLabel>Action</GroupLabel>);
+
+        expect(screen.getByText('Action')).toHaveStyle({ marginTop: 11 });
+    });
 });

@@ -37,9 +37,9 @@ export function WarningStrip({ lead, detail, action }: WarningStripProps) {
     );
 }
 
-// The button is only its text, 14 points tall and 18 wide for "Fix", so it reaches into the space
-// around it to answer across 44.
-const ACTION_HIT_SLOP = { top: 15, bottom: 15, left: 15, right: 11 };
+// The button is only its text, 14 points tall and 15 wide for "Fix", so it reaches into the space
+// around it to answer across 44. The strip's edge is 11 points to the right.
+const ACTION_HIT_SLOP = { top: 15, bottom: 15, left: 18, right: 11 };
 
 const styles = StyleSheet.create({
     strip: {

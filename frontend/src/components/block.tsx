@@ -36,10 +36,24 @@ export function Block({ title, note, headingLevel = 2, children }: BlockProps) {
     );
 }
 
-/** The dim label that starts a cluster of rows in a block, such as `Bonus action`. */
-export function GroupLabel({ children }: { children: string }) {
-    return <Text style={[typography.groupLabel, styles.groupLabel]}>{children}</Text>;
+/**
+ * The dim label that starts a cluster of rows in a block, such as `Bonus action`.
+ *
+ * @param props.first - Whether it comes right after the block's title, which leaves space of its
+ *   own.
+ * @param props.children - The label's text.
+ */
+export function GroupLabel({ first = false, children }: { first?: boolean; children: string }) {
+    return (
+        <Text style={[typography.groupLabel, styles.groupLabel, first && styles.firstLabel]}>
+            {children}
+        </Text>
+    );
 }
+
+/** Space under a block's title, and above a group label, in points. */
+const TITLE_GAP = 9;
+const GROUP_GAP = 11;
 
 const styles = StyleSheet.create({
     block: {
@@ -56,7 +70,7 @@ const styles = StyleSheet.create({
         flexWrap: 'wrap',
         alignItems: 'center',
         columnGap: 8,
-        marginBottom: 9,
+        marginBottom: TITLE_GAP,
     },
     title: {
         color: colors.structural,
@@ -66,7 +80,10 @@ const styles = StyleSheet.create({
         color: colors.dim,
     },
     groupLabel: {
-        marginTop: 11,
+        marginTop: GROUP_GAP,
         color: colors.dim,
+    },
+    firstLabel: {
+        marginTop: GROUP_GAP - TITLE_GAP,
     },
 });

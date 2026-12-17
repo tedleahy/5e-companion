@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react-native';
+import { render, screen, within } from '@testing-library/react-native';
 
 import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
 import { setFontScale } from '@/test-utils/window';
@@ -13,12 +13,18 @@ describe('CoinTiles', () => {
         await render(<CoinTiles money={loadSheetFixture('brenna').money} />);
         const tiles = screen.getAllByRole('button');
 
-        expect(tiles.map((tile) => tile.props.accessibilityLabel)).toEqual([
-            '5 Copper',
-            '30 Silver',
-            '0 Electrum',
-            '112 Gold',
-            '2 Platinum',
+        expect(
+            tiles.map((tile) =>
+                within(tile)
+                    .getAllByText(/./)
+                    .map((text) => text.props.children),
+            ),
+        ).toEqual([
+            [5, 'Copper'],
+            [30, 'Silver'],
+            [0, 'Electrum'],
+            [112, 'Gold'],
+            [2, 'Platinum'],
         ]);
 
         expect(tiles[3]).toHaveStyle({
