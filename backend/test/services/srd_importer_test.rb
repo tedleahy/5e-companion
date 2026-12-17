@@ -191,6 +191,10 @@ class SrdImporterTest < ActiveSupport::TestCase
 
     assert_predicate @source.imported_at, :present?
 
+    saved = character_features(:one)
+    wind = record(Feature, "second-wind")
+    saved.update!(feature: wind, name: "Catch my breath")
+    edit("Features") { |rows| rows.find { |r| r["index"] == "second-wind" }["name"] = "New Wind" }
     common = record(Language, "common")
     spell = record(Spell, "fireball")
     spell.update!(data: { stale: true })
@@ -199,6 +203,12 @@ class SrdImporterTest < ActiveSupport::TestCase
     edit("Spells") { |rows| rows.find { |r| r["index"] == "fireball" }["classes"] = [] }
     import
     refute_equal revision, @source.upstream_revision
+
+    assert_equal "Catch my breath", saved.reload.name
+
+    assert_equal wind.id, saved.feature_id
+
+    assert_equal "New wind", saved.feature.name
 
     assert_empty spell.reload.catalog_classes
 
