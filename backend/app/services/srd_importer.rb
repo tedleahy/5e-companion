@@ -164,6 +164,10 @@ class SrdImporter
   def import_classes
     @positions = {}
     levels = @files["Levels"].values.group_by do |row|
+      slots = row.fetch("spellcasting", {})
+      unless slots.is_a?(Hash) && slots.values.all?(Integer) && (1..20).cover?(row["level"])
+        raise ArgumentError, "Invalid progression for #{row["index"]}"
+      end
       row.fetch("features").each_with_index { |ref, i| @positions[ref.fetch("index")] = i }
       (row["subclass"] || row.fetch("class")).fetch("index")
     end
