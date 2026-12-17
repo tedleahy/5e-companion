@@ -104,7 +104,7 @@ class SrdImporterTest < ActiveSupport::TestCase
     end
     pack = record(Equipment, "equipment/explorers-pack")
     assert_equal({ "source_key" => @source.reference_key, "content_type" => "equipment",
-      "external_key" => "equipment/backpack", "name" => "Backpack" }, pack.data.dig("contents", 0, "item"))
+      "external_key" => "equipment/backpack", "name" => "Backpack", }, pack.data.dig("contents", 0, "item"))
 
     assert_equal "magic-items/weapon-1", record(Equipment, "magic-items/weapon").data.dig("variants", 0, "external_key")
 

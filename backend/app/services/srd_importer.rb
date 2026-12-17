@@ -43,7 +43,7 @@ class SrdImporter
   # Preserve whole names only, so Orc does not change the spelling of torch.
   PROPER_NAMES = [ "Hadar", "Ioun", "Dark One", "CR", "STR", "DEX", "CON", "INT", "WIS", "CHA",
     "Common", "Dwarvish", "Elvish", "Giant", "Gnomish", "Goblin", "Halfling", "Orc", "Abyssal",
-    "Celestial", "Draconic", "Deep Speech", "Infernal", "Primordial", "Sylvan", "Undercommon" ].index_by(&:downcase)
+    "Celestial", "Draconic", "Deep Speech", "Infernal", "Primordial", "Sylvan", "Undercommon", ].index_by(&:downcase)
   PROPER_PATTERN = /\b(?:#{Regexp.union(PROPER_NAMES.keys)})\b/
 
   def sentence_case(name)
@@ -135,7 +135,7 @@ class SrdImporter
       # The bundled mounts and standard gear lists repeat several items.
       category.fetch("equipment").uniq { |ref| ref.fetch("url") }.map do |ref|
         { equipment_category_id: @ids[EquipmentCategory].fetch(key),
-          equipment_id: @ids[Equipment].fetch(reference(ref).fetch("external_key")) }
+          equipment_id: @ids[Equipment].fetch(reference(ref).fetch("external_key")), }
       end
     end)
     replace(RaceTrait, Race, :race_id, grants(Race, :race_id, "Races", "traits"))
@@ -172,7 +172,7 @@ class SrdImporter
     end
     write(Subclass, "Subclasses") do |r|
       { class_id: id(CatalogClass, r.fetch("class")), subclass_flavor: r["subclass_flavor"],
-        data: r.slice("spells").merge("levels" => levels.fetch(r["index"])) }
+        data: r.slice("spells").merge("levels" => levels.fetch(r["index"])), }
     end
     (@positions.keys - @files["Features"].keys).each { |key| warn "Missing level feature: #{key}" }
     correct_features
@@ -182,7 +182,7 @@ class SrdImporter
       { class_id: r["subclass"] ? nil : id(CatalogClass, r.fetch("class")),
         subclass_id: r["subclass"] && id(Subclass, r["subclass"]), level: r.fetch("level"),
         is_automatic: !position.nil? || r.fetch("automatic", false), source_position: position, parent_feature_id: nil,
-        data: r.slice("prerequisites", "feature_specific", "reference") }
+        data: r.slice("prerequisites", "feature_specific", "reference"), }
     end
     parents(Feature, "Features", :parent_feature_id)
   end
@@ -216,7 +216,7 @@ class SrdImporter
   def import_ancestries
     write(Race, "Races") do |r|
       { walking_speed: r.fetch("speed"), size: r.fetch("size").downcase,
-        data: ancestry(r).merge("language_description" => r["language_desc"]) }
+        data: ancestry(r).merge("language_description" => r["language_desc"]), }
     end
     write(Subrace, "Subraces") do |r|
       { race_id: id(Race, r.fetch("race")), data: ancestry(r) }
@@ -258,7 +258,7 @@ class SrdImporter
     write(Spell, "Spells") do |r|
       { level: r.fetch("level"), school: r.fetch("school").fetch("index"), is_ritual: r.fetch("ritual"),
         requires_concentration: r.fetch("concentration"), data: r.slice("higher_level", "duration",
-          "casting_time", "range", "components", "material", "heal_at_slot_level", "dc", "attack_type", "area_of_effect", "damage") }
+          "casting_time", "range", "components", "material", "heal_at_slot_level", "dc", "attack_type", "area_of_effect", "damage"), }
     end
   end
 
@@ -272,19 +272,19 @@ class SrdImporter
           next if key == "monk"
           property = @files["Weapon-Properties"].fetch(key)
           { "key" => key, "name" => sentence_case(property.fetch("name")),
-            "description" => property.fetch("desc").join("\n\n") }
+            "description" => property.fetch("desc").join("\n\n"), }
         end
       end
       { equipment_category_id: id(EquipmentCategory, r.fetch("equipment_category")),
         is_magic: file == "Magic-Items",
         rarity: r.dig("rarity", "name")&.downcase&.tr(" ", "_"),
-        data: data }
+        data: data, }
     end
   end
 
   CATEGORIES = { "Skills" => "skill", "Saving Throws" => "saving_throw", "Weapons" => "weapon",
     "Armor" => "armor", "Artisan's Tools" => "tool", "Musical Instruments" => "tool",
-    "Gaming Sets" => "tool", "Vehicles" => "tool", "Other" => "other" }.freeze
+    "Gaming Sets" => "tool", "Vehicles" => "tool", "Other" => "other", }.freeze
 
   def import_proficiencies
     write(Proficiency, "Proficiencies") do |r|
@@ -301,7 +301,7 @@ class SrdImporter
       collection = ref.fetch("url").split("/")[3]
       { category: category, ability: ability, data: {},
         equipment_id: collection == "equipment" ? @ids[Equipment].fetch("equipment/#{key}") : nil,
-        equipment_category_id: collection == "equipment-categories" ? id(EquipmentCategory, ref) : nil }
+        equipment_category_id: collection == "equipment-categories" ? id(EquipmentCategory, ref) : nil, }
     end
   end
 end

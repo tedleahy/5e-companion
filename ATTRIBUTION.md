@@ -26,6 +26,15 @@ The files carry two corrections against the SRD 5.1 text, both made on
 Everything else is unmodified. The app's importer reshapes the files into its
 own tables, as described in `docs/data-model.md`.
 
+On import, the app converts catalog names to sentence case, preserves proper
+names, capitalizes words after colons and removes periods from abbreviations.
+It drops the monk weapon tag, restores five Circle of the Land grants and
+links Twinned Spell to Metamagic. It removes the healing entry for Aid, adds
+saves for Sanctuary, Spirit Guardians and Flaming Sphere, adds damage for
+Spirit Guardians and records the ranged attack for Scorching Ray. The app
+also supplies short summaries and marks spells that keep attacking after
+casting. These changes leave the bundled JSON files untouched.
+
 ## Space Grotesk
 
 The app's typeface is [Space Grotesk](https://github.com/floriankarsten/space-grotesk)
