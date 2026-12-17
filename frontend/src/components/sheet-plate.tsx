@@ -1,6 +1,6 @@
 import { Link } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import type { CharacterSheet } from '@/api/character-sheet';
@@ -10,6 +10,7 @@ import {
     hitPoints as formatHitPoints,
     sheetSubtitle,
 } from '@/characters/display';
+import { scaleText, useTextScale } from '@/hooks/use-text-scale';
 import { colors, dropShadow, fonts } from '@/theme';
 
 import { ArmorRing } from './armor-ring';
@@ -186,6 +187,9 @@ export function SheetPlate({
     );
 }
 
+/** Above this system text size, the compact plate has no room for a status mark. */
+const MAX_COMPACT_STATUS_FONT_SCALE = 1.3;
+
 export type CompactSheetPlateProps = {
     sheet: CharacterSheet;
     headingLevel?: HeadingLevel;
@@ -200,6 +204,7 @@ export type CompactSheetPlateProps = {
 /**
  * The single-row compact header plate shown while scrolled or on tabs that lead with dense content:
  * Back, first name, at most one priority status mark, compact hit points, and compact armor class.
+ * Above a system text size of 1.3 the status mark is left out. The tall plate still has it.
  *
  * @param props.sheet - Full character sheet read from the API or fixtures.
  * @param props.headingLevel - Semantic heading level for the character's first name. Defaults to
@@ -222,7 +227,11 @@ export function CompactSheetPlate({
     onVitalsPress,
     onArmorPress,
 }: CompactSheetPlateProps) {
-    const status = pickCompactStatus(sheet, { onConcentrationPress, onStatusPress });
+    const { fontScale } = useWindowDimensions();
+    const status =
+        fontScale > MAX_COMPACT_STATUS_FONT_SCALE
+            ? null
+            : pickCompactStatus(sheet, { onConcentrationPress, onStatusPress });
 
     return (
         <View
@@ -230,7 +239,12 @@ export function CompactSheetPlate({
             style={[styles.compactPlate, !attached && { boxShadow: dropShadow(5, 'accent') }]}
         >
             <BackLink compact />
-            <Heading level={headingLevel} numberOfLines={1} style={styles.compactName}>
+            <Heading
+                level={headingLevel}
+                numberOfLines={1}
+                maxFontSizeMultiplier={MAX_COMPACT_TEXT_SCALE}
+                style={styles.compactName}
+            >
                 {firstName(sheet.name)}
             </Heading>
             {status ? (
@@ -438,6 +452,12 @@ function RestButton({ onPress }: { onPress?: () => void }) {
     );
 }
 
+/** The most the compact plate's text grows. iOS goes past 3, which can't fit in one row. */
+const MAX_COMPACT_TEXT_SCALE = 2;
+
+/** Compact hit points text size before the system text size is applied. */
+const COMPACT_HP_TEXT = { fontSize: 12.5, lineHeight: 16 };
+
 const COMPACT_HP_HIT_SLOP: HitSlop = { top: 10, bottom: 10, left: 0, right: 0 };
 
 function CompactHpButton({
@@ -453,6 +473,8 @@ function CompactHpButton({
 }) {
     const [pressed, setPressed] = useState(false);
     const [focusVisible, setFocusVisible] = useState(false);
+    const scale = useTextScale(MAX_COMPACT_TEXT_SCALE);
+    const textSize = scaleText(COMPACT_HP_TEXT, scale);
     // Shares hitPoints()'s unset rule so a 0 maximum matches VitalsCutout as unset.
     const isSet = formatHitPoints({ current, maximum, temporary }).meter !== null;
     const ariaLabel = !isSet
@@ -482,17 +504,33 @@ function CompactHpButton({
             <HitArea hitSlop={COMPACT_HP_HIT_SLOP} />
             {isSet ? (
                 <>
-                    <Text numberOfLines={1} style={styles.compactHpText}>
-                        <Text style={styles.compactHpCurrent}>{current}</Text>/{maximum}
+                    <Text
+                        allowFontScaling={false}
+                        numberOfLines={1}
+                        style={[styles.compactHpText, textSize]}
+                    >
+                        <Text allowFontScaling={false} style={styles.compactHpCurrent}>
+                            {current}
+                        </Text>
+                        /{maximum}
                     </Text>
                     {temporary > 0 ? (
-                        <Text numberOfLines={1} style={styles.compactHpTemp}>
-                            +{temporary} temp
+                        <Text
+                            allowFontScaling={false}
+                            numberOfLines={1}
+                            style={[styles.compactHpTemp, textSize]}
+                        >
+                            {/* Enlarged text has no room for the word. The accessible name keeps it. */}
+                            {scale > 1 ? `+${temporary}` : `+${temporary} temp`}
                         </Text>
                     ) : null}
                 </>
             ) : (
-                <Text numberOfLines={1} style={styles.compactHpUnset}>
+                <Text
+                    allowFontScaling={false}
+                    numberOfLines={1}
+                    style={[styles.compactHpUnset, textSize]}
+                >
                     –
                 </Text>
             )}
@@ -562,6 +600,7 @@ const styles = StyleSheet.create({
         color: colors.onStructural,
     },
     compactStatusMark: {
+        alignSelf: 'center',
         flexShrink: 1,
         maxWidth: 112,
     },
@@ -615,8 +654,6 @@ const styles = StyleSheet.create({
     },
     compactHpText: {
         fontFamily: fonts.medium,
-        fontSize: 12.5,
-        lineHeight: 16,
         color: colors.dim,
     },
     compactHpCurrent: {
@@ -625,14 +662,10 @@ const styles = StyleSheet.create({
     },
     compactHpTemp: {
         fontFamily: fonts.medium,
-        fontSize: 12.5,
-        lineHeight: 16,
         color: colors.overprint,
     },
     compactHpUnset: {
         fontFamily: fonts.bold,
-        fontSize: 12.5,
-        lineHeight: 16,
         color: colors.dim,
     },
     plateFocusRing: {

@@ -2,9 +2,12 @@ import { fireEvent, render, screen, within } from '@testing-library/react-native
 import { Platform } from 'react-native';
 
 import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
+import { setFontScale } from '@/test-utils/window';
 import { colors, dropShadow } from '@/theme';
 
 import { CompactSheetPlate, SheetPlate } from './sheet-plate';
+
+beforeEach(() => setFontScale(1));
 
 afterEach(() => {
     jest.restoreAllMocks();
@@ -226,6 +229,30 @@ describe('SheetPlate', () => {
 });
 
 describe('CompactSheetPlate', () => {
+    it('drops the word temp when text is enlarged, but still announces it', async () => {
+        await setFontScale(1.15);
+        await render(<CompactSheetPlate sheet={loadSheetFixture('brenna')} />);
+
+        expect(screen.getByText('+5')).toBeOnTheScreen();
+
+        expect(screen.queryByText('+5 temp')).toBeNull();
+
+        expect(
+            screen.getByRole('button', {
+                name: '31/44 +5 temp hit points. Open the hit point pad',
+            }),
+        ).toBeOnTheScreen();
+
+        expect(screen.getByRole('button', { name: /^Concentrating on Hex/ })).toBeOnTheScreen();
+    });
+
+    it('leaves out the status mark above a text size of 1.3', async () => {
+        await setFontScale(1.5);
+        await render(<CompactSheetPlate sheet={loadSheetFixture('brenna')} />);
+
+        expect(screen.queryByRole('button', { name: /^Concentrating on Hex/ })).toBeNull();
+    });
+
     it('renders Back to /, first name, concentration mark, compact HP with temp, and compact AC', async () => {
         const brenna = loadSheetFixture('brenna');
         const onConcentrationPress = jest.fn();
@@ -255,7 +282,11 @@ describe('CompactSheetPlate', () => {
 
         const conc = screen.getByRole('button', { name: 'Concentrating on Hex, open Hex' });
 
-        expect(conc).toHaveStyle({ borderColor: colors.overprint, minWidth: 44 });
+        expect(conc).toHaveStyle({
+            borderColor: colors.overprint,
+            minWidth: 44,
+            alignSelf: 'center',
+        });
 
         await fireEvent.press(conc);
 

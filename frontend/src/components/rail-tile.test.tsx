@@ -1,9 +1,12 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Platform } from 'react-native';
 
+import { setFontScale } from '@/test-utils/window';
 import { colors } from '@/theme';
 
 import { RailTile } from './rail-tile';
+
+beforeEach(() => setFontScale(1));
 
 afterEach(() => {
     jest.restoreAllMocks();
@@ -29,6 +32,28 @@ describe('RailTile', () => {
         await fireEvent(tile, 'pressOut');
 
         expect(tile).not.toHaveStyle({ boxShadow: `inset 0 0 0 2px ${colors.structural}` });
+    });
+
+    it('keeps tiles equal at the default text size', async () => {
+        await render(<RailTile label="Proficiency" value="+3" />);
+
+        expect(screen.getByRole('button')).toHaveStyle({ flexBasis: 0 });
+
+        expect(screen.getByText('Proficiency')).toHaveStyle({ fontSize: 10, lineHeight: 14 });
+    });
+
+    it('sizes the tile to its words at larger text sizes, and stops text growing at 1.4', async () => {
+        await setFontScale(2);
+        await render(<RailTile label="Proficiency" value="+3" />);
+
+        expect(screen.getByRole('button')).toHaveStyle({ flexBasis: 'auto' });
+
+        expect(screen.getByText('Proficiency')).toHaveStyle({
+            fontSize: 10 * 1.4,
+            lineHeight: 14 * 1.4,
+        });
+
+        expect(screen.getByText('+3')).toHaveStyle({ fontSize: 17 * 1.4, lineHeight: 19 * 1.4 });
     });
 
     it('shows a dim dash and announces not set when value is null', async () => {

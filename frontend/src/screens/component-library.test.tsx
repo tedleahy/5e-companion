@@ -1,6 +1,10 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 
+import { setFontScale } from '@/test-utils/window';
+
 import { ComponentLibrary } from './component-library';
+
+beforeEach(() => setFontScale(1));
 
 describe('ComponentLibrary', () => {
     it('has a section for each component', async () => {

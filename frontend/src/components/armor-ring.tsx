@@ -1,5 +1,6 @@
-import { StyleSheet, Text, useWindowDimensions } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 
+import { scaleText, useTextScale } from '@/hooks/use-text-scale';
 import { colors, fonts, typography } from '@/theme';
 
 import { OverrideBadge } from './override-badge';
@@ -35,10 +36,7 @@ export function ArmorRing({
     onPress,
 }: ArmorRingProps) {
     const compact = size === 'compact';
-    const { fontScale } = useWindowDimensions();
-    // Scaled here instead of with maxFontSizeMultiplier, because Android applies that to fontSize
-    // but not to lineHeight, which pushed AC out of the ring at large text sizes.
-    const scale = Math.min(fontScale, MAX_FONT_SCALE);
+    const scale = useTextScale(MAX_FONT_SCALE);
     const textSize = compact ? COMPACT_TEXT : DEFAULT_TEXT;
     const label =
         value === null
@@ -88,12 +86,6 @@ export function ArmorRing({
             {overridden && <OverrideBadge pinned />}
         </PrintPressable>
     );
-}
-
-type TextSize = { fontSize: number; lineHeight: number };
-
-function scaleText({ fontSize, lineHeight }: TextSize, scale: number): TextSize {
-    return { fontSize: fontSize * scale, lineHeight: lineHeight * scale };
 }
 
 // Text sizes for each ring before the system text size is applied.

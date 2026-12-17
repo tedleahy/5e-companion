@@ -1,20 +1,15 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { Dimensions, Platform, StyleSheet } from 'react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { Platform, StyleSheet } from 'react-native';
 
+import { setFontScale } from '@/test-utils/window';
 import { colors, offsetShadow } from '@/theme';
 
 import { ArmorRing } from './armor-ring';
 
-const originalWindow = Dimensions.get('window');
+beforeEach(() => setFontScale(1));
 
-/** Sets the system text size, where 1 is the default and Android's largest is 2. */
-async function setFontScale(fontScale: number) {
-    await act(async () => Dimensions.set({ window: { ...originalWindow, fontScale } }));
-}
-
-afterEach(async () => {
+afterEach(() => {
     jest.restoreAllMocks();
-    await act(async () => Dimensions.set({ window: originalWindow }));
 });
 
 describe('ArmorRing', () => {

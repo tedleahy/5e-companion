@@ -1,15 +1,54 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Platform, View } from 'react-native';
 
+import { setFontScale, setWindow } from '@/test-utils/window';
 import { colors, dropShadow, fonts } from '@/theme';
 
 import { SheetTabs, type SheetTab } from './sheet-tabs';
+
+beforeEach(() => setWindow({ width: 390, fontScale: 1 }));
 
 afterEach(() => {
     jest.restoreAllMocks();
 });
 
 describe('SheetTabs', () => {
+    it('keeps tabs equal at the default text size', async () => {
+        await render(<SheetTabs activeTab="play" onSelect={jest.fn()} />);
+
+        for (const tab of screen.getAllByRole('tab')) expect(tab).toHaveStyle({ flexBasis: 0 });
+
+        expect(screen.getByText('Character')).toHaveStyle({ fontSize: 11.5, lineHeight: 13.2 });
+    });
+
+    it('sizes tabs to their words on windows narrower than 390, where "Character" would split', async () => {
+        await setWindow({ width: 360 });
+        await render(<SheetTabs activeTab="play" onSelect={jest.fn()} />);
+
+        for (const tab of screen.getAllByRole('tab'))
+            expect(tab).toHaveStyle({ flexBasis: 'auto' });
+
+        await setWindow({ width: 390 });
+
+        for (const tab of screen.getAllByRole('tab')) expect(tab).toHaveStyle({ flexBasis: 0 });
+    });
+
+    it('sizes tabs to their words at larger text sizes, and stops labels growing at 1.4', async () => {
+        await setFontScale(1.15);
+        await render(<SheetTabs activeTab="play" onSelect={jest.fn()} />);
+
+        for (const tab of screen.getAllByRole('tab'))
+            expect(tab).toHaveStyle({ flexBasis: 'auto' });
+
+        await setFontScale(2);
+
+        const label = screen.getByText('Character');
+
+        expect(label).toHaveProp('allowFontScaling', false);
+
+        expect(label).toHaveStyle({ fontSize: 11.5 * 1.4, lineHeight: 13.2 * 1.4 });
+    });
+
     it('renders all five tabs with 16-point outline icons, selected styling, and web roving tabIndex', async () => {
         jest.replaceProperty(Platform, 'OS', 'web');
         const onSelect = jest.fn();
@@ -40,7 +79,7 @@ describe('SheetTabs', () => {
 
         expect(tabs[0]).toHaveProp('tabIndex', 0);
 
-        expect(tabs[0]).toHaveStyle({ backgroundColor: colors.card, minWidth: 'auto' });
+        expect(tabs[0]).toHaveStyle({ backgroundColor: colors.card });
 
         expect(screen.getByText('Play')).toHaveStyle({
             color: colors.structural,

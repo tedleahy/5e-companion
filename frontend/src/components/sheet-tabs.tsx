@@ -1,7 +1,16 @@
 import { useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View, type ViewInstance } from 'react-native';
+import {
+    Platform,
+    Pressable,
+    StyleSheet,
+    Text,
+    useWindowDimensions,
+    View,
+    type ViewInstance,
+} from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
+import { scaleText, useTextScale } from '@/hooks/use-text-scale';
 import { colors, dropShadow, fonts } from '@/theme';
 
 import { isFocusVisible } from './focus-visible';
@@ -21,6 +30,12 @@ const ALL_TABS: TabDefinition[] = [
     { key: 'gear', label: 'Gear' },
     { key: 'character', label: 'Character' },
 ];
+
+/** The most labels grow with the system text size. Five tabs still fit a 320-wide phone. */
+const MAX_LABEL_SCALE = 1.4;
+
+/** The narrowest window where equal tabs have room for "Character", and the design's phone width. */
+const MIN_EQUAL_TABS_WIDTH = 390;
 
 type SheetTabsProps = {
     activeTab: SheetTab;
@@ -93,6 +108,10 @@ type TabButtonProps = {
 };
 
 function TabButton({ tab, selected, focusable, tabRef, onPress, onKeyDown }: TabButtonProps) {
+    const scale = useTextScale(MAX_LABEL_SCALE);
+    const { width } = useWindowDimensions();
+    // Equal tabs would split "Character" across two lines here, so each tab fits its own word.
+    const fitsText = scale > 1 || width < MIN_EQUAL_TABS_WIDTH;
     const [pressed, setPressed] = useState(false);
     const [focusVisible, setFocusVisible] = useState(false);
     const ink = selected ? colors.structural : colors.onStructural;
@@ -114,6 +133,7 @@ function TabButton({ tab, selected, focusable, tabRef, onPress, onKeyDown }: Tab
             onBlur={() => setFocusVisible(false)}
             style={[
                 styles.tab,
+                fitsText && styles.tabFitsText,
                 selected ? styles.tabSelected : styles.tabIdle,
                 pressed && { boxShadow: `inset 0 0 0 2px ${ink}` },
                 focusVisible && styles.focusRing,
@@ -121,7 +141,13 @@ function TabButton({ tab, selected, focusable, tabRef, onPress, onKeyDown }: Tab
             {...webProps}
         >
             <TabIcon tab={tab.key} color={ink} />
-            <Text style={[styles.label, selected ? styles.labelSelected : styles.labelIdle]}>
+            <Text
+                allowFontScaling={false}
+                style={[
+                    scaleText(LABEL_TEXT, scale),
+                    selected ? styles.labelSelected : styles.labelIdle,
+                ]}
+            >
                 {tab.label}
             </Text>
         </Pressable>
@@ -168,6 +194,9 @@ function TabIcon({ tab, color }: { tab: SheetTab; color: string }) {
     );
 }
 
+/** Label size before the system text size is applied. */
+const LABEL_TEXT = { fontSize: 11.5, lineHeight: 13.2 };
+
 const styles = StyleSheet.create({
     bar: {
         flexDirection: 'row',
@@ -182,9 +211,6 @@ const styles = StyleSheet.create({
         flexGrow: 1,
         flexShrink: 1,
         flexBasis: 0,
-        // Restores CSS flex: 1's natural content floor so "Character" stays readable at 320 wide
-        // while all tabs stay equal width at 390 wide and up.
-        minWidth: 'auto',
         minHeight: 44,
         paddingTop: 8,
         paddingBottom: 7,
@@ -193,15 +219,14 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         gap: 3,
     },
+    tabFitsText: {
+        flexBasis: 'auto',
+    },
     tabIdle: {
         backgroundColor: colors.chipOnPlate,
     },
     tabSelected: {
         backgroundColor: colors.card,
-    },
-    label: {
-        fontSize: 11.5,
-        lineHeight: 13.2,
     },
     labelIdle: {
         fontFamily: fonts.semiBold,
