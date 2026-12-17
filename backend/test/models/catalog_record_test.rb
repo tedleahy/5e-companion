@@ -51,9 +51,23 @@ class CatalogRecordTest < ActiveSupport::TestCase
     assert_includes spell.errors[:data], "must be an object"
   end
 
+  test "official and third-party catalog rows require an external key" do
+    %w[official third_party].each do |source_type|
+      source = ContentSource.create!(name: source_type, source_type: source_type)
+      spell = Spell.new(content_source: source, name: "Fireball", level: 3, school: "evocation")
+
+      assert_not spell.valid?, "Expected a missing external key to be invalid for #{source_type}"
+
+      assert_includes spell.errors[:external_key], "can't be blank"
+    end
+  end
+
   test "retirement excludes a row from active listings while associations still resolve it" do
     race = add(Race, "dwarf", walking_speed: 25, size: "medium")
     hill = add(Subrace, "hill-dwarf", race: race)
+
+    assert_includes Race.active, race
+
     race.update!(retired_at: Time.current)
 
     assert_not_includes Race.active, race
@@ -118,6 +132,16 @@ class CatalogRecordTest < ActiveSupport::TestCase
         end
       end
     end
+  end
+
+  test "spells and features can be stored at their highest levels" do
+    spell = add(Spell, "wish", level: 9, school: "conjuration")
+    barbarian = add(CatalogClass, "barbarian", hit_die: 12)
+    feature = add(Feature, "primal-champion", catalog_class: barbarian, level: 20)
+
+    assert_equal 9, spell.reload.level
+
+    assert_equal 20, feature.reload.level
   end
 
   test "races accept every documented size" do

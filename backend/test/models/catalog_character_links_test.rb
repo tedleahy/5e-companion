@@ -65,6 +65,28 @@ class CatalogCharacterLinksTest < ActiveSupport::TestCase
     assert_homebrew_cleanup(&:destroy!)
   end
 
+  test "the account deletion trigger covers every table that references a content source" do
+    ContentSource.with_connection do |connection|
+      tables = connection.select_values(<<~SQL)
+        SELECT DISTINCT conrelid::regclass::text AS table_name
+        FROM pg_constraint
+        WHERE contype = 'f' AND confrelid = 'content_sources'::regclass
+        ORDER BY table_name
+      SQL
+      trigger_function = connection.select_value(<<~SQL).to_s
+        SELECT pg_get_functiondef(tgfoid)
+        FROM pg_trigger
+        WHERE tgrelid = 'users'::regclass AND tgname = 'delete_owned_catalog_before_account'
+      SQL
+
+      missing_tables = tables.reject do |table|
+        trigger_function.match?(/^\s*DELETE\s+FROM\s+#{Regexp.escape(table)}\s+WHERE\b/i)
+      end
+
+      assert_empty missing_tables, "Add #{missing_tables.join(', ')} to the account deletion trigger."
+    end
+  end
+
   private
 
   def assert_homebrew_cleanup

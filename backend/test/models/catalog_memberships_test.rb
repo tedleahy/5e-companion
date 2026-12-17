@@ -35,12 +35,12 @@ class CatalogMembershipsTest < ActiveSupport::TestCase
   test "ancestry traits use the positions of their grants and can be followed in reverse" do
     RaceTrait.create!(race: @race, trait: @quick, position: 1)
     RaceTrait.create!(race: @race, trait: @tough, position: 0)
-    SubraceTrait.create!(subrace: @subrace, trait: @tough, position: 1)
-    SubraceTrait.create!(subrace: @subrace, trait: @quick, position: 0)
+    SubraceTrait.create!(subrace: @subrace, trait: @quick, position: 1)
+    SubraceTrait.create!(subrace: @subrace, trait: @tough, position: 0)
 
     assert_equal [ @tough, @quick ], @race.traits.to_a
 
-    assert_equal [ @quick, @tough ], @subrace.traits.to_a
+    assert_equal [ @tough, @quick ], @subrace.traits.to_a
 
     assert_equal [ @race ], @tough.races.to_a
 
