@@ -244,7 +244,11 @@ class SrdImporter
     data = row.slice("ability_bonus_options", "languages", "language_options", "proficiencies",
       "proficiency_choices", "age", "alignment", "size_description")
     data["ability_bonuses"] = row.fetch("ability_bonuses", []).to_h do |bonus|
-      [ bonus.fetch("ability_score").fetch("index"), bonus.fetch("bonus") ]
+      ability = bonus.fetch("ability_score").fetch("index")
+      unless %w[str dex con int wis cha].include?(ability) && bonus["bonus"].is_a?(Integer)
+        raise ArgumentError, "Invalid ability bonus for #{row["index"]}"
+      end
+      [ ability, bonus.fetch("bonus") ]
     end
     data
   end
