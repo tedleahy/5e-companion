@@ -14,6 +14,13 @@ function spinner() {
     return screen.getByTestId('spinner', { includeHiddenElements: true });
 }
 
+/** The spinner's style as Reanimated has animated it so far. */
+function animatedStyle() {
+    // Reanimated's types describe its web stub, which takes no component. Jest runs the native one.
+    const readStyle = getAnimatedStyle as unknown as (component: object) => object;
+    return readStyle(spinner());
+}
+
 /** Moves the fake clock on, letting Reanimated run the frames in between. */
 async function advance(ms: number) {
     await act(async () => {
@@ -44,12 +51,12 @@ describe('Spinner', () => {
 
         await advance(450);
 
-        expect(getAnimatedStyle(spinner())).toMatchObject({ transform: [{ rotate: '180deg' }] });
+        expect(animatedStyle()).toMatchObject({ transform: [{ rotate: '180deg' }] });
 
         // Halfway through the second turn, so a spinner that stopped after one turn would sit at 360.
         await advance(900);
 
-        expect(getAnimatedStyle(spinner())).toMatchObject({ transform: [{ rotate: '180deg' }] });
+        expect(animatedStyle()).toMatchObject({ transform: [{ rotate: '180deg' }] });
     });
 
     it('holds still when reduced motion is on', async () => {
@@ -59,6 +66,6 @@ describe('Spinner', () => {
         // Longer than a full turn, so an animation that starts late would still show.
         await advance(1350);
 
-        expect(getAnimatedStyle(spinner())).toMatchObject({ transform: [{ rotate: '0deg' }] });
+        expect(animatedStyle()).toMatchObject({ transform: [{ rotate: '0deg' }] });
     });
 });
