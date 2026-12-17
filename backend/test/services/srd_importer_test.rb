@@ -130,6 +130,21 @@ class SrdImporterTest < ActiveSupport::TestCase
     assert_equal "Dark One's own luck", record(Feature, "dark-ones-own-luck").name
   end
 
+  test "language names stay capitalized only when they name languages" do
+    import
+    assert_equal "Giant", record(Language, "giant").name
+
+    assert_equal "Common", record(Race, "dwarf").data.dig("languages", 0, "name")
+
+    assert_equal "Half-orc", record(Race, "half-orc").name
+
+    assert_equal "Conjure celestial", record(Spell, "conjure-celestial").name
+
+    assert_equal "Clothes, common", record(Equipment, "equipment/clothes-common").name
+
+    assert_equal "Belt of hill giant strength", record(Equipment, "magic-items/belt-of-giant-strength-hill").name
+  end
+
   test "corrects omitted Land grants and the selectable Twinned spell" do
     import
     grants = Feature.where(is_automatic: true, source_position: nil).order(:level)

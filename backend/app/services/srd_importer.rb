@@ -40,10 +40,9 @@ class SrdImporter
 
   private
 
-  # Preserve whole names only, so Orc does not change the spelling of torch.
-  PROPER_NAMES = [ "Hadar", "Ioun", "Dark One", "CR", "STR", "DEX", "CON", "INT", "WIS", "CHA",
-    "Common", "Dwarvish", "Elvish", "Giant", "Gnomish", "Goblin", "Halfling", "Orc", "Abyssal",
-    "Celestial", "Draconic", "Deep Speech", "Infernal", "Primordial", "Sylvan", "Undercommon", ].index_by(&:downcase)
+  # Single-word language labels already start with a capital. Their words can
+  # also be ordinary nouns or adjectives in names such as "Belt of giant strength".
+  PROPER_NAMES = [ "Hadar", "Ioun", "Dark One", "Deep Speech", "CR", "STR", "DEX", "CON", "INT", "WIS", "CHA" ].index_by(&:downcase)
   PROPER_PATTERN = /\b(?:#{Regexp.union(PROPER_NAMES.keys)})\b/
 
   def sentence_case(name)
