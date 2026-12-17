@@ -219,6 +219,19 @@ class SrdImporterTest < ActiveSupport::TestCase
     assert_nil foreign.retired_at
   end
 
+  {
+    "Spells" => [ "damage", { "damage_at_slot_level" => { "2" => 4 } } ],
+    "Equipment" => [ "range", { "normal" => "near" } ],
+    "Levels" => [ "spellcasting", { "spell_slots_level_1" => "two" } ],
+    "Races" => [ "ability_bonuses", [ { "ability_score" => { "index" => "luck" }, "bonus" => 2 } ] ],
+    "Traits" => [ "proficiencies", [ { "index" => "daggers" } ] ],
+  }.each do |file, (field, invalid)|
+    test "rejects malformed #{file} rules" do
+      edit(file) { |rows| rows.first[field] = invalid }
+      assert_raises(ArgumentError) { import }
+    end
+  end
+
   test "structural errors and stale corrections abort" do
     edit("Features") { |rows| rows.find { |r| r["index"] == "circle-spells-1" }["level"] = 4 }
     assert_raises(ArgumentError) { import }
