@@ -94,7 +94,12 @@ class SrdImporter
     case value
     when Array then value.map { |child| normalize(child) }
     when Hash
-      return reference(value) if value.key?("url")
+      if value.key?("index") || value.key?("url")
+        unless value["index"].is_a?(String) && value["url"].is_a?(String) && value["name"].is_a?(String)
+          raise ArgumentError, "Incomplete SRD reference: #{value}"
+        end
+        return reference(value)
+      end
       value.transform_values { |child| normalize(child) }
     when String
       value.start_with?("/api/2014/") ? reference("url" => value) : value
