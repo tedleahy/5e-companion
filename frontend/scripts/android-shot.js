@@ -244,9 +244,7 @@ async function buildBundle(port) {
 
 /** Opens the route at one text size and screenshots it, or each `--to` target in it. */
 async function shootAt(fontScale, port, { route, targets }) {
-    // Closed first, because changing the text size restarts an open app, and stopping it partway
-    // through that can keep it from opening again.
-    shell(`am force-stop ${EXPO_GO}`);
+    await closeApp();
     shell(`settings put system font_scale ${fontScale}`);
     // The screen can only be read while nothing moves, and the app holds its spinner still for this.
     for (const name of ['window_animation', 'transition_animation', 'animator_duration']) {
@@ -262,6 +260,17 @@ async function shootAt(fontScale, port, { route, targets }) {
         if (target !== null) await scrollTo(target);
         console.log(saveScreen(shotName(route, target, fontScale)));
     }
+}
+
+/**
+ * Closes Expo Go and waits for Android to drop its window, which takes about a second. Reopening it
+ * sooner makes Expo Go find the old window, switch to that and close.
+ */
+async function closeApp() {
+    shell(`am force-stop ${EXPO_GO}`);
+    await waitFor('the app to close', 30, () => {
+        return !shell('dumpsys activity activities').includes(`${EXPO_GO}/`);
+    });
 }
 
 /** Saves what's on the emulator's screen and returns the file's path from the repository root. */
