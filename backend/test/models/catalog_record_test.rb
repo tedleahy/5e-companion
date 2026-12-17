@@ -94,12 +94,13 @@ class CatalogRecordTest < ActiveSupport::TestCase
 
     invalid = {
       CatalogClass => [ { hit_die: 0 } ],
-      Spell => [ { level: 10, school: "evocation" } ],
+      Spell => [ { level: -1, school: "evocation" }, { level: 10, school: "evocation" } ],
       Race => [ { walking_speed: 30, size: "colossal" } ],
       Equipment => [ { rarity: "unknown" } ],
       Feature => [
         { level: 1 },
         { level: 1, class_id: catalog_class.id, subclass_id: subclass.id },
+        { level: 0, class_id: catalog_class.id },
         { level: 21, class_id: catalog_class.id },
         { level: 1, class_id: catalog_class.id, source_position: -1 },
       ],
@@ -119,16 +120,51 @@ class CatalogRecordTest < ActiveSupport::TestCase
     end
   end
 
+  test "races accept every documented size" do
+    %w[tiny small medium large huge gargantuan].each do |size|
+      race = add(Race, size, walking_speed: 30, size: size)
+
+      assert_equal size, race.reload.size
+    end
+  end
+
+  test "equipment accepts every documented rarity" do
+    %w[common uncommon rare very_rare legendary artifact varies].each do |rarity|
+      item = add(Equipment, rarity, is_magic: true, rarity: rarity)
+
+      assert_equal rarity, item.reload.rarity
+    end
+  end
+
+  test "proficiencies accept every documented category and ability" do
+    %w[skill saving_throw weapon armor tool other].each do |category|
+      proficiency = add(Proficiency, category, category: category)
+
+      assert_equal category, proficiency.reload.category
+    end
+
+    %w[str dex con int wis cha].each do |ability|
+      proficiency = add(Proficiency, "save-#{ability}", category: "saving_throw", ability: ability)
+
+      assert_equal ability, proficiency.reload.ability
+    end
+  end
+
   test "sources and catalog parents cannot be removed while their dependents exist" do
     catalog_class = add(CatalogClass, "fighter", hit_die: 10)
     subclass = add(Subclass, "champion", catalog_class: catalog_class)
     parent = add(Feature, "maneuvers", subclass: subclass, level: 3)
     child = add(Feature, "feint", subclass: subclass, level: 3, parent_feature: parent)
     race = add(Race, "dwarf", walking_speed: 25, size: "medium")
-    add(Subrace, "hill-dwarf", race: race)
+    subrace = add(Subrace, "hill-dwarf", race: race)
     trait = add(Trait, "ancestry")
     subtrait = add(Trait, "blue", parent_trait: trait)
-    add(Feature, "surge", catalog_class: catalog_class, level: 2)
+
+    # Give each class one dependent with no children so a cascade cannot hit another restriction.
+    subclass_class = add(CatalogClass, "druid", hit_die: 8)
+    add(Subclass, "circle-of-the-land", catalog_class: subclass_class)
+    feature_class = add(CatalogClass, "barbarian", hit_die: 12)
+    class_feature = add(Feature, "rage", class_id: feature_class.id, level: 1)
 
     assert_equal parent, child.reload.parent_feature
 
@@ -136,9 +172,13 @@ class CatalogRecordTest < ActiveSupport::TestCase
 
     assert_equal [ subclass ], catalog_class.subclasses.to_a
 
+    assert_equal [ class_feature ], feature_class.features.to_a
+
     assert_equal [ child, parent ].sort_by(&:id), subclass.features.order(:id).to_a
 
-    [ @source, catalog_class, subclass, parent, race, trait ].each do |row|
+    assert_equal [ subrace ], race.subraces.to_a
+
+    [ @source, subclass_class, feature_class, subclass, parent, race, trait ].each do |row|
       error = reject_write(ActiveRecord::StatementInvalid) { row.delete }
 
       assert_instance_of PG::RestrictViolation, error.cause

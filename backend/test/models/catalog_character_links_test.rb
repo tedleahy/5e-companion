@@ -58,6 +58,16 @@ class CatalogCharacterLinksTest < ActiveSupport::TestCase
   end
 
   test "deleting an account removes its homebrew hierarchy and keeps references on other sheets" do
+    assert_homebrew_cleanup(&:delete)
+  end
+
+  test "destroying an account through Rails removes its homebrew hierarchy and keeps references on other sheets" do
+    assert_homebrew_cleanup(&:destroy!)
+  end
+
+  private
+
+  def assert_homebrew_cleanup
     official = ContentSource.create!(name: "System Reference Document", source_type: "official")
     shared_spell = Spell.create!(content_source: official, external_key: "shared",
       name: "Shared spell", level: 0, school: "evocation")
@@ -77,7 +87,7 @@ class CatalogCharacterLinksTest < ActiveSupport::TestCase
     add(Language, "Dwarvish", language_type: "Standard")
     spell_row = spell_path
 
-    @owner.delete
+    yield @owner
 
     assert_not ContentSource.exists?(@source.id)
 
@@ -100,8 +110,6 @@ class CatalogCharacterLinksTest < ActiveSupport::TestCase
 
     assert_equal "Original Frostbite", spell_row.origins.first.fetch("source").fetch("name")
   end
-
-  private
 
   def add(model, name, **attributes)
     model.create!(content_source: @source, name: name, **attributes)
