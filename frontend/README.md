@@ -73,9 +73,11 @@ curl -fLo tools.zip https://dl.google.com/android/repository/commandlinetools-li
 unzip -q tools.zip && mv cmdline-tools Sdk/cmdline-tools/latest && rm tools.zip
 export JAVA_HOME=~/Android/jre ANDROID_HOME=~/Android/Sdk
 bin=Sdk/cmdline-tools/latest/bin
-$bin/sdkmanager platform-tools emulator 'system-images;android-36;google_apis;x86_64'
-echo no | $bin/avdmanager create avd -n 5e-pixel-9 -k 'system-images;android-36;google_apis;x86_64' -d pixel_9
+$bin/android --no-metrics --sdk=$ANDROID_HOME sdk install platform-tools emulator system-images/android-36/default/x86_64
+echo no | $bin/avdmanager create avd -n 5e-pixel-9 -k 'system-images;android-36;default;x86_64' -d pixel_9
 ```
+
+These commands avoid sending usage metrics to Google. Keep it that way: install packages with `android --no-metrics`, because `sdkmanager` sends metrics and has no option to stop it, and use the `default` system image, which has no Google Play services.
 
 The script downloads the Expo Go release that matches the project's SDK by itself.
 

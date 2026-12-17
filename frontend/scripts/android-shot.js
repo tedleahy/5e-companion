@@ -244,6 +244,9 @@ async function buildBundle(port) {
 
 /** Opens the route at one text size and screenshots it, or each `--to` target in it. */
 async function shootAt(fontScale, port, { route, targets }) {
+    // Closed first, because changing the text size restarts an open app, and stopping it partway
+    // through that can keep it from opening again.
+    shell(`am force-stop ${EXPO_GO}`);
     shell(`settings put system font_scale ${fontScale}`);
     // The screen can only be read while nothing moves, and the app holds its spinner still for this.
     for (const name of ['window_animation', 'transition_animation', 'animator_duration']) {
@@ -251,7 +254,6 @@ async function shootAt(fontScale, port, { route, targets }) {
     }
     // Set every time, because restarting adb as root drops it.
     adb('reverse', `tcp:${port}`, `tcp:${port}`);
-    shell(`am force-stop ${EXPO_GO}`);
     const url = `exp://127.0.0.1:${port}/--${route}`;
     shell(`am start -W -a android.intent.action.VIEW -d '${url}' ${EXPO_GO}`);
     await waitForApp();
