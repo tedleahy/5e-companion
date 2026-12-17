@@ -1,6 +1,7 @@
 # Replaces the active 2014 SRD catalog while keeping saved references stable.
 class SrdImporter
   SOURCE_KEY = "33f45cca-2b47-475a-8f25-d2b43c606480"
+  SUMMARIES = YAML.safe_load_file(Rails.root.join("config/srd/summaries.yml"))
   CORRECTIONS = YAML.safe_load_file(Rails.root.join("config/srd/corrections.yml"))
   FILES = %w[Classes Levels Subclasses Features Races Subraces Traits Spells Equipment-Categories
     Equipment Magic-Items Weapon-Properties Skills Proficiencies Languages].freeze
@@ -67,6 +68,7 @@ class SrdImporter
 
   # Return ids from the upsert so references can only target this snapshot.
   def write(model, *files)
+    summaries = SUMMARIES[model.model_name.singular]
     rows = files.flat_map do |file|
       @files.fetch(file).map do |key, row|
         key = "#{file.downcase}/#{key}" if model == Equipment
@@ -74,6 +76,8 @@ class SrdImporter
         raise ArgumentError, "Missing name for #{key}" unless name.is_a?(String) && name.present?
         attributes = yield row, file
         attributes[:data] = normalize(attributes.fetch(:data))
+        attributes[:summary] = summaries.dig(key, "summary") if summaries
+        attributes[:attacks_after_casting] = summaries.dig(key, "attacks_after_casting") || false if model == Spell
         attributes[:description] = Array(row["desc"]).join("\n\n").presence if model.column_names.include?("description")
         attributes.merge(content_source_id: @source.id, external_key: key, name: sentence_case(name), retired_at: nil)
       end

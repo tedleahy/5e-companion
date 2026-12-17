@@ -1,0 +1,109 @@
+# Keys are catalog identities. A feature can have an action even when its line is calculated.
+feature:
+  pact-of-the-blade:
+    summary: Create a pact weapon in hand as an action
+  eldritch-invocation-devils-sight:
+    summary: See through magical darkness, 120 ft
+    action_type: no_action
+  dark-ones-blessing:
+    action_type: no_action
+  dark-ones-own-luck:
+    summary: Add 1d10 to a check or save, short rest
+  spellcasting-cleric:
+    summary: Wisdom, prepare after a long rest
+  channel-divinity-turn-undead:
+    action_type: action
+  channel-divinity-preserve-life:
+    action_type: action
+  disciple-of-life:
+    summary: Healing spells restore 2 + the spell's level more
+    action_type: no_action
+  blessed-healer:
+    summary: Healing another also heals 2 + the spell's level
+  fighter-fighting-style-dueling:
+    summary: +2 damage with a one-handed weapon
+  second-wind:
+    action_type: bonus_action
+  action-surge-1-use:
+    summary: One extra action, short rest
+    action_type: action
+  extra-attack-1:
+    summary: Attack twice with the Attack action
+  improved-critical:
+    summary: Critical hit on a 19 or 20
+  remarkable-athlete:
+    summary: Half proficiency to Str, Dex and Con checks
+  spellcasting-wizard:
+    summary: Intelligence, prepare after a long rest
+  thieves-cant:
+    summary: Secret signs and slang
+  cunning-action:
+    summary: Dash, Disengage or Hide as a bonus action
+    action_type: bonus_action
+  sneak-attack:
+    action_type: no_action
+trait:
+  darkvision:
+    summary: See 60 ft in dim light
+  fey-ancestry:
+    summary: Advantage against charm, and magic can't cause sleep
+  skill-versatility:
+    summary: Two extra skills
+  dwarven-resilience:
+    summary: Advantage against poison, resistance to it
+  gnome-cunning:
+    summary: Advantage on Int, Wis and Cha saves against magic
+  artificers-lore:
+    summary: Double proficiency on History checks about magic items
+  tinker:
+    summary: Build tiny clockwork devices
+spell:
+  sacred-flame:
+    summary: ignores cover
+  chill-touch:
+    summary: no healing for a turn
+  spiritual-weapon:
+    attacks_after_casting: true
+  flaming-sphere:
+    attacks_after_casting: true
+  moonbeam:
+    attacks_after_casting: true
+  heat-metal:
+    attacks_after_casting: true
+  arcane-sword:
+    attacks_after_casting: true
+equipment:
+  equipment/crystal:
+    summary: Arcane focus
+  equipment/amulet:
+    summary: Holy symbol
+  magic-items/potion-of-healing-common:
+    summary: Action, heals 2d4+2
+  equipment/healers-kit:
+    summary: 10 uses. Stabilize without a check.
+  equipment/bedroll:
+    summary: Sleeps one
+  equipment/blanket:
+    summary: Sleeps one
+  equipment/rations-1-day:
+    summary: Days of food
+  equipment/rope-hempen-50-feet:
+    summary: 50 ft
+  equipment/waterskin:
+    summary: Full
+  equipment/tinderbox:
+    summary: Lights a torch as an action
+  equipment/explorers-pack:
+    summary: Bedroll, rations, rope and the rest
+  equipment/smiths-tools:
+    summary: Mend and make metal
+  equipment/component-pouch:
+    summary: Spell materials
+  equipment/crossbow-bolt:
+    summary: Ammunition
+  equipment/spellbook:
+    summary: Holds a wizard's spells
+  equipment/thieves-tools:
+    summary: Pick locks, disarm traps
+  equipment/tinkers-tools:
+    summary: Mend and make small devices
