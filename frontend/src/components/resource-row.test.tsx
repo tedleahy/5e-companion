@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
-import { Platform } from 'react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { Platform, StyleSheet } from 'react-native';
 
 import { setFontScale } from '@/test-utils/window';
 import { colors } from '@/theme';
@@ -85,13 +85,24 @@ describe('PipRow', () => {
         expect(pips()[1]).not.toHaveStyle(ring);
     });
 
+    it('separates the ring from the fill of a full pip, which is the same ink', async () => {
+        await render(<PipRow label="Pact magic" current={1} maximum={2} />);
+
+        await fireEvent(pips()[0], 'responderGrant');
+
+        expect(pips()[0]).toHaveStyle({
+            backgroundColor: colors.structural,
+            boxShadow: `inset 0 0 0 2px ${colors.structural}, inset 0 0 0 4px ${colors.card}`,
+        });
+    });
+
     it('drops the ring when scrolling takes the touch', async () => {
         await render(<PipRow label="Pact magic" current={1} maximum={2} />);
 
         await fireEvent(pips()[0], 'responderGrant');
         await fireEvent(pips()[0], 'responderTerminate');
 
-        expect(pips()[0]).not.toHaveStyle({ boxShadow: `inset 0 0 0 2px ${colors.structural}` });
+        expect(StyleSheet.flatten(pips()[0].props.style).boxShadow).toBeUndefined();
     });
 
     it('answers 44 tall, meeting halfway between pips, and 44 wide for a single pip', async () => {
@@ -102,6 +113,27 @@ describe('PipRow', () => {
         await screen.rerender(<PipRow label="Second wind" current={1} maximum={1} />);
 
         expect(pips()[0]).toHaveProp('hitSlop', { top: 11, bottom: 11, left: 11, right: 11 });
+    });
+
+    // The accessibility check measures the whole row, so it can't see one pip's target.
+    it.each([
+        [1, 44],
+        [4, 26],
+        [5, 24],
+        [8, 24],
+    ])('gives each of %i pips a target %i wide and 44 tall on web', async (maximum, target) => {
+        jest.replaceProperty(Platform, 'OS', 'web');
+        await render(<PipRow label="Uses" current={1} maximum={maximum} />);
+
+        for (const pip of pips()) {
+            const { width, height } = StyleSheet.flatten(pip.props.style);
+            const area = within(pip).getByTestId('hit-area', { includeHiddenElements: true });
+            const { top, right, bottom, left } = StyleSheet.flatten(area.props.style);
+
+            expect(width - left - right).toBe(target);
+
+            expect(height - top - bottom).toBe(44);
+        }
     });
 });
 
@@ -127,9 +159,18 @@ describe('ResourceRow', () => {
 
         expect(screen.getByText('12/15')).toBeOnTheScreen();
 
-        expect(screen.getByRole('button', { name: 'Spend 1 from Lay on hands' })).toBeOnTheScreen();
+        const [spend, restore] = screen.getAllByRole('button');
 
-        expect(screen.getByRole('button', { name: 'Restore 1 to Lay on hands' })).toBeOnTheScreen();
+        expect(spend).toHaveAccessibleName('Spend 1 from Lay on hands');
+
+        expect(spend).toHaveTextContent('\u2212');
+
+        expect(restore).toHaveAccessibleName('Restore 1 to Lay on hands');
+
+        expect(restore).toHaveTextContent('+');
+
+        // In this order, so the count is between them.
+        expect(screen.getByTestId('pool')).toHaveTextContent('\u221212/15+');
     });
 
     it('draws a rule above it only when asked', async () => {

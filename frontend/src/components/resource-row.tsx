@@ -57,7 +57,7 @@ export function ResourceRow({ name, summary, current, maximum, ruled = false }: 
 /** A count between minus and plus, for a pool too big for pips. */
 function Pool({ name, current, maximum }: { name: string; current: number; maximum: number }) {
     return (
-        <View style={styles.pool}>
+        <View testID="pool" style={styles.pool}>
             <Step label={`Spend 1 from ${name}`} sign={'−'} />
             <Text style={styles.count}>
                 <Text style={styles.current}>{current}</Text>/{maximum}
@@ -125,6 +125,10 @@ export function PipRow({ label, current, maximum }: PipRowProps) {
     );
 }
 
+const PRESS_RING = `inset 0 0 0 2px ${colors.structural}`;
+/** A filled pip is the ring's own ink, so a light line inside the ring keeps it visible. */
+const FILLED_PRESS_RING = `${PRESS_RING}, inset 0 0 0 4px ${colors.card}`;
+
 /** Reaches 44 from the pip's 22 points. */
 const FULL_SLOP = 11;
 
@@ -152,7 +156,7 @@ function Pip({ filled, width, alone }: { filled: boolean; width: number; alone: 
             style={[
                 { width, height: PIP_SIZE },
                 { backgroundColor: filled ? colors.structural : colors.track },
-                pressed && { boxShadow: `inset 0 0 0 2px ${colors.structural}` },
+                pressed && { boxShadow: filled ? FILLED_PRESS_RING : PRESS_RING },
             ]}
         >
             <HitArea hitSlop={hitSlop} />
