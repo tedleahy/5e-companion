@@ -8,7 +8,10 @@ import { InsetPressable } from './inset-pressable';
 import { OverrideBadge } from './override-badge';
 import { RankShape } from './rank-shape';
 
-/** One skill or saving throw. A `Skill` from the API already has this shape. */
+/**
+ * One skill or saving throw. A `Skill` from the API already has this shape, and `savingThrowRows`
+ * gives it to saving throws.
+ */
 export type SkillRowData = {
     /** Unique among the rows. */
     key: string;
@@ -27,7 +30,7 @@ export function SkillRows({ rows }: { rows: SkillRowData[] }) {
     const columns = useWindowDimensions().fontScale > 1 ? 1 : 2;
 
     return (
-        <View style={styles.grid}>
+        <View testID="skill-rows" style={styles.grid}>
             {rows.map((row, index) => (
                 <SkillRow
                     key={row.key}
@@ -59,7 +62,7 @@ function SkillRow({
     const overridden = bonus.override !== null;
     const accessibleName = [
         `${name} ${value ?? 'not set'}`,
-        rank && RANK_NAMES[rank],
+        rank ? RANK_NAMES[rank] : 'not proficient',
         overridden && 'set by you',
     ]
         .filter(Boolean)

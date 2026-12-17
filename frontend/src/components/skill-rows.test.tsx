@@ -1,24 +1,34 @@
 import { render, screen, within } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
+import { savingThrowRows } from '@/characters/display';
 import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
 import { setFontScale } from '@/test-utils/window';
 import { colors } from '@/theme';
 
-import { SkillRows } from './skill-rows';
+import { SkillRows, type SkillRowData } from './skill-rows';
 
 beforeEach(() => setFontScale(1));
 
 const hidden = { includeHiddenElements: true };
 
+/** The skill or save each button shows, in order. */
+const names = (rows: SkillRowData[]) =>
+    screen
+        .getAllByRole('button')
+        .map((button, index) => within(button).queryByText(rows[index].name) && rows[index].name);
+
 describe('SkillRows', () => {
     it('lists the rows in order as 44-tall buttons that say the rank', async () => {
         await render(<SkillRows rows={loadSheetFixture('vesper').skills} />);
         const buttons = screen.getAllByRole('button');
+        const { skills } = loadSheetFixture('vesper');
 
         expect(buttons).toHaveLength(18);
 
-        expect(buttons[0]).toHaveAccessibleName('Acrobatics +3');
+        expect(names(skills)).toEqual(skills.map(({ name }) => name));
+
+        expect(buttons[0]).toHaveAccessibleName('Acrobatics +3, not proficient');
 
         expect(buttons[0]).toHaveStyle({ minHeight: 44 });
 
@@ -29,6 +39,38 @@ describe('SkillRows', () => {
         expect(within(investigation).getByText('+9')).toHaveStyle({ color: colors.structural });
 
         expect(within(investigation).getByTestId('rank-shape', hidden)).toBeOnTheScreen();
+    });
+
+    it('lists the six saving throws in order', async () => {
+        const saves = savingThrowRows(loadSheetFixture('brenna').saving_throws);
+        await render(<SkillRows rows={saves} />);
+
+        expect(
+            screen.getAllByRole('button').map((button) => button.props.accessibilityLabel),
+        ).toEqual([
+            'Strength +0, not proficient',
+            'Dexterity +2, not proficient',
+            'Constitution +2, not proficient',
+            'Intelligence +1, not proficient',
+            'Wisdom +4, proficient',
+            'Charisma +7, proficient',
+        ]);
+
+        expect(names(saves)).toEqual(saves.map(({ name }) => name));
+    });
+
+    it('sets two equal columns', async () => {
+        await render(<SkillRows rows={loadSheetFixture('thorn').skills} />);
+
+        expect(screen.getByTestId('skill-rows')).toHaveStyle({
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+        });
+
+        // Two of these fit across and three don't, and growing evenly makes them equal.
+        for (const row of screen.getAllByRole('button')) {
+            expect(row).toHaveStyle({ flexBasis: '40%', flexGrow: 1 });
+        }
     });
 
     it('names half ranks and proficiency', async () => {
@@ -49,7 +91,12 @@ describe('SkillRows', () => {
 
         expect(screen.getAllByTestId('override-badge', hidden)).toHaveLength(1);
 
-        expect(within(medicine).getByTestId('override-badge', hidden)).toBeOnTheScreen();
+        // The badge comes last, after the bonus.
+        expect(medicine.children.at(-2)).toHaveTextContent('+9');
+
+        expect(medicine.children.at(-1)).toBe(
+            within(medicine).getByTestId('override-badge', hidden),
+        );
     });
 
     it('shows a dim dash for an unknown bonus', async () => {

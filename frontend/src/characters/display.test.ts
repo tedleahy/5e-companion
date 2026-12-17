@@ -11,6 +11,7 @@ import {
     initial,
     itemMark,
     resourceSummary,
+    savingThrowRows,
     sheetSubtitle,
     subtitle,
     type HitPointDisplay,
@@ -553,6 +554,24 @@ describe('resourceSummary', () => {
         ['manual', 'By hand'],
     ] as const)('falls back to the rest for %s', (reset_on, label) => {
         expect(resourceSummary({ ...resource, reset_on })).toBe(label);
+    });
+});
+
+describe('savingThrowRows', () => {
+    it('names each ability and turns proficiency into a rank, in order', () => {
+        const { saving_throws } = loadSheetFixture('thorn');
+        const rows = savingThrowRows(saving_throws);
+
+        expect(rows.map(({ name, rank }) => [name, rank])).toEqual([
+            ['Strength', 'proficient'],
+            ['Dexterity', null],
+            ['Constitution', 'proficient'],
+            ['Intelligence', null],
+            ['Wisdom', null],
+            ['Charisma', null],
+        ]);
+
+        expect(rows[0].bonus).toEqual(saving_throws[0].bonus);
     });
 });
 

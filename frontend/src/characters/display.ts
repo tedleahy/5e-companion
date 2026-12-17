@@ -1,6 +1,14 @@
 import { splitGraphemes } from 'unicode-segmenter/grapheme';
 
-import type { ActionType, Attack, Item, Resource, ResetOn } from '@/api/character-sheet';
+import type {
+    Ability,
+    ActionType,
+    Attack,
+    Item,
+    Resource,
+    ResetOn,
+    SavingThrow,
+} from '@/api/character-sheet';
 import type { CharacterSummary, CreationDraft, Draft, LevelUpDraft } from '@/api/characters';
 
 /** The meter and text a hit point component renders, including the unavailable state. */
@@ -139,6 +147,29 @@ const REST_LABELS: Record<ResetOn, string> = {
 /** The line under a resource's name: the API's summary, or when the uses come back. */
 export function resourceSummary({ summary, reset_on }: Resource): string {
     return summary ?? REST_LABELS[reset_on];
+}
+
+const ABILITY_NAMES: Record<Ability, string> = {
+    str: 'Strength',
+    dex: 'Dexterity',
+    con: 'Constitution',
+    int: 'Intelligence',
+    wis: 'Wisdom',
+    cha: 'Charisma',
+};
+
+/**
+ * Gives saving throws the shape of skills, so both show in the same rows.
+ *
+ * @param savingThrows - The sheet's saving throws, whose order is kept.
+ */
+export function savingThrowRows(savingThrows: SavingThrow[]) {
+    return savingThrows.map(({ ability, proficient, bonus }) => ({
+        key: ability,
+        name: ABILITY_NAMES[ability],
+        rank: proficient ? ('proficient' as const) : null,
+        bonus,
+    }));
 }
 
 const SLOT_LABELS = new Map([
