@@ -4,6 +4,8 @@ import type {
     Ability,
     ActionType,
     Attack,
+    CastingSource,
+    CharacterSheet,
     Item,
     Resource,
     ResetOn,
@@ -170,6 +172,31 @@ export function savingThrowRows(savingThrows: SavingThrow[]) {
         rank: proficient ? ('proficient' as const) : null,
         bonus,
     }));
+}
+
+/** A number tile's caption and value, in the shape `NumberTiles` takes. */
+type Tile = { label: string; value: string | null };
+
+/** The passive scores as number tiles, in the frames' order. */
+export function passiveTiles({
+    perception,
+    investigation,
+    insight,
+}: CharacterSheet['passives']): Tile[] {
+    return [
+        { label: 'Perception', value: perception?.toString() ?? null },
+        { label: 'Investigation', value: investigation?.toString() ?? null },
+        { label: 'Insight', value: insight?.toString() ?? null },
+    ];
+}
+
+/** A casting card's ability, save DC and spell attack as number tiles, such as `Cha`, `15`, `+7`. */
+export function castingTiles({ ability, save_dc, attack_bonus }: CastingSource): Tile[] {
+    return [
+        { label: 'Ability', value: ability && ABILITY_NAMES[ability].slice(0, 3) },
+        { label: 'Save DC', value: save_dc.value?.toString() ?? null },
+        { label: 'Attack', value: formatSigned(attack_bonus.value) },
+    ];
 }
 
 const SLOT_LABELS = new Map([

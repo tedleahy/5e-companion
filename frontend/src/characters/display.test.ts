@@ -1,15 +1,17 @@
-import type { Attack, Item, Resource } from '@/api/character-sheet';
+import type { Attack, CastingSource, Item, Resource } from '@/api/character-sheet';
 import type { CharacterSummary, CreationDraft, LevelUpDraft } from '@/api/characters';
 import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
 
 import {
     attackLine,
+    castingTiles,
     draftCopy,
     firstName,
     formatSigned,
     hitPoints,
     initial,
     itemMark,
+    passiveTiles,
     resourceSummary,
     savingThrowRows,
     sheetSubtitle,
@@ -572,6 +574,60 @@ describe('savingThrowRows', () => {
         ]);
 
         expect(rows[0].bonus).toEqual(saving_throws[0].bonus);
+    });
+});
+
+describe('passiveTiles', () => {
+    it('captions each passive score, in order', () => {
+        expect(passiveTiles(loadSheetFixture('vesper').passives)).toEqual([
+            { label: 'Perception', value: '11' },
+            { label: 'Investigation', value: '19' },
+            { label: 'Insight', value: '11' },
+        ]);
+    });
+
+    it('has no value for a score the API cannot work out', () => {
+        expect(passiveTiles({ perception: null, investigation: 0, insight: null })).toEqual([
+            { label: 'Perception', value: null },
+            { label: 'Investigation', value: '0' },
+            { label: 'Insight', value: null },
+        ]);
+    });
+});
+
+describe('castingTiles', () => {
+    it('shortens the ability and signs the attack', () => {
+        const [pactMagic] = loadSheetFixture('brenna').spellcasting;
+
+        expect(castingTiles(pactMagic)).toEqual([
+            { label: 'Ability', value: 'Cha' },
+            { label: 'Save DC', value: '15' },
+            { label: 'Attack', value: '+7' },
+        ]);
+    });
+
+    it('shows what the sheet shows when the player replaced a number', () => {
+        const [cleric] = loadSheetFixture('alarra').spellcasting;
+        const source: CastingSource = {
+            ...cleric,
+            save_dc: { value: 17, calculated: 15, override: 17 },
+            attack_bonus: { value: -1, calculated: 7, override: -1 },
+        };
+
+        expect(castingTiles(source).map(({ value }) => value)).toEqual(['Wis', '17', '-1']);
+    });
+
+    it('has no values when the API cannot work them out', () => {
+        const [cleric] = loadSheetFixture('alarra').spellcasting;
+        const unknown = { value: null, calculated: null, override: null };
+
+        expect(
+            castingTiles({ ...cleric, ability: null, save_dc: unknown, attack_bonus: unknown }),
+        ).toEqual([
+            { label: 'Ability', value: null },
+            { label: 'Save DC', value: null },
+            { label: 'Attack', value: null },
+        ]);
     });
 });
 
