@@ -1,6 +1,6 @@
 import { Link } from 'expo-router';
 import { useRef } from 'react';
-import { Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View, type ViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ApiError, MissingConfigError } from '@/api/client';
@@ -26,7 +26,7 @@ import { Plate } from './plate';
  */
 export function CharacterSheetScreen({ id }: { id: string }) {
     const { data, error, refetch } = useCharacterSheet(id);
-    const body = useRef<View>(null);
+    const body = useRef<ViewInstance>(null);
 
     const retry = () => {
         // The spinner replaces Try again, and on the web a focused button that goes drops focus to
