@@ -1,0 +1,168 @@
+# Replaces the active 2014 SRD catalog while keeping saved references stable.
+class SrdImporter
+  SOURCE_KEY = "33f45cca-2b47-475a-8f25-d2b43c606480"
+  FILES = %w[Classes Levels Subclasses Features Races Subraces Traits Spells Equipment-Categories
+    Equipment Magic-Items Weapon-Properties Skills Proficiencies Languages].freeze
+
+  # @param directory [Pathname] - Directory containing the complete bundled 2014 snapshot.
+  def initialize(directory = Rails.root.join("../srd-json-files"))
+    @directory = directory
+  end
+
+  # @return [ContentSource] - The locked source after the new revision has been applied.
+  def call
+    read_files
+    ContentSource.transaction(requires_new: true) do
+      @source = ContentSource.find_or_create_by!(reference_key: SOURCE_KEY, source_type: "official") do |source|
+        source.assign_attributes(name: "SRD 5.1", rules_version: "2014", visibility: "public",
+          upstream_repository: "https://github.com/5e-bits/5e-database")
+      end
+      @source.lock!
+      @ids = {}
+      import_classes
+      import_ancestries
+      import_spells
+      import_equipment
+      import_proficiencies
+      write(Language, "Languages") do |row|
+        { language_type: row.fetch("type"), script: row["script"], data: row.slice("typical_speakers") }
+      end
+      @source.update!(upstream_revision: @revision, imported_at: Time.current)
+      @source
+    end
+  end
+
+  private
+
+  def read_files
+    digest = Digest::SHA256.new
+    @files = FILES.to_h do |file|
+      raw = @directory.join("5e-SRD-#{file}.json").read
+      digest << file << raw
+      rows = JSON.parse(raw)
+      raise ArgumentError, file unless rows.is_a?(Array)
+      indexed = rows.index_by { |row| row.fetch("index") }
+      unless indexed.size == rows.size && indexed.keys.all? { |key| /\A[a-z0-9-]+\z/.match?(key) }
+        raise ArgumentError, "Invalid or duplicate index in #{file}"
+      end
+      [ file, indexed ]
+    end
+    @revision = digest.hexdigest
+  end
+
+  # Return ids from the upsert so references can only target this snapshot.
+  def write(model, *files)
+    rows = files.flat_map do |file|
+      @files.fetch(file).map do |key, row|
+        key = "#{file.downcase}/#{key}" if model == Equipment
+        name = row.fetch("name")
+        raise ArgumentError, "Missing name for #{key}" unless name.is_a?(String) && name.present?
+        attributes = yield row
+        attributes[:description] = Array(row["desc"]).join("\n\n").presence if model.column_names.include?("description")
+        attributes.merge(content_source_id: @source.id, external_key: key, name: name, retired_at: nil)
+      end
+    end
+    result = model.upsert_all(rows, unique_by: %i[content_source_id external_key], returning: %w[external_key id])
+    @ids[model] = result.rows.to_h
+  end
+
+  def id(model, reference)
+    @ids.fetch(model).fetch(reference.fetch("index"))
+  end
+
+  def import_classes
+    @positions = {}
+    levels = @files["Levels"].values.group_by do |row|
+      row.fetch("features").each_with_index { |ref, i| @positions[ref.fetch("index")] = i }
+      (row["subclass"] || row.fetch("class")).fetch("index")
+    end
+    levels.transform_values! do |list|
+      list.map { |r| r.except("index", "url", "class", "subclass", "features") }.sort_by { |r| r.fetch("level") }
+    end
+    write(CatalogClass, "Classes") do |r|
+      data = r.slice("spellcasting", "proficiencies", "proficiency_choices", "saving_throws",
+        "starting_equipment", "starting_equipment_options", "multi_classing")
+      { hit_die: r.fetch("hit_die"), data: data.merge("levels" => levels.fetch(r["index"])) }
+    end
+    write(Subclass, "Subclasses") do |r|
+      { class_id: id(CatalogClass, r.fetch("class")), subclass_flavor: r["subclass_flavor"],
+        data: r.slice("spells").merge("levels" => levels.fetch(r["index"])) }
+    end
+    write(Feature, "Features") do |r|
+      position = @positions[r["index"]]
+      { class_id: r["subclass"] ? nil : id(CatalogClass, r.fetch("class")),
+        subclass_id: r["subclass"] && id(Subclass, r["subclass"]), level: r.fetch("level"),
+        is_automatic: !position.nil?, source_position: position, parent_feature_id: nil,
+        data: r.slice("prerequisites", "feature_specific", "reference") }
+    end
+    parents(Feature, "Features", :parent_feature_id)
+  end
+
+  def parents(model, file, column)
+    @files[file].each do |key, row|
+      next unless row["parent"]
+      model.where(id: @ids[model].fetch(key)).update_all(column => id(model, row["parent"]))
+    end
+  end
+
+  def import_ancestries
+    write(Race, "Races") do |r|
+      { walking_speed: r.fetch("speed"), size: r.fetch("size").downcase,
+        data: ancestry(r).merge("language_description" => r["language_desc"]) }
+    end
+    write(Subrace, "Subraces") do |r|
+      { race_id: id(Race, r.fetch("race")), data: ancestry(r) }
+    end
+    write(Trait, "Traits") do |r|
+      { parent_trait_id: nil, data: r.slice("trait_specific", "proficiencies", "proficiency_choices", "language_options") }
+    end
+    parents(Trait, "Traits", :parent_trait_id)
+  end
+
+  def ancestry(row)
+    data = row.slice("ability_bonus_options", "languages", "language_options", "proficiencies",
+      "proficiency_choices", "age", "alignment", "size_description")
+    data["ability_bonuses"] = row.fetch("ability_bonuses", []).to_h do |bonus|
+      [ bonus.fetch("ability_score").fetch("index"), bonus.fetch("bonus") ]
+    end
+    data
+  end
+
+  def import_spells
+    write(Spell, "Spells") do |r|
+      { level: r.fetch("level"), school: r.fetch("school").fetch("index"), is_ritual: r.fetch("ritual"),
+        requires_concentration: r.fetch("concentration"), data: r.slice("higher_level", "duration",
+          "casting_time", "range", "components", "material", "heal_at_slot_level", "dc", "attack_type", "area_of_effect", "damage") }
+    end
+  end
+
+  def import_equipment
+    write(EquipmentCategory, "Equipment-Categories") { { data: {} } }
+    write(Equipment, "Equipment", "Magic-Items") do |r|
+      { equipment_category_id: id(EquipmentCategory, r.fetch("equipment_category")),
+        is_magic: @files["Magic-Items"][r["index"]].equal?(r),
+        rarity: r.dig("rarity", "name")&.downcase&.tr(" ", "_"),
+        data: r.except("index", "name", "url", "desc", "category_range", "equipment_category", "rarity") }
+    end
+  end
+
+  CATEGORIES = { "Skills" => "skill", "Saving Throws" => "saving_throw", "Weapons" => "weapon",
+    "Armor" => "armor", "Artisan's Tools" => "tool", "Musical Instruments" => "tool",
+    "Gaming Sets" => "tool", "Vehicles" => "tool", "Other" => "other" }.freeze
+
+  def import_proficiencies
+    write(Proficiency, "Proficiencies") do |r|
+      category = CATEGORIES.fetch(r.fetch("type"))
+      ref = r.fetch("reference")
+      key = ref.fetch("index")
+      ability = case category
+      when "skill" then @files["Skills"].fetch(key).fetch("ability_score").fetch("index")
+      when "saving_throw" then key
+      end
+      collection = ref.fetch("url").split("/")[3]
+      { category: category, ability: ability, data: {},
+        equipment_id: collection == "equipment" ? @ids[Equipment].fetch("equipment/#{key}") : nil,
+        equipment_category_id: collection == "equipment-categories" ? id(EquipmentCategory, ref) : nil }
+    end
+  end
+end
