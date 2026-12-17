@@ -1,12 +1,20 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
-import { Platform, StyleSheet } from 'react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { Dimensions, Platform, StyleSheet } from 'react-native';
 
 import { colors, offsetShadow } from '@/theme';
 
 import { ArmorRing } from './armor-ring';
 
-afterEach(() => {
+const originalWindow = Dimensions.get('window');
+
+/** Sets the system text size, where 1 is the default and Android's largest is 2. */
+async function setFontScale(fontScale: number) {
+    await act(async () => Dimensions.set({ window: { ...originalWindow, fontScale } }));
+}
+
+afterEach(async () => {
     jest.restoreAllMocks();
+    await act(async () => Dimensions.set({ window: originalWindow }));
 });
 
 describe('ArmorRing', () => {
@@ -72,6 +80,34 @@ describe('ArmorRing', () => {
 
         expect(screen.getByText('\u2013')).toHaveStyle({ color: colors.dim });
     });
+
+    it.each([
+        ['default', 17, 17, 10],
+        ['compact', 13, 13, 9],
+    ] as const)(
+        'caps the %s ring text and its line spacing at 1.3 times',
+        async (size, valueFont, valueLine, captionLine) => {
+            await setFontScale(1);
+            await render(<ArmorRing value={13} size={size} />);
+            const value = screen.getByText('13');
+            const caption = screen.getByText('AC');
+
+            expect(value).toHaveStyle({ fontSize: valueFont, lineHeight: valueLine });
+
+            expect(caption).toHaveStyle({ fontSize: 8, lineHeight: captionLine });
+
+            await setFontScale(2);
+
+            expect(value).toHaveStyle({ fontSize: valueFont * 1.3, lineHeight: valueLine * 1.3 });
+
+            expect(caption).toHaveStyle({ fontSize: 8 * 1.3, lineHeight: captionLine * 1.3 });
+
+            // The system must not scale the text a second time.
+            expect(value).toHaveProp('allowFontScaling', false);
+
+            expect(caption).toHaveProp('allowFontScaling', false);
+        },
+    );
 
     it('renders a keyboard focus ring with no onPress handler', async () => {
         jest.replaceProperty(Platform, 'OS', 'web');

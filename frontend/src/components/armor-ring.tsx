@@ -1,4 +1,4 @@
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions } from 'react-native';
 
 import { colors, fonts, typography } from '@/theme';
 
@@ -12,6 +12,9 @@ type ArmorRingProps = {
     onPlate?: boolean;
     onPress?: () => void;
 };
+
+/** The most the ring's text grows with the system text size, because the ring itself can't grow. */
+const MAX_FONT_SCALE = 1.3;
 
 /**
  * The circular armor class control on the sheet header plate, in tall (46-point) and compact
@@ -32,6 +35,11 @@ export function ArmorRing({
     onPress,
 }: ArmorRingProps) {
     const compact = size === 'compact';
+    const { fontScale } = useWindowDimensions();
+    // Scaled here instead of with maxFontSizeMultiplier, because Android applies that to fontSize
+    // but not to lineHeight, which pushed AC out of the ring at large text sizes.
+    const scale = Math.min(fontScale, MAX_FONT_SCALE);
+    const textSize = compact ? COMPACT_TEXT : DEFAULT_TEXT;
     const label =
         value === null
             ? 'AC not set, armor class'
@@ -52,20 +60,27 @@ export function ArmorRing({
         >
             {/* Nested Text with a newline keeps a space in DOM textContent so Label-in-Name matches "13 AC". */}
             <Text
-                maxFontSizeMultiplier={1.3}
-                style={compact ? styles.compactTextBlock : styles.defaultTextBlock}
+                allowFontScaling={false}
+                style={[styles.textBlock, { lineHeight: textSize.block.lineHeight * scale }]}
             >
                 <Text
+                    allowFontScaling={false}
                     style={[
-                        compact ? styles.compactValue : styles.defaultValue,
-                        value === null ? styles.unset : styles.valueColor,
+                        styles.value,
+                        scaleText(textSize.value, scale),
+                        value === null && styles.unset,
                     ]}
                 >
                     {value === null ? '\u2013' : value}
                 </Text>
                 {'\n'}
                 <Text
-                    style={[typography.ringLabel, styles.caption, compact && styles.compactCaption]}
+                    allowFontScaling={false}
+                    style={[
+                        typography.ringLabel,
+                        styles.caption,
+                        scaleText(textSize.caption, scale),
+                    ]}
                 >
                     AC
                 </Text>
@@ -74,6 +89,24 @@ export function ArmorRing({
         </PrintPressable>
     );
 }
+
+type TextSize = { fontSize: number; lineHeight: number };
+
+function scaleText({ fontSize, lineHeight }: TextSize, scale: number): TextSize {
+    return { fontSize: fontSize * scale, lineHeight: lineHeight * scale };
+}
+
+// Text sizes for each ring before the system text size is applied.
+const DEFAULT_TEXT = {
+    block: { lineHeight: 14 },
+    value: { fontSize: 17, lineHeight: 17 },
+    caption: { fontSize: typography.ringLabel.fontSize, lineHeight: 10 },
+};
+const COMPACT_TEXT = {
+    block: { lineHeight: 11 },
+    value: { fontSize: 13, lineHeight: 13 },
+    caption: { fontSize: typography.ringLabel.fontSize, lineHeight: 9 },
+};
 
 const styles = StyleSheet.create({
     ring: {
@@ -94,35 +127,17 @@ const styles = StyleSheet.create({
         width: 36,
         height: 36,
     },
-    defaultTextBlock: {
+    textBlock: {
         textAlign: 'center',
-        lineHeight: 14,
     },
-    compactTextBlock: {
-        textAlign: 'center',
-        lineHeight: 11,
-    },
-    defaultValue: {
+    value: {
         fontFamily: fonts.bold,
-        fontSize: 17,
-        lineHeight: 17,
-    },
-    compactValue: {
-        fontFamily: fonts.bold,
-        fontSize: 13,
-        lineHeight: 13,
-    },
-    valueColor: {
         color: colors.structural,
     },
     unset: {
         color: colors.dim,
     },
     caption: {
-        lineHeight: 10,
         color: colors.structural,
-    },
-    compactCaption: {
-        lineHeight: 9,
     },
 });
