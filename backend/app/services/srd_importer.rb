@@ -84,6 +84,9 @@ class SrdImporter
     end
     result = model.upsert_all(rows, unique_by: %i[content_source_id external_key], returning: %w[external_key id])
     @ids[model] = result.rows.to_h
+    if summaries
+      (summaries.keys - @ids[model].keys).each { |key| warn "Missing #{model} summary target: #{key}" }
+    end
   end
 
   # Nested rules reference several upstream collections that have no separate table here.
@@ -171,9 +174,11 @@ class SrdImporter
       { class_id: id(CatalogClass, r.fetch("class")), subclass_flavor: r["subclass_flavor"],
         data: r.slice("spells").merge("levels" => levels.fetch(r["index"])) }
     end
+    (@positions.keys - @files["Features"].keys).each { |key| warn "Missing level feature: #{key}" }
     correct_features
     write(Feature, "Features") do |r|
       position = @positions[r["index"]]
+      warn "Unclassified feature: #{r["index"]}" unless position || r["automatic"] || r["parent"]
       { class_id: r["subclass"] ? nil : id(CatalogClass, r.fetch("class")),
         subclass_id: r["subclass"] && id(Subclass, r["subclass"]), level: r.fetch("level"),
         is_automatic: !position.nil? || r.fetch("automatic", false), source_position: position, parent_feature_id: nil,
@@ -217,6 +222,14 @@ class SrdImporter
       { race_id: id(Race, r.fetch("race")), data: ancestry(r) }
     end
     write(Trait, "Traits") do |r|
+      unless r["parent"]
+        r.fetch("races").each do |ref|
+          race = @files["Races"].fetch(ref.fetch("index"))
+          unless race.fetch("traits").any? { |t| t["index"] == r["index"] }
+            warn "#{race["index"]} does not grant #{r["index"]}"
+          end
+        end
+      end
       { parent_trait_id: nil, data: r.slice("trait_specific", "proficiencies", "proficiency_choices", "language_options") }
     end
     parents(Trait, "Traits", :parent_trait_id)
@@ -275,7 +288,10 @@ class SrdImporter
 
   def import_proficiencies
     write(Proficiency, "Proficiencies") do |r|
-      category = CATEGORIES.fetch(r.fetch("type"))
+      category = CATEGORIES.fetch(r.fetch("type")) do |type|
+        warn "Unknown proficiency type: #{type}"
+        "other"
+      end
       ref = r.fetch("reference")
       key = ref.fetch("index")
       ability = case category
