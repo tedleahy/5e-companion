@@ -1,47 +1,47 @@
-require 'test_helper'
+require "test_helper"
 
 class CatalogCharacterLinksTest < ActiveSupport::TestCase
   setup do
-    @owner = User.create!(email: 'homebrew@example.test', password: 'a-password')
+    @owner = User.create!(email: "homebrew@example.test", password: "a-password")
     @source = @owner.homebrew_source
     @character = characters(:one)
-    @spell = add(Spell, 'Frostbite', level: 0, school: 'evocation')
+    @spell = add(Spell, "Frostbite", level: 0, school: "evocation")
   end
 
-  test 'the database clears all catalog links while keeping saved character details' do
-    race = add(Race, 'Dwarf', walking_speed: 25, size: 'medium')
-    subrace = add(Subrace, 'Hill dwarf', race: race)
-    catalog_class = add(CatalogClass, 'Wizard', hit_die: 6)
-    subclass = add(Subclass, 'Evocation', catalog_class: catalog_class)
-    feature = add(Feature, 'Sculpt spells', subclass: subclass, level: 2)
-    trait = add(Trait, 'Stonecunning')
-    item = add(Equipment, 'Lantern')
-    proficiency = add(Proficiency, 'Arcana', category: 'skill', ability: 'int')
-    language = add(Language, 'Dwarvish', language_type: 'Standard')
+  test "the database clears all catalog links while keeping saved character details" do
+    race = add(Race, "Dwarf", walking_speed: 25, size: "medium")
+    subrace = add(Subrace, "Hill dwarf", race: race)
+    catalog_class = add(CatalogClass, "Wizard", hit_die: 6)
+    subclass = add(Subclass, "Evocation", catalog_class: catalog_class)
+    feature = add(Feature, "Sculpt spells", subclass: subclass, level: 2)
+    trait = add(Trait, "Stonecunning")
+    item = add(Equipment, "Lantern")
+    proficiency = add(Proficiency, "Arcana", category: "skill", ability: "int")
+    language = add(Language, "Dwarvish", language_type: "Standard")
 
-    @character.update!(race: race, race_name: 'Saved ancestry', subrace: subrace, subrace_name: 'Saved subrace')
-    class_row = @character.character_classes.create!(catalog_class: catalog_class, name: 'Saved class',
-      subclass: subclass, subclass_name: 'Saved subclass', level: 2, position: 0)
-    feature_row = @character.character_features.create!(feature: feature, name: 'Saved feature')
-    trait_row = @character.character_features.create!(trait: trait, name: 'Saved trait')
+    @character.update!(race: race, race_name: "Saved ancestry", subrace: subrace, subrace_name: "Saved subrace")
+    class_row = @character.character_classes.create!(catalog_class: catalog_class, name: "Saved class",
+      subclass: subclass, subclass_name: "Saved subclass", level: 2, position: 0)
+    feature_row = @character.character_features.create!(feature: feature, name: "Saved feature")
+    trait_row = @character.character_features.create!(trait: trait, name: "Saved trait")
     spell_row = spell_path
-    item_row = @character.character_items.create!(equipment: item, name: 'Saved item')
+    item_row = @character.character_items.create!(equipment: item, name: "Saved item")
     proficiency_row = @character.character_proficiencies.create!(
-      proficiency: proficiency, name: 'Saved skill', rank: 'proficient', category: 'skill')
-    language_row = @character.character_languages.create!(language: language, name: 'Saved language')
+      proficiency: proficiency, name: "Saved skill", rank: "proficient", category: "skill")
+    language_row = @character.character_languages.create!(language: language, name: "Saved language")
 
     # Delete dependents first where the relationship between catalog rows is restricted.
     [
-      [@character, :subrace, subrace, :subrace_name, 'Saved subrace'],
-      [@character, :race, race, :race_name, 'Saved ancestry'],
-      [feature_row, :feature, feature, :name, 'Saved feature'],
-      [trait_row, :trait, trait, :name, 'Saved trait'],
-      [class_row, :subclass, subclass, :subclass_name, 'Saved subclass'],
-      [class_row, :catalog_class, catalog_class, :name, 'Saved class'],
-      [spell_row, :spell, @spell, :name, 'Saved spell'],
-      [item_row, :equipment, item, :name, 'Saved item'],
-      [proficiency_row, :proficiency, proficiency, :name, 'Saved skill'],
-      [language_row, :language, language, :name, 'Saved language'],
+      [ @character, :subrace, subrace, :subrace_name, "Saved subrace" ],
+      [ @character, :race, race, :race_name, "Saved ancestry" ],
+      [ feature_row, :feature, feature, :name, "Saved feature" ],
+      [ trait_row, :trait, trait, :name, "Saved trait" ],
+      [ class_row, :subclass, subclass, :subclass_name, "Saved subclass" ],
+      [ class_row, :catalog_class, catalog_class, :name, "Saved class" ],
+      [ spell_row, :spell, @spell, :name, "Saved spell" ],
+      [ item_row, :equipment, item, :name, "Saved item" ],
+      [ proficiency_row, :proficiency, proficiency, :name, "Saved skill" ],
+      [ language_row, :language, language, :name, "Saved language" ],
     ].each do |row, association, target, label, name|
       assert_equal target, row.reload.public_send(association)
 
@@ -54,27 +54,27 @@ class CatalogCharacterLinksTest < ActiveSupport::TestCase
       assert_equal name, row.public_send(label)
     end
 
-    assert_equal 'Original Frostbite', spell_row.origins.first.fetch('source').fetch('name')
+    assert_equal "Original Frostbite", spell_row.origins.first.fetch("source").fetch("name")
   end
 
-  test 'deleting an account removes its homebrew hierarchy and keeps references on other sheets' do
-    official = ContentSource.create!(name: 'System Reference Document', source_type: 'official')
-    shared_spell = Spell.create!(content_source: official, external_key: 'shared',
-      name: 'Shared spell', level: 0, school: 'evocation')
-    catalog_class = add(CatalogClass, 'Wizard', hit_die: 6)
-    subclass = add(Subclass, 'Evocation', catalog_class: catalog_class)
-    feature = add(Feature, 'Sculpt spells', subclass: subclass, level: 2)
-    add(Feature, 'Sculpt more spells', subclass: subclass, parent_feature: feature, level: 4)
-    trait = add(Trait, 'Ancestry')
-    add(Trait, 'Blue', parent_trait: trait)
-    race = add(Race, 'Dwarf', walking_speed: 25, size: 'medium')
-    subrace = add(Subrace, 'Hill dwarf', race: race)
+  test "deleting an account removes its homebrew hierarchy and keeps references on other sheets" do
+    official = ContentSource.create!(name: "System Reference Document", source_type: "official")
+    shared_spell = Spell.create!(content_source: official, external_key: "shared",
+      name: "Shared spell", level: 0, school: "evocation")
+    catalog_class = add(CatalogClass, "Wizard", hit_die: 6)
+    subclass = add(Subclass, "Evocation", catalog_class: catalog_class)
+    feature = add(Feature, "Sculpt spells", subclass: subclass, level: 2)
+    add(Feature, "Sculpt more spells", subclass: subclass, parent_feature: feature, level: 4)
+    trait = add(Trait, "Ancestry")
+    add(Trait, "Blue", parent_trait: trait)
+    race = add(Race, "Dwarf", walking_speed: 25, size: "medium")
+    subrace = add(Subrace, "Hill dwarf", race: race)
     SubraceTrait.create!(subrace: subrace, trait: trait, position: 0)
     ClassSpell.create!(catalog_class: catalog_class, spell: shared_spell)
-    category = add(EquipmentCategory, 'Lanterns')
-    item = add(Equipment, 'Lantern', equipment_category: category)
-    add(Proficiency, 'Lantern training', category: 'tool', equipment: item)
-    add(Language, 'Dwarvish', language_type: 'Standard')
+    category = add(EquipmentCategory, "Lanterns")
+    item = add(Equipment, "Lantern", equipment_category: category)
+    add(Proficiency, "Lantern training", category: "tool", equipment: item)
+    add(Language, "Dwarvish", language_type: "Standard")
     spell_row = spell_path
 
     @owner.delete
@@ -96,9 +96,9 @@ class CatalogCharacterLinksTest < ActiveSupport::TestCase
 
     assert_nil spell_row.reload.spell_id
 
-    assert_equal 'Saved spell', spell_row.name
+    assert_equal "Saved spell", spell_row.name
 
-    assert_equal 'Original Frostbite', spell_row.origins.first.fetch('source').fetch('name')
+    assert_equal "Original Frostbite", spell_row.origins.first.fetch("source").fetch("name")
   end
 
   private
@@ -108,16 +108,16 @@ class CatalogCharacterLinksTest < ActiveSupport::TestCase
   end
 
   def spell_path
-    @character.character_spells.create!(spell_id: @spell.id, name: 'Saved spell', access_key: 'manual:frostbite',
-      origins: [{
-        'kind' => 'manual',
-        'grant_key' => 'manual:frostbite',
-        'source' => {
-          'content_type' => 'spell',
-          'external_key' => @spell.external_key,
-          'source_key' => @source.reference_key,
-          'name' => 'Original Frostbite',
+    @character.character_spells.create!(spell_id: @spell.id, name: "Saved spell", access_key: "manual:frostbite",
+      origins: [ {
+        "kind" => "manual",
+        "grant_key" => "manual:frostbite",
+        "source" => {
+          "content_type" => "spell",
+          "external_key" => @spell.external_key,
+          "source_key" => @source.reference_key,
+          "name" => "Original Frostbite",
         },
-      }])
+      } ])
   end
 end

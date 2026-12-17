@@ -16,7 +16,7 @@ class CreateCatalogMemberships < ActiveRecord::Migration[8.1]
   # @param right_table [Symbol] - The right target table when inflection needs an explicit name.
   # @param ordered [Boolean] - Whether to preserve a grant's order within its source.
   def create_membership(table, left, right, left_table: left.to_s.pluralize, right_table: right.to_s.pluralize, ordered: false)
-    create_table table, primary_key: ["#{left}_id", "#{right}_id"] do |t|
+    create_table table, primary_key: [ "#{left}_id", "#{right}_id" ] do |t|
       t.references left, null: false, foreign_key: { to_table: left_table, on_delete: :cascade }, index: false
       t.references right, null: false, foreign_key: { to_table: right_table, on_delete: :cascade }
 

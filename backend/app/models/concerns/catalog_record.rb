@@ -15,10 +15,10 @@ module CatalogRecord
   private
 
   def assign_homebrew_key
-    self.external_key = SecureRandom.uuid if external_key.nil? && content_source&.source_type == 'homebrew'
+    self.external_key = SecureRandom.uuid if external_key.nil? && content_source&.source_type == "homebrew"
   end
 
   def validate_rules_object
-    errors.add(:data, 'must be an object') unless data.is_a?(Hash)
+    errors.add(:data, "must be an object") unless data.is_a?(Hash)
   end
 end

@@ -96,7 +96,7 @@ class CreateCatalogRecords < ActiveRecord::Migration[8.1]
       t.jsonb :data, null: false, default: {}
       t.timestamptz :retired_at
 
-      t.index [:content_source_id, :external_key], unique: true
+      t.index [ :content_source_id, :external_key ], unique: true
       t.check_constraint "jsonb_typeof(data) = 'object'", name: "#{table}_data_object"
       fields&.call(t)
     end

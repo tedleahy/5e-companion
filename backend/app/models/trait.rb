@@ -2,7 +2,7 @@
 class Trait < ApplicationRecord
   include CatalogRecord
 
-  belongs_to :parent_trait, class_name: 'Trait', optional: true
+  belongs_to :parent_trait, class_name: "Trait", optional: true
 
   has_many :race_traits
   has_many :races, through: :race_traits

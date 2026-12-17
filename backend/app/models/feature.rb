@@ -4,5 +4,5 @@ class Feature < ApplicationRecord
 
   belongs_to :catalog_class, foreign_key: :class_id, inverse_of: :features, optional: true
   belongs_to :subclass, optional: true
-  belongs_to :parent_feature, class_name: 'Feature', optional: true
+  belongs_to :parent_feature, class_name: "Feature", optional: true
 end
