@@ -27,6 +27,39 @@ END;
 $$;
 
 
+--
+-- Name: delete_owned_catalog_on_account_deletion(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.delete_owned_catalog_on_account_deletion() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  homebrew_id bigint;
+BEGIN
+  SELECT id INTO homebrew_id FROM content_sources
+  WHERE owner_user_id = OLD.id AND source_type = 'homebrew'
+  FOR UPDATE;
+
+  IF FOUND THEN
+    DELETE FROM features WHERE content_source_id = homebrew_id;
+    DELETE FROM subclasses WHERE content_source_id = homebrew_id;
+    DELETE FROM classes WHERE content_source_id = homebrew_id;
+    DELETE FROM traits WHERE content_source_id = homebrew_id;
+    DELETE FROM subraces WHERE content_source_id = homebrew_id;
+    DELETE FROM races WHERE content_source_id = homebrew_id;
+    DELETE FROM spells WHERE content_source_id = homebrew_id;
+    DELETE FROM proficiencies WHERE content_source_id = homebrew_id;
+    DELETE FROM languages WHERE content_source_id = homebrew_id;
+    DELETE FROM equipment WHERE content_source_id = homebrew_id;
+    DELETE FROM equipment_categories WHERE content_source_id = homebrew_id;
+  END IF;
+
+  RETURN OLD;
+END;
+$$;
+
+
 SET default_tablespace = '';
 
 SET default_table_access_method = heap;
@@ -1933,6 +1966,13 @@ CREATE TRIGGER clear_character_effect_source_details BEFORE DELETE ON public.cha
 
 
 --
+-- Name: users delete_owned_catalog_before_account; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER delete_owned_catalog_before_account BEFORE DELETE ON public.users FOR EACH ROW EXECUTE FUNCTION public.delete_owned_catalog_on_account_deletion();
+
+
+--
 -- Name: character_effects character_effects_source_feature_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1989,6 +2029,14 @@ ALTER TABLE ONLY public.character_classes
 
 
 --
+-- Name: character_spells fk_rails_152fce62f0; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.character_spells
+    ADD CONSTRAINT fk_rails_152fce62f0 FOREIGN KEY (spell_id) REFERENCES public.spells(id) ON DELETE SET NULL;
+
+
+--
 -- Name: features fk_rails_1b931906e8; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2018,6 +2066,14 @@ ALTER TABLE ONLY public.features
 
 ALTER TABLE ONLY public.features
     ADD CONSTRAINT fk_rails_28ead7ec9c FOREIGN KEY (class_id) REFERENCES public.classes(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: character_languages fk_rails_2aaff74de4; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.character_languages
+    ADD CONSTRAINT fk_rails_2aaff74de4 FOREIGN KEY (language_id) REFERENCES public.languages(id) ON DELETE SET NULL;
 
 
 --
@@ -2093,6 +2149,14 @@ ALTER TABLE ONLY public.subrace_traits
 
 
 --
+-- Name: character_features fk_rails_4f09c44cc3; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.character_features
+    ADD CONSTRAINT fk_rails_4f09c44cc3 FOREIGN KEY (feature_id) REFERENCES public.features(id) ON DELETE SET NULL;
+
+
+--
 -- Name: subclasses fk_rails_4f3998bde4; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2117,6 +2181,14 @@ ALTER TABLE ONLY public.character_features
 
 
 --
+-- Name: character_proficiencies fk_rails_53693d9456; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.character_proficiencies
+    ADD CONSTRAINT fk_rails_53693d9456 FOREIGN KEY (proficiency_id) REFERENCES public.proficiencies(id) ON DELETE SET NULL;
+
+
+--
 -- Name: equipment fk_rails_53a04ae928; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2130,6 +2202,22 @@ ALTER TABLE ONLY public.equipment
 
 ALTER TABLE ONLY public.characters
     ADD CONSTRAINT fk_rails_53a8ea746c FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: characters fk_rails_56a213cbe2; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.characters
+    ADD CONSTRAINT fk_rails_56a213cbe2 FOREIGN KEY (race_id) REFERENCES public.races(id) ON DELETE SET NULL;
+
+
+--
+-- Name: character_classes fk_rails_5b540b4ef2; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.character_classes
+    ADD CONSTRAINT fk_rails_5b540b4ef2 FOREIGN KEY (class_id) REFERENCES public.classes(id) ON DELETE SET NULL;
 
 
 --
@@ -2154,6 +2242,14 @@ ALTER TABLE ONLY public.character_drafts
 
 ALTER TABLE ONLY public.sessions
     ADD CONSTRAINT fk_rails_758836b4f0 FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: character_features fk_rails_761d5f9b4a; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.character_features
+    ADD CONSTRAINT fk_rails_761d5f9b4a FOREIGN KEY (trait_id) REFERENCES public.traits(id) ON DELETE SET NULL;
 
 
 --
@@ -2229,6 +2325,14 @@ ALTER TABLE ONLY public.equipment_category_members
 
 
 --
+-- Name: character_items fk_rails_a80899c9b8; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.character_items
+    ADD CONSTRAINT fk_rails_a80899c9b8 FOREIGN KEY (equipment_id) REFERENCES public.equipment(id) ON DELETE SET NULL;
+
+
+--
 -- Name: character_spells fk_rails_ac85acedd8; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2269,6 +2373,14 @@ ALTER TABLE ONLY public.traits
 
 
 --
+-- Name: characters fk_rails_d060f604d1; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.characters
+    ADD CONSTRAINT fk_rails_d060f604d1 FOREIGN KEY (subrace_id) REFERENCES public.subraces(id) ON DELETE SET NULL;
+
+
+--
 -- Name: content_sources fk_rails_d0b6dfc305; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2290,6 +2402,14 @@ ALTER TABLE ONLY public.classes
 
 ALTER TABLE ONLY public.character_drafts
     ADD CONSTRAINT fk_rails_d87fc2b72b FOREIGN KEY (user_id, character_id) REFERENCES public.characters(user_id, id) ON DELETE CASCADE;
+
+
+--
+-- Name: character_classes fk_rails_db3fd7b513; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.character_classes
+    ADD CONSTRAINT fk_rails_db3fd7b513 FOREIGN KEY (subclass_id) REFERENCES public.subclasses(id) ON DELETE SET NULL;
 
 
 --
@@ -2347,6 +2467,8 @@ ALTER TABLE ONLY public.character_spells
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261217090400'),
+('20261217090300'),
 ('20261217090200'),
 ('20261217090100'),
 ('20261217090000'),

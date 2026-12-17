@@ -5,6 +5,8 @@ class CharacterFeature < ApplicationRecord
   include CharacterPayloads
 
   belongs_to :character
+  belongs_to :feature, optional: true
+  belongs_to :trait, optional: true
 
   validates :name, presence: true
   validates :position, numericality: { only_integer: true, greater_than_or_equal_to: 0 }

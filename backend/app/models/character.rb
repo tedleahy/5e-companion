@@ -5,6 +5,8 @@ class Character < ApplicationRecord
   include CharacterPayloads
 
   belongs_to :user
+  belongs_to :race, optional: true
+  belongs_to :subrace, optional: true
 
   has_many :character_proficiencies, dependent: :destroy
   has_many :character_languages, dependent: :destroy

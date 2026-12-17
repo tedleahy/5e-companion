@@ -3,6 +3,7 @@ class CharacterItem < ApplicationRecord
   include CharacterPayloads
 
   belongs_to :character
+  belongs_to :equipment, optional: true
   belongs_to :container_item, class_name: "CharacterItem", optional: true, inverse_of: :contained_items
   has_many :contained_items, class_name: "CharacterItem", foreign_key: :container_item_id, inverse_of: :container_item
 

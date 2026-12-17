@@ -3,6 +3,7 @@ class CharacterProficiency < ApplicationRecord
   include CharacterPayloads
 
   belongs_to :character
+  belongs_to :proficiency, optional: true
 
   validates :name, presence: true
   validates :category, inclusion: { in: %w[skill saving_throw weapon armor tool other] }
