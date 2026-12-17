@@ -675,7 +675,7 @@ const ENTRIES: Entry[] = [
         demo: () => (
             <View style={styles.blocks}>
                 <Block title="Attuned" note="1 of 3" headingLevel={3}>
-                    <GroupLabel>Group label</GroupLabel>
+                    <GroupLabel first>Group label</GroupLabel>
                     <ActionRow name="First row" summary="No rule above it" />
                     <ActionRow name="Second row" summary="Ruled" ruled />
                 </Block>
@@ -725,7 +725,7 @@ const ENTRIES: Entry[] = [
                         />
                     </Block>
                 </View>
-                <SheetBlocks title="Resources">
+                <SheetBlocks title="Resources" names={['brenna', 'thorn']}>
                     {({ resources }) =>
                         resources.map((resource, index) => (
                             <ResourceRow
@@ -747,7 +747,7 @@ const ENTRIES: Entry[] = [
         path: 'src/components/attack-table.tsx',
         description: 'Attacks with their hit and damage in columns. Enlarged text stacks them.',
         demo: () => (
-            <SheetBlocks title="Attacks">
+            <SheetBlocks title="Attacks" names={['brenna', 'thorn']}>
                 {({ attacks }) => <AttackTable attacks={attacks} />}
             </SheetBlocks>
         ),
@@ -757,12 +757,14 @@ const ENTRIES: Entry[] = [
         path: 'src/components/action-row.tsx',
         description: 'A row that opens the details of an action, spell or feature.',
         demo: () => (
-            <SheetBlocks title="Actions">
+            <SheetBlocks title="Actions" names={['brenna']}>
                 {({ actions }) =>
                     actions.map((action, index) => (
                         <View key={action.id}>
                             {action.type !== actions[index - 1]?.type && (
-                                <GroupLabel>{ACTION_TYPE_LABELS[action.type]}</GroupLabel>
+                                <GroupLabel first={index === 0}>
+                                    {ACTION_TYPE_LABELS[action.type]}
+                                </GroupLabel>
                             )}
                             <ActionRow
                                 name={action.name}
@@ -804,8 +806,18 @@ const ENTRIES: Entry[] = [
             'Skills or saving throws in two columns, with the rank, the bonus and a badge on a replaced bonus.',
         demo: () => (
             <View style={styles.stack}>
-                <SheetBlocks title="Skills">
+                <SheetBlocks title="Skills" names={['alarra']}>
                     {({ skills }) => <SkillRows rows={skills} />}
+                </SheetBlocks>
+                <SheetBlocks title="Half ranks" names={['thorn']}>
+                    {({ skills }) => (
+                        <SkillRows rows={skills.filter(({ rank }) => rank === 'half')} />
+                    )}
+                </SheetBlocks>
+                <SheetBlocks title="Expertise" names={['vesperAfflicted']}>
+                    {({ skills }) => (
+                        <SkillRows rows={skills.filter(({ rank }) => rank === 'expertise')} />
+                    )}
                 </SheetBlocks>
                 <View style={styles.blocks}>
                     <Block title="Not set" headingLevel={3}>
@@ -827,7 +839,9 @@ const ENTRIES: Entry[] = [
         path: 'src/components/coin-tiles.tsx',
         description: 'A tile per coin, zero included. Enlarged text wraps them.',
         demo: () => (
-            <SheetBlocks title="Money">{({ money }) => <CoinTiles money={money} />}</SheetBlocks>
+            <SheetBlocks title="Money" names={['brenna']}>
+                {({ money }) => <CoinTiles money={money} />}
+            </SheetBlocks>
         ),
     },
     {
@@ -836,7 +850,7 @@ const ENTRIES: Entry[] = [
         description:
             'An item with its quantity and where it is. A container shows its contents underneath.',
         demo: () => (
-            <SheetBlocks title="Items">
+            <SheetBlocks title="Items" names={['brenna']}>
                 {({ items }) =>
                     items
                         .filter(({ container_id }) => container_id === null)
@@ -894,28 +908,34 @@ const ENTRIES: Entry[] = [
 ];
 
 /**
- * The same block for every fixture character, so each row shows with real data.
+ * The same block for some of the demo characters, so rows show with real data. The accessibility
+ * check slows down sharply as this page grows, so name only characters that show something new.
  *
  * @param props.title - What the block holds. Its note is the character's first name.
+ * @param props.names - The characters to show a block for.
  * @param props.children - Renders the block's rows for one character.
  */
 function SheetBlocks({
     title,
+    names,
     children,
 }: {
     title: string;
+    names: (keyof DemoSheets)[];
     children: (sheet: CharacterSheet) => ReactNode;
 }) {
     if (!DEMO_SHEETS) return null;
-    const { brenna, alarra, thorn, vesperAfflicted } = DEMO_SHEETS;
 
     return (
         <View style={styles.blocks}>
-            {[brenna, alarra, thorn, vesperAfflicted].map((sheet) => (
-                <Block key={sheet.id} title={title} note={firstName(sheet.name)} headingLevel={3}>
-                    {children(sheet)}
-                </Block>
-            ))}
+            {names.map((name) => {
+                const sheet = DEMO_SHEETS[name];
+                return (
+                    <Block key={name} title={title} note={firstName(sheet.name)} headingLevel={3}>
+                        {children(sheet)}
+                    </Block>
+                );
+            })}
         </View>
     );
 }

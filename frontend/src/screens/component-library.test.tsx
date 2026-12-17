@@ -123,22 +123,18 @@ describe('ComponentLibrary', () => {
         expect(fourTabGear).toHaveProp('accessibilityState', { selected: true });
     });
 
-    it('renders the F3 blocks and rows with every fixture', async () => {
+    it('renders the F3 blocks and rows in their states', async () => {
         await render(<ComponentLibrary />);
 
-        for (const name of ['brenna', 'alarra', 'thorn', 'vesper'] as const) {
-            const sheet = loadSheetFixture(name);
+        const brenna = loadSheetFixture('brenna');
 
-            for (const resource of sheet.resources) {
-                expect(
-                    screen.getAllByRole('adjustable', { name: resource.name }).length,
-                ).toBeGreaterThan(0);
-            }
+        for (const { name } of brenna.resources) {
+            expect(screen.getAllByRole('adjustable', { name }).length).toBeGreaterThan(0);
+        }
 
-            // Loose and contained items alike, since every container is open.
-            for (const { name: text } of [...sheet.attacks, ...sheet.actions, ...sheet.items]) {
-                expect(screen.getAllByText(text, { exact: false }).length).toBeGreaterThan(0);
-            }
+        // Contained items too, since every container is open.
+        for (const { name } of [...brenna.attacks, ...brenna.actions, ...brenna.items]) {
+            expect(screen.getAllByText(name, { exact: false }).length).toBeGreaterThan(0);
         }
 
         // Frame 62's pool is too big for pips.
@@ -148,9 +144,17 @@ describe('ComponentLibrary', () => {
             screen.getByRole('button', { name: 'Medicine +9, proficient, set by you' }),
         ).toBeOnTheScreen();
 
+        expect(
+            screen.getByRole('button', { name: 'Stealth +3, half proficient' }),
+        ).toBeOnTheScreen();
+
+        expect(
+            screen.getByRole('button', { name: 'Investigation +9, expertise' }),
+        ).toBeOnTheScreen();
+
         expect(screen.getByRole('button', { name: 'Strength not set' })).toBeOnTheScreen();
 
-        expect(screen.getAllByRole('button', { name: '0 Electrum' }).length).toBeGreaterThan(0);
+        expect(screen.getByText('Electrum')).toBeOnTheScreen();
 
         // Frame 6's strips have buttons, and frame 62's doesn't.
         expect(screen.getAllByTestId('warning-strip')).toHaveLength(3);
