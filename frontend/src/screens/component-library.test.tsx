@@ -165,15 +165,15 @@ describe('ComponentLibrary', () => {
         expect(screen.getByText('Bonus action, 60 ft', { exact: false })).toBeOnTheScreen();
 
         // Both rolls sit in the Warhammer's own damage cell, not just somewhere on the page.
-        const warhammers = screen
+        const coldRows = screen
             .getAllByRole('row')
             .filter((row) => within(row).queryByText('cold'));
 
-        expect(warhammers).toHaveLength(1);
+        expect(coldRows).toHaveLength(1);
 
-        expect(within(warhammers[0]).getByText('Warhammer')).toBeOnTheScreen();
+        expect(within(coldRows[0]).getByText('Warhammer')).toBeOnTheScreen();
 
-        const [, , damage] = warhammers[0].children as (typeof warhammers)[number][];
+        const [, , damage] = coldRows[0].children as (typeof coldRows)[number][];
 
         expect(damage).toHaveProp('role', 'cell');
 
