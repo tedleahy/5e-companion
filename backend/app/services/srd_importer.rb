@@ -67,13 +67,43 @@ class SrdImporter
         key = "#{file.downcase}/#{key}" if model == Equipment
         name = row.fetch("name")
         raise ArgumentError, "Missing name for #{key}" unless name.is_a?(String) && name.present?
-        attributes = yield row
+        attributes = yield row, file
+        attributes[:data] = normalize(attributes.fetch(:data))
         attributes[:description] = Array(row["desc"]).join("\n\n").presence if model.column_names.include?("description")
         attributes.merge(content_source_id: @source.id, external_key: key, name: sentence_case(name), retired_at: nil)
       end
     end
     result = model.upsert_all(rows, unique_by: %i[content_source_id external_key], returning: %w[external_key id])
     @ids[model] = result.rows.to_h
+  end
+
+  # Nested rules reference several upstream collections that have no separate table here.
+  def normalize(value)
+    case value
+    when Array then value.map { |child| normalize(child) }
+    when Hash
+      return reference(value) if value.key?("url")
+      value.transform_values { |child| normalize(child) }
+    when String
+      value.start_with?("/api/2014/") ? reference("url" => value) : value
+    else value
+    end
+  end
+
+  def reference(ref)
+    _, _, _, collection, index, section = ref.fetch("url").split("/")
+    key = ref.fetch("index", index)
+    type = collection.tr("-", "_").singularize
+    if %w[equipment magic-items].include?(collection)
+      key = "#{collection}/#{key}"
+      type = "equipment"
+    elsif section == "levels"
+      type = "level"
+    end
+    result = ref.slice("type").merge("content_type" => type, "source_key" => SOURCE_KEY, "external_key" => key)
+    result["name"] = sentence_case(ref["name"]) if ref["name"]
+    result["section"] = section if section == "spellcasting"
+    result
   end
 
   def id(model, reference)
@@ -148,11 +178,21 @@ class SrdImporter
 
   def import_equipment
     write(EquipmentCategory, "Equipment-Categories") { { data: {} } }
-    write(Equipment, "Equipment", "Magic-Items") do |r|
+    write(Equipment, "Equipment", "Magic-Items") do |r, file|
+      data = r.except("index", "name", "url", "desc", "category_range", "equipment_category", "rarity")
+      if r["properties"]
+        data["properties"] = r["properties"].filter_map do |ref|
+          key = ref.fetch("index")
+          next if key == "monk"
+          property = @files["Weapon-Properties"].fetch(key)
+          { "key" => key, "name" => sentence_case(property.fetch("name")),
+            "description" => property.fetch("desc").join("\n\n") }
+        end
+      end
       { equipment_category_id: id(EquipmentCategory, r.fetch("equipment_category")),
-        is_magic: @files["Magic-Items"][r["index"]].equal?(r),
+        is_magic: file == "Magic-Items",
         rarity: r.dig("rarity", "name")&.downcase&.tr(" ", "_"),
-        data: r.except("index", "name", "url", "desc", "category_range", "equipment_category", "rarity") }
+        data: data }
     end
   end
 
