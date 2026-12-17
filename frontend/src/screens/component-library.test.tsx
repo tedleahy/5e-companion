@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 
+import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
 import { setFontScale } from '@/test-utils/window';
 
 import { ComponentLibrary } from './component-library';
@@ -36,6 +37,17 @@ describe('ComponentLibrary', () => {
             'SheetTabs',
             'SheetPlate',
             'CompactSheetPlate',
+            'Block',
+            'PipRow',
+            'ResourceRow',
+            'AttackTable',
+            'ActionRow',
+            'RankShape',
+            'SkillRows',
+            'CoinTiles',
+            'ItemRow',
+            'LabeledValues',
+            'WarningStrip',
         ]);
     });
 
@@ -109,6 +121,43 @@ describe('ComponentLibrary', () => {
         await fireEvent.press(fourTabGear);
 
         expect(fourTabGear).toHaveProp('accessibilityState', { selected: true });
+    });
+
+    it('renders the F3 blocks and rows with every fixture', async () => {
+        await render(<ComponentLibrary />);
+
+        for (const name of ['brenna', 'alarra', 'thorn', 'vesper'] as const) {
+            const sheet = loadSheetFixture(name);
+
+            for (const resource of sheet.resources) {
+                expect(
+                    screen.getAllByRole('adjustable', { name: resource.name }).length,
+                ).toBeGreaterThan(0);
+            }
+
+            // Loose and contained items alike, since every container is open.
+            for (const { name: text } of [...sheet.attacks, ...sheet.actions, ...sheet.items]) {
+                expect(screen.getAllByText(text, { exact: false }).length).toBeGreaterThan(0);
+            }
+        }
+
+        // Frame 62's pool is too big for pips.
+        expect(screen.getByRole('button', { name: 'Spend 1 from Lay on hands' })).toBeOnTheScreen();
+
+        expect(
+            screen.getByRole('button', { name: 'Medicine +9, proficient, set by you' }),
+        ).toBeOnTheScreen();
+
+        expect(screen.getByRole('button', { name: 'Strength not set' })).toBeOnTheScreen();
+
+        expect(screen.getAllByRole('button', { name: '0 Electrum' }).length).toBeGreaterThan(0);
+
+        // Frame 6's strips have buttons, and frame 62's doesn't.
+        expect(screen.getAllByTestId('warning-strip')).toHaveLength(3);
+
+        expect(screen.getByRole('button', { name: 'Fix' })).toBeOnTheScreen();
+
+        expect(screen.getByRole('button', { name: 'Open' })).toBeOnTheScreen();
     });
 
     it('does not load sheet fixtures when __DEV__ is false', () => {
