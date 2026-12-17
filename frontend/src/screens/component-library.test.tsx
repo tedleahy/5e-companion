@@ -157,7 +157,11 @@ describe('ComponentLibrary', () => {
         expect(screen.getByText('Electrum')).toBeOnTheScreen();
 
         // Frame 6's strips have buttons, and frame 62's doesn't.
-        expect(screen.getAllByTestId('warning-strip')).toHaveLength(3);
+        const strips = screen.getAllByTestId('warning-strip');
+
+        expect(strips).toHaveLength(3);
+
+        expect(strips[2]).toHaveTextContent(/shows a dash until they\u2019re entered\.$/);
 
         expect(screen.getByRole('button', { name: 'Fix' })).toBeOnTheScreen();
 

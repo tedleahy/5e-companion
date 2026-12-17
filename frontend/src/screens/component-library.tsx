@@ -900,7 +900,7 @@ const ENTRIES: Entry[] = [
                 />
                 <WarningStrip
                     lead="No ability scores yet."
-                    detail="Anything that needs them shows a dash until they\u2019re entered."
+                    detail={'Anything that needs them shows a dash until they\u2019re entered.'}
                 />
             </Paper>
         ),
