@@ -26,4 +26,8 @@ Checked the fixes at `e5f89b8887dc12c9c915a7cf177b46e350443238` against the [rou
 
 There is no `docs/sheet-build/comparison/F3/` directory and F3 has no entries in `frames.json`. There are no paired captures or comparison commit to verify.
 
-Open must-fix findings: 1
+## After the plan owner's answers
+
+8. Closed by the builder in `aa9449b`. The library test now finds the one row with a cold roll, checks it is the Warhammer, and checks its damage cell reads `1d8+6bludgeoning1d6cold`. Replacing the story's damage with only the cold roll fails it.
+
+Open must-fix findings: 0
