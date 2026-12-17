@@ -152,9 +152,37 @@ describe('ComponentLibrary', () => {
             screen.getByRole('button', { name: 'Investigation +9, expertise' }),
         ).toBeOnTheScreen();
 
-        expect(screen.getByRole('button', { name: 'Strength not set' })).toBeOnTheScreen();
+        expect(
+            screen.getByRole('button', { name: 'Strength not set, not proficient' }),
+        ).toBeOnTheScreen();
+
+        expect(screen.getByRole('button', { name: 'Charisma +7, proficient' })).toBeOnTheScreen();
 
         expect(screen.getByText('Electrum')).toBeOnTheScreen();
+
+        // A bonus action, two rolls on one attack, and a bonus and DC nobody can work out.
+        expect(screen.getByText('Bonus action, 60 ft', { exact: false })).toBeOnTheScreen();
+
+        expect(screen.getByText('cold')).toBeOnTheScreen();
+
+        expect(screen.getByLabelText('Hit not set')).toBeOnTheScreen();
+
+        expect(screen.getByLabelText('Wis save not set')).toBeOnTheScreen();
+
+        // Resources with no summary say when they come back.
+        for (const rest of ['Short rest', 'Long rest', 'Dawn', 'By hand']) {
+            expect(screen.getByText(rest)).toBeOnTheScreen();
+        }
+
+        const nests = screen.getAllByTestId('nest');
+
+        expect(nests.some((nest) => within(nest).queryByTestId('nest'))).toBe(true);
+
+        expect(screen.getByText('Strapped across the outside of my left boot')).toBeOnTheScreen();
+
+        expect(screen.getByText(brenna.profile.age as string)).toBeOnTheScreen();
+
+        expect(screen.getByText(brenna.profile.appearance as string)).toBeOnTheScreen();
 
         // Frame 6's strips have buttons, and frame 62's doesn't.
         const strips = screen.getAllByTestId('warning-strip');
@@ -163,9 +191,17 @@ describe('ComponentLibrary', () => {
 
         expect(strips[2]).toHaveTextContent(/shows a dash until they\u2019re entered\.$/);
 
-        expect(screen.getByRole('button', { name: 'Fix' })).toBeOnTheScreen();
+        expect(
+            strips.map((strip) =>
+                within(strip)
+                    .queryAllByRole('button')
+                    .map((button) => within(button).getByText(/./).props.children),
+            ),
+        ).toEqual([['Fix'], ['Open'], []]);
 
-        expect(screen.getByRole('button', { name: 'Open' })).toBeOnTheScreen();
+        expect(strips[0]).toHaveTextContent(/^Three slots marked spent/);
+
+        expect(strips[1]).toHaveTextContent(/^Hunger of Hadar/);
     });
 
     it('does not load sheet fixtures when __DEV__ is false', () => {

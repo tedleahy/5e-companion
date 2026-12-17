@@ -2,8 +2,14 @@ import { useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import type { CharacterSheet } from '@/api/character-sheet';
-import { ACTION_TYPE_LABELS, firstName, hitPoints, resourceSummary } from '@/characters/display';
+import type { CharacterSheet, Item, ResetOn } from '@/api/character-sheet';
+import {
+    ACTION_TYPE_LABELS,
+    firstName,
+    hitPoints,
+    resourceSummary,
+    savingThrowRows,
+} from '@/characters/display';
 import { ActionRow } from '@/components/action-row';
 import { ArmorRing } from '@/components/armor-ring';
 import { AttackTable } from '@/components/attack-table';
@@ -125,6 +131,14 @@ function loadDemoSheets(): DemoSheets | null {
 }
 
 const DEMO_SHEETS = loadDemoSheets();
+
+/** One for each way uses come back. Frame 62's Lay on hands is too big for pips. */
+const NO_SUMMARY_RESOURCES: { name: string; reset_on: ResetOn; uses: number }[] = [
+    { name: 'Lay on hands', reset_on: 'long_rest', uses: 15 },
+    { name: 'Channel divinity', reset_on: 'short_rest', uses: 1 },
+    { name: 'Wand charges', reset_on: 'dawn', uses: 7 },
+    { name: 'Lucky coin', reset_on: 'manual', uses: 1 },
+];
 
 /** One component on the page: where it lives, what it's for, and its variants rendered live. */
 type Entry = {
@@ -715,16 +729,20 @@ const ENTRIES: Entry[] = [
             'A resource with its pips, or a count between minus and plus for more than eight.',
         demo: () => (
             <View style={styles.stack}>
-                <View style={styles.blocks}>
-                    <Block title="Resources" note="Kethra" headingLevel={3}>
-                        <ResourceRow
-                            name="Lay on hands"
-                            summary="Long rest"
-                            current={15}
-                            maximum={15}
-                        />
-                    </Block>
-                </View>
+                <SheetBlocks title="No summary" names={['brenna']}>
+                    {({ resources: [resource] }) =>
+                        NO_SUMMARY_RESOURCES.map(({ name, reset_on, uses }, index) => (
+                            <ResourceRow
+                                key={name}
+                                name={name}
+                                summary={resourceSummary({ ...resource, summary: null, reset_on })}
+                                current={uses}
+                                maximum={uses}
+                                ruled={index > 0}
+                            />
+                        ))
+                    }
+                </SheetBlocks>
                 <SheetBlocks title="Resources" names={['brenna', 'thorn']}>
                     {({ resources }) =>
                         resources.map((resource, index) => (
@@ -747,9 +765,29 @@ const ENTRIES: Entry[] = [
         path: 'src/components/attack-table.tsx',
         description: 'Attacks with their hit and damage in columns. Enlarged text stacks them.',
         demo: () => (
-            <SheetBlocks title="Attacks" names={['brenna', 'thorn']}>
-                {({ attacks }) => <AttackTable attacks={attacks} />}
-            </SheetBlocks>
+            <View style={styles.stack}>
+                <SheetBlocks title="Attacks" names={['brenna', 'thorn', 'alarra']}>
+                    {({ attacks }) => <AttackTable attacks={attacks} />}
+                </SheetBlocks>
+                <SheetBlocks title="Not set, and two rolls" names={['thorn']}>
+                    {({ attacks: [warhammer, handaxe] }) => (
+                        <AttackTable
+                            attacks={[
+                                {
+                                    ...warhammer,
+                                    attack_bonus: null,
+                                    damage: [...warhammer.damage, { dice: '1d6', type: 'cold' }],
+                                },
+                                {
+                                    ...handaxe,
+                                    attack_bonus: null,
+                                    save: { ability: 'wis', dc: null },
+                                },
+                            ]}
+                        />
+                    )}
+                </SheetBlocks>
+            </View>
         ),
     },
     {
@@ -819,18 +857,19 @@ const ENTRIES: Entry[] = [
                         <SkillRows rows={skills.filter(({ rank }) => rank === 'expertise')} />
                     )}
                 </SheetBlocks>
-                <View style={styles.blocks}>
-                    <Block title="Not set" headingLevel={3}>
+                <SheetBlocks title="Saving throws" names={['brenna']}>
+                    {({ saving_throws }) => <SkillRows rows={savingThrowRows(saving_throws)} />}
+                </SheetBlocks>
+                <SheetBlocks title="Not set" names={['brenna']}>
+                    {({ saving_throws }) => (
                         <SkillRows
-                            rows={['Strength', 'Dexterity'].map((name) => ({
-                                key: name,
-                                name,
-                                rank: null,
+                            rows={savingThrowRows(saving_throws.slice(0, 2)).map((row) => ({
+                                ...row,
                                 bonus: { value: null, calculated: null, override: null },
                             }))}
                         />
-                    </Block>
-                </View>
+                    )}
+                </SheetBlocks>
             </View>
         ),
     },
@@ -850,15 +889,14 @@ const ENTRIES: Entry[] = [
         description:
             'An item with its quantity and where it is. A container shows its contents underneath.',
         demo: () => (
-            <SheetBlocks title="Items" names={['brenna']}>
-                {({ items }) =>
-                    items
-                        .filter(({ container_id }) => container_id === null)
-                        .map((item, index) => (
-                            <ItemRow key={item.id} item={item} items={items} ruled={index > 0} />
-                        ))
-                }
-            </SheetBlocks>
+            <View style={styles.stack}>
+                <SheetBlocks title="Items" names={['brenna']}>
+                    {({ items }) => <LooseItems items={items} />}
+                </SheetBlocks>
+                <SheetBlocks title="Own words, and nested" names={['brenna']}>
+                    {({ items }) => <LooseItems items={nestedItems(items)} />}
+                </SheetBlocks>
+            </View>
         ),
     },
     {
@@ -866,20 +904,17 @@ const ENTRIES: Entry[] = [
         path: 'src/components/labeled-values.tsx',
         description: 'Short facts as labels with their values beside them.',
         demo: () => (
-            <View style={styles.blocks}>
-                <Block title="About Brenna" headingLevel={3}>
+            <SheetBlocks title="About" names={['brenna']}>
+                {({ profile: { age, height, appearance } }) => (
                     <LabeledValues
                         values={[
-                            { label: 'Alignment', value: 'Chaotic neutral' },
-                            { label: 'Age', value: '27' },
-                            {
-                                label: 'Appearance',
-                                value: 'Ash-gray hair, and a brand on her left palm that warms near fiends',
-                            },
+                            { label: 'Age', value: age ?? '' },
+                            { label: 'Height', value: height ?? '' },
+                            { label: 'Appearance', value: appearance ?? '' },
                         ]}
                     />
-                </Block>
-            </View>
+                )}
+            </SheetBlocks>
         ),
     },
     {
@@ -938,6 +973,37 @@ function SheetBlocks({
             })}
         </View>
     );
+}
+
+function LooseItems({ items }: { items: Item[] }) {
+    return items
+        .filter(({ container_id }) => container_id === null)
+        .map((item, index) => (
+            <ItemRow key={item.id} item={item} items={items} ruled={index > 0} />
+        ));
+}
+
+/** A dagger kept somewhere the app has no label for, and a pouch inside a backpack. */
+function nestedItems(items: Item[]): Item[] {
+    const find = (name: string) => items.filter((item) => item.name === name);
+
+    return [
+        ...find('Dagger').map((dagger) => ({
+            ...dagger,
+            equipped_slot: 'Strapped across the outside of my left boot',
+        })),
+        ...find('Backpack').flatMap((backpack) => [
+            { ...backpack, summary: '1 thing inside' },
+            {
+                ...backpack,
+                id: 'pouch',
+                name: 'Pouch',
+                summary: '1 thing inside',
+                container_id: backpack.id,
+            },
+        ]),
+        ...find('Tinderbox').map((tinderbox) => ({ ...tinderbox, container_id: 'pouch' })),
+    ];
 }
 
 function InteractiveSheetTabs({ includeSpells }: { includeSpells: boolean }) {
