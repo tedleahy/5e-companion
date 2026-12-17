@@ -87,11 +87,11 @@ ALTER SEQUENCE public.character_actions_id_seq OWNED BY public.character_actions
 CREATE TABLE public.character_classes (
     id bigint NOT NULL,
     character_id bigint NOT NULL,
-    created_at timestamp(6) with time zone NOT NULL,
-    level integer NOT NULL,
     name text NOT NULL,
-    "position" integer NOT NULL,
     subclass_name text,
+    level integer NOT NULL,
+    "position" integer NOT NULL,
+    created_at timestamp(6) with time zone NOT NULL,
     updated_at timestamp(6) with time zone NOT NULL,
     class_id bigint,
     subclass_id bigint,
@@ -129,13 +129,13 @@ ALTER SEQUENCE public.character_classes_id_seq OWNED BY public.character_classes
 
 CREATE TABLE public.character_drafts (
     id bigint NOT NULL,
-    base_character_lock_version integer,
-    character_id bigint,
-    created_at timestamp(6) with time zone NOT NULL,
-    kind text NOT NULL,
-    state jsonb DEFAULT '{}'::jsonb NOT NULL,
-    updated_at timestamp(6) with time zone NOT NULL,
     user_id bigint NOT NULL,
+    character_id bigint,
+    kind text NOT NULL,
+    base_character_lock_version integer,
+    state jsonb DEFAULT '{}'::jsonb NOT NULL,
+    created_at timestamp(6) with time zone NOT NULL,
+    updated_at timestamp(6) with time zone NOT NULL,
     CONSTRAINT character_drafts_base_lock_version_check CHECK (((base_character_lock_version IS NULL) OR (base_character_lock_version >= 0))),
     CONSTRAINT character_drafts_kind_check CHECK ((kind = ANY (ARRAY['creation'::text, 'level_up'::text]))),
     CONSTRAINT character_drafts_kind_requirements_check CHECK ((((kind = 'creation'::text) AND (character_id IS NULL) AND (base_character_lock_version IS NULL)) OR ((kind = 'level_up'::text) AND (character_id IS NOT NULL) AND (base_character_lock_version IS NOT NULL)))),
@@ -169,11 +169,11 @@ ALTER SEQUENCE public.character_drafts_id_seq OWNED BY public.character_drafts.i
 CREATE TABLE public.character_effects (
     id bigint NOT NULL,
     character_id bigint NOT NULL,
-    created_at timestamp(6) with time zone NOT NULL,
     effect_key text NOT NULL,
-    is_concentration boolean DEFAULT false NOT NULL,
     name text NOT NULL,
+    is_concentration boolean DEFAULT false NOT NULL,
     state jsonb DEFAULT '{}'::jsonb NOT NULL,
+    created_at timestamp(6) with time zone NOT NULL,
     updated_at timestamp(6) with time zone NOT NULL,
     condition_id bigint,
     source_character_id bigint,
@@ -226,11 +226,11 @@ ALTER SEQUENCE public.character_effects_id_seq OWNED BY public.character_effects
 CREATE TABLE public.character_features (
     id bigint NOT NULL,
     character_id bigint NOT NULL,
-    created_at timestamp(6) with time zone NOT NULL,
-    description text,
     name text NOT NULL,
-    "position" integer DEFAULT 0 NOT NULL,
+    description text,
     state jsonb DEFAULT '{}'::jsonb NOT NULL,
+    "position" integer DEFAULT 0 NOT NULL,
+    created_at timestamp(6) with time zone NOT NULL,
     updated_at timestamp(6) with time zone NOT NULL,
     feature_id bigint,
     trait_id bigint,
@@ -390,15 +390,15 @@ ALTER SEQUENCE public.character_proficiencies_id_seq OWNED BY public.character_p
 
 CREATE TABLE public.character_resources (
     id bigint NOT NULL,
-    character_class_id bigint,
     character_id bigint NOT NULL,
-    created_at timestamp(6) with time zone NOT NULL,
-    current integer NOT NULL,
+    character_class_id bigint,
     key text NOT NULL,
-    maximum_override integer,
     name text NOT NULL,
+    current integer NOT NULL,
+    maximum_override integer,
     reset_on text NOT NULL,
     state jsonb DEFAULT '{}'::jsonb NOT NULL,
+    created_at timestamp(6) with time zone NOT NULL,
     updated_at timestamp(6) with time zone NOT NULL,
     origins jsonb DEFAULT '[]'::jsonb NOT NULL,
     CONSTRAINT character_resources_current_check CHECK ((current >= 0)),
@@ -487,19 +487,19 @@ ALTER SEQUENCE public.character_spells_id_seq OWNED BY public.character_spells.i
 
 CREATE TABLE public.characters (
     id bigint NOT NULL,
-    created_at timestamp(6) with time zone NOT NULL,
-    current_hit_points integer,
-    lock_version integer DEFAULT 0 NOT NULL,
-    maximum_hit_points integer,
-    name text NOT NULL,
-    overrides jsonb DEFAULT '{}'::jsonb NOT NULL,
-    race_name text,
-    rules_version text NOT NULL,
-    subrace_name text,
-    temporary_hit_points integer DEFAULT 0 NOT NULL,
-    token_ink text NOT NULL,
-    updated_at timestamp(6) with time zone NOT NULL,
     user_id bigint NOT NULL,
+    name text NOT NULL,
+    token_ink text NOT NULL,
+    rules_version text NOT NULL,
+    race_name text,
+    subrace_name text,
+    maximum_hit_points integer,
+    current_hit_points integer,
+    temporary_hit_points integer DEFAULT 0 NOT NULL,
+    overrides jsonb DEFAULT '{}'::jsonb NOT NULL,
+    lock_version integer DEFAULT 0 NOT NULL,
+    created_at timestamp(6) with time zone NOT NULL,
+    updated_at timestamp(6) with time zone NOT NULL,
     race_id bigint,
     subrace_id bigint,
     background_id bigint,
@@ -554,6 +554,40 @@ ALTER SEQUENCE public.characters_id_seq OWNED BY public.characters.id;
 
 
 --
+-- Name: content_sources; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.content_sources (
+    id bigint NOT NULL,
+    reference_key uuid DEFAULT gen_random_uuid() NOT NULL,
+    name text NOT NULL,
+    source_type text NOT NULL,
+    owner_user_id bigint,
+    visibility text DEFAULT 'private'::text NOT NULL,
+    rules_version text,
+    upstream_repository text,
+    upstream_revision text,
+    imported_at timestamp with time zone,
+    CONSTRAINT content_sources_type_and_owner CHECK ((((source_type = 'homebrew'::text) AND (owner_user_id IS NOT NULL)) OR ((source_type = ANY (ARRAY['official'::text, 'third_party'::text])) AND (owner_user_id IS NULL)))),
+    CONSTRAINT content_sources_visibility CHECK ((visibility = ANY (ARRAY['private'::text, 'public'::text])))
+);
+
+
+--
+-- Name: content_sources_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.content_sources ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME public.content_sources_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
 -- Name: schema_migrations; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -568,11 +602,11 @@ CREATE TABLE public.schema_migrations (
 
 CREATE TABLE public.sessions (
     id bigint NOT NULL,
-    created_at timestamp(6) with time zone NOT NULL,
-    expires_at timestamp(6) with time zone,
+    user_id bigint NOT NULL,
     token_digest text NOT NULL,
-    updated_at timestamp(6) with time zone NOT NULL,
-    user_id bigint NOT NULL
+    expires_at timestamp(6) with time zone,
+    created_at timestamp(6) with time zone NOT NULL,
+    updated_at timestamp(6) with time zone NOT NULL
 );
 
 
@@ -601,9 +635,9 @@ ALTER SEQUENCE public.sessions_id_seq OWNED BY public.sessions.id;
 
 CREATE TABLE public.users (
     id bigint NOT NULL,
-    created_at timestamp(6) with time zone NOT NULL,
     email text NOT NULL,
     password_digest text NOT NULL,
+    created_at timestamp(6) with time zone NOT NULL,
     updated_at timestamp(6) with time zone NOT NULL
 );
 
@@ -812,6 +846,14 @@ ALTER TABLE ONLY public.character_spells
 
 ALTER TABLE ONLY public.characters
     ADD CONSTRAINT characters_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: content_sources content_sources_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.content_sources
+    ADD CONSTRAINT content_sources_pkey PRIMARY KEY (id);
 
 
 --
@@ -1119,6 +1161,27 @@ CREATE UNIQUE INDEX index_characters_on_user_id_and_id ON public.characters USIN
 
 
 --
+-- Name: index_content_sources_on_homebrew_owner; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_content_sources_on_homebrew_owner ON public.content_sources USING btree (owner_user_id) WHERE (source_type = 'homebrew'::text);
+
+
+--
+-- Name: index_content_sources_on_owner_user_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_content_sources_on_owner_user_id ON public.content_sources USING btree (owner_user_id);
+
+
+--
+-- Name: index_content_sources_on_reference_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_content_sources_on_reference_key ON public.content_sources USING btree (reference_key);
+
+
+--
 -- Name: index_sessions_on_token_digest; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1283,6 +1346,14 @@ ALTER TABLE ONLY public.character_items
 
 
 --
+-- Name: content_sources fk_rails_d0b6dfc305; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.content_sources
+    ADD CONSTRAINT fk_rails_d0b6dfc305 FOREIGN KEY (owner_user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
 -- Name: character_drafts fk_rails_d87fc2b72b; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1313,6 +1384,7 @@ ALTER TABLE ONLY public.character_spells
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261217090000'),
 ('20261216090800'),
 ('20261216090700'),
 ('20261216090600'),
