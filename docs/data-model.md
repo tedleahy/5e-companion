@@ -43,6 +43,12 @@ Delete or reassign those dependents before deleting the target. Membership
 join tables keep `ON DELETE CASCADE`. Character-owned catalog references keep
 `ON DELETE SET NULL`.
 
+A catalog row cannot have a parent in another account's homebrew source. For
+example, a subclass cannot use another account's homebrew class as its parent.
+That dependency would stop the owner of the parent from deleting their
+account. The homebrew editor will reject these parent links when it is built.
+B2 defers this validation to the editor.
+
 Character-owned tables use `state` instead of `data` for their JSONB, because
 that column holds the player's own selections and in-play state rather than a
 fragment of imported source material. `data` is always catalog rules; `state`

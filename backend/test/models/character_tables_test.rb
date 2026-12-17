@@ -12,8 +12,10 @@ class CharacterTablesTest < ActiveSupport::TestCase
       "silver_pieces", "electrum_pieces", "gold_pieces", "platinum_pieces", "profile"
     )
 
+    race = catalog_row(Race, "dwarf", walking_speed: 25, size: "medium")
+    subrace = catalog_row(Subrace, "hill-dwarf", race: race)
     facts = {
-      race_id: 1, subrace_id: 2, background_id: 3, background_name: "Acolyte",
+      race_id: race.id, subrace_id: subrace.id, background_id: 3, background_name: "Acolyte",
       alignment: "lawful_evil", experience_points: 9_000, strength: 8, dexterity: 12,
       constitution: 14, intelligence: 10, wisdom: 18, charisma: 11,
       death_save_successes: 3, death_save_failures: 2, inspiration: true,
@@ -80,12 +82,14 @@ class CharacterTablesTest < ActiveSupport::TestCase
     shared_pool = character.character_resources.create!(
       key: "spell_slot_1", name: "Spell slots", current: 1, reset_on: "long_rest"
     )
+    catalog_class = catalog_row(CatalogClass, "sorcerer", hit_die: 6)
+    subclass = catalog_row(Subclass, "draconic-bloodline", catalog_class: catalog_class)
     character_class.update!(
-      class_id: 1, subclass_id: 2, spellcasting_ability_override: "cha",
+      catalog_class: catalog_class, subclass: subclass, spellcasting_ability_override: "cha",
       spell_save_dc_override: 15, spell_attack_bonus_override: 7
     )
 
-    assert_equal [ 1, 2, "cha", 15, 7 ], character_class.reload.attributes.values_at(
+    assert_equal [ catalog_class.id, subclass.id, "cha", 15, 7 ], character_class.reload.attributes.values_at(
       "class_id", "subclass_id", "spellcasting_ability_override", "spell_save_dc_override",
       "spell_attack_bonus_override"
     )
@@ -105,23 +109,28 @@ class CharacterTablesTest < ActiveSupport::TestCase
 
   test "training and features preserve manual rows and enforce catalog identity" do
     character = characters(:one)
+    skill = catalog_row(Proficiency, "arcana", category: "skill", ability: "int")
+    common = catalog_row(Language, "common", language_type: "Standard")
+    druid = catalog_row(CatalogClass, "druid", hit_die: 8)
+    wild_shape = catalog_row(Feature, "wild-shape", catalog_class: druid, level: 2)
+    darkvision = catalog_row(Trait, "darkvision")
     proficiency = character.character_proficiencies.create!(
-      proficiency_id: 1, name: "Arcana", category: "skill", ability: "int",
+      proficiency: skill, name: "Arcana", category: "skill", ability: "int",
       rank: "proficient", rank_override: "expertise", bonus_override: 8
     )
     manual_proficiency = proficiency.dup
     manual_proficiency.update!(proficiency_id: nil, name: "Local history")
-    language = character.character_languages.create!(language_id: 1, name: "Common")
+    language = character.character_languages.create!(language: common, name: "Common")
     character.character_languages.create!(name: "Hand signs")
     feature = character.character_features.create!(
-      feature_id: 1, name: "Wild Shape", state: {
+      feature: wild_shape, name: "Wild Shape", state: {
         known_forms: [ {
           content_type: "monster", source_key: "5e851408-20be-46b1-b4e2-99f5a82ce8c6",
           external_key: "brown-bear", name: "Brown Bear",
         } ],
       }
     )
-    trait = character.character_features.create!(trait_id: 1, name: "Darkvision")
+    trait = character.character_features.create!(trait: darkvision, name: "Darkvision")
     character.character_features.create!(name: "Manual feature")
 
     known_form = feature.reload.state.fetch("known_forms").sole
@@ -154,7 +163,7 @@ class CharacterTablesTest < ActiveSupport::TestCase
       CharacterFeature.insert!(trait.attributes.except("id"))
     end
 
-    assert_database_rejects { feature.update_column(:trait_id, 2) }
+    assert_database_rejects { feature.update_column(:trait_id, darkvision.id) }
 
     feature.state = { known_forms: [ { content_type: "monster", external_key: "brown-bear" } ] }
 
@@ -168,12 +177,13 @@ class CharacterTablesTest < ActiveSupport::TestCase
   test "spell access paths keep their casting details and class ownership" do
     character = characters(:one)
     character_class = character_classes(:one)
+    spell = catalog_row(Spell, "cure-wounds", level: 1, school: "evocation")
     class_path = character.character_spells.create!(
-      character_class: character_class, spell_id: 1, access_key: "cleric:cure-wounds",
+      character_class: character_class, spell: spell, access_key: "cleric:cure-wounds",
       name: "Cure wounds", level: 1, roles: [ "known", "borrowed" ], prepared: true
     )
     item_path = character.character_spells.create!(
-      spell_id: 1, access_key: "ring:cure-wounds", name: "Cure wounds", level: 1,
+      spell: spell, access_key: "ring:cure-wounds", name: "Cure wounds", level: 1,
       spellcasting_ability: "wis", spell_save_dc: 13, spell_attack_bonus: 5,
       spellcasting_ability_override: "cha", spell_save_dc_override: 14, spell_attack_bonus_override: 6,
       cast_at_level: 2, notes: "Stored in the ring"
@@ -236,8 +246,9 @@ class CharacterTablesTest < ActiveSupport::TestCase
     character = characters(:one)
     backpack = character.character_items.create!(name: "Backpack")
     pouch = character.character_items.create!(name: "Pouch", container_item: backpack)
+    equipment = catalog_row(Equipment, "magic-items/wand-of-magic-missiles", is_magic: true)
     wand = character.character_items.create!(
-      name: "Wand", equipment_id: 1, quantity: 2, equipped: true, equipped_slot: "hand",
+      name: "Wand", equipment: equipment, quantity: 2, equipped: true, equipped_slot: "hand",
       attuned: true, container_item: pouch, state: { current_charges: 0 }, position: 4, notes: "From the tower"
     )
     other_pack = characters(:two).character_items.create!(name: "Other pack")
@@ -246,7 +257,7 @@ class CharacterTablesTest < ActiveSupport::TestCase
       "quantity", "equipped", "attuned", "position", "state"
     )
 
-    assert_equal [ 1, 2, true, "hand", true, pouch.id, { "current_charges" => 0 }, 4, "From the tower" ],
+    assert_equal [ equipment.id, 2, true, "hand", true, pouch.id, { "current_charges" => 0 }, 4, "From the tower" ],
       wand.reload.attributes.values_at("equipment_id", "quantity", "equipped", "equipped_slot",
         "attuned", "container_item_id", "state", "position", "notes")
 
@@ -549,6 +560,11 @@ class CharacterTablesTest < ActiveSupport::TestCase
   end
 
   private
+
+  def catalog_row(model, key, **attributes)
+    @catalog_source ||= ContentSource.create!(name: "System Reference Document", source_type: "official")
+    model.create!(content_source: @catalog_source, external_key: key, name: key, **attributes)
+  end
 
   def assert_invalid_attribute(record, attribute)
     assert_not record.valid?
