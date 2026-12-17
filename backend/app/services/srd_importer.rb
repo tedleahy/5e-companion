@@ -278,6 +278,7 @@ class SrdImporter
   def import_equipment
     write(EquipmentCategory, "Equipment-Categories") { { data: {} } }
     write(Equipment, "Equipment", "Magic-Items") do |r, file|
+      validate_item(r)
       data = r.except("index", "name", "url", "desc", "category_range", "equipment_category", "rarity")
       if r["properties"]
         data["properties"] = r["properties"].filter_map do |ref|
@@ -292,6 +293,25 @@ class SrdImporter
         is_magic: file == "Magic-Items",
         rarity: r.dig("rarity", "name")&.downcase&.tr(" ", "_"),
         data: data, }
+    end
+  end
+
+  def validate_item(row)
+    %w[range throw_range].each do |field|
+      next unless row.key?(field)
+      range = row[field]
+      unless range.is_a?(Hash) && range["normal"].is_a?(Integer) && range.values.all?(Integer)
+        raise ArgumentError, "Invalid #{field} for #{row["index"]}"
+      end
+    end
+    %w[damage two_handed_damage].each do |field|
+      next unless row.key?(field)
+      unless row[field].is_a?(Hash) && row[field]["damage_dice"].is_a?(String) && row[field]["damage_type"].is_a?(Hash)
+        raise ArgumentError, "Invalid #{field} for #{row["index"]}"
+      end
+    end
+    if row.key?("armor_class") && !(row["armor_class"].is_a?(Hash) && row["armor_class"]["base"].is_a?(Integer) && [ true, false ].include?(row["armor_class"]["dex_bonus"]))
+      raise ArgumentError, "Invalid armor for #{row["index"]}"
     end
   end
 
