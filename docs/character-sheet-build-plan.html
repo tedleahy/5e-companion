@@ -777,9 +777,10 @@
               -p "/usage"</code> gives Claude's two percentages.</li>
             <li><code>bin/step-next &lt;id&gt; --close</code> does what <code>docs/sheet-build/chain.md</code>
               lists under "Closing a step": the log entry, the push, merging the pull request, and
-              removing the worktrees of steps that closed earlier. The step's own worktree stays until a
-              later step closes, so you can still reply in its threads. The pull request is
-              already open by then, because the script opens it when the step reaches you.</li>
+              removing the worktrees of steps that closed earlier once their T3 threads are settled,
+              archived or deleted. The step's own worktree stays, so you can still reply in its threads.
+              The pull request is already open by then, because the script opens it when the step
+              reaches you.</li>
           </ul>
 
           <h3>0.2c Unattended running <span class="tag strong">Opus 5.5</span></h3>
