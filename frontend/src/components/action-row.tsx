@@ -1,0 +1,93 @@
+import { StyleSheet, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
+
+import type { Mark as ApiMark } from '@/api/character-sheet';
+import { colors } from '@/theme';
+
+import { InsetPressable } from './inset-pressable';
+import { Mark } from './marks';
+import { RowText } from './row-text';
+
+type ActionRowProps = {
+    name: string;
+    quantity?: number;
+    summary: string | null;
+    marks?: ApiMark[];
+    expanded?: boolean;
+    ruled?: boolean;
+};
+
+/**
+ * A row that opens the details of an action, spell, feature or item. The whole row is one button.
+ *
+ * @param props.name - The row's name.
+ * @param props.quantity - How many there are. Shown after the name, as `×2`, when above 1.
+ * @param props.summary - The line under the name, or null for none.
+ * @param props.marks - Small labels before the chevron, in order.
+ * @param props.expanded - For a row that opens in place, whether it's open. Its chevron points
+ *   down. Leave it out for a row that opens a screen.
+ * @param props.ruled - Whether to draw a rule above the row. Every row in a block but its first.
+ */
+export function ActionRow({
+    name,
+    quantity,
+    summary,
+    marks = [],
+    expanded,
+    ruled = false,
+}: ActionRowProps) {
+    return (
+        <InsetPressable aria-expanded={expanded} style={[styles.row, ruled && styles.ruled]}>
+            <RowText name={name} quantity={quantity} summary={summary} />
+            {marks.length > 0 && (
+                <View style={styles.marks}>
+                    {marks.map(({ label, tone }) => (
+                        <Mark key={label} label={label} tone={tone} />
+                    ))}
+                </View>
+            )}
+            <Chevron direction={expanded === undefined ? 'right' : 'down'} />
+        </InsetPressable>
+    );
+}
+
+const CHEVRON_PATHS = { right: 'M3 1l4 4-4 4', down: 'M1 3l4 4 4-4' };
+
+function Chevron({ direction }: { direction: 'right' | 'down' }) {
+    return (
+        <Svg
+            aria-hidden
+            testID={`chevron-${direction}`}
+            width={10}
+            height={10}
+            viewBox="0 0 10 10"
+            fill="none"
+            stroke={colors.structural}
+            strokeWidth={1.8}
+        >
+            <Path d={CHEVRON_PATHS[direction]} />
+        </Svg>
+    );
+}
+
+const styles = StyleSheet.create({
+    row: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+        minHeight: 44,
+        paddingVertical: 9,
+    },
+    ruled: {
+        borderTopWidth: 1.5,
+        borderTopColor: colors.rule,
+    },
+    marks: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        justifyContent: 'flex-end',
+        gap: 6,
+        // A slot the player typed can be any length, and the name matters more.
+        maxWidth: '50%',
+    },
+});
