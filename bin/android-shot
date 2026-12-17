@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Screenshots a route of the app in Expo Go on an Android emulator. See "Android screenshots" in
+# frontend/README.md.
+set -euo pipefail
+
+repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+# mise has to run inside frontend so it selects the Node version pinned there.
+cd "$repo_root/frontend"
+
+mkdir -p "$HOME/.cache"
+# There's only memory for one emulator, so a second run waits its turn. -o keeps the emulator from
+# holding on to the lock.
+status=0
+flock -o -w 900 -E 75 "$HOME/.cache/5e-android-shot.lock" \
+    env mise exec -- node scripts/android-shot.js "$@" || status=$?
+[[ "$status" -ne 75 ]] || echo "Another run has had the emulator for 15 minutes." >&2
+exit "$status"

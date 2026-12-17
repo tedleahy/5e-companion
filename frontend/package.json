@@ -57,6 +57,8 @@
   "private": true,
   "jest": {
     "preset": "jest-expo",
-    "resolver": "react-native-reanimated/jest/resolver"
+    "resolver": "react-native-reanimated/jest/resolver",
+    "cacheDirectory": "<rootDir>/node_modules/.cache/jest",
+    "maxWorkers": 2
   }
 }
