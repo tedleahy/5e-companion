@@ -179,6 +179,13 @@ class SrdImporter
   def parents(model, file, column)
     @files[file].each do |key, row|
       next unless row["parent"]
+      seen = Set.new
+      cursor = row
+      while cursor["parent"]
+        parent = cursor["parent"].fetch("index")
+        raise ArgumentError, "Cycle in #{file} at #{parent}" unless seen.add?(parent)
+        cursor = @files[file].fetch(parent)
+      end
       model.where(id: @ids[model].fetch(key)).update_all(column => id(model, row["parent"]))
     end
   end

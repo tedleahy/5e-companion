@@ -250,7 +250,7 @@ class SrdImporterTest < ActiveSupport::TestCase
 
   test "parent cycles roll back changes to an earlier revision" do
     import
-    before = @source.attributes
+    before = @source.reload.attributes
     edit("Classes") { |rows| rows.first["name"] = "Changed" }
     edit("Traits") do |rows|
       rows.first["parent"] = rows.second.slice("index")
