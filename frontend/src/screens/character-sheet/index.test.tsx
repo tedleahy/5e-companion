@@ -33,7 +33,7 @@ async function advance(ms: number) {
 /** Opens the app's real routes at `path` and waits for the first response. */
 async function open(path: string) {
     const client = createTestQueryClient();
-    const app = renderRouter(
+    const app = await renderRouter(
         {
             _layout: () => (
                 <QueryClientProvider client={client}>
@@ -45,7 +45,6 @@ async function open(path: string) {
         },
         { initialUrl: path },
     );
-    await app;
     await advance(0);
     return { pathname: () => app.getPathname() };
 }

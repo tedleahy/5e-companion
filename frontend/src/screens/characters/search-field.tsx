@@ -1,5 +1,13 @@
 import { useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+    Platform,
+    Pressable,
+    StyleSheet,
+    Text,
+    TextInput,
+    View,
+    type TextInputInstance,
+} from 'react-native';
 
 import { clampCharacterSearch } from '@/api/characters';
 import { ClearIcon } from '@/components/clear-icon';
@@ -46,7 +54,7 @@ export function SearchField({
     searching = false,
 }: SearchFieldProps) {
     const [focused, setFocused] = useState(false);
-    const inputRef = useRef<TextInput>(null);
+    const inputRef = useRef<TextInputInstance>(null);
     useAnnouncement(searching ? SEARCHING_STATUS : null);
     const hasText = value !== '';
     // Where the spinner's right edge sits, inside the border: at the text's edge, or beside the

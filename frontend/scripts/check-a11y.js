@@ -46,6 +46,8 @@ function serve(directory, request, response) {
     const { pathname } = new URL(request.url, 'http://127.0.0.1');
     const file = path.join(directory, decodeURIComponent(pathname));
     if (statSync(file, { throwIfNoEntry: false })?.isFile()) {
+        // Each route loads as its own script, and Expo's loader crashes on one with no content type.
+        if (file.endsWith('.js')) response.setHeader('Content-Type', 'text/javascript');
         createReadStream(file).pipe(response);
     } else {
         response.setHeader('Content-Type', 'text/html');
