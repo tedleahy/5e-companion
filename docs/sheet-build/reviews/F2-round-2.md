@@ -34,4 +34,13 @@ Reviewed `b949762d2b4d986feb58b1f76fc3c25330855edf` against round one's review c
 
 No `docs/sheet-build/comparison/F2/` directory or F2 entries in `frames.json` exist at the reviewed head, so there are no paired captures or comparison commit to verify.
 
-Open must-fix findings: 3
+## Plan owner's decisions, 17 December 2026
+
+These settle everything left open above.
+
+- **Finding 6, waived.** The tests check that every tab has its icon. Someone deleting only the drawing inside one isn't a plausible regression.
+- **Finding 7, fixed.** `sheet-plate.test.tsx` now checks that the tall plate shows dashes for unset Initiative and Speed beside `+2` Proficiency. The library test doesn't repeat it.
+- **Finding 13, waived.** Layouts are fully supported from 360 points wide, and 320 only has to stay usable. With the plate at a full 320, the seeded `Hex` story and the long spell name both keep the armor ring on screen. It runs 5 points past the edge with `131/144 +12 temp` and a status mark. Everything tried from 344 up fits.
+- **Tab target regression, waived.** The 43.5 px tabs come from the library's margins and a desktop scrollbar, which leave the bar 277 px wide. In a full 320 px bar every tab is at least 54 px wide.
+
+Open must-fix findings: 0
