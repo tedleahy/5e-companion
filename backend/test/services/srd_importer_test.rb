@@ -93,6 +93,8 @@ class SrdImporterTest < ActiveSupport::TestCase
       record(Race, "dwarf").traits.pluck(:external_key)
 
     assert_equal 4, record(Equipment, "equipment/dagger").categories.count
+
+    assert_equal 915, EquipmentCategoryMember.count
   end
 
   test "normalizes embedded rules and enriches weapon properties" do

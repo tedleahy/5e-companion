@@ -27,6 +27,7 @@ class SrdImporter
       write(Language, "Languages") do |row|
         { language_type: row.fetch("type"), script: row["script"], data: row.slice("typical_speakers") }
       end
+      memberships
       @source.update!(upstream_revision: @revision, imported_at: Time.current)
       @source
     end
@@ -108,6 +109,40 @@ class SrdImporter
 
   def id(model, reference)
     @ids.fetch(model).fetch(reference.fetch("index"))
+  end
+
+  def memberships
+    replace(ClassSpell, CatalogClass, :class_id, @files["Spells"].flat_map do |key, spell|
+      spell.fetch("classes").map { |ref| { class_id: id(CatalogClass, ref), spell_id: @ids[Spell].fetch(key) } }
+    end)
+    replace(SubclassSpell, Subclass, :subclass_id, @files["Subclasses"].flat_map do |key, subclass|
+      subclass.fetch("spells", []).map do |grant|
+        { subclass_id: @ids[Subclass].fetch(key), spell_id: id(Spell, grant.fetch("spell")) }
+      end.uniq
+    end)
+    replace(EquipmentCategoryMember, EquipmentCategory, :equipment_category_id, @files["Equipment-Categories"].flat_map do |key, category|
+      # The bundled mounts and standard gear lists repeat several items.
+      category.fetch("equipment").uniq { |ref| ref.fetch("url") }.map do |ref|
+        { equipment_category_id: @ids[EquipmentCategory].fetch(key),
+          equipment_id: @ids[Equipment].fetch(reference(ref).fetch("external_key")) }
+      end
+    end)
+    replace(RaceTrait, Race, :race_id, grants(Race, :race_id, "Races", "traits"))
+    replace(SubraceTrait, Subrace, :subrace_id, grants(Subrace, :subrace_id, "Subraces", "racial_traits"))
+  end
+
+  def grants(model, column, file, field)
+    @files[file].flat_map do |key, row|
+      row.fetch(field).each_with_index.map do |ref, index|
+        { column => @ids[model].fetch(key), trait_id: id(Trait, ref), position: index }
+      end
+    end
+  end
+
+  # Include retired owners when removing the preceding revision's links.
+  def replace(join, model, column, rows)
+    join.where(column => model.where(content_source: @source).select(:id)).delete_all
+    join.insert_all!(rows)
   end
 
   def import_classes
