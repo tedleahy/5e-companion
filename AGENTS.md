@@ -47,6 +47,8 @@
 - Use `useBreakpoint()` for layout that depends on window width.
 - UI copy uses American spelling and sentence case.
 - Nothing but routes in `src/app/`. Every file there becomes a route, tests included.
+- `bin/android-shot` screenshots a route on an Android emulator at any system text size. The web can't
+  show text scaling. See `frontend/README.md`.
 - The app runs in Expo Go. Say so before adding a package with native code that Expo Go lacks.
 - Run `npm run format:check`, `npm run lint`, `npm run typecheck` and `npm test` before finishing.
   `npm run format` fixes formatting.

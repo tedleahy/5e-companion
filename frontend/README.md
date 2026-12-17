@@ -50,6 +50,35 @@ The phone can be on a different network from this computer, as long as both are 
 
 Use plain `http`. Tailscale already encrypts the connection. If you open the web build over `https`, for example through `tailscale serve`, serve the API over `https` too, or the browser blocks its requests as mixed content.
 
+## Android screenshots
+
+`bin/android-shot`, at the repository root, screenshots a route in Expo Go on an Android emulator shaped like a Pixel 9, at any system text size:
+
+```bash
+bin/android-shot /component-library --font-scale 1 --font-scale 2 --to ArmorRing --to SheetTabs
+```
+
+- `--font-scale` is the system text size. 1 is the default and 2 is Android's largest.
+- `--to` scrolls down to that exact text first. Give several to get a screenshot of each, listed from top to bottom.
+- `--port` uses a dev server that's already running, instead of starting one. Make sure it's this worktree's.
+
+It runs on the fixtures, takes about two minutes, and saves to `frontend/shots/android/`. It stops the emulator and its own dev server when it finishes. Only one run happens at a time, and it refuses to start without about 4.5 GB of free memory.
+
+To install the emulator on Linux with KVM, which takes about 6 GB of disk and accepts Google's Android SDK license:
+
+```bash
+mkdir -p ~/Android/jre ~/Android/Sdk/cmdline-tools && cd ~/Android
+curl -fL 'https://api.adoptium.net/v3/binary/latest/21/ga/linux/x64/jre/hotspot/normal/eclipse' | tar xz -C jre --strip-components=1
+curl -fLo tools.zip https://dl.google.com/android/repository/commandlinetools-linux-17093898_latest.zip
+unzip -q tools.zip && mv cmdline-tools Sdk/cmdline-tools/latest && rm tools.zip
+export JAVA_HOME=~/Android/jre ANDROID_HOME=~/Android/Sdk
+bin=Sdk/cmdline-tools/latest/bin
+$bin/sdkmanager platform-tools emulator 'system-images;android-36;google_apis;x86_64'
+echo no | $bin/avdmanager create avd -n 5e-pixel-9 -k 'system-images;android-36;google_apis;x86_64' -d pixel_9
+```
+
+The script downloads the Expo Go release that matches the project's SDK by itself.
+
 ## Checks
 
 ```bash

@@ -1,0 +1,65 @@
+// cspell:words Couldn apos armorring
+const { hasText, parseArgs, parseNodes, shotName } = require('./parse');
+
+describe('parseArgs', () => {
+    it('defaults to the normal text size and its own Metro', () => {
+        expect(parseArgs(['/'])).toEqual({ route: '/', fontScales: [1], targets: [], port: null });
+    });
+
+    it('takes several text sizes and targets, in order', () => {
+        const args = ['/component-library', '--font-scale', '1', '--to', 'ArmorRing'];
+
+        expect(parseArgs([...args, '--font-scale', '2', '--to', 'Mark', '--port', '8081'])).toEqual(
+            {
+                route: '/component-library',
+                fontScales: [1, 2],
+                targets: ['ArmorRing', 'Mark'],
+                port: 8081,
+            },
+        );
+    });
+
+    it.each([
+        ['no route', []],
+        ['two routes', ['/', '/characters/brenna']],
+        ['a route without a slash', ['component-library']],
+        ['a route that could run a command', ["/'; reboot; '"]],
+        ['an option without a value', ['/', '--to']],
+        ['a text size that is not a number', ['/', '--font-scale', 'big']],
+        ['an unknown option', ['/', '--width', '390']],
+    ])('shows the usage for %s', (_case, args) => {
+        expect(() => parseArgs(args)).toThrow('Usage: bin/android-shot');
+    });
+});
+
+describe('parseNodes', () => {
+    it('keeps nodes with text or a label, with their top edge and app', () => {
+        const xml = `<hierarchy>
+            <node index="0" text="" package="app" content-desc="" bounds="[0,0][1080,2424]">
+            <node text="Couldn&apos;t load" package="app" content-desc="" bounds="[42,-8][500,90]" />
+            <node text="" package="app" content-desc="13 AC, armor class" bounds="[9,310][99,400]" />
+            </node></hierarchy>`;
+        const nodes = parseNodes(xml);
+
+        expect(nodes).toEqual([
+            { text: "Couldn't load", label: '', top: -8, app: 'app' },
+            { text: '', label: '13 AC, armor class', top: 310, app: 'app' },
+        ]);
+
+        expect(hasText(nodes[0], "Couldn't load")).toBe(true);
+
+        expect(hasText(nodes[1], '13 AC, armor class')).toBe(true);
+
+        expect(hasText(nodes[1], '13 AC')).toBe(false);
+    });
+});
+
+describe('shotName', () => {
+    it.each([
+        ['/', null, 1, 'characters-1x.png'],
+        ['/characters/brenna', null, 1.3, 'characters-brenna-1.3x.png'],
+        ['/component-library', 'ArmorRing', 2, 'component-library-armorring-2x.png'],
+    ])('names %s at %s', (route, target, fontScale, name) => {
+        expect(shotName(route, target, fontScale)).toBe(name);
+    });
+});
