@@ -269,9 +269,32 @@ class SrdImporter
       spell.except!(*removals.keys).merge!(additions)
     end
     write(Spell, "Spells") do |r|
+      validate_spell(r)
       { level: r.fetch("level"), school: r.fetch("school").fetch("index"), is_ritual: r.fetch("ritual"),
         requires_concentration: r.fetch("concentration"), data: r.slice("higher_level", "duration",
           "casting_time", "range", "components", "material", "heal_at_slot_level", "dc", "attack_type", "area_of_effect", "damage"), }
+    end
+  end
+
+  def validate_spell(row)
+    invalid = "Invalid spell rules for #{row["index"]}"
+    raise ArgumentError, invalid unless row.values_at("duration", "casting_time", "range").all?(String)
+    raise ArgumentError, invalid if row.key?("attack_type") && !%w[melee ranged].include?(row["attack_type"])
+    if row.key?("dc")
+      raise ArgumentError, invalid unless %w[str dex con int wis cha].include?(row.dig("dc", "dc_type", "index"))
+    end
+    tables = row.slice("heal_at_slot_level").values
+    if row.key?("damage")
+      damage = row["damage"]
+      raise ArgumentError, invalid unless damage.is_a?(Hash)
+      scaling = damage.slice("damage_at_character_level", "damage_at_slot_level")
+      raise ArgumentError, invalid unless scaling.one?
+      tables.concat(scaling.values)
+    end
+    tables.each do |table|
+      unless table.is_a?(Hash) && table.any? && table.all? { |level, dice| level.match?(/\A\d+\z/) && dice.is_a?(String) }
+        raise ArgumentError, invalid
+      end
     end
   end
 
