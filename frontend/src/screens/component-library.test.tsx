@@ -163,7 +163,20 @@ describe('ComponentLibrary', () => {
         // A bonus action, two rolls on one attack, and a bonus and DC nobody can work out.
         expect(screen.getByText('Bonus action, 60 ft', { exact: false })).toBeOnTheScreen();
 
-        expect(screen.getByText('cold')).toBeOnTheScreen();
+        // Both rolls sit in the Warhammer's own damage cell, not just somewhere on the page.
+        const warhammers = screen
+            .getAllByRole('row')
+            .filter((row) => within(row).queryByText('cold'));
+
+        expect(warhammers).toHaveLength(1);
+
+        expect(within(warhammers[0]).getByText('Warhammer')).toBeOnTheScreen();
+
+        const [, , damage] = warhammers[0].children as (typeof warhammers)[number][];
+
+        expect(damage).toHaveProp('role', 'cell');
+
+        expect(damage).toHaveTextContent('1d8+6bludgeoning1d6cold');
 
         expect(screen.getByLabelText('Hit not set')).toBeOnTheScreen();
 
