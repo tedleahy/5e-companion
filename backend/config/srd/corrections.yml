@@ -1,0 +1,31 @@
+# The feature entries must also be absent from level lists and have no parent.
+Features:
+  circle-of-the-land:
+    class: druid
+    subclass: land
+    level: 2
+    automatic: true
+  circle-spells-1:
+    class: druid
+    subclass: land
+    level: 3
+    automatic: true
+  circle-spells-2:
+    class: druid
+    subclass: land
+    level: 5
+    automatic: true
+  circle-spells-3:
+    class: druid
+    subclass: land
+    level: 7
+    automatic: true
+  circle-spells-4:
+    class: druid
+    subclass: land
+    level: 9
+    automatic: true
+  metamagic-twinned-spell:
+    class: sorcerer
+    level: 3
+    parent: metamagic-1

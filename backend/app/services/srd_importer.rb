@@ -1,6 +1,7 @@
 # Replaces the active 2014 SRD catalog while keeping saved references stable.
 class SrdImporter
   SOURCE_KEY = "33f45cca-2b47-475a-8f25-d2b43c606480"
+  CORRECTIONS = YAML.safe_load_file(Rails.root.join("config/srd/corrections.yml"))
   FILES = %w[Classes Levels Subclasses Features Races Subraces Traits Spells Equipment-Categories
     Equipment Magic-Items Weapon-Properties Skills Proficiencies Languages].freeze
 
@@ -166,14 +167,27 @@ class SrdImporter
       { class_id: id(CatalogClass, r.fetch("class")), subclass_flavor: r["subclass_flavor"],
         data: r.slice("spells").merge("levels" => levels.fetch(r["index"])) }
     end
+    correct_features
     write(Feature, "Features") do |r|
       position = @positions[r["index"]]
       { class_id: r["subclass"] ? nil : id(CatalogClass, r.fetch("class")),
         subclass_id: r["subclass"] && id(Subclass, r["subclass"]), level: r.fetch("level"),
-        is_automatic: !position.nil?, source_position: position, parent_feature_id: nil,
+        is_automatic: !position.nil? || r.fetch("automatic", false), source_position: position, parent_feature_id: nil,
         data: r.slice("prerequisites", "feature_specific", "reference") }
     end
     parents(Feature, "Features", :parent_feature_id)
+  end
+
+  def correct_features
+    CORRECTIONS.fetch("Features").each do |key, fix|
+      row = @files["Features"].fetch(key)
+      unless row.dig("class", "index") == fix["class"] && row.dig("subclass", "index") == fix["subclass"] &&
+          row["level"] == fix["level"] && !row.key?("parent") && !@positions.key?(key) && !row.key?("automatic")
+        raise ArgumentError, "Stale feature correction: #{key}"
+      end
+      row["automatic"] = true if fix["automatic"]
+      row["parent"] = { "index" => fix["parent"] } if fix["parent"]
+    end
   end
 
   def parents(model, file, column)
