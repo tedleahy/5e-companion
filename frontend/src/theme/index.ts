@@ -1,13 +1,13 @@
 import type { TextStyle } from 'react-native';
 
-import { deriveColors, duskBlueDustyRose, type Colors } from './colors';
+import { contrast, deriveColors, duskBlueDustyRose, onInk, type Colors } from './colors';
 
 /**
  * Design tokens. `docs/design-system.html` describes what they are for; once
  * this module and the doc disagree, this module is the source of truth.
  */
 
-export type { Colors };
+export { contrast, onInk, type Colors };
 
 /** Color tokens for the current palette. */
 export const colors = deriveColors(duskBlueDustyRose);
@@ -69,7 +69,7 @@ export const typography = {
 } satisfies Record<string, TextStyle>;
 
 /** How far an offset shadow sits below and to the right of its surface, in points. */
-export type ShadowDepth = 3 | 4 | 5;
+export type ShadowDepth = 2 | 3 | 4 | 5;
 
 /**
  * A hard print shadow, offset `depth` points down and right with no blur, in the color token

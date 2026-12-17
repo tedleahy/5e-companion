@@ -10,13 +10,13 @@ import {
 import { colors, offsetShadow, type Colors, type ShadowDepth } from '@/theme';
 
 import { isFocusVisible } from './focus-visible';
-import { HitArea } from './hit-area';
+import { HitArea, type HitSlop } from './hit-area';
 
 type PrintPressableProps = Omit<PressableProps, 'style' | 'children' | 'hitSlop'> & {
     depth: ShadowDepth;
     shadowToken?: keyof Colors;
     onPlate?: boolean;
-    hitSlop?: number;
+    hitSlop?: HitSlop;
     style?: StyleProp<ViewStyle>;
     children?: ReactNode;
 };

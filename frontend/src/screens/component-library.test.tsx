@@ -1,6 +1,10 @@
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
+
+import { setFontScale } from '@/test-utils/window';
 
 import { ComponentLibrary } from './component-library';
+
+beforeEach(() => setFontScale(1));
 
 describe('ComponentLibrary', () => {
     it('has a section for each component', async () => {
@@ -24,14 +28,106 @@ describe('ComponentLibrary', () => {
             'PrintPressable',
             'PrimaryButton',
             'SecondaryButton',
+            'OverrideBadge',
+            'ArmorRing',
+            'VitalsCutout',
+            'RailTile',
+            'Mark',
+            'SheetTabs',
+            'SheetPlate',
+            'CompactSheetPlate',
         ]);
     });
 
-    it('renders the components themselves', async () => {
+    it('renders the existing and F2 sheet header components in their states', async () => {
         await render(<ComponentLibrary />);
 
         expect(screen.getByText('68/72 hit points')).toBeOnTheScreen();
 
         expect(screen.getByRole('button', { name: 'Sort: name' })).toBeOnTheScreen();
+
+        expect(screen.getByRole('heading', { name: 'Brenna Duskhollow' })).toHaveProp(
+            'aria-level',
+            3,
+        );
+
+        expect(screen.getByRole('heading', { name: 'Thorn Grimsby' })).toBeOnTheScreen();
+
+        expect(screen.getByRole('heading', { name: 'Alarra Vane' })).toBeOnTheScreen();
+
+        expect(screen.getByRole('heading', { name: 'Vesper Quill' })).toBeOnTheScreen();
+
+        expect(screen.getByText('Poisoned +1')).toBeOnTheScreen();
+
+        // Frame 62 saved-data sparse plate (Kethra) and level-0 fully unset plate (Nyra).
+        expect(screen.getByRole('heading', { name: 'Kethra Ironsong' })).toBeOnTheScreen();
+
+        expect(screen.getByText('Hill dwarf paladin 3, Oath of devotion')).toBeOnTheScreen();
+
+        expect(
+            screen.getByRole('button', { name: '28/28 hit points. Tap to heal or damage.' }),
+        ).toBeOnTheScreen();
+
+        expect(
+            screen.getAllByRole('button', { name: '18 AC, armor class set by you' }).length,
+        ).toBeGreaterThanOrEqual(2);
+
+        expect(screen.getByRole('heading', { name: 'Nyra Ashfall' })).toBeOnTheScreen();
+
+        expect(screen.getByRole('heading', { name: 'Nyra' })).toBeOnTheScreen();
+
+        expect(
+            screen.getAllByRole('button', { name: 'Hit points not set' }).length,
+        ).toBeGreaterThanOrEqual(2);
+
+        expect(
+            screen.getAllByRole('button', { name: 'AC not set, armor class' }).length,
+        ).toBeGreaterThanOrEqual(4);
+
+        // Interactive ConditionButton in the Mark section and on every tall plate.
+        const conditionButtons = screen.getAllByRole('button', {
+            name: 'Condition. Open status: inspiration, conditions and exhaustion',
+        });
+
+        expect(conditionButtons.length).toBeGreaterThanOrEqual(7);
+
+        expect(conditionButtons[0]).toHaveProp('aria-haspopup', 'dialog');
+
+        // Both 5-tab and 4-tab interactive SheetTabs demos update selection when pressed.
+        const tabBars = screen.getAllByLabelText('Sheet sections');
+
+        expect(tabBars.length).toBeGreaterThanOrEqual(2);
+
+        const fiveTabSpells = within(tabBars[0]).getByRole('tab', { name: 'Spells' });
+        await fireEvent.press(fiveTabSpells);
+
+        expect(fiveTabSpells).toHaveProp('accessibilityState', { selected: true });
+
+        expect(within(tabBars[1]).queryByRole('tab', { name: 'Spells' })).toBeNull();
+
+        const fourTabGear = within(tabBars[1]).getByRole('tab', { name: 'Gear' });
+        await fireEvent.press(fourTabGear);
+
+        expect(fourTabGear).toHaveProp('accessibilityState', { selected: true });
+    });
+
+    it('does not load sheet fixtures when __DEV__ is false', () => {
+        const globals = globalThis as unknown as { __DEV__: boolean };
+        const originalDev = globals.__DEV__;
+        const loadSheetFixture = jest.fn();
+
+        globals.__DEV__ = false;
+        try {
+            jest.isolateModules(() => {
+                jest.doMock('@/test-utils/sheet-fixtures', () => ({ loadSheetFixture }));
+                // eslint-disable-next-line @typescript-eslint/no-require-imports
+                require('./component-library');
+            });
+        } finally {
+            globals.__DEV__ = originalDev;
+            jest.unmock('@/test-utils/sheet-fixtures');
+        }
+
+        expect(loadSheetFixture).not.toHaveBeenCalled();
     });
 });

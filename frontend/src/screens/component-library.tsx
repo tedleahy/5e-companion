@@ -1,22 +1,120 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import type { CharacterSheet } from '@/api/character-sheet';
 import { hitPoints } from '@/characters/display';
+import { ArmorRing } from '@/components/armor-ring';
 import { PrimaryButton, SecondaryButton } from '@/components/buttons';
 import { CharacterToken } from '@/components/character-token';
 import { ClearIcon } from '@/components/clear-icon';
 import { Heading } from '@/components/heading';
 import { HitPoints } from '@/components/hit-points';
 import { LevelBlock } from '@/components/level-block';
+import { ConditionButton, Mark, MarkButton } from '@/components/marks';
+import { OverrideBadge } from '@/components/override-badge';
 import { Paper } from '@/components/paper';
 import { PrintPressable } from '@/components/print-pressable';
+import { RailTile } from '@/components/rail-tile';
 import { SearchIcon } from '@/components/search-icon';
+import { CompactSheetPlate, SheetPlate } from '@/components/sheet-plate';
+import { SheetTabs, type SheetTab } from '@/components/sheet-tabs';
 import { Spinner } from '@/components/spinner';
 import { VisuallyHidden } from '@/components/visually-hidden';
+import { VitalsCutout } from '@/components/vitals-cutout';
 import { WarningIcon } from '@/components/warning-icon';
 import { useBreakpoint } from '@/hooks/use-breakpoint';
 import { colors, offsetShadow, typography } from '@/theme';
+
+type DemoSheets = {
+    brenna: CharacterSheet;
+    thorn: CharacterSheet;
+    alarra: CharacterSheet;
+    alarraInspired: CharacterSheet;
+    vesperAfflicted: CharacterSheet;
+    kethraSparse: CharacterSheet;
+    nyraUnset: CharacterSheet;
+};
+
+/**
+ * Loads the golden sheet fixtures only in development so a production release build without
+ * `EXPO_PUBLIC_FIXTURES` drops the fixture JSON payloads along with this branch.
+ */
+function loadDemoSheets(): DemoSheets | null {
+    if (__DEV__) {
+        // Inside the __DEV__ branch (not after an early return) so Metro's dead-code elimination
+        // removes the require() before dependency collection in release builds.
+        const { loadSheetFixture } =
+            // eslint-disable-next-line @typescript-eslint/no-require-imports
+            require('@/test-utils/sheet-fixtures') as typeof import('@/test-utils/sheet-fixtures');
+        const brenna = loadSheetFixture('brenna');
+        const thorn = loadSheetFixture('thorn');
+        const alarra = loadSheetFixture('alarra');
+        const alarraInspired: CharacterSheet = {
+            ...loadSheetFixture('alarra'),
+            inspiration: true,
+        };
+        const vesperAfflicted: CharacterSheet = {
+            ...loadSheetFixture('vesper'),
+            conditions: [{ key: 'poisoned', name: 'Poisoned', instances: 1 }],
+            exhaustion_level: 2,
+        };
+        // Frame 62: a sparse character with missing ability scores who still has saved HP, an AC
+        // override, and a proficiency bonus.
+        const kethraSparse: CharacterSheet = {
+            ...loadSheetFixture('thorn'),
+            id: 'kethra-sparse',
+            name: 'Kethra Ironsong',
+            token_ink: colors.overprint,
+            ancestry: { race_name: 'Dwarf', subrace_name: 'Hill dwarf' },
+            classes: [{ id: '1', name: 'Paladin', level: 3, subclass_name: 'Oath of devotion' }],
+            total_level: 3,
+            proficiency_bonus: 2,
+            hit_points: { current: 28, maximum: 28, temporary: 0 },
+            armor_class: { value: 18, calculated: null, override: 18 },
+            initiative: { value: null, calculated: null, override: null },
+            speed: { value: null, calculated: null, override: null },
+            spellcasting: [],
+            concentration: null,
+            inspiration: false,
+            conditions: [],
+            exhaustion_level: 0,
+        };
+        const nyraUnset: CharacterSheet = {
+            ...loadSheetFixture('thorn'),
+            id: 'sparse',
+            name: 'Nyra Ashfall',
+            token_ink: colors.overprint,
+            ancestry: { race_name: 'Elf', subrace_name: null },
+            classes: [],
+            total_level: 0,
+            proficiency_bonus: 2,
+            hit_points: { current: null, maximum: null, temporary: 0 },
+            armor_class: { value: null, calculated: null, override: null },
+            initiative: { value: null, calculated: null, override: null },
+            speed: { value: null, calculated: null, override: null },
+            spellcasting: [],
+            concentration: null,
+            inspiration: false,
+            conditions: [],
+            exhaustion_level: 0,
+        };
+
+        return {
+            brenna,
+            thorn,
+            alarra,
+            alarraInspired,
+            vesperAfflicted,
+            kethraSparse,
+            nyraUnset,
+        };
+    }
+
+    return null;
+}
+
+const DEMO_SHEETS = loadDemoSheets();
 
 /** One component on the page: where it lives, what it's for, and its variants rendered live. */
 type Entry = {
@@ -118,25 +216,65 @@ const ENTRIES: Entry[] = [
     {
         name: 'CharacterToken',
         path: 'src/components/character-token.tsx',
-        description: "A round token with the first letter of a character's name.",
+        description:
+            "A round token with the first letter of a character's name, optional ink fill, level badge, and plate ring.",
         demo: () => (
-            <Row>
-                <Variant label="56">
-                    <CharacterToken name="Thorn Grimsby" />
-                </Variant>
-                <Variant label="64">
-                    <CharacterToken name="Ásta Varr" size={64} />
-                </Variant>
-                <Variant label="Draft">
-                    <CharacterToken name="Nyra Ashfall" draft />
-                </Variant>
-                <Variant label="Unnamed draft">
-                    <CharacterToken name={null} draft />
-                </Variant>
-                <Variant label="Draft, 64">
-                    <CharacterToken name="Kethra Ironsong" draft size={64} />
-                </Variant>
-            </Row>
+            <View style={styles.stack}>
+                <Row>
+                    <Variant label="56">
+                        <CharacterToken name="Thorn Grimsby" />
+                    </Variant>
+                    <Variant label="64">
+                        <CharacterToken name="Ásta Varr" size={64} />
+                    </Variant>
+                    <Variant label="Draft">
+                        <CharacterToken name="Nyra Ashfall" draft />
+                    </Variant>
+                    <Variant label="Unnamed draft">
+                        <CharacterToken name={null} draft />
+                    </Variant>
+                    <Variant label="Draft, 64">
+                        <CharacterToken name="Kethra Ironsong" draft size={64} />
+                    </Variant>
+                </Row>
+                <View style={styles.plate}>
+                    <Text style={[typography.smallLabel, styles.onPlate]}>On the sheet plate</Text>
+                    <Row>
+                        <Variant label="Structural, level 6" onPlate>
+                            <CharacterToken
+                                name="Brenna Duskhollow"
+                                ink={colors.structural}
+                                level={6}
+                                onPlate
+                            />
+                        </Variant>
+                        <Variant label="Accent, level 8" onPlate>
+                            <CharacterToken
+                                name="Thorn Grimsby"
+                                ink={colors.accent}
+                                level={8}
+                                onPlate
+                            />
+                        </Variant>
+                        <Variant label="Overprint, level 7" onPlate>
+                            <CharacterToken
+                                name="Vesper Quill"
+                                ink={colors.overprint}
+                                level={7}
+                                onPlate
+                            />
+                        </Variant>
+                        <Variant label="Level 0 (no badge)" onPlate>
+                            <CharacterToken
+                                name="Nyra Ashfall"
+                                ink={colors.overprint}
+                                level={0}
+                                onPlate
+                            />
+                        </Variant>
+                    </Row>
+                </View>
+            </View>
         ),
     },
     {
@@ -284,7 +422,303 @@ const ENTRIES: Entry[] = [
             </View>
         ),
     },
+    {
+        name: 'OverrideBadge',
+        path: 'src/components/override-badge.tsx',
+        description: 'Marks a derived number the player has replaced with their own value.',
+        demo: () => (
+            <Row>
+                <Variant label="Inline">
+                    <OverrideBadge />
+                </Variant>
+                <Variant label="Pinned to corner">
+                    <View style={styles.badgeHost}>
+                        <Text style={[typography.buttonSecondary, styles.structural]}>19</Text>
+                        <OverrideBadge pinned />
+                    </View>
+                </Variant>
+            </Row>
+        ),
+    },
+    {
+        name: 'ArmorRing',
+        path: 'src/components/armor-ring.tsx',
+        description: 'The round armor class button on the tall and compact sheet plates.',
+        demo: () => (
+            <View style={styles.plate}>
+                <Row>
+                    <Variant label="Default" onPlate>
+                        <ArmorRing value={13} />
+                    </Variant>
+                    <Variant label="Overridden" onPlate>
+                        <ArmorRing value={19} overridden />
+                    </Variant>
+                    <Variant label="Not set" onPlate>
+                        <ArmorRing value={null} />
+                    </Variant>
+                    <Variant label="Compact" onPlate>
+                        <ArmorRing value={13} size="compact" />
+                    </Variant>
+                    <Variant label="Compact, overridden" onPlate>
+                        <ArmorRing value={19} size="compact" overridden />
+                    </Variant>
+                    <Variant label="Compact, not set" onPlate>
+                        <ArmorRing value={null} size="compact" />
+                    </Variant>
+                </Row>
+            </View>
+        ),
+    },
+    {
+        name: 'VitalsCutout',
+        path: 'src/components/vitals-cutout.tsx',
+        description: 'The card cutout on the tall plate holding the meter and hit point line.',
+        demo: () => (
+            <View style={[styles.plate, styles.plateFrame]}>
+                <Variant label="Healthy" wide onPlate>
+                    <VitalsCutout hitPoints={{ current: 68, maximum: 72, temporary: 0 }} />
+                </Variant>
+                <Variant label="With temporary" wide onPlate>
+                    <VitalsCutout hitPoints={{ current: 31, maximum: 44, temporary: 5 }} />
+                </Variant>
+                <Variant label="Hurt" wide onPlate>
+                    <VitalsCutout hitPoints={{ current: 12, maximum: 26, temporary: 0 }} />
+                </Variant>
+                <Variant label="Not set" wide onPlate>
+                    <VitalsCutout hitPoints={{ current: null, maximum: null, temporary: 0 }} />
+                </Variant>
+            </View>
+        ),
+    },
+    {
+        name: 'RailTile',
+        path: 'src/components/rail-tile.tsx',
+        description: 'A stat rail cutout on the tall plate for Initiative, Speed, and Spell save.',
+        demo: () => (
+            <View style={[styles.plate, styles.plateFrame]}>
+                <Variant label="Calculated, overridden, and unset" wide onPlate>
+                    <View style={styles.railDemo}>
+                        <RailTile label="Initiative" value="+2" />
+                        <RailTile label="Speed" value="30" overridden />
+                        <RailTile label="Spell save" value={null} />
+                    </View>
+                </Variant>
+                <Variant label="Proficiency and zero modifier" wide onPlate>
+                    <View style={styles.railDemo}>
+                        <RailTile label="Proficiency" value="+3" />
+                        <RailTile label="Initiative" value="+0" />
+                    </View>
+                </Variant>
+            </View>
+        ),
+    },
+    {
+        name: 'Mark',
+        path: 'src/components/marks.tsx',
+        description: 'Outlined status labels, interactive plate marks, and the Condition button.',
+        demo: () => (
+            <View style={styles.stack}>
+                <Row>
+                    <Variant label="Ok">
+                        <Mark label="2 paths" tone="ok" />
+                    </Variant>
+                    <Variant label="Bad">
+                        <Mark label="Poisoned" tone="bad" />
+                    </Variant>
+                    <Variant label="Conc">
+                        <Mark label="Active" tone="conc" />
+                    </Variant>
+                </Row>
+                <View style={styles.plate}>
+                    <Text style={[typography.smallLabel, styles.onPlate]}>
+                        Interactive on the plate
+                    </Text>
+                    <Row>
+                        <MarkButton
+                            label="Poisoned"
+                            tone="bad"
+                            aria-label="Poisoned, open status"
+                            opensDialog
+                        />
+                        <MarkButton
+                            label="Concentrating: Hex"
+                            tone="conc"
+                            aria-label="Concentrating: Hex, open Hex"
+                        />
+                        <MarkButton
+                            label="Inspired"
+                            tone="ok"
+                            aria-label="Inspired, open status"
+                            opensDialog
+                        />
+                        <ConditionButton />
+                    </Row>
+                </View>
+            </View>
+        ),
+    },
+    {
+        name: 'SheetTabs',
+        path: 'src/components/sheet-tabs.tsx',
+        description:
+            'The attached tab bar under the sheet plate. Tap a tab or use arrow keys on web.',
+        demo: () => (
+            <View style={styles.stack}>
+                <PlateStory label="Five tabs (spellcaster)">
+                    <InteractiveSheetTabs includeSpells />
+                </PlateStory>
+                <PlateStory label="Four tabs (no spellcasting)">
+                    <InteractiveSheetTabs includeSpells={false} />
+                </PlateStory>
+            </View>
+        ),
+    },
+    {
+        name: 'SheetPlate',
+        path: 'src/components/sheet-plate.tsx',
+        description: 'The tall character sheet header in its full set of character states.',
+        demo: () =>
+            DEMO_SHEETS ? (
+                <View style={styles.stack}>
+                    <PlateStory label="Brenna Duskhollow (with attached tabs)">
+                        <AttachedPlateDemo sheet={DEMO_SHEETS.brenna} includeSpells />
+                    </PlateStory>
+                    <PlateStory label="Thorn Grimsby (no spellcasting, four tabs)">
+                        <AttachedPlateDemo sheet={DEMO_SHEETS.thorn} includeSpells={false} />
+                    </PlateStory>
+                    <PlateStory label="Alarra Vane (overridden armor class, standalone)">
+                        <SheetPlate sheet={DEMO_SHEETS.alarra} headingLevel={3} attached={false} />
+                    </PlateStory>
+                    <PlateStory label="Vesper Quill (multiclass, hurt, conditions and exhaustion)">
+                        <SheetPlate
+                            sheet={DEMO_SHEETS.vesperAfflicted}
+                            headingLevel={3}
+                            attached={false}
+                        />
+                    </PlateStory>
+                    <PlateStory label="Kethra Ironsong (saved HP and AC override, missing scores)">
+                        <AttachedPlateDemo sheet={DEMO_SHEETS.kethraSparse} includeSpells={false} />
+                    </PlateStory>
+                    <PlateStory label="Nyra Ashfall (level 0, unset HP and stats)">
+                        <SheetPlate
+                            sheet={DEMO_SHEETS.nyraUnset}
+                            headingLevel={3}
+                            attached={false}
+                        />
+                    </PlateStory>
+                </View>
+            ) : null,
+    },
+    {
+        name: 'CompactSheetPlate',
+        path: 'src/components/sheet-plate.tsx',
+        description: 'The single-row compact plate with priority status mark collapsing.',
+        demo: () =>
+            DEMO_SHEETS ? (
+                <View style={styles.stack}>
+                    <PlateStory label="Brenna (concentration, temporary HP, attached tabs)">
+                        <AttachedCompactPlateDemo sheet={DEMO_SHEETS.brenna} includeSpells />
+                    </PlateStory>
+                    <PlateStory label="Vesper (multiple bad marks collapsed to +1)">
+                        <CompactSheetPlate
+                            sheet={DEMO_SHEETS.vesperAfflicted}
+                            headingLevel={3}
+                            attached={false}
+                        />
+                    </PlateStory>
+                    <PlateStory label="Alarra (overridden AC, inspired)">
+                        <CompactSheetPlate
+                            sheet={DEMO_SHEETS.alarraInspired}
+                            headingLevel={3}
+                            attached={false}
+                        />
+                    </PlateStory>
+                    <PlateStory label="Thorn (no status marks, standalone)">
+                        <CompactSheetPlate
+                            sheet={DEMO_SHEETS.thorn}
+                            headingLevel={3}
+                            attached={false}
+                        />
+                    </PlateStory>
+                    <PlateStory label="Kethra (saved HP, overridden AC)">
+                        <CompactSheetPlate
+                            sheet={DEMO_SHEETS.kethraSparse}
+                            headingLevel={3}
+                            attached={false}
+                        />
+                    </PlateStory>
+                    <PlateStory label="Nyra (unset HP and AC)">
+                        <CompactSheetPlate
+                            sheet={DEMO_SHEETS.nyraUnset}
+                            headingLevel={3}
+                            attached={false}
+                        />
+                    </PlateStory>
+                </View>
+            ) : null,
+    },
 ];
+
+function InteractiveSheetTabs({ includeSpells }: { includeSpells: boolean }) {
+    const [activeTab, setActiveTab] = useState<SheetTab>('play');
+
+    return (
+        <SheetTabs activeTab={activeTab} includeSpells={includeSpells} onSelect={setActiveTab} />
+    );
+}
+
+function AttachedPlateDemo({
+    sheet,
+    includeSpells,
+}: {
+    sheet: CharacterSheet;
+    includeSpells: boolean;
+}) {
+    const [activeTab, setActiveTab] = useState<SheetTab>('play');
+
+    return (
+        <View>
+            <SheetPlate sheet={sheet} headingLevel={3} attached />
+            <SheetTabs
+                activeTab={activeTab}
+                includeSpells={includeSpells}
+                onSelect={setActiveTab}
+            />
+        </View>
+    );
+}
+
+function AttachedCompactPlateDemo({
+    sheet,
+    includeSpells,
+}: {
+    sheet: CharacterSheet;
+    includeSpells: boolean;
+}) {
+    const [activeTab, setActiveTab] = useState<SheetTab>('spells');
+
+    return (
+        <View>
+            <CompactSheetPlate sheet={sheet} headingLevel={3} attached />
+            <SheetTabs
+                activeTab={activeTab}
+                includeSpells={includeSpells}
+                onSelect={setActiveTab}
+            />
+        </View>
+    );
+}
+
+function PlateStory({ label, children }: { label: string; children: ReactNode }) {
+    const isPhone = useBreakpoint() === 'phone';
+
+    return (
+        <View style={styles.plateStory}>
+            <Text style={[typography.smallLabel, styles.label]}>{label}</Text>
+            <View style={isPhone ? styles.phonePreviewBleed : styles.phonePreview}>{children}</View>
+        </View>
+    );
+}
 
 /**
  * Every shared component, rendered live with its variants, so they can be checked in the app
@@ -353,20 +787,25 @@ function Row({ children }: { children: ReactNode }) {
  *
  * @param props.label - The text identifying this component variant.
  * @param props.wide - Whether the example should stretch across the available row width.
+ * @param props.onPlate - Whether the label sits on a structural plate and needs light ink.
  * @param props.children - The live component example to show below its label.
  */
 function Variant({
     label,
     wide = false,
+    onPlate = false,
     children,
 }: {
     label: string;
     wide?: boolean;
+    onPlate?: boolean;
     children: ReactNode;
 }) {
     return (
         <View style={[styles.variant, wide && styles.variantWide]}>
-            <Text style={[typography.smallLabel, styles.label]}>{label}</Text>
+            <Text style={[typography.smallLabel, onPlate ? styles.onPlate : styles.label]}>
+                {label}
+            </Text>
             {children}
         </View>
     );
@@ -458,11 +897,41 @@ const styles = StyleSheet.create({
     },
     plate: {
         alignItems: 'flex-start',
-        gap: 10,
+        gap: 14,
         padding: 18,
         backgroundColor: colors.structural,
     },
+    plateFrame: {
+        alignItems: 'stretch',
+        width: '100%',
+        maxWidth: 390,
+    },
     plateButton: {
         marginBottom: 4,
+    },
+    badgeHost: {
+        position: 'relative',
+        width: 46,
+        height: 46,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: colors.card,
+        borderWidth: 2,
+        borderColor: colors.structural,
+    },
+    railDemo: {
+        flexDirection: 'row',
+        gap: 8,
+    },
+    plateStory: {
+        gap: 10,
+    },
+    phonePreview: {
+        width: '100%',
+        maxWidth: 390,
+    },
+    // Bleeds to the Section's inner border on phone so plate demos match the real 390-point width.
+    phonePreviewBleed: {
+        marginHorizontal: -18,
     },
 });

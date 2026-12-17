@@ -1,7 +1,17 @@
 import { Platform, StyleSheet, View } from 'react-native';
 
+/** Hit slop distance in points, either uniform on all sides or per edge. */
+export type HitSlop =
+    | number
+    | {
+          top?: number;
+          right?: number;
+          bottom?: number;
+          left?: number;
+      };
+
 type HitAreaProps = {
-    hitSlop: number;
+    hitSlop: HitSlop;
     borderWidth?: number;
 };
 
@@ -17,12 +27,29 @@ type HitAreaProps = {
 export function HitArea({ hitSlop, borderWidth = 0 }: HitAreaProps) {
     if (Platform.OS !== 'web') return null;
 
-    const inset = -(hitSlop + borderWidth);
+    const edges =
+        typeof hitSlop === 'number'
+            ? { top: hitSlop, right: hitSlop, bottom: hitSlop, left: hitSlop }
+            : {
+                  top: hitSlop.top ?? 0,
+                  right: hitSlop.right ?? 0,
+                  bottom: hitSlop.bottom ?? 0,
+                  left: hitSlop.left ?? 0,
+              };
+
     return (
         <View
             aria-hidden
             testID="hit-area"
-            style={[styles.hitArea, { top: inset, right: inset, bottom: inset, left: inset }]}
+            style={[
+                styles.hitArea,
+                {
+                    top: -(edges.top + borderWidth),
+                    right: -(edges.right + borderWidth),
+                    bottom: -(edges.bottom + borderWidth),
+                    left: -(edges.left + borderWidth),
+                },
+            ]}
         />
     );
 }

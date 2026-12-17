@@ -9,6 +9,7 @@ cantrip
 Corwin
 Duskhollow
 éowyn
+Fenn
 fiveecompanion
 functools
 Grotesk
@@ -19,6 +20,7 @@ Ironsong
 isfile
 Kethra
 Lightfoot
+Mosswright
 Mudge
 multiclass
 nonpositive
@@ -29,6 +31,8 @@ Pressable
 refetches
 RNSVG
 rrggbb
+spellcaster
+spellcasters
 spellcasting
 spinbutton
 tailnet
