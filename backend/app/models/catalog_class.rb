@@ -6,4 +6,7 @@ class CatalogClass < ApplicationRecord
 
   has_many :subclasses, foreign_key: :class_id, inverse_of: :catalog_class
   has_many :features, foreign_key: :class_id, inverse_of: :catalog_class
+
+  has_many :class_spells, foreign_key: :class_id, inverse_of: :catalog_class
+  has_many :spells, through: :class_spells
 end

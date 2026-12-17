@@ -3,4 +3,7 @@ class Subrace < ApplicationRecord
   include CatalogRecord
 
   belongs_to :race
+
+  has_many :subrace_traits, -> { order(:position) }
+  has_many :traits, through: :subrace_traits
 end
