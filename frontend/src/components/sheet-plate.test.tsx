@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { Platform } from 'react-native';
 
 import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
@@ -124,6 +124,26 @@ describe('SheetPlate', () => {
         expect(screen.getByRole('button', { name: '+3 Proficiency' })).toBeOnTheScreen();
 
         expect(screen.queryByText('Spell save')).not.toBeOnTheScreen();
+    });
+
+    it('shows unset Initiative and Speed beside a saved Proficiency on a sparse sheet', async () => {
+        const unset = { value: null, calculated: null, override: null };
+        const sparse = {
+            ...loadSheetFixture('thorn'),
+            proficiency_bonus: 2,
+            initiative: unset,
+            speed: unset,
+        };
+        await render(<SheetPlate sheet={sparse} />);
+
+        const initiative = screen.getByRole('button', { name: 'Initiative not set' });
+        const speed = screen.getByRole('button', { name: 'Speed not set' });
+
+        expect(within(initiative).getByText('\u2013')).toBeOnTheScreen();
+
+        expect(within(speed).getByText('\u2013')).toBeOnTheScreen();
+
+        expect(screen.getByRole('button', { name: '+2 Proficiency' })).toBeOnTheScreen();
     });
 
     it('shows active conditions and exhaustion as bad marks before concentration and inspiration', async () => {
