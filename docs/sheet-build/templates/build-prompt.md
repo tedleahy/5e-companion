@@ -6,7 +6,7 @@ Read AGENTS.md, docs/sheet-build/chain.md, and these parts of docs/character-she
 2. If anything is under "Needs the plan owner", stop and ask them in your final message. When they answer, update the brief, commit it and carry on. Otherwise don't wait for approval.
 3. Write tests for everything under "Must be true when it's done", and see each one fail for the reason you expect before you write the code it covers. If the brief turns out to be wrong, change it in its own commit and say why in the handoff.
 4. Build until the tests and `bin/check-step <id>` pass. Commit each time another test passes, so a usage limit costs little.
-5. Try the finished work for real: the running app, API or script, with the seeded data rather than test data. Until the endpoint exists, a screen uses the app's fixture mode. Fix what you find, and add a test for it where one could have caught it.
+5. Try the finished work for real: the running app, API or script, with the seeded data rather than test data. Until the endpoint exists, a screen uses the app's fixture mode. If the step changes what a screen or component looks like, take the Android screenshots that "Building" in docs/sheet-build/chain.md describes. Fix what you find, and add a test for it where one could have caught it.
 6. Write docs/sheet-build/handoffs/<id>.md from docs/sheet-build/templates/handoff.md and commit it. The script counts the build as done once that file is committed.
 
 If the branch already has work from an interrupted session, committed or not, read it first, then keep it or discard it.

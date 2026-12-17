@@ -86,6 +86,19 @@ A step that adds a route, tab or state lists `frontend/scripts/a11y/pages.js` in
 can add a page for each. `bin/check-step` runs `npm run check:a11y` when a step changes `frontend/`, and
 that needs Chromium.
 
+A step that changes what a screen or component looks like also gets Android screenshots, at normal and
+double text size, from both the builder and the reviewer:
+
+```
+bin/android-shot /component-library --font-scale 1 --font-scale 2 --to <section> --to <section>
+```
+
+Look at each picture for text that's cut off, split mid-word or outside its shape. The web can't show
+these, because it ignores the system text size. Name only the sections the step changed, since every
+picture costs tokens, and don't drive the emulator by hand unless you're chasing a particular bug.
+`frontend/README.md` has the options. If it refuses for lack of memory, say so in the handoff or review
+and carry on.
+
 `bin/step-next` takes a step's comparison page before each review, when the step has frames in
 `docs/sheet-build/frames.json`. The page is in the step worktree's git-ignored
 `docs/sheet-build/comparison/<id>/`. Taking one needs Docker and Chromium.

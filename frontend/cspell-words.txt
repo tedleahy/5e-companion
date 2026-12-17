@@ -47,3 +47,6 @@ uppercases
 uppercasing
 worklets
 ßorcerer
+avdmanager
+cmdline
+sdkmanager
