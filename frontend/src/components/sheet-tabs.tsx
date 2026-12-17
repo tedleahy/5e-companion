@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View, type ViewInstance } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { colors, dropShadow, fonts } from '@/theme';
@@ -47,7 +47,7 @@ export function SheetTabs({ activeTab, onSelect, includeSpells = true }: SheetTa
     const rovingTab = visibleTabs.some((tab) => tab.key === activeTab)
         ? activeTab
         : visibleTabs[0].key;
-    const tabRefs = useRef<Partial<Record<SheetTab, View | null>>>({});
+    const tabRefs = useRef<Partial<Record<SheetTab, ViewInstance | null>>>({});
 
     const handleKeyDown = (index: number, event: WebKeyEvent) => {
         let nextIndex: number | null = null;
@@ -87,7 +87,7 @@ type TabButtonProps = {
     tab: TabDefinition;
     selected: boolean;
     focusable: boolean;
-    tabRef: (node: View | null) => void;
+    tabRef: (node: ViewInstance | null) => void;
     onPress: () => void;
     onKeyDown: (event: WebKeyEvent) => void;
 };
