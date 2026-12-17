@@ -75,7 +75,8 @@
     }
 
     /**
-     * How far `control` answers along one line through its center, in points.
+     * How far `control` answers along one line through its center, in points. Stops counting at
+     * `MIN_SIZE`, because each point takes a while to look up and a row is hundreds wide.
      *
      * @param control - The element that has to be hit, directly or through something inside it.
      * @param pointAt - Returns the `[x, y]` that is a signed distance from the center.
@@ -87,8 +88,9 @@
 
         // Each point that answers stands for one step of length.
         let points = 1;
-        for (let offset = step; answers(offset); offset += step) points += 1;
-        for (let offset = -step; answers(offset); offset -= step) points += 1;
+        const isEnough = () => points * step >= MIN_SIZE;
+        for (let offset = step; !isEnough() && answers(offset); offset += step) points += 1;
+        for (let offset = -step; !isEnough() && answers(offset); offset -= step) points += 1;
         return points * step;
     }
 
@@ -96,13 +98,17 @@
      * The element that a tap at a point reaches, or undefined outside the window.
      * `document.elementFromPoint` finds whatever touches the 1 by 1 square that starts at the
      * point, which makes a control look up to a point larger. This takes the topmost element whose
-     * box has the point itself.
+     * box has the point itself. That's usually the first, and listing the rest is slow.
      */
     function elementAt(x, y) {
-        return document.elementsFromPoint(x, y).find((element) => {
+        const hasPoint = (element) => {
             const { left, right, top, bottom } = element.getBoundingClientRect();
             return x >= left && x < right && y >= top && y < bottom;
-        });
+        };
+        const first = document.elementFromPoint(x, y);
+        if (!first || hasPoint(first)) return first;
+
+        return document.elementsFromPoint(x, y).find(hasPoint);
     }
 
     async function overlaps(controls) {
