@@ -41,6 +41,14 @@ export const typography = {
     status: { fontFamily: fonts.medium, fontSize: 13 },
     statusDesktop: { fontFamily: fonts.medium, fontSize: 14 },
     mark: { fontFamily: fonts.semiBold, fontSize: 11 },
+    /** The title of a block on the sheet, and the note at its right. */
+    blockTitle: { fontFamily: fonts.bold, fontSize: 15.5 },
+    blockNote: { fontFamily: fonts.medium, fontSize: 11 },
+    /** A label over a cluster of rows or a column of the attack table. */
+    groupLabel: { fontFamily: fonts.bold, fontSize: 10.5 },
+    /** A row's name in a block, and the line under it. */
+    rowName: { fontFamily: fonts.bold, fontSize: 13.5 },
+    rowSummary: { fontFamily: fonts.regular, fontSize: 11 },
     ringLabel: { fontFamily: fonts.bold, fontSize: 8 },
     initialPhone: { fontFamily: fonts.bold, fontSize: 20 },
     initialDesktop: { fontFamily: fonts.bold, fontSize: 23 },

@@ -1,0 +1,46 @@
+import { render, screen } from '@testing-library/react-native';
+import { Text } from 'react-native';
+
+import { colors, offsetShadow } from '@/theme';
+
+import { Block, GroupLabel } from './block';
+
+describe('Block', () => {
+    it('is a shadowed card with a heading, a dim note and its rows', async () => {
+        await render(
+            <Block title="Resources" note="Tap a box to spend">
+                <Text>Pact magic</Text>
+            </Block>,
+        );
+        const heading = screen.getByRole('heading', { name: 'Resources' });
+
+        expect(heading).toHaveProp('aria-level', 2);
+
+        expect(heading).toHaveStyle({ fontSize: 15.5, color: colors.structural });
+
+        expect(screen.getByText('Tap a box to spend')).toHaveStyle({ color: colors.dim });
+
+        expect(screen.getByText('Pact magic')).toBeOnTheScreen();
+
+        expect(screen.getByTestId('block')).toHaveStyle({
+            backgroundColor: colors.card,
+            borderWidth: 2,
+            borderColor: colors.structural,
+            boxShadow: offsetShadow(5, 'accent'),
+        });
+    });
+
+    it('takes a deeper heading level', async () => {
+        await render(<Block title="Attacks" headingLevel={3} />);
+
+        expect(screen.getByRole('heading')).toHaveProp('aria-level', 3);
+    });
+});
+
+describe('GroupLabel', () => {
+    it('is dim text', async () => {
+        await render(<GroupLabel>Bonus action</GroupLabel>);
+
+        expect(screen.getByText('Bonus action')).toHaveStyle({ color: colors.dim, fontSize: 10.5 });
+    });
+});
