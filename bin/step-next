@@ -365,6 +365,20 @@ read_usage() {
         done < <(find "$claude_root" -type f -name '*.jsonl')
     fi
 
+    # Antigravity's total already includes cached input, like Codex's. Nothing on this computer records
+    # its usage limits, so only tokens are logged.
+    local antigravity
+    if antigravity=$(bin/antigravity-usage "$repo_root"); then
+        local agy_model agy_total agy_cached
+        while IFS=$'\t' read -r agy_model agy_total agy_cached; do
+            [[ -n "$agy_model" ]] || continue
+            totals[$agy_model]=$((${totals[$agy_model]:-0} + agy_total))
+            cached_tokens[$agy_model]=$((${cached_tokens[$agy_model]:-0} + agy_cached))
+        done <<< "$antigravity"
+    else
+        printf "Antigravity's tokens are missing from the log entry.\n" >&2
+    fi
+
     if [[ -z "$latest_ts" ]]; then
         codex_line="Codex usage when it reached you: not recorded"
     else
