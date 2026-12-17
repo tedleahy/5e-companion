@@ -228,6 +228,16 @@ class SrdImporter
   end
 
   def import_spells
+    CORRECTIONS.fetch("Spells").each do |key, fix|
+      spell = @files["Spells"].fetch(key)
+      additions = fix.fetch("add", {})
+      removals = fix.fetch("remove", {})
+      unless spell["level"] == fix["level"] && !additions.keys.intersect?(spell.keys) &&
+          spell.slice(*removals.keys) == removals
+        raise ArgumentError, "Stale spell correction: #{key}"
+      end
+      spell.except!(*removals.keys).merge!(additions)
+    end
     write(Spell, "Spells") do |r|
       { level: r.fetch("level"), school: r.fetch("school").fetch("index"), is_ritual: r.fetch("ritual"),
         requires_concentration: r.fetch("concentration"), data: r.slice("higher_level", "duration",
