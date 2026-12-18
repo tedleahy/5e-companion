@@ -777,8 +777,14 @@ describe('loaded sheet shell', () => {
             const focus = focusBySelector.get(selector);
             return focus ? { focus } : null;
         };
-        viewProto.contains = () => false;
-        (globalThis as Record<string, unknown>).document = { body, activeElement: body };
+        const fakeDocument: { body: object; activeElement: unknown } = {
+            body,
+            activeElement: body,
+        };
+        viewProto.contains = function (this: { props?: { testID?: string } }, node: unknown) {
+            return this.props?.testID === 'sheet-plate-slot' && node !== body;
+        };
+        (globalThis as Record<string, unknown>).document = fakeDocument;
 
         const bodyFocus = jest.mocked(
             (View as unknown as { prototype: { focus: () => void } }).prototype.focus,
@@ -791,24 +797,21 @@ describe('loaded sheet shell', () => {
             // 1. Focusing Back before snapping to compact restores focus onto compact Back.
             const backFocus = jest.fn();
             focusBySelector.set('[aria-label="Back to characters"]', backFocus);
-            listeners.get('sheet-plate-slot')?.get('focusin')?.({
-                target: {
-                    getAttribute: (name: string) =>
-                        name === 'aria-label' ? 'Back to characters' : null,
-                },
-            });
+            fakeDocument.activeElement = {
+                getAttribute: (name: string) =>
+                    name === 'aria-label' ? 'Back to characters' : null,
+            };
 
             await scrollSheet(80);
 
             expect(backFocus).toHaveBeenCalledTimes(1);
 
             // 2. Focusing a tall-only control (Rest) falls back to sheet-body instead of document.body.
+            fakeDocument.activeElement = body;
             await scrollSheet(10);
             focusBySelector.clear();
             bodyFocus.mockClear();
-            listeners.get('sheet-plate-slot')?.get('focusin')?.({
-                target: { getAttribute: () => null },
-            });
+            fakeDocument.activeElement = { getAttribute: () => null };
 
             await scrollSheet(80);
 
@@ -819,6 +822,7 @@ describe('loaded sheet shell', () => {
             ]);
 
             // 3. Focusing Spells tab when spells disappear moves focus to the Play tab.
+            fakeDocument.activeElement = body;
             const playFocus = jest.fn();
             focusBySelector.set('[data-testid="sheet-tab-play"]', playFocus);
             await fireEvent.press(screen.getByTestId('sheet-tab-spells'));

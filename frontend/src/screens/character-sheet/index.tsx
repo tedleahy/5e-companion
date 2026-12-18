@@ -100,7 +100,7 @@ export function CharacterSheetScreen({ id, renderTab = emptyTab }: CharacterShee
     const bodyRef = useRef<ViewInstance>(null);
     const plateRef = useRef<ViewInstance>(null);
     const tabsRef = useRef<ViewInstance>(null);
-    const plateFocusSelector = useRef<string | null>(null);
+    const pendingPlateFocus = useRef<string | null>(null);
     const focusedTabTestId = useRef<string | null>(null);
     const previousId = useRef(id);
     const plateHeights = useRef({
@@ -123,57 +123,39 @@ export function CharacterSheetScreen({ id, renderTab = emptyTab }: CharacterShee
     useEffect(() => {
         if (Platform.OS !== 'web' || !hasData) return;
 
-        const plateEl = plateRef.current as unknown as WebFocusContainer | null;
         const tabsEl = tabsRef.current as unknown as WebFocusContainer | null;
-
-        const onPlateFocusIn = (event: WebFocusEvent) => {
-            plateFocusSelector.current = plateControlSelector(event.target);
-        };
-        const onPlateFocusOut = (event: WebFocusEvent) => {
-            if (event.target?.isConnected === false) return;
-            if (!plateEl?.contains?.(event.relatedTarget ?? null)) {
-                plateFocusSelector.current = null;
-            }
-        };
         const onTabsFocusIn = (event: WebFocusEvent) => {
             focusedTabTestId.current = tabTestId(event.target);
         };
         const onTabsFocusOut = (event: WebFocusEvent) => {
-            if (event.target?.isConnected === false) return;
-            if (!tabsEl?.contains?.(event.relatedTarget ?? null)) {
+            if (event.relatedTarget && !tabsEl?.contains?.(event.relatedTarget)) {
+                focusedTabTestId.current = null;
+                return;
+            }
+            if (!event.relatedTarget && event.target?.isConnected !== false) {
                 focusedTabTestId.current = null;
             }
         };
 
-        plateEl?.addEventListener?.('focusin', onPlateFocusIn);
-        plateEl?.addEventListener?.('focusout', onPlateFocusOut);
         tabsEl?.addEventListener?.('focusin', onTabsFocusIn);
         tabsEl?.addEventListener?.('focusout', onTabsFocusOut);
 
         return () => {
-            plateEl?.removeEventListener?.('focusin', onPlateFocusIn);
-            plateEl?.removeEventListener?.('focusout', onPlateFocusOut);
             tabsEl?.removeEventListener?.('focusin', onTabsFocusIn);
             tabsEl?.removeEventListener?.('focusout', onTabsFocusOut);
         };
     }, [hasData]);
 
     useEffect(() => {
-        if (
-            Platform.OS !== 'web' ||
-            plateFocusSelector.current === null ||
-            !isWebFocusLostToBody()
-        ) {
-            return;
-        }
+        if (Platform.OS !== 'web' || pendingPlateFocus.current === null) return;
 
-        const selector = plateFocusSelector.current;
+        const selector = pendingPlateFocus.current;
+        pendingPlateFocus.current = null;
         const plateEl = plateRef.current as unknown as WebFocusContainer | null;
         const match = selector ? plateEl?.querySelector?.(selector) : null;
         if (match?.focus) {
             match.focus();
         } else {
-            plateFocusSelector.current = null;
             bodyRef.current?.focus();
         }
     }, [compact]);
@@ -212,6 +194,15 @@ export function CharacterSheetScreen({ id, renderTab = emptyTab }: CharacterShee
     };
 
     const setCompact = (next: boolean) => {
+        if (Platform.OS === 'web' && next !== compact && typeof document !== 'undefined') {
+            const plateEl = plateRef.current as unknown as WebFocusContainer | null;
+            const active = document.activeElement;
+            if (active && plateEl?.contains?.(active)) {
+                pendingPlateFocus.current = plateControlSelector(
+                    active as unknown as WebFocusTarget,
+                );
+            }
+        }
         setShellState({ id, tab: effectiveTab, compact: next });
     };
 
