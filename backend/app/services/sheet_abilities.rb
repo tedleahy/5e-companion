@@ -45,4 +45,30 @@ class SheetAbilities
     calculated = base + increase if base && increase
     { value: override || calculated, calculated: calculated, override: override }
   end
+
+  public
+
+  def skills
+    rows = training("skill").index_by { |row| row.proficiency&.external_key || row.name.downcase.parameterize.prepend("skill-") }
+    source = ContentSource.find_by!(reference_key: SrdImporter::SOURCE_KEY)
+    Proficiency.active.where(content_source: source, category: "skill").order(:external_key).map do |skill|
+      skill_result(skill, rows[skill.external_key])
+    end
+  end
+
+  private
+
+  def skill_result(skill, row)
+    key = skill.external_key.delete_prefix("skill-").tr("-", "_")
+    ability = row&.ability && !row.proficiency ? row.ability : skill.ability
+    rank = row&.rank_override || row&.rank
+    increase = case rank
+    when "expertise" then proficiency_bonus&.*(2)
+    when "proficient" then proficiency_bonus
+    when "half" then proficiency_bonus&.div(2)
+    else 0
+    end
+    { key: key, name: skill.name.delete_prefix("Skill: "), ability: ability, rank: rank,
+      rank_overridden: !row&.rank_override.nil?, bonus: bonus(ability, increase, row&.bonus_override) }
+  end
 end

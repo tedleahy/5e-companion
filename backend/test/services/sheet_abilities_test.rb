@@ -35,4 +35,30 @@ class SheetAbilitiesTest < ActiveSupport::TestCase
 
     assert_equal({ value: 0, calculated: 4, override: 0 }, @sheet.saving_throws.second[:bonus])
   end
+
+  test "standard skills use effective training, rank and bonus overrides" do
+    source = SrdImporter.new.call
+    stealth = Proficiency.find_by!(content_source: source, external_key: "skill-stealth")
+    @character.character_proficiencies.build(proficiency: stealth, category: "tool", ability: "wis",
+      rank: "proficient", rank_override: "expertise", bonus_override: 6)
+    train("ANIMAL HANDLING", "int", "proficient")
+    train("Athletics", "str", "half")
+    train("Deception", "cha", "expertise", 2)
+    skills = @sheet.skills.index_by { |skill| skill[:key] }
+
+    assert_equal %w[acrobatics animal_handling arcana athletics deception history insight intimidation
+      investigation medicine nature perception performance persuasion religion sleight_of_hand stealth survival], skills.keys
+
+    assert_equal [ [ nil, 1 ], [ "proficient", 7 ], [ "half", 0 ], [ "expertise", 2 ], [ nil, nil ] ],
+      skills.values_at("acrobatics", "animal_handling", "athletics", "deception", "performance")
+        .map { |skill| [ skill[:rank], skill.dig(:bonus, :value) ] }
+
+    assert_equal({ key: "stealth", name: "Stealth", ability: "dex", rank: "expertise",
+      rank_overridden: true, bonus: { value: 6, calculated: 7, override: 6 } }, skills["stealth"])
+  end
+
+  def train(name, ability, rank, override = nil)
+    @character.character_proficiencies.build(name: name, category: "skill", ability: ability,
+      rank: rank, bonus_override: override)
+  end
 end
