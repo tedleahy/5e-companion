@@ -653,8 +653,13 @@
             <li><b>Nothing takes an agent's word for it.</b> <code>bin/step-next</code> reruns the checks and
               retakes the screenshots itself, and offers no review until they pass.</li>
             <li><b>One step open per stream.</b> A backend and a frontend step can run side by side, so you
-              can review two in one sitting. No more than that, or output piles up and branches go
-              stale.</li>
+              can review two in one sitting. The plan owner agreed one exception on 18 December 2026.
+              B5a runs alone in the backend stream first, because B5b and B5c both use its ability
+              modifiers and proficiency bonus. Once B5a closes and the per-worktree test database fix
+              merges, start B5b and B5c in parallel, each with its own worktree and pull request. If
+              B5a closes before the fix merges, start B5b then and B5c when the fix merges. The second
+              to close takes in the first and reruns its checks. B6a waits for both to close. The usual
+              rule applies to every other step.</li>
             <li><b>State lives in files.</b> Briefs, handoffs, reviews and the log are committed to the step
               branch, so a fresh thread can pick up where the last one stopped.</li>
             <li><b>Your misses feed the loop.</b> Anything you find that the reviewer missed goes in the log,
