@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
 
 import type { Mark as ApiMark } from '@/api/character-sheet';
-import { colors, fonts, typography } from '@/theme';
+import { colors, typography } from '@/theme';
 
 import { isFocusVisible } from './focus-visible';
 import { HitArea } from './hit-area';
@@ -17,12 +16,15 @@ const TONE_COLORS: Record<MarkTone, { border: string; ink: string }> = {
     conc: { border: colors.overprint, ink: colors.overprint },
 };
 
-const MARK_BORDER_WIDTH = 1.5;
+/** Outline width of every mark, and of the Condition button beside them. */
+export const MARK_BORDER_WIDTH = 1.5;
 const VERTICAL_HIT_SLOP = 10;
 
-// Marks are ~24 points tall, so 10 points above and below reaches 44 without intruding sideways
-// into a 6-point or 9-point row gap; minWidth: 44 guarantees horizontal target size even for 1-char labels.
-const MARK_BUTTON_HIT_SLOP = {
+/**
+ * Marks are ~24 points tall, so 10 points above and below reaches 44 without intruding sideways
+ * into a 6-point or 9-point row gap. Give the button `minWidth: 44` so a short label is wide enough.
+ */
+export const MARK_BUTTON_HIT_SLOP = {
     top: VERTICAL_HIT_SLOP,
     bottom: VERTICAL_HIT_SLOP,
     left: 0,
@@ -120,56 +122,6 @@ export function MarkButton({
     );
 }
 
-type ConditionButtonProps = {
-    onPress?: () => void;
-};
-
-/**
- * The dashed `+ Condition` control on the tall header plate that opens the status sheet for
- * inspiration, conditions, and exhaustion.
- *
- * @param props.onPress - Runs when pressed. Leave unset until the status sheet exists.
- */
-export function ConditionButton({ onPress }: ConditionButtonProps) {
-    const [pressed, setPressed] = useState(false);
-    const [focusVisible, setFocusVisible] = useState(false);
-
-    return (
-        <Pressable
-            role="button"
-            aria-label="Condition. Open status: inspiration, conditions and exhaustion"
-            aria-haspopup="dialog"
-            aria-expanded={false}
-            hitSlop={MARK_BUTTON_HIT_SLOP}
-            onPress={onPress}
-            onPressIn={() => setPressed(true)}
-            onPressOut={() => setPressed(false)}
-            onFocus={(event) => setFocusVisible(isFocusVisible(event))}
-            onBlur={() => setFocusVisible(false)}
-            style={[
-                styles.condition,
-                pressed && styles.conditionPressed,
-                focusVisible && [styles.focusRing, { outlineColor: colors.onStructural }],
-            ]}
-        >
-            <HitArea hitSlop={MARK_BUTTON_HIT_SLOP} borderWidth={MARK_BORDER_WIDTH} />
-            <Svg
-                aria-hidden
-                width={11}
-                height={11}
-                viewBox="0 0 16 16"
-                fill="none"
-                strokeWidth={1.8}
-            >
-                <Path testID="condition-plus" d="M8 3v10M3 8h10" stroke={colors.onStructural} />
-            </Svg>
-            <Text numberOfLines={1} style={styles.conditionText}>
-                Condition
-            </Text>
-        </Pressable>
-    );
-}
-
 const styles = StyleSheet.create({
     mark: {
         position: 'relative',
@@ -189,28 +141,6 @@ const styles = StyleSheet.create({
     markText: {
         maxWidth: '100%',
         lineHeight: 15,
-    },
-    condition: {
-        position: 'relative',
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 5,
-        paddingVertical: 3,
-        paddingLeft: 6,
-        paddingRight: 8,
-        borderWidth: MARK_BORDER_WIDTH,
-        borderStyle: 'dashed',
-        borderColor: colors.onStructural,
-        alignSelf: 'flex-start',
-    },
-    conditionPressed: {
-        boxShadow: `inset 0 0 0 2px ${colors.onStructural}`,
-    },
-    conditionText: {
-        fontFamily: fonts.bold,
-        fontSize: 11,
-        lineHeight: 15,
-        color: colors.onStructural,
     },
     focusRing: {
         outlineStyle: 'solid',

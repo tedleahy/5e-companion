@@ -14,6 +14,7 @@ import { scaleText, useTextScale } from '@/hooks/use-text-scale';
 import { colors, dropShadow, fonts } from '@/theme';
 
 import { isFocusVisible } from './focus-visible';
+import { plateFocusRing } from './sheet-plate/focus-ring';
 
 /** The five sections of a character sheet, in display order. */
 export type SheetTab = 'play' | 'stats' | 'spells' | 'gear' | 'character';
@@ -136,7 +137,7 @@ function TabButton({ tab, selected, focusable, tabRef, onPress, onKeyDown }: Tab
                 fitsText && styles.tabFitsText,
                 selected ? styles.tabSelected : styles.tabIdle,
                 pressed && { boxShadow: `inset 0 0 0 2px ${ink}` },
-                focusVisible && styles.focusRing,
+                focusVisible && plateFocusRing,
             ]}
             {...webProps}
         >
@@ -235,11 +236,5 @@ const styles = StyleSheet.create({
     labelSelected: {
         fontFamily: fonts.bold,
         color: colors.structural,
-    },
-    focusRing: {
-        outlineStyle: 'solid',
-        outlineWidth: 2,
-        outlineOffset: 3,
-        outlineColor: colors.onStructural,
     },
 });

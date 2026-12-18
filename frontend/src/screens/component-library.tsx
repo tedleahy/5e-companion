@@ -19,7 +19,7 @@ import { ClearIcon } from '@/components/clear-icon';
 import { Heading } from '@/components/heading';
 import { HitPoints } from '@/components/hit-points';
 import { LevelBlock } from '@/components/level-block';
-import { ConditionButton, Mark, MarkButton } from '@/components/marks';
+import { Mark, MarkButton } from '@/components/marks';
 import { OverrideBadge } from '@/components/override-badge';
 import { Paper } from '@/components/paper';
 import { PrintPressable } from '@/components/print-pressable';
@@ -36,8 +36,10 @@ import { RankShape } from '@/components/sheet-blocks/rank-shape';
 import { ResourceRow } from '@/components/sheet-blocks/resource-row';
 import { SkillRows } from '@/components/sheet-blocks/skill-rows';
 import { ArmorRing } from '@/components/sheet-plate/armor-ring';
+import { CompactSheetPlate } from '@/components/sheet-plate/compact-sheet-plate';
+import { ConditionButton } from '@/components/sheet-plate/condition-button';
 import { RailTile } from '@/components/sheet-plate/rail-tile';
-import { CompactSheetPlate, SheetPlate } from '@/components/sheet-plate/sheet-plate';
+import { SheetPlate } from '@/components/sheet-plate/sheet-plate';
 import { VitalsCutout } from '@/components/sheet-plate/vitals-cutout';
 import { SheetTabs, type SheetTab } from '@/components/sheet-tabs';
 import { Spinner } from '@/components/spinner';
@@ -640,7 +642,7 @@ const ENTRIES: Entry[] = [
     },
     {
         name: 'CompactSheetPlate',
-        path: 'src/components/sheet-plate/sheet-plate.tsx',
+        path: 'src/components/sheet-plate/compact-sheet-plate.tsx',
         description: 'The single-row compact plate with priority status mark collapsing.',
         demo: () =>
             DEMO_SHEETS ? (
