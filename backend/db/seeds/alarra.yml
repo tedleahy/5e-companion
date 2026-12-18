@@ -29,7 +29,7 @@ proficiencies:
   saving-throw-wis: {"name": "WIS", "category": "saving_throw", "ability": "wis"}
   saving-throw-cha: {"name": "CHA", "category": "saving_throw", "ability": "cha"}
   skill-insight: {"name": "Insight", "category": "skill", "ability": "wis"}
-  skill-medicine: {"name": "Medicine", "category": "skill", "ability": "wis"}
+  skill-medicine: {"name": "Medicine", "category": "skill", "ability": "wis", "bonus_override": 9}
   skill-persuasion: {"name": "Persuasion", "category": "skill", "ability": "cha"}
   skill-religion: {"name": "Religion", "category": "skill", "ability": "int"}
   light-armor: {"name": "Light armor", "category": "armor"}

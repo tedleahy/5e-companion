@@ -39,7 +39,8 @@ class CharacterSheetSeedsTest < ActiveSupport::TestCase
     each_sheet do |c, sheet|
       rows = c.character_proficiencies
       expected = sheet["skills"].select { |s| %w[proficient expertise].include?(s["rank"]) }
-      assert_equal expected.map { |s| s.values_at("name", "ability", "rank") }.sort, rows.where(category: "skill").pluck(:name, :ability, :rank).sort
+      assert_equal expected.map { |s| [ *s.values_at("name", "ability", "rank"), s.dig("bonus", "override") ] }.sort,
+        rows.where(category: "skill").pluck(:name, :ability, :rank, :bonus_override).sort
 
       assert_equal sheet["saving_throws"].select { |s| s["proficient"] }.pluck("ability").sort, rows.where(category: "saving_throw").pluck(:ability).sort
 
@@ -133,6 +134,25 @@ class CharacterSheetSeedsTest < ActiveSupport::TestCase
     assert_equal sources, pools.map { |pool| pool.origins.dig(0, "source") }
 
     assert_equal sources.first, @brenna.character_features.find_by!(name: "Magic initiate").origins.first.fetch("source")
+  end
+
+  test "sparse resources use sentence case" do
+    assert_equal "Lay on hands", @demo.characters.find_by!(name: "Kethra Ironsong").character_resources.sole.name
+
+    assert_equal "Hit dice", @demo.characters.find_by!(name: "Mudge Tealeaf").character_resources.sole.name
+  end
+
+  test "Mudge recovers hit dice on a long rest" do
+    assert_equal "long_rest", @demo.characters.find_by!(name: "Mudge Tealeaf").character_resources.sole.reset_on
+  end
+
+  test "reseed renames Mudge's old Sneak Attack in place" do
+    features = @demo.characters.find_by!(name: "Mudge Tealeaf").character_features
+    original = features.sole
+    original.update!(name: "Sneak Attack")
+    capture_io { load Rails.root.join("db/seeds/character_list.rb") }
+
+    assert_equal [ [ original.id, "Sneak attack" ] ], features.reload.pluck(:id, :name)
   end
 
   test "reseed upgrades old list rows in place and leaves sparse characters alone" do
