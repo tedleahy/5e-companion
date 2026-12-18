@@ -130,9 +130,10 @@ When the plan owner approves the step, the thread they approve it in does this:
 1. If the milestone branch has moved since the step started, merge it into the step branch and run
    `bin/check-step <id>`. If that takes more than a trivial conflict to settle, tell the plan owner first.
 2. Write `docs/sheet-build/log/<id>.md` from the log entry template, all but the three usage lines. Use
-   the brief's implementer and reviewer, and their review time if they gave it. The usage lines cover
-   only Claude and Codex, so if a model ran on another provider, say in the entry that its usage isn't
-   recorded.
+   the brief's implementer and reviewer, and their review time if they gave it. The usage lines
+   cover Claude, Codex and Antigravity, but Antigravity's limits aren't recorded, only its tokens. Add
+   what the plan owner tells you of those. If a model ran on another provider, say in the entry that its
+   usage isn't recorded.
 3. Run `bin/step-next <id> --close`. It fills in the usage lines, commits the log entry, pushes the
    branch, merges the pull request, and deletes the branch on GitHub. This step's worktree stays, so the
    plan owner can still reply in its threads. The worktrees and local branches of steps that closed

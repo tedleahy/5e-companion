@@ -3,6 +3,7 @@ class CharacterSpell < ApplicationRecord
   include CharacterPayloads
 
   belongs_to :character
+  belongs_to :spell, optional: true
   belongs_to :character_class, optional: true
 
   validates :name, :access_key, presence: true

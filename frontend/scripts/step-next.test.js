@@ -1,4 +1,4 @@
-// cspell:words NOSYSTEM esac
+// cspell:words NOSYSTEM esac varint
 const { spawnSync } = require('node:child_process');
 const {
     copyFileSync,
@@ -11,6 +11,7 @@ const {
 } = require('node:fs');
 const { tmpdir } = require('node:os');
 const path = require('node:path');
+const { DatabaseSync } = require('node:sqlite');
 
 const repository = path.resolve(__dirname, '../..');
 const id = '0.2b';
@@ -154,6 +155,7 @@ ${body}
 function copyStepFiles() {
     return [
         'bin/step-next',
+        'bin/antigravity-usage',
         `${sheet}/templates/build-prompt.md`,
         `${sheet}/templates/reviewer-prompt.md`,
         `${sheet}/templates/fix-prompt.md`,
@@ -734,6 +736,49 @@ function writeUsageRecords() {
     ]);
 }
 
+/**
+ * Writes a conversation the way Antigravity does: a SQLite database of protobuf messages.
+ *
+ * @param name - The database's file name, without its extension.
+ * @param folder - The folder the conversation ran in.
+ * @param calls - One entry per model call, each with the model and its token counts. Leave the counts
+ *   out for a call that failed.
+ */
+function writeAntigravityConversation(name, folder, calls) {
+    const file = path.join(
+        fixture.home,
+        '.t3/userdata/providers/antigravity/account/antigravity-acp/conversations',
+        `${name}.db`,
+    );
+    mkdirSync(path.dirname(file), { recursive: true });
+    const database = new DatabaseSync(file);
+    database.exec('CREATE TABLE trajectory_metadata_blob (id text, data blob)');
+    database.exec('CREATE TABLE gen_metadata (idx integer, data blob)');
+    database
+        .prepare('INSERT INTO trajectory_metadata_blob VALUES (?, ?)')
+        .run('main', Buffer.concat([field(7, `file://${folder}`), field(7, 'file:///skills')]));
+    calls.forEach(({ model, input, cached, output }, index) => {
+        const usage = Buffer.concat([field(2, input), field(3, output), field(5, cached)]);
+        const call = Buffer.concat([usage.length ? field(4, usage) : usage, field(19, model)]);
+        database.prepare('INSERT INTO gen_metadata VALUES (?, ?)').run(index, field(1, call));
+    });
+    database.close();
+}
+
+/** One protobuf field: a number, or a string or message. Zero and missing numbers are left out. */
+function field(number, value) {
+    if (!value) return Buffer.alloc(0);
+    if (typeof value === 'number') return Buffer.concat([varint(number << 3), varint(value)]);
+    const bytes = Buffer.from(value);
+    return Buffer.concat([varint((number << 3) | 2), varint(bytes.length), bytes]);
+}
+
+function varint(value) {
+    const bytes = [];
+    for (; value > 127; value = Math.floor(value / 128)) bytes.push((value % 128) | 128);
+    return Buffer.from([...bytes, value]);
+}
+
 function writeRecords(file, records) {
     writeFile(path.join(fixture.home, file), records.map(JSON.stringify).join('\n') + '\n');
 }
@@ -943,6 +988,50 @@ describe('closing an approved step', () => {
         expect(pullRequestBody()).toContain(`${repositoryUrl}/blob/${pushedHead}/${log}`);
 
         expect(calls().some((call) => call.startsWith(`gh pr merge ${pullRequest} `))).toBe(true);
+    });
+
+    it("adds Antigravity's tokens for this worktree", () => {
+        writeBrief();
+        recordBuild();
+        recordReview(1, 0);
+        writeUsageRecords();
+        const neon = (input, cached, output) => ({ model: 'gemini-4-neon', input, cached, output });
+        writeAntigravityConversation('review', fixture.worktree, [
+            neon(18438, 0, 696),
+            neon(7138, 1218439, 427),
+            { model: 'gemini-4-neon' },
+        ]);
+        writeAntigravityConversation('check', fixture.worktree, [neon(50000, 5000, 4862)]);
+        writeAntigravityConversation('other', `${fixture.worktree}-2`, [neon(900000, 0, 0)]);
+        writeLog();
+
+        expect(next([id, '--close']).status).toBe(0);
+
+        expect(git('show', `HEAD:${log}`)).toContain(
+            'Agent tokens: claude-opus-5-5 1.5M (1.2M cached); gemini-4-neon 1.3M (1.2M cached); gpt-6.2-astra 920',
+        );
+    });
+
+    it("closes without Antigravity's tokens when its records can't be read", () => {
+        writeBrief();
+        recordBuild();
+        recordReview(1, 0);
+        writeUsageRecords();
+        writeFile(
+            path.join(
+                fixture.home,
+                '.t3/userdata/providers/antigravity/account/antigravity-acp/conversations/new.db',
+            ),
+            'Not a database',
+        );
+        writeLog();
+
+        const result = next([id, '--close']);
+        expect(result.status).toBe(0);
+
+        expect(result.output).toContain("Antigravity's tokens are missing from the log entry.");
+
+        expect(git('show', `HEAD:${log}`)).toContain('Agent tokens: claude-opus-5-5 1.5M');
     });
 
     it("closes without Claude's usage when its command fails", () => {
