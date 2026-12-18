@@ -1195,6 +1195,7 @@ In addition to the common catalog fields:
 - `components`
 - `material`
 - `heal_at_slot_level`
+- `hit_point_maximum_at_slot_level`, which the correction manifest adds to Aid
 - `dc`
 - `attack_type`
 - `area_of_effect`
@@ -1214,7 +1215,8 @@ The summary formula reads `dc`, `attack_type`, `damage`, and
 `heal_at_slot_level`, so the correction manifest fixes source entries that
 record them wrongly:
 
-- `aid`: `heal_at_slot_level` is a hit point maximum increase, not healing
+- `aid`: `heal_at_slot_level` is a hit point maximum increase, not healing, so
+  its values move to `hit_point_maximum_at_slot_level`
 - `sanctuary`: add the Wisdom save its data omits
 - `spirit-guardians`: add the Wisdom save and the 3d8 damage at 3rd level,
   scaling by 1d8 per slot level; the damage type depends on the caster, so a
@@ -1685,8 +1687,7 @@ Add a separate index on `equipment_id`; the primary key already indexes
 a category or item removes its membership links, not the other catalog rows.
 
 Replace imported memberships from the category's `equipment` array on each
-import. These links belong to the category's ContentSource for replacement
-purposes; importing an item must not remove another source's category links.
+import, following the rule for link tables under Importing upstream changes.
 The primary-category foreign key on Equipment uses `ON DELETE SET NULL`, so
 deleting a homebrew category does not delete its items.
 
@@ -1769,7 +1770,10 @@ Import one ContentSource in a database transaction:
    not depend on file order alone. Fail the import if those links contain a
    cycle.
 5. Replace that source's ClassSpells, SubclassSpells, RaceTraits,
-   SubraceTraits, and EquipmentCategoryMembers rows.
+   SubraceTraits, and EquipmentCategoryMembers rows. A link belongs to the
+   source only when both of its ends do. A link with another source's content
+   at either end, such as a homebrew spell on an SRD class's list, stays, even
+   while the class is retired.
 6. Set `retired_at` on that source's independently addressable rows whose
    keys are absent from this revision and not already retired.
 7. Set `upstream_revision` and `imported_at` only after every write succeeds.
@@ -1799,8 +1803,8 @@ Ignore `Proficiencies.races` in the source. It restates what the granting
 traits already say and is the only place the same grant appears twice.
 
 `upstream_revision` describes the active import, not retired rows. A retired
-subclass can remain while losing its SubclassSpells links, because those
-joins are rebuilt from the current revision. Ordinary browse, search, and
+subclass can remain while losing its SubclassSpells links to that source's
+spells, because those joins are rebuilt from the current revision. Ordinary browse, search, and
 new selection lists omit `retired_at IS NOT NULL`. Existing character and
 homebrew references keep their ids and JSONB tuples, still resolve to the
 retained row for display and sheet use, and do not redirect to same-named
