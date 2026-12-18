@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import { Platform, StyleSheet, View, type ViewProps } from 'react-native';
 
+import { isFocusVisible } from '@/components/focus-visible';
+import { HitArea } from '@/components/hit-area';
 import { colors } from '@/theme';
-
-import { isFocusVisible } from './focus-visible';
-import { HitArea } from './hit-area';
 
 /** The most uses drawn as pips. Nine don't fit beside their label on a 360-wide phone. */
 export const MAX_PIPS = 8;

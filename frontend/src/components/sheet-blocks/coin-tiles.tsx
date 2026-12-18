@@ -1,9 +1,8 @@
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import type { Money } from '@/api/character-sheet';
+import { InsetPressable } from '@/components/inset-pressable';
 import { colors, fonts } from '@/theme';
-
-import { InsetPressable } from './inset-pressable';
 
 const COINS: [keyof Money, string][] = [
     ['copper', 'Copper'],

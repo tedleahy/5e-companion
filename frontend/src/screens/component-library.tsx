@@ -13,32 +13,32 @@ import {
     resourceSummary,
     savingThrowRows,
 } from '@/characters/display';
-import { ActionRow } from '@/components/action-row';
 import { ArmorRing } from '@/components/armor-ring';
-import { AttackTable } from '@/components/attack-table';
-import { Block, GroupLabel } from '@/components/block';
 import { PrimaryButton, SecondaryButton } from '@/components/buttons';
 import { CharacterToken } from '@/components/character-token';
 import { ClearIcon } from '@/components/clear-icon';
-import { CoinTiles } from '@/components/coin-tiles';
 import { Heading } from '@/components/heading';
 import { HitPoints } from '@/components/hit-points';
-import { ItemRow } from '@/components/item-row';
-import { LabeledValues } from '@/components/labeled-values';
-import { NumberTiles } from '@/components/number-tiles';
 import { LevelBlock } from '@/components/level-block';
 import { ConditionButton, Mark, MarkButton } from '@/components/marks';
 import { OverrideBadge } from '@/components/override-badge';
 import { Paper } from '@/components/paper';
 import { PrintPressable } from '@/components/print-pressable';
 import { RailTile } from '@/components/rail-tile';
-import { RankShape } from '@/components/rank-shape';
-import { PipRow } from '@/components/pip-row';
-import { ResourceRow } from '@/components/resource-row';
 import { SearchIcon } from '@/components/search-icon';
+import { ActionRow } from '@/components/sheet-blocks/action-row';
+import { AttackTable } from '@/components/sheet-blocks/attack-table';
+import { Block, GroupLabel } from '@/components/sheet-blocks/block';
+import { CoinTiles } from '@/components/sheet-blocks/coin-tiles';
+import { ItemRow } from '@/components/sheet-blocks/item-row';
+import { LabeledValues } from '@/components/sheet-blocks/labeled-values';
+import { NumberTiles } from '@/components/sheet-blocks/number-tiles';
+import { PipRow } from '@/components/sheet-blocks/pip-row';
+import { RankShape } from '@/components/sheet-blocks/rank-shape';
+import { ResourceRow } from '@/components/sheet-blocks/resource-row';
+import { SkillRows } from '@/components/sheet-blocks/skill-rows';
 import { CompactSheetPlate, SheetPlate } from '@/components/sheet-plate';
 import { SheetTabs, type SheetTab } from '@/components/sheet-tabs';
-import { SkillRows } from '@/components/skill-rows';
 import { Spinner } from '@/components/spinner';
 import { VisuallyHidden } from '@/components/visually-hidden';
 import { VitalsCutout } from '@/components/vitals-cutout';
@@ -688,7 +688,7 @@ const ENTRIES: Entry[] = [
     },
     {
         name: 'Block',
-        path: 'src/components/block.tsx',
+        path: 'src/components/sheet-blocks/block.tsx',
         description:
             'The card around each group of content on a tab: a heading, an optional note, and rows. GroupLabel starts a cluster of them.',
         demo: () => (
@@ -704,7 +704,7 @@ const ENTRIES: Entry[] = [
     },
     {
         name: 'PipRow',
-        path: 'src/components/resource-row.tsx',
+        path: 'src/components/sheet-blocks/pip-row.tsx',
         description:
             'A pip per use, filled for the uses left. Narrower from five up. One control for screen readers and the keyboard.',
         demo: () => (
@@ -729,7 +729,7 @@ const ENTRIES: Entry[] = [
     },
     {
         name: 'ResourceRow',
-        path: 'src/components/resource-row.tsx',
+        path: 'src/components/sheet-blocks/resource-row.tsx',
         description:
             'A resource with its pips, or a count between minus and plus for more than eight.',
         demo: () => (
@@ -767,7 +767,7 @@ const ENTRIES: Entry[] = [
     },
     {
         name: 'AttackTable',
-        path: 'src/components/attack-table.tsx',
+        path: 'src/components/sheet-blocks/attack-table.tsx',
         description: 'Attacks with their hit and damage in columns. Enlarged text stacks them.',
         demo: () => (
             <View style={styles.stack}>
@@ -797,7 +797,7 @@ const ENTRIES: Entry[] = [
     },
     {
         name: 'ActionRow',
-        path: 'src/components/action-row.tsx',
+        path: 'src/components/sheet-blocks/action-row.tsx',
         description: 'A row that opens the details of an action, spell or feature.',
         demo: () => (
             <SheetBlocks title="Actions" names={['brenna']}>
@@ -823,7 +823,7 @@ const ENTRIES: Entry[] = [
     },
     {
         name: 'RankShape',
-        path: 'src/components/rank-shape.tsx',
+        path: 'src/components/sheet-blocks/rank-shape.tsx',
         description: 'Proficiency as a shape, never as color alone.',
         demo: () => (
             <Row>
@@ -844,7 +844,7 @@ const ENTRIES: Entry[] = [
     },
     {
         name: 'SkillRows',
-        path: 'src/components/skill-rows.tsx',
+        path: 'src/components/sheet-blocks/skill-rows.tsx',
         description:
             'Skills or saving throws in two columns, with the rank, the bonus and a badge on a replaced bonus.',
         demo: () => (
@@ -880,7 +880,7 @@ const ENTRIES: Entry[] = [
     },
     {
         name: 'CoinTiles',
-        path: 'src/components/coin-tiles.tsx',
+        path: 'src/components/sheet-blocks/coin-tiles.tsx',
         description: 'A tile per coin, zero included. Enlarged text wraps them.',
         demo: () => (
             <SheetBlocks title="Money" names={['brenna']}>
@@ -890,7 +890,7 @@ const ENTRIES: Entry[] = [
     },
     {
         name: 'NumberTiles',
-        path: 'src/components/number-tiles.tsx',
+        path: 'src/components/sheet-blocks/number-tiles.tsx',
         description:
             'Numbers over their captions, on casting cards, passive scores and detail cards. Enlarged text stacks them.',
         demo: () => (
@@ -928,7 +928,7 @@ const ENTRIES: Entry[] = [
     },
     {
         name: 'ItemRow',
-        path: 'src/components/item-row.tsx',
+        path: 'src/components/sheet-blocks/item-row.tsx',
         description:
             'An item with its quantity and where it is. A container shows its contents underneath.',
         demo: () => (
@@ -944,7 +944,7 @@ const ENTRIES: Entry[] = [
     },
     {
         name: 'LabeledValues',
-        path: 'src/components/labeled-values.tsx',
+        path: 'src/components/sheet-blocks/labeled-values.tsx',
         description: 'Short facts as labels with their values beside them.',
         demo: () => (
             <SheetBlocks title="About" names={['brenna']}>

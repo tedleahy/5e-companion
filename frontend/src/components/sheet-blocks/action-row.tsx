@@ -2,10 +2,10 @@ import { StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import type { Mark as ApiMark } from '@/api/character-sheet';
+import { InsetPressable } from '@/components/inset-pressable';
+import { Mark } from '@/components/marks';
 import { colors } from '@/theme';
 
-import { InsetPressable } from './inset-pressable';
-import { Mark } from './marks';
 import { RowText } from './row-text';
 
 type ActionRowProps = {
