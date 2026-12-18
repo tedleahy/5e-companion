@@ -38,3 +38,16 @@ items:
   - {"name": "Handaxe", "key": "equipment/handaxe", "quantity": 2}
   - {"name": "Explorer's pack", "key": "equipment/explorers-pack"}
   - {"name": "Smith's tools", "key": "equipment/smiths-tools"}
+features:
+  - {"name": "Fighting style: Dueling", "kind": "class", "source": "fighter", "key": "fighter-fighting-style-dueling"}
+  - {"name": "Second wind", "kind": "class", "source": "fighter", "key": "second-wind"}
+  - {"name": "Action surge", "kind": "class", "source": "fighter", "key": "action-surge-1-use"}
+  - {"name": "Extra attack", "kind": "class", "source": "fighter", "key": "extra-attack-1"}
+  - {"name": "Improved critical", "kind": "subclass", "source": "champion", "key": "improved-critical"}
+  - {"name": "Remarkable athlete", "kind": "subclass", "source": "champion", "key": "remarkable-athlete"}
+  - {"name": "Darkvision", "kind": "race", "source": "dwarf", "key": "darkvision"}
+  - {"name": "Dwarven resilience", "kind": "race", "source": "dwarf", "key": "dwarven-resilience"}
+resources:
+  - {"key": "second_wind", "name": "Second wind", "current": 1, "reset_on": "short_rest", "class_name": "Fighter"}
+  - {"key": "action_surge", "name": "Action surge", "current": 1, "reset_on": "short_rest", "class_name": "Fighter"}
+  - {"key": "hit_dice", "name": "Hit dice", "current": 8, "reset_on": "long_rest", "class_name": "Fighter"}

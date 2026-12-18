@@ -33,9 +33,9 @@ ActiveRecord::Base.transaction do
         { name: "Fighter", level: 8, subclass_name: "Champion" },
       ],
       resources: [
-        { key: "second_wind", name: "Second Wind", current: 1, maximum_override: 1,
+        { key: "second_wind", name: "Second wind", current: 1, maximum_override: nil,
           reset_on: "short_rest", class_name: "Fighter", },
-        { key: "action_surge", name: "Action Surge", current: 1, maximum_override: 1,
+        { key: "action_surge", name: "Action surge", current: 1, maximum_override: nil,
           reset_on: "short_rest", class_name: "Fighter", },
       ],
     },
@@ -51,7 +51,7 @@ ActiveRecord::Base.transaction do
         { name: "Cleric", level: 7, subclass_name: "Life domain" },
       ],
       resources: [
-        { key: "channel_divinity", name: "Channel Divinity", current: 1, maximum_override: 2,
+        { key: "channel_divinity", name: "Channel divinity", current: 1, maximum_override: nil,
           reset_on: "short_rest", class_name: "Cleric", },
       ],
     },
@@ -68,7 +68,7 @@ ActiveRecord::Base.transaction do
         { name: "Rogue", level: 2, subclass_name: nil },
       ],
       resources: [
-        { key: "spell_slot_1", name: "Spell Slots (1st)", current: 2,
+        { key: "spell_slot_1", name: "1st-level slots", current: 2,
           reset_on: "long_rest", },
         { key: "portent", name: "Portent", current: 1, maximum_override: 2,
           reset_on: "long_rest", class_name: "Wizard", },
@@ -87,7 +87,7 @@ ActiveRecord::Base.transaction do
         { name: "Warlock", level: 6, subclass_name: "the Fiend" },
       ],
       resources: [
-        { key: "pact_magic", name: "Pact Magic", current: 1, maximum_override: 2,
+        { key: "pact_magic", name: "Pact magic", current: 1, maximum_override: nil,
           reset_on: "short_rest", class_name: "Warlock", },
       ],
       effects: [

@@ -51,3 +51,19 @@ items:
   - {"name": "Waterskin", "key": "equipment/waterskin", "container": "Backpack"}
   - {"name": "Tinderbox", "key": "equipment/tinderbox", "container": "Backpack"}
   - {"name": "300 gp diamond", "notes": "Material for Revivify"}
+features:
+  - {"name": "Spellcasting", "kind": "class", "source": "cleric", "key": "spellcasting-cleric"}
+  - {"name": "Channel divinity", "kind": "class", "source": "cleric", "key": "channel-divinity-2-rest"}
+  - {"name": "Destroy undead", "kind": "class", "source": "cleric", "key": "destroy-undead-cr-1-2-or-below"}
+  - {"name": "Disciple of life", "kind": "subclass", "source": "life", "key": "disciple-of-life"}
+  - {"name": "Preserve life", "kind": "subclass", "source": "life", "key": "channel-divinity-preserve-life"}
+  - {"name": "Blessed healer", "kind": "subclass", "source": "life", "key": "blessed-healer"}
+  - {"name": "Languages", "kind": "race", "source": "human", "description": "Common and one extra, Dwarvish here"}
+  - {"name": "Shelter of the faithful", "kind": "background", "source": "acolyte", "description": "Care and healing at temples of the faith"}
+resources:
+  - {"key": "spell_slot_1", "name": "1st-level slots", "current": 3, "reset_on": "long_rest", "slot_level": 1}
+  - {"key": "spell_slot_2", "name": "2nd-level slots", "current": 3, "reset_on": "long_rest", "slot_level": 2}
+  - {"key": "spell_slot_3", "name": "3rd-level slots", "current": 2, "reset_on": "long_rest", "slot_level": 3}
+  - {"key": "spell_slot_4", "name": "4th-level slots", "current": 1, "reset_on": "long_rest", "slot_level": 4}
+  - {"key": "channel_divinity", "name": "Channel divinity", "current": 1, "reset_on": "short_rest", "class_name": "Cleric"}
+  - {"key": "hit_dice", "name": "Hit dice", "current": 5, "reset_on": "long_rest", "class_name": "Cleric"}

@@ -49,3 +49,24 @@ items:
   - {"name": "Rations", "key": "equipment/rations-1-day", "quantity": 3, "container": "Backpack"}
   - {"name": "Waterskin", "key": "equipment/waterskin", "container": "Backpack"}
   - {"name": "Tinker's tools", "key": "equipment/tinkers-tools", "container": "Backpack"}
+features:
+  - {"name": "Spellcasting", "kind": "class", "source": "wizard", "key": "spellcasting-wizard"}
+  - {"name": "Arcane recovery", "kind": "class", "source": "wizard", "key": "arcane-recovery"}
+  - {"name": "Divination savant", "kind": "subclass", "source": "divination", "description": "Copy divination spells for half the gold and time"}
+  - {"name": "Portent", "kind": "subclass", "source": "divination", "description": "Swap a roll for a foretold d20, long rest"}
+  - {"name": "Expertise", "kind": "class", "source": "rogue", "key": "rogue-expertise-1"}
+  - {"name": "Sneak attack", "kind": "class", "source": "rogue", "key": "sneak-attack"}
+  - {"name": "Thieves' cant", "kind": "class", "source": "rogue", "key": "thieves-cant"}
+  - {"name": "Cunning action", "kind": "class", "source": "rogue", "key": "cunning-action"}
+  - {"name": "Darkvision", "kind": "race", "source": "gnome", "key": "darkvision"}
+  - {"name": "Gnome cunning", "kind": "race", "source": "gnome", "key": "gnome-cunning"}
+  - {"name": "Artificer's lore", "kind": "subrace", "source": "rock-gnome", "key": "artificers-lore"}
+  - {"name": "Tinker", "kind": "subrace", "source": "rock-gnome", "key": "tinker"}
+resources:
+  - {"key": "spell_slot_1", "name": "1st-level slots", "current": 2, "reset_on": "long_rest", "slot_level": 1}
+  - {"key": "spell_slot_2", "name": "2nd-level slots", "current": 1, "reset_on": "long_rest", "slot_level": 2}
+  - {"key": "spell_slot_3", "name": "3rd-level slots", "current": 1, "reset_on": "long_rest", "slot_level": 3}
+  - {"key": "arcane_recovery", "name": "Arcane recovery", "current": 1, "reset_on": "long_rest", "class_name": "Wizard"}
+  - {"key": "portent", "name": "Portent", "current": 1, "reset_on": "long_rest", "maximum_override": 2, "class_name": "Wizard"}
+  - {"key": "hit_dice", "name": "Wizard hit dice", "current": 3, "reset_on": "long_rest", "class_name": "Wizard"}
+  - {"key": "hit_dice", "name": "Rogue hit dice", "current": 2, "reset_on": "long_rest", "class_name": "Rogue"}

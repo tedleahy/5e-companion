@@ -21,9 +21,39 @@ class CharacterSheetSeed
     end
     training(data)
     inventory(data.fetch("items"))
+    features(data.fetch("features"))
+    resources(data.fetch("resources"))
   end
 
   private
+
+  def features(entries)
+    entries.each_with_index do |entry, position|
+      kind = entry.fetch("kind")
+      key = entry.fetch("source")
+      racial = %w[race subrace].include?(kind)
+      record = catalog(racial ? Trait : Feature, entry["key"])
+      label = { "life" => "Life domain", "fiend" => "The Fiend" }.fetch(key) { key.humanize }
+      source = %w[divination magic-initiate].include?(key) ? @character.user.homebrew_source : @source
+      origins = origin(kind, key, label, "feature:#{position}", level: entry["level"], source: source)
+      @character.character_features.find_or_initialize_by(name: entry.fetch("name")).update!(
+        feature: racial ? nil : record, trait: racial ? record : nil, position: position,
+        description: entry["description"], origins: origins
+      )
+    end
+  end
+
+  def resources(entries)
+    entries.each do |entry|
+      owner = @classes.find { |row| row.name == entry["class_name"] }
+      key = entry.fetch("key")
+      state = entry.slice("slot_level")
+      state["hit_die"] = owner.catalog_class.hit_die if key == "hit_dice"
+      @character.character_resources.find_or_initialize_by(character_class: owner, key: key).update!(
+        entry.slice("name", "current", "reset_on").merge(state: state, maximum_override: entry["maximum_override"])
+      )
+    end
+  end
 
   # Containers precede their contents so the link is available on the first run.
   def inventory(items)
