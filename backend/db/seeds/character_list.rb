@@ -28,14 +28,14 @@ ActiveRecord::Base.transaction do
       subrace_name: "Mountain dwarf",
       maximum_hit_points: 72,
       current_hit_points: 68,
-      overrides: { "armor_class" => 18 },
+      overrides: {},
       classes: [
         { name: "Fighter", level: 8, subclass_name: "Champion" },
       ],
       resources: [
-        { key: "second_wind", name: "Second Wind", current: 1, maximum_override: 1,
+        { key: "second_wind", name: "Second wind", current: 1, maximum_override: nil,
           reset_on: "short_rest", class_name: "Fighter", },
-        { key: "action_surge", name: "Action Surge", current: 1, maximum_override: 1,
+        { key: "action_surge", name: "Action surge", current: 1, maximum_override: nil,
           reset_on: "short_rest", class_name: "Fighter", },
       ],
     },
@@ -51,7 +51,7 @@ ActiveRecord::Base.transaction do
         { name: "Cleric", level: 7, subclass_name: "Life domain" },
       ],
       resources: [
-        { key: "channel_divinity", name: "Channel Divinity", current: 1, maximum_override: 2,
+        { key: "channel_divinity", name: "Channel divinity", current: 1, maximum_override: nil,
           reset_on: "short_rest", class_name: "Cleric", },
       ],
     },
@@ -62,13 +62,13 @@ ActiveRecord::Base.transaction do
       subrace_name: "Rock gnome",
       maximum_hit_points: 26,
       current_hit_points: 12,
-      overrides: { "armor_class" => 12 },
+      overrides: {},
       classes: [
         { name: "Wizard", level: 5, subclass_name: "Divination" },
         { name: "Rogue", level: 2, subclass_name: nil },
       ],
       resources: [
-        { key: "spell_slot_1", name: "Spell Slots (1st)", current: 2,
+        { key: "spell_slot_1", name: "1st-level slots", current: 2,
           reset_on: "long_rest", },
         { key: "portent", name: "Portent", current: 1, maximum_override: 2,
           reset_on: "long_rest", class_name: "Wizard", },
@@ -82,12 +82,12 @@ ActiveRecord::Base.transaction do
       maximum_hit_points: 44,
       current_hit_points: 31,
       temporary_hit_points: 5,
-      overrides: { "armor_class" => 13 },
+      overrides: {},
       classes: [
         { name: "Warlock", level: 6, subclass_name: "the Fiend" },
       ],
       resources: [
-        { key: "pact_magic", name: "Pact Magic", current: 1, maximum_override: 2,
+        { key: "pact_magic", name: "Pact magic", current: 1, maximum_override: nil,
           reset_on: "short_rest", class_name: "Warlock", },
       ],
       effects: [
@@ -106,11 +106,11 @@ ActiveRecord::Base.transaction do
         { name: "Rogue", level: 4, subclass_name: "Arcane trickster" },
       ],
       resources: [
-        { key: "hit_dice", name: "Hit Dice", current: 1,
-          reset_on: "short_rest", class_name: "Rogue", },
+        { key: "hit_dice", name: "Hit dice", current: 1,
+          reset_on: "long_rest", class_name: "Rogue", },
       ],
       features: [
-        { name: "Sneak Attack",
+        { name: "Sneak attack",
           description: "Once per turn, deal extra damage to one creature you hit with an attack.", },
       ],
       effects: [
@@ -129,7 +129,7 @@ ActiveRecord::Base.transaction do
         { name: "Paladin", level: 3, subclass_name: "Oath of devotion" },
       ],
       resources: [
-        { key: "lay_on_hands", name: "Lay on Hands", current: 15, maximum_override: 15,
+        { key: "lay_on_hands", name: "Lay on hands", current: 15, maximum_override: 15,
           reset_on: "long_rest", class_name: "Paladin", },
       ],
     },
@@ -171,8 +171,9 @@ ActiveRecord::Base.transaction do
     end
 
     data.fetch(:features, []).each_with_index do |feature_data, position|
+      # Match the old title-case name so repeat seeds keep the same feature ID.
       character.character_features
-        .find_or_initialize_by(name: feature_data[:name])
+        .where("LOWER(name) = ?", feature_data[:name].downcase).first_or_initialize
         .update!(feature_data.merge(position: position, state: {}))
     end
 

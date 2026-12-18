@@ -419,7 +419,7 @@
         <!-- ============================================================ DECISIONS -->
         <section id="decisions">
           <h2>Decisions</h2>
-          <p class="outcome">Settled in conversation on 19, 20, 24, 25, 29 and 30 October, 1, 5 and 8 November and 14, 15 and 16 December 2026.</p>
+          <p class="outcome">Settled in conversation on 19, 20, 24, 25, 29 and 30 October, 1, 5 and 8 November and 14, 15, 16 and 18 December 2026.</p>
 
           <table class="compact">
             <tr><th>Topic</th><th>Decision</th></tr>
@@ -1232,6 +1232,18 @@
               Some spells record damage and a save that aren't an attack, such as Dream and Control
               water.</td><td>Correction manifest entries, so the spell summary formula reads the right
               thing. The attack table reads the summary manifest's flag, not this data.</td><td>1.B3</td></tr>
+            <tr><td>11</td><td>The SRD files Thieves' tools, Navigator's tools, and the disguise, herbalism
+              and poisoner's kits under "Other", so the importer stores them as <code>other</code>. The rules
+              treat all five as tools, and Vesper's fixture says <code>tool</code>.</td><td>The importer maps
+              "Other" to <code>tool</code>, and data-model.md's mapping changes with it. Decided on 18
+              December.</td><td>1.B5a</td></tr>
+            <tr><td>12</td><td>Divination and Magic initiate aren't in the SRD. The seeds' origins name them in
+              the demo user's homebrew source, where neither record exists, so an
+              <code>unresolved_reference</code> check would warn on Vesper's and Brenna's
+              sheets.</td><td>The seeds gain a homebrew Divination subclass, and Vesper's wizard row links to
+              it. Feats have no catalog table, so a feat's origin no longer needs a catalog
+              <code>source</code>, and data-model.md says so. Decided on 18 December.</td><td>The step that
+              adds <code>unresolved_reference</code></td></tr>
           </table>
         </section>
 
@@ -1276,7 +1288,10 @@
                   fixes, Brenna's, Thorn's and Vesper's armour class overrides removed, Alarra's Acolyte background with its
                   origins, and the list's tests still passing.</li>
                 <li><b>B5a Abilities and proficiency.</b> Modifiers, proficiency, saves, skills and
-                  passives, each with a rule table test. A value that can't be worked out is null.</li>
+                  passives, each with a rule table test. A value that can't be worked out is null. The
+                  importer also starts storing the SRD's "Other" proficiencies as tools, as in
+                  <a href="#gaps">data model gap</a> 11, so its brief allows the importer, its test and
+                  data-model.md.</li>
                 <li><b>B5b Armour class, initiative and speed.</b> Each with a rule table test.
                   <code>Character#effective_armor_class</code> falls back to the calculated value once
                   there's no override.</li>
@@ -1362,7 +1377,7 @@
       </main>
     </div>
 
-    <footer>5e Companion. Character sheet build plan, draft of 16 December 2026.</footer>
+    <footer>5e Companion. Character sheet build plan, draft of 18 December 2026.</footer>
   </div>
 </body>
 </html>
