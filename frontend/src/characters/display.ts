@@ -1,5 +1,16 @@
 import { splitGraphemes } from 'unicode-segmenter/grapheme';
 
+import type {
+    Ability,
+    ActionType,
+    Attack,
+    CastingSource,
+    CharacterSheet,
+    Item,
+    Resource,
+    ResetOn,
+    SavingThrow,
+} from '@/api/character-sheet';
 import type { CharacterSummary, CreationDraft, Draft, LevelUpDraft } from '@/api/characters';
 
 /** The meter and text a hit point component renders, including the unavailable state. */
@@ -82,6 +93,125 @@ export function firstName(name: string): string {
 export function formatSigned(value: number | null): string | null {
     if (value === null) return null;
     return value >= 0 ? `+${value}` : String(value);
+}
+
+/** The Play tab's action groups, as headings. */
+export const ACTION_TYPE_LABELS: Record<ActionType, string> = {
+    action: 'Action',
+    bonus_action: 'Bonus action',
+    reaction: 'Reaction',
+    no_action: 'No action needed',
+};
+
+/**
+ * The weapon properties an attack's line shows: the SRD's only ones that change the roll. The
+ * distance already covers reach and thrown.
+ */
+const ROLL_PROPERTIES = /^(finesse|heavy|versatile)\b/i;
+
+/**
+ * Writes the line under an attack's name: what it takes when that isn't an action, its distance,
+ * the properties that change the roll, then the API's summary. Null when there is none of that.
+ */
+export function attackLine(attack: Attack): string | null {
+    const properties = attack.properties
+        .filter((property) => ROLL_PROPERTIES.test(property))
+        // "Versatile (1d10)" reads as "versatile 1d10" in the middle of a line.
+        .map((property) => property.toLowerCase().replace(/[()]/g, ''));
+    const line = [
+        attack.action_type !== 'action' && ACTION_TYPE_LABELS[attack.action_type],
+        attackDistance(attack),
+        ...properties,
+        attack.summary,
+    ]
+        .filter(Boolean)
+        .join(', ');
+
+    return line ? capitalize(line) : null;
+}
+
+/** An attack's thrown range when it has one, otherwise its range or its melee reach. */
+function attackDistance({ reach, range }: Attack): string | null {
+    if (range) {
+        const distance = `${range.normal}${range.long === null ? '' : `/${range.long}`} ft`;
+        return reach === null ? distance : `${distance} thrown`;
+    }
+    return reach === null ? null : `Melee, ${reach} ft`;
+}
+
+const REST_LABELS: Record<ResetOn, string> = {
+    short_rest: 'Short rest',
+    long_rest: 'Long rest',
+    dawn: 'Dawn',
+    manual: 'By hand',
+};
+
+/** The line under a resource's name: the API's summary, or when the uses come back. */
+export function resourceSummary({ summary, reset_on }: Resource): string {
+    return summary ?? REST_LABELS[reset_on];
+}
+
+const ABILITY_NAMES: Record<Ability, string> = {
+    str: 'Strength',
+    dex: 'Dexterity',
+    con: 'Constitution',
+    int: 'Intelligence',
+    wis: 'Wisdom',
+    cha: 'Charisma',
+};
+
+/**
+ * Gives saving throws the shape of skills, so both show in the same rows.
+ *
+ * @param savingThrows - The sheet's saving throws, whose order is kept.
+ */
+export function savingThrowRows(savingThrows: SavingThrow[]) {
+    return savingThrows.map(({ ability, proficient, bonus }) => ({
+        key: ability,
+        name: ABILITY_NAMES[ability],
+        rank: proficient ? ('proficient' as const) : null,
+        bonus,
+    }));
+}
+
+/** A number tile's caption and value, in the shape `NumberTiles` takes. */
+type Tile = { label: string; value: string | null };
+
+/** The passive scores as number tiles, in the frames' order. */
+export function passiveTiles({
+    perception,
+    investigation,
+    insight,
+}: CharacterSheet['passives']): Tile[] {
+    return [
+        { label: 'Perception', value: perception?.toString() ?? null },
+        { label: 'Investigation', value: investigation?.toString() ?? null },
+        { label: 'Insight', value: insight?.toString() ?? null },
+    ];
+}
+
+/** A casting card's ability, save DC and spell attack as number tiles, such as `Cha`, `15`, `+7`. */
+export function castingTiles({ ability, save_dc, attack_bonus }: CastingSource): Tile[] {
+    return [
+        { label: 'Ability', value: ability && ABILITY_NAMES[ability].slice(0, 3) },
+        { label: 'Save DC', value: save_dc.value?.toString() ?? null },
+        { label: 'Attack', value: formatSigned(attack_bonus.value) },
+    ];
+}
+
+const SLOT_LABELS = new Map([
+    ['worn', 'Worn'],
+    ['in_hand', 'In hand'],
+    ['belt', 'Belt'],
+]);
+
+/**
+ * The mark on an item's row: Attuned, or else where it's equipped. A slot the app doesn't know is
+ * the player's own text. Null when it's neither.
+ */
+export function itemMark({ attuned, equipped_slot }: Item): string | null {
+    if (attuned) return 'Attuned';
+    return equipped_slot && (SLOT_LABELS.get(equipped_slot) ?? equipped_slot);
 }
 
 /**

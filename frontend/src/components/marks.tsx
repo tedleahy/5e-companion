@@ -35,7 +35,8 @@ type MarkProps = {
 };
 
 /**
- * A small outlined label on a card fill for statuses, sources, and active effects.
+ * A small outlined label on a card fill for statuses, sources, and active effects. Text the player
+ * typed can be long, so it wraps when its container is too narrow.
  *
  * @param props.label - Short visible status text.
  * @param props.tone - Ink role: `ok` for ready/source, `bad` for danger/condition, `conc` for
@@ -45,10 +46,8 @@ export function Mark({ label, tone = 'ok' }: MarkProps) {
     const { border, ink } = TONE_COLORS[tone];
 
     return (
-        <View style={[styles.mark, { borderColor: border }]}>
-            <Text numberOfLines={1} style={[typography.mark, styles.markText, { color: ink }]}>
-                {label}
-            </Text>
+        <View style={[styles.mark, styles.wrappingMark, { borderColor: border }]}>
+            <Text style={[typography.mark, styles.markText, { color: ink }]}>{label}</Text>
         </View>
     );
 }
@@ -179,6 +178,9 @@ const styles = StyleSheet.create({
         borderWidth: MARK_BORDER_WIDTH,
         backgroundColor: colors.card,
         alignSelf: 'flex-start',
+    },
+    wrappingMark: {
+        maxWidth: '100%',
     },
     markButton: {
         minWidth: 44,

@@ -28,6 +28,17 @@ describe('Mark', () => {
     });
 });
 
+describe('Mark with text the player typed', () => {
+    it('wraps inside the space it has instead of running past it', async () => {
+        await render(<Mark label="Strapped across the outside of my left boot" />);
+        const text = screen.getByText(/^Strapped/);
+
+        expect(text.props.numberOfLines).toBeUndefined();
+
+        expect(text.parent).toHaveStyle({ maxWidth: '100%' });
+    });
+});
+
 describe('MarkButton', () => {
     it.each([
         ['ok', colors.structural],

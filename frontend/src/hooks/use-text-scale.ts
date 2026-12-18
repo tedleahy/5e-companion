@@ -19,3 +19,11 @@ export function useTextScale(max: number): number {
 export function scaleText({ fontSize, lineHeight }: TextSize, scale: number): TextSize {
     return { fontSize: fontSize * scale, lineHeight: lineHeight * scale };
 }
+
+/**
+ * Whether the system text size is too large for a row to keep its values beside its text. Stack
+ * them under the text instead, so no word has to split.
+ */
+export function useStackedRows(): boolean {
+    return useWindowDimensions().fontScale > 1.3;
+}
