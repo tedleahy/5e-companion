@@ -34,7 +34,50 @@ class SheetAbilities
     end
   end
 
+  def skills
+    rows = training("skill").index_by { |row| row.proficiency&.external_key || row.name.downcase.parameterize.prepend("skill-") }
+    source = ContentSource.find_by!(reference_key: SrdImporter::SOURCE_KEY)
+    Proficiency.active.where(content_source: source, category: "skill").order(:external_key).map do |skill|
+      skill_result(skill, rows[skill.external_key])
+    end
+  end
+
+  def skills_note
+    half_rules.map(&:note).join(" ").presence
+  end
+
+  # @param ability [String] - Ability of an otherwise untrained check, including initiative.
+  # @return [Integer, nil] - Extra points from a feature, or nil without a known bonus.
+  def half_bonus(ability)
+    rule = half_rules.find { |candidate| candidate.applies?(ability) }
+    rule.bonus(proficiency_bonus) if rule && proficiency_bonus
+  end
+
+  # Physical checks use the more generous half when both features apply.
+  class RemarkableAthlete
+    def self.applies?(ability)
+      %w[str dex con].include?(ability)
+    end
+
+    def self.bonus(proficiency)
+      (proficiency + 1).div(2)
+    end
+
+    def self.note
+      "Remarkable athlete adds half proficiency, rounded up, to Strength, Dexterity and Constitution checks without proficiency, initiative included."
+    end
+  end
+
   private
+
+  def half_rules
+    @half_rules ||= begin
+      features = @character.character_features.filter_map(&:feature).select do |feature|
+        feature.content_source.reference_key == SrdImporter::SOURCE_KEY
+      end
+      { "remarkable-athlete" => RemarkableAthlete }.values_at(*features.map(&:external_key)).compact
+    end
+  end
 
   def training(category)
     @character.character_proficiencies.select { |row| (row.proficiency || row).category == category }
@@ -46,26 +89,15 @@ class SheetAbilities
     { value: override || calculated, calculated: calculated, override: override }
   end
 
-  public
-
-  def skills
-    rows = training("skill").index_by { |row| row.proficiency&.external_key || row.name.downcase.parameterize.prepend("skill-") }
-    source = ContentSource.find_by!(reference_key: SrdImporter::SOURCE_KEY)
-    Proficiency.active.where(content_source: source, category: "skill").order(:external_key).map do |skill|
-      skill_result(skill, rows[skill.external_key])
-    end
-  end
-
-  private
-
   def skill_result(skill, row)
     key = skill.external_key.delete_prefix("skill-").tr("-", "_")
     ability = row&.ability && !row.proficiency ? row.ability : skill.ability
     rank = row&.rank_override || row&.rank
+    rank ||= "half" if half_rules.any? { |rule| rule.applies?(ability) }
     increase = case rank
     when "expertise" then proficiency_bonus&.*(2)
     when "proficient" then proficiency_bonus
-    when "half" then proficiency_bonus&.div(2)
+    when "half" then half_bonus(ability) || proficiency_bonus&.div(2)
     else 0
     end
     { key: key, name: skill.name.delete_prefix("Skill: "), ability: ability, rank: rank,

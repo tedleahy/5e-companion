@@ -61,4 +61,28 @@ class SheetAbilitiesTest < ActiveSupport::TestCase
     @character.character_proficiencies.build(name: name, category: "skill", ability: ability,
       rank: rank, bonus_override: override)
   end
+
+  test "Remarkable athlete rounds up only on untrained physical checks" do
+    source = SrdImporter.new.call
+    train("Athletics", "str", "proficient")
+    assert_nil @sheet.skills_note
+
+    grant(source, "remarkable-athlete")
+    sheet = SheetAbilities.new(@character)
+    assert_equal [ 2, 2, 2, nil, nil, nil ], CharacterPayloads::ABILITIES.map { |key| sheet.half_bonus(key) }
+
+    assert_equal [ [ "half", 3 ], [ nil, -2 ], [ "proficient", 2 ] ], checks(sheet)
+
+    assert_equal 1, sheet.saving_throws.second.dig(:bonus, :value)
+
+    assert_equal "Remarkable athlete adds half proficiency, rounded up, to Strength, Dexterity and Constitution checks without proficiency, initiative included.", sheet.skills_note
+  end
+
+  def grant(source, key)
+    @character.character_features.build(feature: Feature.find_by!(content_source: source, external_key: key))
+  end
+
+  def checks(sheet)
+    sheet.skills.values_at(0, 1, 3).map { |skill| [ skill[:rank], skill.dig(:bonus, :value) ] }
+  end
 end
