@@ -278,11 +278,20 @@ describe('a sheet that has not arrived', () => {
 
     it('names a missing setting', async () => {
         delete process.env.EXPO_PUBLIC_API_URL;
-        await open('/characters/brenna');
+        const { pathname } = await open('/characters/brenna');
 
-        expect(screen.getByRole('heading', { name: 'API settings missing' })).toBeOnTheScreen();
+        expect(headings()).toEqual([
+            ['Character', 1],
+            ['API settings missing', 2],
+        ]);
+
+        expect(screen.queryAllByRole('tab')).toEqual([]);
 
         expect(screen.getByText('EXPO_PUBLIC_API_URL')).toBeOnTheScreen();
+
+        await follow('Back to characters');
+
+        expect(pathname()).toBe('/');
     });
 
     it("says it couldn't load when the browser reports it is offline", async () => {
@@ -427,6 +436,15 @@ describe('loaded sheet shell', () => {
         await rerenderWith('itemCaster');
 
         expect(screen.getByTestId('sheet-tab-spells')).toBeOnTheScreen();
+
+        sheetsById.castingOnly = {
+            ...brenna,
+            id: 'castingOnly',
+            spells: [],
+        };
+        await rerenderWith('castingOnly');
+
+        expect(screen.getByTestId('sheet-tab-spells')).toBeOnTheScreen();
     });
 
     it('switches tabs, updates the tabpanel, and falls back to Play when spells disappear', async () => {
@@ -457,8 +475,10 @@ describe('loaded sheet shell', () => {
 
         expect(screen.getByText('Brenna Duskhollow: spells')).toBeOnTheScreen();
 
-        // Reloading the same character without spells falls back from Spells to Play.
-        sheetsById.brenna = { ...sheetsById.brenna, spellcasting: [], spells: [] };
+        // Reloading the same character without spells falls back from Spells to Play, and
+        // restoring spells later does not jump back to Spells.
+        const brennaWithSpells = sheetsById.brenna;
+        sheetsById.brenna = { ...brennaWithSpells, spellcasting: [], spells: [] };
         await act(async () => {
             await client.invalidateQueries({ queryKey: characterSheetQueryKey('brenna') });
         });
@@ -472,8 +492,21 @@ describe('loaded sheet shell', () => {
 
         expect(screen.getByText('Brenna Duskhollow: play')).toBeOnTheScreen();
 
+        sheetsById.brenna = brennaWithSpells;
+        await act(async () => {
+            await client.invalidateQueries({ queryKey: characterSheetQueryKey('brenna') });
+        });
+        await advance(0);
+
+        expect(screen.getByTestId('sheet-tab-play')).toHaveProp('accessibilityState', {
+            selected: true,
+        });
+
+        expect(screen.getByLabelText('Play')).toHaveProp('role', 'tabpanel');
+
         // Switching to another tab, scrolling compact, and navigating to a different character
-        // resets to Play, restores the tall plate, and scrolls back to the top.
+        // resets to Play, restores the tall plate, and scrolls back to the top. Returning to the
+        // first character also starts on Play instead of reviving the previous selection.
         await fireEvent.press(screen.getByTestId('sheet-tab-gear'));
 
         expect(screen.getByLabelText('Gear')).toHaveProp('role', 'tabpanel');
@@ -494,6 +527,14 @@ describe('loaded sheet shell', () => {
         expect(screen.getByTestId('sheet-plate-tall')).toBeOnTheScreen();
 
         expect(scrollTo).toHaveBeenCalledWith({ y: 0, animated: false });
+
+        await rerenderWith('brenna', renderTab);
+
+        expect(screen.getByTestId('sheet-tab-play')).toHaveProp('accessibilityState', {
+            selected: true,
+        });
+
+        expect(screen.getByLabelText('Play')).toHaveProp('role', 'tabpanel');
     });
 
     it('snaps to CompactSheetPlate past 56 points and restores SheetPlate at 16 or less', async () => {
@@ -536,15 +577,25 @@ describe('loaded sheet shell', () => {
         expect(screen.getByRole('heading', { name: 'Brenna Duskhollow' })).toBeOnTheScreen();
     });
 
-    it('skips collapsing when the body would fit under the compact plate', async () => {
+    it('skips collapsing when the body would fit or clamp within the expand threshold under the compact plate', async () => {
         await renderScreen('brenna');
 
-        // 950 - (812 + (246 - 54)) = -54 <= 16, so collapsing would clamp scroll back to 0.
+        // 950 - (812 + (246 - 54)) = -54 <= 16: fits completely when compact.
         await scrollSheet(60, 950, 812);
 
         expect(screen.getByTestId('sheet-plate-tall')).toBeOnTheScreen();
 
+        // 1014 - (812 + 192) = 10 <= 16: still overflows slightly, but would clamp below 16 and bounce.
+        await scrollSheet(60, 1014, 812);
+
+        expect(screen.getByTestId('sheet-plate-tall')).toBeOnTheScreen();
+
         expect(screen.queryByTestId('sheet-plate-compact')).toBeNull();
+
+        // 1021 - (812 + 192) = 17 > 16: enough compact scroll remains to stay collapsed.
+        await scrollSheet(60, 1021, 812);
+
+        expect(screen.getByTestId('sheet-plate-compact')).toBeOnTheScreen();
     });
 
     it('resets scroll and restores the tall plate on tab switch without losing tab focus', async () => {
@@ -613,17 +664,23 @@ describe('loaded sheet shell', () => {
         const strips = screen.getAllByTestId('warning-strip');
         expect(strips).toHaveLength(3);
 
-        expect(strips[0]).toHaveTextContent(/No ability scores yet\./);
+        expect(strips[0]).toHaveTextContent(
+            /No ability scores yet\..*Anything that needs them shows a dash until they're entered\./,
+        );
 
         expect(strips[0]).not.toHaveTextContent(/Fix/);
 
         expect(strips[0]).not.toHaveTextContent(/Open/);
 
-        expect(strips[1]).toHaveTextContent(/Channel divinity is above its maximum\./);
+        expect(strips[1]).toHaveTextContent(
+            /Channel divinity is above its maximum\..*Set it to the maximum of 2\./,
+        );
 
         expect(strips[1]).toHaveTextContent(/Fix/);
 
-        expect(strips[2]).toHaveTextContent(/Hunger of Hadar is no longer in your sources\./);
+        expect(strips[2]).toHaveTextContent(
+            /Hunger of Hadar is no longer in your sources\..*The saved spell stays on the sheet\./,
+        );
 
         expect(strips[2]).toHaveTextContent(/Open/);
 
@@ -686,5 +743,107 @@ describe('loaded sheet shell', () => {
             maxWidth: 390,
             alignSelf: 'center',
         });
+    });
+
+    it('restores web keyboard focus inside the sheet when the plate snaps or Spells disappears', async () => {
+        jest.replaceProperty(Platform, 'OS', 'web');
+        const listeners = new Map<string, Map<string, (event: unknown) => void>>();
+        const focusBySelector = new Map<string, jest.Mock>();
+        const viewProto = View.prototype as unknown as Record<string, unknown>;
+        const originalAdd = viewProto.addEventListener;
+        const originalRemove = viewProto.removeEventListener;
+        const originalQuery = viewProto.querySelector;
+        const originalContains = viewProto.contains;
+        const originalDocument = (globalThis as Record<string, unknown>).document;
+        const body = {};
+
+        viewProto.addEventListener = function (
+            this: { props?: { testID?: string } },
+            type: string,
+            listener: (event: unknown) => void,
+        ) {
+            const id = this.props?.testID ?? 'unknown';
+            const map = listeners.get(id) ?? new Map();
+            map.set(type, listener);
+            listeners.set(id, map);
+        };
+        viewProto.removeEventListener = function (
+            this: { props?: { testID?: string } },
+            type: string,
+        ) {
+            listeners.get(this.props?.testID ?? 'unknown')?.delete(type);
+        };
+        viewProto.querySelector = function (selector: string) {
+            const focus = focusBySelector.get(selector);
+            return focus ? { focus } : null;
+        };
+        viewProto.contains = () => false;
+        (globalThis as Record<string, unknown>).document = { body, activeElement: body };
+
+        const bodyFocus = jest.mocked(
+            (View as unknown as { prototype: { focus: () => void } }).prototype.focus,
+        );
+        bodyFocus.mockClear();
+
+        try {
+            const { client } = await renderScreen('brenna');
+
+            // 1. Focusing Back before snapping to compact restores focus onto compact Back.
+            const backFocus = jest.fn();
+            focusBySelector.set('[aria-label="Back to characters"]', backFocus);
+            listeners.get('sheet-plate-slot')?.get('focusin')?.({
+                target: {
+                    getAttribute: (name: string) =>
+                        name === 'aria-label' ? 'Back to characters' : null,
+                },
+            });
+
+            await scrollSheet(80);
+
+            expect(backFocus).toHaveBeenCalledTimes(1);
+
+            // 2. Focusing a tall-only control (Rest) falls back to sheet-body instead of document.body.
+            await scrollSheet(10);
+            focusBySelector.clear();
+            bodyFocus.mockClear();
+            listeners.get('sheet-plate-slot')?.get('focusin')?.({
+                target: { getAttribute: () => null },
+            });
+
+            await scrollSheet(80);
+
+            expect(bodyFocus.mock.contexts).toEqual([
+                expect.objectContaining({
+                    props: expect.objectContaining({ testID: 'sheet-body' }),
+                }),
+            ]);
+
+            // 3. Focusing Spells tab when spells disappear moves focus to the Play tab.
+            const playFocus = jest.fn();
+            focusBySelector.set('[data-testid="sheet-tab-play"]', playFocus);
+            await fireEvent.press(screen.getByTestId('sheet-tab-spells'));
+            listeners.get('sheet-tabs-slot')?.get('focusin')?.({
+                target: {
+                    closest: () => ({
+                        getAttribute: (name: string) =>
+                            name === 'data-testid' ? 'sheet-tab-spells' : null,
+                    }),
+                },
+            });
+
+            sheetsById.brenna = { ...sheetsById.brenna, spellcasting: [], spells: [] };
+            await act(async () => {
+                await client.invalidateQueries({ queryKey: characterSheetQueryKey('brenna') });
+            });
+            await advance(0);
+
+            expect(playFocus).toHaveBeenCalledTimes(1);
+        } finally {
+            viewProto.addEventListener = originalAdd;
+            viewProto.removeEventListener = originalRemove;
+            viewProto.querySelector = originalQuery;
+            viewProto.contains = originalContains;
+            (globalThis as Record<string, unknown>).document = originalDocument;
+        }
     });
 });

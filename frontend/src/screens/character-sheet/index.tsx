@@ -87,8 +87,21 @@ export function CharacterSheetScreen({ id, renderTab = emptyTab }: CharacterShee
         compact: boolean;
     }>({ id, tab: 'play', compact: false });
 
+    if (shellState.id !== id) {
+        setShellState({ id, tab: 'play', compact: false });
+    }
+
+    const includeSpells = data ? hasSpellsTab(data) : false;
+    if (data && !includeSpells && shellState.id === id && shellState.tab === 'spells') {
+        setShellState({ id, tab: 'play', compact: shellState.compact });
+    }
+
     const scrollRef = useRef<ScrollViewInstance>(null);
     const bodyRef = useRef<ViewInstance>(null);
+    const plateRef = useRef<ViewInstance>(null);
+    const tabsRef = useRef<ViewInstance>(null);
+    const plateFocusSelector = useRef<string | null>(null);
+    const focusedTabTestId = useRef<string | null>(null);
     const previousId = useRef(id);
     const plateHeights = useRef({
         tall: DEFAULT_TALL_PLATE_HEIGHT,
@@ -96,7 +109,7 @@ export function CharacterSheetScreen({ id, renderTab = emptyTab }: CharacterShee
     });
     const scrollMetrics = useRef({ layoutHeight: 0, contentHeight: 0 });
 
-    const includeSpells = data ? hasSpellsTab(data) : false;
+    const hasData = Boolean(data);
     const tabForId = shellState.id === id ? shellState.tab : 'play';
     const compact = shellState.id === id ? shellState.compact : false;
     const effectiveTab: SheetTab = !includeSpells && tabForId === 'spells' ? 'play' : tabForId;
@@ -106,6 +119,85 @@ export function CharacterSheetScreen({ id, renderTab = emptyTab }: CharacterShee
         previousId.current = id;
         scrollRef.current?.scrollTo({ y: 0, animated: false });
     }, [id]);
+
+    useEffect(() => {
+        if (Platform.OS !== 'web' || !hasData) return;
+
+        const plateEl = plateRef.current as unknown as WebFocusContainer | null;
+        const tabsEl = tabsRef.current as unknown as WebFocusContainer | null;
+
+        const onPlateFocusIn = (event: WebFocusEvent) => {
+            plateFocusSelector.current = plateControlSelector(event.target);
+        };
+        const onPlateFocusOut = (event: WebFocusEvent) => {
+            if (event.target?.isConnected === false) return;
+            if (!plateEl?.contains?.(event.relatedTarget ?? null)) {
+                plateFocusSelector.current = null;
+            }
+        };
+        const onTabsFocusIn = (event: WebFocusEvent) => {
+            focusedTabTestId.current = tabTestId(event.target);
+        };
+        const onTabsFocusOut = (event: WebFocusEvent) => {
+            if (event.target?.isConnected === false) return;
+            if (!tabsEl?.contains?.(event.relatedTarget ?? null)) {
+                focusedTabTestId.current = null;
+            }
+        };
+
+        plateEl?.addEventListener?.('focusin', onPlateFocusIn);
+        plateEl?.addEventListener?.('focusout', onPlateFocusOut);
+        tabsEl?.addEventListener?.('focusin', onTabsFocusIn);
+        tabsEl?.addEventListener?.('focusout', onTabsFocusOut);
+
+        return () => {
+            plateEl?.removeEventListener?.('focusin', onPlateFocusIn);
+            plateEl?.removeEventListener?.('focusout', onPlateFocusOut);
+            tabsEl?.removeEventListener?.('focusin', onTabsFocusIn);
+            tabsEl?.removeEventListener?.('focusout', onTabsFocusOut);
+        };
+    }, [hasData]);
+
+    useEffect(() => {
+        if (
+            Platform.OS !== 'web' ||
+            plateFocusSelector.current === null ||
+            !isWebFocusLostToBody()
+        ) {
+            return;
+        }
+
+        const selector = plateFocusSelector.current;
+        const plateEl = plateRef.current as unknown as WebFocusContainer | null;
+        const match = selector ? plateEl?.querySelector?.(selector) : null;
+        if (match?.focus) {
+            match.focus();
+        } else {
+            plateFocusSelector.current = null;
+            bodyRef.current?.focus();
+        }
+    }, [compact]);
+
+    useEffect(() => {
+        if (
+            Platform.OS !== 'web' ||
+            includeSpells ||
+            focusedTabTestId.current !== 'sheet-tab-spells' ||
+            !isWebFocusLostToBody()
+        ) {
+            return;
+        }
+
+        const tabsEl = tabsRef.current as unknown as WebFocusContainer | null;
+        const playTab = tabsEl?.querySelector?.('[data-testid="sheet-tab-play"]');
+        if (playTab?.focus) {
+            focusedTabTestId.current = 'sheet-tab-play';
+            playTab.focus();
+        } else {
+            focusedTabTestId.current = null;
+            bodyRef.current?.focus();
+        }
+    }, [includeSpells]);
 
     const retry = () => {
         // The spinner replaces Try again, and on the web a focused button that goes drops focus to
@@ -184,7 +276,11 @@ export function CharacterSheetScreen({ id, renderTab = emptyTab }: CharacterShee
                     >
                         {data ? (
                             <>
-                                <View onLayout={handlePlateLayout}>
+                                <View
+                                    ref={plateRef}
+                                    testID="sheet-plate-slot"
+                                    onLayout={handlePlateLayout}
+                                >
                                     {compact ? (
                                         <CompactSheetPlate
                                             sheet={data}
@@ -194,11 +290,13 @@ export function CharacterSheetScreen({ id, renderTab = emptyTab }: CharacterShee
                                         <SheetPlate sheet={data} testID="sheet-plate-tall" />
                                     )}
                                 </View>
-                                <SheetTabs
-                                    activeTab={effectiveTab}
-                                    onSelect={selectTab}
-                                    includeSpells={includeSpells}
-                                />
+                                <View ref={tabsRef} testID="sheet-tabs-slot">
+                                    <SheetTabs
+                                        activeTab={effectiveTab}
+                                        onSelect={selectTab}
+                                        includeSpells={includeSpells}
+                                    />
+                                </View>
                             </>
                         ) : (
                             <Plate title="Character" />
@@ -242,6 +340,51 @@ export function CharacterSheetScreen({ id, renderTab = emptyTab }: CharacterShee
 /** Whether a character has spell access and should show the Spells tab. */
 function hasSpellsTab(sheet: CharacterSheet): boolean {
     return sheet.spellcasting.length > 0 || sheet.spells.length > 0;
+}
+
+type WebFocusTarget = {
+    isConnected?: boolean;
+    getAttribute?: (name: string) => string | null;
+    closest?: (selector: string) => WebFocusTarget | null;
+};
+
+type WebFocusEvent = {
+    target?: WebFocusTarget | null;
+    relatedTarget?: unknown;
+};
+
+type WebFocusContainer = {
+    contains?: (node: unknown) => boolean;
+    addEventListener?: (type: string, listener: (event: WebFocusEvent) => void) => void;
+    removeEventListener?: (type: string, listener: (event: WebFocusEvent) => void) => void;
+    querySelector?: (selector: string) => { focus?: () => void } | null;
+};
+
+/**
+ * Picks the CSS selector that finds the matching control after swapping between the tall and
+ * compact plates, or `''` when the control only exists on one plate and focus should move to the
+ * sheet body instead of dropping to `document.body`.
+ */
+function plateControlSelector(target: WebFocusTarget | null | undefined): string {
+    const label = target?.getAttribute?.('aria-label') ?? '';
+    if (label === 'Back to characters') return '[aria-label="Back to characters"]';
+    if (label.includes('armor class')) return '[aria-label*="armor class"]';
+    if (label.includes('hit point')) return '[aria-label*="hit point"]';
+    if (label.startsWith('Concentrating')) return '[aria-label^="Concentrating"]';
+    if (label.endsWith(', open status')) return '[aria-label$=", open status"]';
+    return '';
+}
+
+/** Reads the `data-testid` of the focused tab button, if any. */
+function tabTestId(target: WebFocusTarget | null | undefined): string | null {
+    const tab = target?.closest?.('[role="tab"]') ?? target;
+    return tab?.getAttribute?.('data-testid') ?? null;
+}
+
+/** Whether web focus fell out to `document.body` (or nothing) after an element unmounted. */
+function isWebFocusLostToBody(): boolean {
+    if (typeof document === 'undefined') return false;
+    return document.activeElement === null || document.activeElement === document.body;
 }
 
 /** Picks the action label for a warning code, or leaves it out when the code has no action. */
