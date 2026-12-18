@@ -101,7 +101,9 @@ export function CharacterSheetScreen({ id, renderTab = emptyTab }: CharacterShee
     const plateRef = useRef<ViewInstance>(null);
     const tabsRef = useRef<ViewInstance>(null);
     const pendingPlateFocus = useRef<string | null>(null);
-    const focusedTabTestId = useRef<string | null>(null);
+    const focusedTab = useRef<{ testId: string | null; element: WebFocusTarget | null } | null>(
+        null,
+    );
     const previousId = useRef(id);
     const plateHeights = useRef({
         tall: DEFAULT_TALL_PLATE_HEIGHT,
@@ -125,15 +127,26 @@ export function CharacterSheetScreen({ id, renderTab = emptyTab }: CharacterShee
 
         const tabsEl = tabsRef.current as unknown as WebFocusContainer | null;
         const onTabsFocusIn = (event: WebFocusEvent) => {
-            focusedTabTestId.current = tabTestId(event.target);
+            focusedTab.current = {
+                testId: tabTestId(event.target),
+                element: event.target ?? null,
+            };
         };
         const onTabsFocusOut = (event: WebFocusEvent) => {
             if (event.relatedTarget && !tabsEl?.contains?.(event.relatedTarget)) {
-                focusedTabTestId.current = null;
+                focusedTab.current = null;
                 return;
             }
-            if (!event.relatedTarget && event.target?.isConnected !== false) {
-                focusedTabTestId.current = null;
+            if (!event.relatedTarget && event.target) {
+                const blurred = event.target;
+                // Chromium fires focusout with relatedTarget=null while a removed tab is still
+                // connected; defer the clear so a detached tab keeps its pending recovery while an
+                // intentional blur onto empty paper still clears it.
+                queueMicrotask(() => {
+                    if (focusedTab.current?.element === blurred && blurred.isConnected !== false) {
+                        focusedTab.current = null;
+                    }
+                });
             }
         };
 
@@ -154,9 +167,9 @@ export function CharacterSheetScreen({ id, renderTab = emptyTab }: CharacterShee
         const plateEl = plateRef.current as unknown as WebFocusContainer | null;
         const match = selector ? plateEl?.querySelector?.(selector) : null;
         if (match?.focus) {
-            match.focus();
+            focusWithoutScroll(match);
         } else {
-            bodyRef.current?.focus();
+            focusWithoutScroll(bodyRef.current as unknown as WebFocusable | null);
         }
     }, [compact]);
 
@@ -164,7 +177,7 @@ export function CharacterSheetScreen({ id, renderTab = emptyTab }: CharacterShee
         if (
             Platform.OS !== 'web' ||
             includeSpells ||
-            focusedTabTestId.current !== 'sheet-tab-spells' ||
+            focusedTab.current?.testId !== 'sheet-tab-spells' ||
             !isWebFocusLostToBody()
         ) {
             return;
@@ -173,11 +186,11 @@ export function CharacterSheetScreen({ id, renderTab = emptyTab }: CharacterShee
         const tabsEl = tabsRef.current as unknown as WebFocusContainer | null;
         const playTab = tabsEl?.querySelector?.('[data-testid="sheet-tab-play"]');
         if (playTab?.focus) {
-            focusedTabTestId.current = 'sheet-tab-play';
-            playTab.focus();
+            focusedTab.current = { testId: 'sheet-tab-play', element: playTab };
+            focusWithoutScroll(playTab);
         } else {
-            focusedTabTestId.current = null;
-            bodyRef.current?.focus();
+            focusedTab.current = null;
+            focusWithoutScroll(bodyRef.current as unknown as WebFocusable | null);
         }
     }, [includeSpells]);
 
@@ -333,8 +346,13 @@ function hasSpellsTab(sheet: CharacterSheet): boolean {
     return sheet.spellcasting.length > 0 || sheet.spells.length > 0;
 }
 
-type WebFocusTarget = {
+type WebFocusable = {
+    focus?: (options?: { preventScroll?: boolean }) => void;
+};
+
+type WebFocusTarget = WebFocusable & {
     isConnected?: boolean;
+    textContent?: string | null;
     getAttribute?: (name: string) => string | null;
     closest?: (selector: string) => WebFocusTarget | null;
 };
@@ -348,8 +366,21 @@ type WebFocusContainer = {
     contains?: (node: unknown) => boolean;
     addEventListener?: (type: string, listener: (event: WebFocusEvent) => void) => void;
     removeEventListener?: (type: string, listener: (event: WebFocusEvent) => void) => void;
-    querySelector?: (selector: string) => { focus?: () => void } | null;
+    querySelector?: (selector: string) => WebFocusTarget | null;
 };
+
+/**
+ * Matches the hit-point button on either plate: CompactHpButton carries an `aria-label` containing
+ * `"hit point"`, while VitalsCutout takes its name from visible text and is the only dialog button
+ * on the tall plate without an `aria-label`.
+ */
+const HP_CONTROL_SELECTOR =
+    '[aria-label*="hit point"], [role="button"][aria-haspopup="dialog"]:not([aria-label])';
+
+/** Focuses a web element without jumping the scroll container's offset. */
+function focusWithoutScroll(element: WebFocusable | null | undefined) {
+    element?.focus?.({ preventScroll: true });
+}
 
 /**
  * Picks the CSS selector that finds the matching control after swapping between the tall and
@@ -360,7 +391,10 @@ function plateControlSelector(target: WebFocusTarget | null | undefined): string
     const label = target?.getAttribute?.('aria-label') ?? '';
     if (label === 'Back to characters') return '[aria-label="Back to characters"]';
     if (label.includes('armor class')) return '[aria-label*="armor class"]';
-    if (label.includes('hit point')) return '[aria-label*="hit point"]';
+    if (label.toLowerCase().includes('hit point')) return HP_CONTROL_SELECTOR;
+    if (!label && (target?.textContent ?? '').toLowerCase().includes('hit point')) {
+        return HP_CONTROL_SELECTOR;
+    }
     if (label.startsWith('Concentrating')) return '[aria-label^="Concentrating"]';
     if (label.endsWith(', open status')) return '[aria-label$=", open status"]';
     return '';

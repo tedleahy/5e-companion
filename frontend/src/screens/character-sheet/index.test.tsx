@@ -793,8 +793,10 @@ describe('loaded sheet shell', () => {
 
         try {
             const { client } = await renderScreen('brenna');
+            const hpSelector =
+                '[aria-label*="hit point"], [role="button"][aria-haspopup="dialog"]:not([aria-label])';
 
-            // 1. Focusing Back before snapping to compact restores focus onto compact Back.
+            // 1. Focusing Back before snapping to compact restores focus onto compact Back without scrolling.
             const backFocus = jest.fn();
             focusBySelector.set('[aria-label="Back to characters"]', backFocus);
             fakeDocument.activeElement = {
@@ -804,14 +806,41 @@ describe('loaded sheet shell', () => {
 
             await scrollSheet(80);
 
-            expect(backFocus).toHaveBeenCalledTimes(1);
+            expect(backFocus).toHaveBeenCalledWith({ preventScroll: true });
 
-            // 2. Focusing a tall-only control (Rest) falls back to sheet-body instead of document.body.
+            // 2. Focusing compact HP (with aria-label) and expanding to tall restores focus onto
+            // tall VitalsCutout without scrolling; snapping back from tall VitalsCutout (no
+            // aria-label, text-derived name) restores focus onto compact HP without scrolling.
+            const hpFocus = jest.fn();
+            focusBySelector.clear();
+            focusBySelector.set(hpSelector, hpFocus);
+            fakeDocument.activeElement = {
+                getAttribute: (name: string) =>
+                    name === 'aria-label'
+                        ? '31/44 +5 temp hit points. Open the hit point pad'
+                        : null,
+            };
+
+            await scrollSheet(10);
+
+            expect(hpFocus).toHaveBeenCalledWith({ preventScroll: true });
+
+            hpFocus.mockClear();
+            fakeDocument.activeElement = {
+                getAttribute: (name: string) => (name === 'aria-haspopup' ? 'dialog' : null),
+                textContent: '31/44 hit points, 5 temporary. Tap to heal or damage.',
+            };
+
+            await scrollSheet(80);
+
+            expect(hpFocus).toHaveBeenCalledWith({ preventScroll: true });
+
+            // 3. Focusing a tall-only control (Rest) falls back to sheet-body with preventScroll.
             fakeDocument.activeElement = body;
             await scrollSheet(10);
             focusBySelector.clear();
             bodyFocus.mockClear();
-            fakeDocument.activeElement = { getAttribute: () => null };
+            fakeDocument.activeElement = { getAttribute: () => null, textContent: 'Rest' };
 
             await scrollSheet(80);
 
@@ -821,27 +850,74 @@ describe('loaded sheet shell', () => {
                 }),
             ]);
 
-            // 3. Focusing Spells tab when spells disappear moves focus to the Play tab.
+            expect(bodyFocus).toHaveBeenCalledWith({ preventScroll: true });
+
+            // 4. Focusing Spells tab when spells disappear moves focus to Play even when Chromium
+            // fires focusout with relatedTarget=null while the disappearing tab is still connected.
             fakeDocument.activeElement = body;
             const playFocus = jest.fn();
             focusBySelector.set('[data-testid="sheet-tab-play"]', playFocus);
             await fireEvent.press(screen.getByTestId('sheet-tab-spells'));
-            listeners.get('sheet-tabs-slot')?.get('focusin')?.({
-                target: {
-                    closest: () => ({
-                        getAttribute: (name: string) =>
-                            name === 'data-testid' ? 'sheet-tab-spells' : null,
-                    }),
-                },
-            });
+            const spellsTabNode = {
+                isConnected: true,
+                closest: () => ({
+                    getAttribute: (name: string) =>
+                        name === 'data-testid' ? 'sheet-tab-spells' : null,
+                }),
+            };
+            listeners.get('sheet-tabs-slot')?.get('focusin')?.({ target: spellsTabNode });
 
-            sheetsById.brenna = { ...sheetsById.brenna, spellcasting: [], spells: [] };
+            // Simulate Chromium firing focusout just before detaching the removed Spells tab.
+            listeners.get('sheet-tabs-slot')?.get('focusout')?.({
+                target: spellsTabNode,
+                relatedTarget: null,
+            });
+            spellsTabNode.isConnected = false;
+
+            const brennaWithSpells = sheetsById.brenna;
+            sheetsById.brenna = { ...brennaWithSpells, spellcasting: [], spells: [] };
             await act(async () => {
                 await client.invalidateQueries({ queryKey: characterSheetQueryKey('brenna') });
             });
             await advance(0);
 
-            expect(playFocus).toHaveBeenCalledTimes(1);
+            expect(playFocus).toHaveBeenCalledWith({ preventScroll: true });
+
+            // 5. Restoring spells and refreshing again while an unrelated control (Back) holds
+            // focus leaves Play untouched and does not steal focus from Back.
+            playFocus.mockClear();
+            sheetsById.brenna = brennaWithSpells;
+            await act(async () => {
+                await client.invalidateQueries({ queryKey: characterSheetQueryKey('brenna') });
+            });
+            await advance(0);
+
+            await fireEvent.press(screen.getByTestId('sheet-tab-spells'));
+            const spellsAgain = {
+                isConnected: true,
+                closest: () => ({
+                    getAttribute: (name: string) =>
+                        name === 'data-testid' ? 'sheet-tab-spells' : null,
+                }),
+            };
+            const unrelatedBack = {
+                getAttribute: (name: string) =>
+                    name === 'aria-label' ? 'Back to characters' : null,
+            };
+            listeners.get('sheet-tabs-slot')?.get('focusin')?.({ target: spellsAgain });
+            listeners.get('sheet-tabs-slot')?.get('focusout')?.({
+                target: spellsAgain,
+                relatedTarget: unrelatedBack,
+            });
+            fakeDocument.activeElement = unrelatedBack;
+
+            sheetsById.brenna = { ...brennaWithSpells, spellcasting: [], spells: [] };
+            await act(async () => {
+                await client.invalidateQueries({ queryKey: characterSheetQueryKey('brenna') });
+            });
+            await advance(0);
+
+            expect(playFocus).not.toHaveBeenCalled();
         } finally {
             viewProto.addEventListener = originalAdd;
             viewProto.removeEventListener = originalRemove;
