@@ -1,4 +1,4 @@
-// cspell:words NOSYSTEM esac varint
+// cspell:words NOSYSTEM esac varint statev worktrees
 const { spawnSync } = require('node:child_process');
 const {
     copyFileSync,
@@ -1083,14 +1083,18 @@ describe('closing an approved step', () => {
         expect(mainGit('ls-remote', '--heads', 'origin', branch)).toBe('');
     });
 
-    it.each([
-        ['removes a closed and merged', {}, true],
-        ['keeps an unmerged', { unmerged: true }, false],
-        ['keeps a still open', { subject: 'docs(0.2a): record review round 1' }, false],
-        ['keeps a closed but dirty', { dirty: true }, false],
-    ])('%s earlier step worktree', (_case, setup, removed) => {
-        const earlier = path.join(fixture.root, 'earlier step');
-        const earlierBranch = 'sheet-m0/0.2a-earlier-step';
+    /**
+     * Creates an earlier step worktree and branch in the fixture repository.
+     *
+     * @param name - Directory name under the fixture root.
+     * @param earlierBranch - Branch name checked out in the worktree.
+     * @param setup - Optional flags controlling commit subject, merge state and dirty files.
+     * @param setup.subject - Commit message on the worktree HEAD.
+     * @param setup.unmerged - When true, skip merging the earlier branch into the milestone.
+     * @param setup.dirty - When true, leave an untracked file in the worktree.
+     */
+    function addEarlierStep(name, earlierBranch, setup = {}) {
+        const earlier = path.join(fixture.root, name);
         const mainGit = (...args) => runGit(args, { cwd: fixture.main });
         mainGit('worktree', 'add', '-b', earlierBranch, earlier, milestone);
         runGit(['commit', '--allow-empty', '-m', setup.subject ?? 'docs(0.2a): log the step'], {
@@ -1100,24 +1104,276 @@ describe('closing an approved step', () => {
         mainGit('push', 'origin', earlierBranch);
         if (!setup.unmerged) {
             mainGit('push', 'origin', `${earlierBranch}:${milestone}`);
+            mainGit('fetch', '.', `${earlierBranch}:${milestone}`);
             git('merge', '--ff-only', earlierBranch);
         }
         if (setup.dirty) writeFile(path.join(earlier, 'notes.txt'), 'Keep me\n');
+        return earlier;
+    }
+
+    /**
+     * Stages an approved step ready to close and runs `bin/step-next <id> --close`.
+     */
+    function closeApprovedStep() {
         writeBrief();
         recordBuild();
         recordReview(1, 0);
         writeLog();
+        return next([id, '--close']);
+    }
 
-        const result = next([id, '--close']);
+    /**
+     * Writes T3's thread projection table so worktree cleanup can inspect thread state.
+     *
+     * @param threads - Thread rows to insert, each with its worktree path and optional state flags.
+     */
+    function writeT3Threads(threads = []) {
+        const file = path.join(fixture.home, '.t3/userdata/statev2.sqlite');
+        mkdirSync(path.dirname(file), { recursive: true });
+        const database = new DatabaseSync(file);
+        database.exec(
+            'CREATE TABLE orchestration_v2_projection_threads (thread_id TEXT PRIMARY KEY, archived_at TEXT, deleted_at TEXT, payload_json TEXT NOT NULL)',
+        );
+        const insert = database.prepare(
+            'INSERT INTO orchestration_v2_projection_threads VALUES (?, ?, ?, ?)',
+        );
+        threads.forEach((thread, index) => {
+            const payload = thread.payload ?? {
+                worktreePath: thread.worktreePath ?? null,
+                settledAt: thread.settledAt ?? null,
+                settledOverride: thread.settledOverride ?? null,
+                archivedAt: thread.archivedAt ?? null,
+                deletedAt: thread.deletedAt ?? null,
+                lineage: thread.subagent
+                    ? { relationshipToParent: 'subagent', parentThreadId: 'parent' }
+                    : { relationshipToParent: null, parentThreadId: null },
+            };
+            insert.run(
+                `thread-${index}`,
+                thread.archivedAtColumn !== undefined
+                    ? thread.archivedAtColumn
+                    : typeof thread.archivedAt === 'string'
+                      ? thread.archivedAt
+                      : null,
+                thread.deletedAtColumn !== undefined
+                    ? thread.deletedAtColumn
+                    : typeof thread.deletedAt === 'string'
+                      ? thread.deletedAt
+                      : null,
+                JSON.stringify(payload),
+            );
+        });
+        database.close();
+    }
+
+    it.each([
+        ['removes a closed and merged', {}, true],
+        ['keeps an unmerged', { unmerged: true }, false],
+        ['keeps a still open', { subject: 'docs(0.2a): record review round 1' }, false],
+        ['keeps a closed but dirty', { dirty: true }, false],
+    ])('%s earlier step worktree', (_case, setup, removed) => {
+        const earlierBranch = 'sheet-m0/0.2a-earlier-step';
+        const earlier = addEarlierStep('earlier step', earlierBranch, setup);
+        writeT3Threads();
+
+        const result = closeApprovedStep();
         expect(result.status).toBe(0);
 
         expect(existsSync(earlier)).toBe(!removed);
 
-        expect(mainGit('branch', '--list', earlierBranch) === '').toBe(removed);
+        expect(runGit(['branch', '--list', earlierBranch], { cwd: fixture.main }) === '').toBe(
+            removed,
+        );
 
         expect(result.output.includes(`Could not clean up ${earlier}`)).toBe(Boolean(setup.dirty));
 
         expect(existsSync(fixture.worktree)).toBe(true);
+    });
+
+    it.each([
+        [
+            'removes an earlier worktree once its top-level T3 threads are settled, archived or deleted',
+            (earlier) => [
+                { worktreePath: earlier, settledAt: '2026-12-17T10:00:00.123Z' },
+                { worktreePath: earlier, archivedAt: '2026-12-17T10:01:00Z' },
+                { worktreePath: earlier, deletedAt: '2026-12-17T10:02:00+00:00' },
+            ],
+            true,
+        ],
+        [
+            'removes an earlier worktree when only a subagent thread is unsettled',
+            (earlier) => [
+                {
+                    worktreePath: earlier,
+                    settledAt: '2026-12-17T10:00:00Z',
+                    settledOverride: 'settled',
+                },
+                { worktreePath: earlier, subagent: true },
+            ],
+            true,
+        ],
+        [
+            'keeps an earlier worktree with an unsettled top-level T3 thread',
+            (earlier) => [{ worktreePath: earlier }],
+            false,
+        ],
+        [
+            'keeps an earlier worktree when settled and unsettled top-level threads both point at it',
+            (earlier) => [
+                {
+                    worktreePath: earlier,
+                    settledAt: '2026-12-17T10:00:00Z',
+                    settledOverride: 'settled',
+                },
+                { worktreePath: earlier },
+            ],
+            false,
+        ],
+        [
+            'keeps an earlier worktree when settledOverride marks a thread active',
+            (earlier) => [
+                {
+                    worktreePath: earlier,
+                    settledAt: '2026-12-17T10:00:00Z',
+                    settledOverride: 'active',
+                },
+            ],
+            false,
+        ],
+    ])('%s', (_case, makeThreads, removed) => {
+        const earlierBranch = 'sheet-m0/0.2a-earlier-step';
+        const earlier = addEarlierStep('earlier step', earlierBranch);
+        writeT3Threads(makeThreads(earlier));
+
+        const result = closeApprovedStep();
+        expect(result.status).toBe(0);
+
+        expect(existsSync(earlier)).toBe(!removed);
+
+        expect(runGit(['branch', '--list', earlierBranch], { cwd: fixture.main }) === '').toBe(
+            removed,
+        );
+
+        expect(result.output).not.toContain('T3 threads could not be checked');
+    });
+
+    it('removes a settled earlier worktree while keeping another with an unsettled T3 thread', () => {
+        const keptBranch = 'sheet-m0/0.2a-kept-step';
+        const settledBranch = 'sheet-m0/0.1-settled-step';
+        const kept = addEarlierStep('kept step', keptBranch, {
+            subject: 'docs(0.2a): log the step',
+        });
+        const settled = addEarlierStep('settled step', settledBranch, {
+            subject: 'docs(0.1): log the step',
+        });
+        writeT3Threads([
+            { worktreePath: kept },
+            { worktreePath: settled, settledAt: '2026-12-17T10:00:00Z' },
+        ]);
+
+        const result = closeApprovedStep();
+        expect(result.status).toBe(0);
+
+        expect(existsSync(kept)).toBe(true);
+
+        expect(existsSync(settled)).toBe(false);
+
+        expect(runGit(['branch', '--list', keptBranch], { cwd: fixture.main })).not.toBe('');
+
+        expect(runGit(['branch', '--list', settledBranch], { cwd: fixture.main })).toBe('');
+    });
+
+    it.each([
+        ['is missing', () => {}],
+        [
+            'is corrupt',
+            () => writeFile(path.join(fixture.home, '.t3/userdata/statev2.sqlite'), 'Not SQLite'),
+        ],
+        [
+            'has an unexpected payload shape',
+            () => writeT3Threads([{ payload: { workspacePath: '/tmp/other' } }]),
+        ],
+        [
+            'has a non-string settledAt',
+            (earlier) => writeT3Threads([{ worktreePath: earlier, settledAt: false }]),
+        ],
+        [
+            'has a malformed JSON settledAt timestamp',
+            (earlier) => writeT3Threads([{ worktreePath: earlier, settledAt: 'unknown' }]),
+        ],
+        [
+            'has a timezone-less settledAt timestamp',
+            (earlier) =>
+                writeT3Threads([{ worktreePath: earlier, settledAt: '2026-12-17T10:00:00' }]),
+        ],
+        [
+            'has a malformed JSON archivedAt timestamp',
+            (earlier) =>
+                writeT3Threads([
+                    { worktreePath: earlier, archivedAt: 'unknown', archivedAtColumn: null },
+                ]),
+        ],
+        [
+            'has a malformed JSON deletedAt timestamp',
+            (earlier) =>
+                writeT3Threads([
+                    { worktreePath: earlier, deletedAt: 'unknown', deletedAtColumn: null },
+                ]),
+        ],
+        [
+            'has a malformed SQL archived_at timestamp',
+            (earlier) => writeT3Threads([{ worktreePath: earlier, archivedAtColumn: 'unknown' }]),
+        ],
+        [
+            'has a malformed SQL deleted_at timestamp',
+            (earlier) => writeT3Threads([{ worktreePath: earlier, deletedAtColumn: 'unknown' }]),
+        ],
+        ['has an array worktreePath', (earlier) => writeT3Threads([{ worktreePath: [earlier] }])],
+        [
+            'has a non-string archivedAt',
+            (earlier) => writeT3Threads([{ worktreePath: earlier, archivedAt: false }]),
+        ],
+        [
+            'has an unknown settledOverride',
+            (earlier) =>
+                writeT3Threads([
+                    {
+                        worktreePath: earlier,
+                        settledAt: '2026-12-17T10:00:00Z',
+                        settledOverride: 'unsettled',
+                    },
+                ]),
+        ],
+        [
+            'has a malformed lineage',
+            (earlier) =>
+                writeT3Threads([
+                    {
+                        payload: {
+                            worktreePath: earlier,
+                            settledAt: null,
+                            lineage: 'subagent',
+                        },
+                    },
+                ]),
+        ],
+    ])('keeps earlier worktrees and warns when the T3 database %s', (_case, prepareDb) => {
+        const earlierBranch = 'sheet-m0/0.2a-earlier-step';
+        const earlier = addEarlierStep('earlier step', earlierBranch);
+        prepareDb(earlier);
+
+        const result = closeApprovedStep();
+        expect(result.status).toBe(0);
+
+        expect(existsSync(earlier)).toBe(true);
+
+        expect(runGit(['branch', '--list', earlierBranch], { cwd: fixture.main })).not.toBe('');
+
+        expect(result.output).toContain(
+            'Left earlier step worktrees in place because T3 threads could not be checked.',
+        );
+
+        expect(runGit(['ls-remote', '--heads', 'origin', branch], { cwd: fixture.main })).toBe('');
     });
 
     it('starts the next step from the worktree of one that closed', () => {
