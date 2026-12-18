@@ -1,19 +1,26 @@
 import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { router, Stack } from 'expo-router';
-import { AccessibilityInfo, Platform, View } from 'react-native';
+import { AccessibilityInfo, Platform, ScrollView, Text, View } from 'react-native';
 
+import type { CharacterSheet } from '@/api/character-sheet';
+import { characterSheetQueryKey } from '@/api/characters';
 import CharacterSheetRoute from '@/app/characters/[id]';
 import CharactersRoute from '@/app/index';
+import type { SheetTab } from '@/components/sheet-tabs';
 import { SEARCH_DEBOUNCE_MS } from '@/hooks/use-character-list';
-import { createTestQueryClient } from '@/test-utils/render-with-query';
+import { CharacterSheetScreen } from '@/screens/character-sheet';
+import { createTestQueryClient, renderWithQuery } from '@/test-utils/render-with-query';
 import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
+import { dropShadow } from '@/theme';
 
 // After the screens, because it replaces Reanimated with a mock that has no useReducedMotion.
 import { renderRouter } from 'expo-router/testing-library';
 
 /** How the mocked API answers for a character: a status, or null to never answer. */
 let sheetStatus: number | null;
+/** Sheets the mocked API serves by character id. */
+let sheetsById: Record<string, CharacterSheet>;
 /** The path of every request sent, oldest first. */
 let paths: string[];
 
@@ -63,6 +70,8 @@ beforeEach(() => {
     paths = [];
     sheetStatus = 200;
     const brenna = loadSheetFixture('brenna');
+    const thorn = loadSheetFixture('thorn');
+    sheetsById = { brenna, thorn };
 
     globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
         const { pathname } = new URL(String(input));
@@ -70,8 +79,9 @@ beforeEach(() => {
         const isList = pathname === '/api/v1/characters';
         if (!isList && sheetStatus === null) return new Promise<Response>(() => {});
 
+        const id = pathname.replace('/api/v1/characters/', '');
         const status = isList ? 200 : sheetStatus!;
-        const body = isList ? { characters: [brenna], drafts: [] } : brenna;
+        const body = isList ? { characters: [brenna], drafts: [] } : (sheetsById[id] ?? brenna);
         return {
             ok: status === 200,
             status,
@@ -304,4 +314,378 @@ it('keeps a loaded sheet on screen when refreshing it fails', async () => {
     expect(screen.getByRole('heading', { name: 'Brenna Duskhollow' })).toBeOnTheScreen();
 
     expect(screen.queryByText("Couldn't load this character")).toBeNull();
+});
+
+describe('loaded sheet shell', () => {
+    /** Fires a scroll event on the sheet's ScrollView with layout and content heights. */
+    async function scrollSheet(y: number, contentHeight = 1400, layoutHeight = 508) {
+        await fireEvent.scroll(screen.getByTestId('sheet-scroll'), {
+            nativeEvent: {
+                contentOffset: { x: 0, y },
+                contentSize: { width: 390, height: contentHeight },
+                layoutMeasurement: { width: 390, height: layoutHeight },
+            },
+        });
+    }
+
+    /** Renders CharacterSheetScreen directly inside a QueryClientProvider so props can be tested. */
+    async function renderScreen(
+        id: string,
+        renderTab?: (tab: SheetTab, sheet: CharacterSheet) => React.ReactNode,
+    ) {
+        const utils = await renderWithQuery(<CharacterSheetScreen id={id} renderTab={renderTab} />);
+        await advance(0);
+        return {
+            ...utils,
+            rerenderWith: async (
+                nextId: string,
+                nextRenderTab?: (tab: SheetTab, sheet: CharacterSheet) => React.ReactNode,
+            ) => {
+                await utils.rerender(
+                    <CharacterSheetScreen id={nextId} renderTab={nextRenderTab} />,
+                );
+                await advance(0);
+            },
+        };
+    }
+
+    it('renders the tall SheetPlate attached directly above SheetTabs with body spacing', async () => {
+        await open('/characters/brenna');
+
+        expect(screen.getByRole('heading', { name: 'Brenna Duskhollow' })).toHaveProp(
+            'aria-level',
+            1,
+        );
+
+        expect(screen.getByText('Half-elf warlock 6, the Fiend')).toBeOnTheScreen();
+
+        expect(screen.getByRole('button', { name: /31\/44 hit points/ })).toBeOnTheScreen();
+
+        expect(screen.getByRole('button', { name: '13 AC, armor class' })).toBeOnTheScreen();
+
+        expect(screen.getByRole('button', { name: 'Sheet menu' })).toBeOnTheScreen();
+
+        expect(screen.getByRole('button', { name: 'Rest' })).toBeOnTheScreen();
+
+        expect(screen.getByTestId('sheet-plate-tall')).not.toHaveStyle({
+            boxShadow: dropShadow(5, 'accent'),
+        });
+
+        const tablist = screen.getByLabelText('Sheet sections');
+        expect(tablist).toHaveProp('role', 'tablist');
+
+        expect(tablist).toHaveStyle({
+            boxShadow: dropShadow(5, 'accent'),
+        });
+
+        expect(screen.getByTestId('sheet-header')).toHaveStyle({ zIndex: 1 });
+
+        // Header sits pinned as a sibling before the ScrollView rather than scrolling inside it.
+        const headerParentChildren = screen.getByTestId('sheet-header').parent?.children ?? [];
+        const headerIndex = headerParentChildren.findIndex(
+            (child) => typeof child !== 'string' && child.props.testID === 'sheet-header',
+        );
+        const scrollIndex = headerParentChildren.findIndex(
+            (child) => typeof child !== 'string' && child.props.testID === 'sheet-scroll',
+        );
+        expect(headerIndex).toBeGreaterThanOrEqual(0);
+
+        expect(scrollIndex).toBe(headerIndex + 1);
+
+        expect(screen.getByTestId('sheet-body')).toHaveStyle({
+            paddingTop: 17,
+            paddingHorizontal: 12,
+            paddingBottom: 16,
+            gap: 13,
+        });
+    });
+
+    it('shows five tabs for spellcasters and characters with spells, and four without spells', async () => {
+        const { rerenderWith } = await renderScreen('brenna');
+
+        expect(screen.getAllByRole('tab').map((tab) => tab.props.testID)).toEqual([
+            'sheet-tab-play',
+            'sheet-tab-stats',
+            'sheet-tab-spells',
+            'sheet-tab-gear',
+            'sheet-tab-character',
+        ]);
+
+        expect(screen.getByRole('button', { name: '15 Spell save' })).toBeOnTheScreen();
+
+        await rerenderWith('thorn');
+
+        expect(screen.getAllByRole('tab').map((tab) => tab.props.testID)).toEqual([
+            'sheet-tab-play',
+            'sheet-tab-stats',
+            'sheet-tab-gear',
+            'sheet-tab-character',
+        ]);
+
+        expect(screen.queryByTestId('sheet-tab-spells')).toBeNull();
+
+        expect(screen.getByRole('button', { name: '+3 Proficiency' })).toBeOnTheScreen();
+
+        const brenna = loadSheetFixture('brenna');
+        sheetsById.itemCaster = {
+            ...loadSheetFixture('thorn'),
+            id: 'itemCaster',
+            spells: [brenna.spells[0]],
+        };
+        await rerenderWith('itemCaster');
+
+        expect(screen.getByTestId('sheet-tab-spells')).toBeOnTheScreen();
+    });
+
+    it('switches tabs, updates the tabpanel, and falls back to Play when spells disappear', async () => {
+        const renderTab = (tab: SheetTab, sheet: CharacterSheet) => (
+            <Text>{`${sheet.name}: ${tab}`}</Text>
+        );
+        const { client, rerenderWith } = await renderScreen('brenna', renderTab);
+
+        expect(screen.getByTestId('sheet-tab-play')).toHaveProp('accessibilityState', {
+            selected: true,
+        });
+
+        expect(screen.getByLabelText('Play')).toHaveProp('role', 'tabpanel');
+
+        expect(screen.getByText('Brenna Duskhollow: play')).toBeOnTheScreen();
+
+        await fireEvent.press(screen.getByTestId('sheet-tab-spells'));
+
+        expect(screen.getByTestId('sheet-tab-spells')).toHaveProp('accessibilityState', {
+            selected: true,
+        });
+
+        expect(screen.getByTestId('sheet-tab-play')).toHaveProp('accessibilityState', {
+            selected: false,
+        });
+
+        expect(screen.getByLabelText('Spells')).toHaveProp('role', 'tabpanel');
+
+        expect(screen.getByText('Brenna Duskhollow: spells')).toBeOnTheScreen();
+
+        // Reloading the same character without spells falls back from Spells to Play.
+        sheetsById.brenna = { ...sheetsById.brenna, spellcasting: [], spells: [] };
+        await act(async () => {
+            await client.invalidateQueries({ queryKey: characterSheetQueryKey('brenna') });
+        });
+        await advance(0);
+
+        expect(screen.getByTestId('sheet-tab-play')).toHaveProp('accessibilityState', {
+            selected: true,
+        });
+
+        expect(screen.getByLabelText('Play')).toHaveProp('role', 'tabpanel');
+
+        expect(screen.getByText('Brenna Duskhollow: play')).toBeOnTheScreen();
+
+        // Switching to another tab, scrolling compact, and navigating to a different character
+        // resets to Play, restores the tall plate, and scrolls back to the top.
+        await fireEvent.press(screen.getByTestId('sheet-tab-gear'));
+
+        expect(screen.getByLabelText('Gear')).toHaveProp('role', 'tabpanel');
+
+        await scrollSheet(80);
+
+        expect(screen.getByTestId('sheet-plate-compact')).toBeOnTheScreen();
+
+        const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => {});
+        await rerenderWith('thorn', renderTab);
+
+        expect(screen.getByTestId('sheet-tab-play')).toHaveProp('accessibilityState', {
+            selected: true,
+        });
+
+        expect(screen.getByLabelText('Play')).toHaveProp('role', 'tabpanel');
+
+        expect(screen.getByTestId('sheet-plate-tall')).toBeOnTheScreen();
+
+        expect(scrollTo).toHaveBeenCalledWith({ y: 0, animated: false });
+    });
+
+    it('snaps to CompactSheetPlate past 56 points and restores SheetPlate at 16 or less', async () => {
+        await renderScreen('brenna');
+
+        expect(screen.getByTestId('sheet-plate-tall')).toBeOnTheScreen();
+
+        await scrollSheet(55);
+
+        expect(screen.getByTestId('sheet-plate-tall')).toBeOnTheScreen();
+
+        await scrollSheet(56);
+
+        expect(screen.queryByTestId('sheet-plate-tall')).toBeNull();
+
+        expect(screen.getByTestId('sheet-plate-compact')).toBeOnTheScreen();
+
+        expect(screen.getByRole('heading', { name: 'Brenna' })).toHaveProp('aria-level', 1);
+
+        expect(screen.getByLabelText('Sheet sections')).toHaveProp('role', 'tablist');
+
+        // Hysteresis keeps the compact plate between 16 and 56 points.
+        await scrollSheet(30);
+
+        expect(screen.getByTestId('sheet-plate-compact')).toBeOnTheScreen();
+
+        await scrollSheet(16);
+
+        expect(screen.queryByTestId('sheet-plate-compact')).toBeNull();
+
+        expect(screen.getByTestId('sheet-plate-tall')).toBeOnTheScreen();
+
+        expect(screen.getByRole('heading', { name: 'Brenna Duskhollow' })).toBeOnTheScreen();
+    });
+
+    it('skips collapsing when the body would fit under the compact plate', async () => {
+        await renderScreen('brenna');
+
+        // 650 - (508 + (246 - 54)) = -50 <= 16, so collapsing would clamp scroll back to 0.
+        await scrollSheet(60, 650, 508);
+
+        expect(screen.getByTestId('sheet-plate-tall')).toBeOnTheScreen();
+
+        expect(screen.queryByTestId('sheet-plate-compact')).toBeNull();
+    });
+
+    it('resets scroll and restores the tall plate on tab switch without losing tab focus', async () => {
+        jest.replaceProperty(Platform, 'OS', 'web');
+        const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => {});
+        await renderScreen('brenna');
+        await scrollSheet(80);
+
+        expect(screen.getByTestId('sheet-plate-compact')).toBeOnTheScreen();
+
+        const tablistBefore = screen.getByLabelText('Sheet sections');
+        const focus = jest.mocked(
+            (View as unknown as { prototype: { focus: () => void } }).prototype.focus,
+        );
+        focus.mockClear();
+
+        await fireEvent(screen.getByTestId('sheet-tab-play'), 'keyDown', {
+            key: 'ArrowRight',
+            preventDefault: jest.fn(),
+        });
+
+        expect(screen.getByTestId('sheet-plate-tall')).toBeOnTheScreen();
+
+        expect(screen.getByTestId('sheet-tab-stats')).toHaveProp('accessibilityState', {
+            selected: true,
+        });
+
+        expect(scrollTo).toHaveBeenCalledWith({ y: 0, animated: false });
+
+        expect(screen.getByLabelText('Sheet sections')).toBe(tablistBefore);
+
+        expect(focus.mock.contexts).toEqual([
+            expect.objectContaining({
+                props: expect.objectContaining({ testID: 'sheet-tab-stats' }),
+            }),
+        ]);
+    });
+
+    it('renders sheet warnings in order above the tabpanel with code-based action buttons', async () => {
+        sheetsById.warned = {
+            ...loadSheetFixture('thorn'),
+            id: 'warned',
+            warnings: [
+                {
+                    code: 'missing_ability_scores',
+                    lead: 'No ability scores yet.',
+                    detail: "Anything that needs them shows a dash until they're entered.",
+                    target_id: null,
+                },
+                {
+                    code: 'resource_over_maximum',
+                    lead: 'Channel divinity is above its maximum.',
+                    detail: 'Set it to the maximum of 2.',
+                    target_id: 'res-1',
+                },
+                {
+                    code: 'unresolved_reference',
+                    lead: 'Hunger of Hadar is no longer in your sources.',
+                    detail: 'The saved spell stays on the sheet.',
+                    target_id: 'spell-1',
+                },
+            ],
+        };
+        await renderScreen('warned', (tab) => <Text>{`tab-${tab}`}</Text>);
+
+        const strips = screen.getAllByTestId('warning-strip');
+        expect(strips).toHaveLength(3);
+
+        expect(strips[0]).toHaveTextContent(/No ability scores yet\./);
+
+        expect(strips[0]).not.toHaveTextContent(/Fix/);
+
+        expect(strips[0]).not.toHaveTextContent(/Open/);
+
+        expect(strips[1]).toHaveTextContent(/Channel divinity is above its maximum\./);
+
+        expect(strips[1]).toHaveTextContent(/Fix/);
+
+        expect(strips[2]).toHaveTextContent(/Hunger of Hadar is no longer in your sources\./);
+
+        expect(strips[2]).toHaveTextContent(/Open/);
+
+        // Warning strips sit before the tabpanel inside the scrollable body.
+        const bodyChildren = screen.getByTestId('sheet-body').children;
+        const firstStripIndex = bodyChildren.findIndex(
+            (child) => typeof child !== 'string' && child.props.testID === 'warning-strip',
+        );
+        const panelIndex = bodyChildren.findIndex(
+            (child) => typeof child !== 'string' && child.props.role === 'tabpanel',
+        );
+        expect(firstStripIndex).toBeGreaterThanOrEqual(0);
+
+        expect(panelIndex).toBeGreaterThan(firstStripIndex);
+    });
+
+    it('centers loaded sheets and missing states in a 390-point column on wide screens without remounting', async () => {
+        const { rerenderWith } = await renderScreen('brenna');
+
+        expect(screen.getByTestId('sheet-header')).not.toHaveStyle({ maxWidth: 390 });
+
+        expect(screen.getByTestId('sheet-body')).not.toHaveStyle({ maxWidth: 390 });
+
+        await fireEvent.press(screen.getByTestId('sheet-tab-gear'));
+        const tablistBefore = screen.getByLabelText('Sheet sections');
+
+        for (const width of [820, 1180, 1440]) {
+            mockWindow.width = width;
+            await rerenderWith('brenna');
+
+            expect(screen.getByTestId('sheet-header')).toHaveStyle({
+                maxWidth: 390,
+                alignSelf: 'center',
+            });
+
+            expect(screen.getByTestId('sheet-body')).toHaveStyle({
+                maxWidth: 390,
+                alignSelf: 'center',
+            });
+
+            expect(screen.getByTestId('sheet-scroll')).not.toHaveStyle({ maxWidth: 390 });
+        }
+
+        // Active tab and tablist instance survived crossing the breakpoint.
+        expect(screen.getByTestId('sheet-tab-gear')).toHaveProp('accessibilityState', {
+            selected: true,
+        });
+
+        expect(screen.getByLabelText('Sheet sections')).toBe(tablistBefore);
+
+        sheetStatus = 404;
+        await open('/characters/999');
+
+        expect(screen.getByTestId('sheet-header')).toHaveStyle({
+            maxWidth: 390,
+            alignSelf: 'center',
+        });
+
+        expect(screen.getByTestId('sheet-body')).toHaveStyle({
+            maxWidth: 390,
+            alignSelf: 'center',
+        });
+    });
 });
