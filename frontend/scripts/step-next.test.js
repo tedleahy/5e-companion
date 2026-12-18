@@ -1150,8 +1150,16 @@ describe('closing an approved step', () => {
             };
             insert.run(
                 `thread-${index}`,
-                typeof thread.archivedAt === 'string' ? thread.archivedAt : null,
-                typeof thread.deletedAt === 'string' ? thread.deletedAt : null,
+                thread.archivedAtColumn !== undefined
+                    ? thread.archivedAtColumn
+                    : typeof thread.archivedAt === 'string'
+                      ? thread.archivedAt
+                      : null,
+                thread.deletedAtColumn !== undefined
+                    ? thread.deletedAtColumn
+                    : typeof thread.deletedAt === 'string'
+                      ? thread.deletedAt
+                      : null,
                 JSON.stringify(payload),
             );
         });
@@ -1186,9 +1194,9 @@ describe('closing an approved step', () => {
         [
             'removes an earlier worktree once its top-level T3 threads are settled, archived or deleted',
             (earlier) => [
-                { worktreePath: earlier, settledAt: '2026-12-17T10:00:00Z' },
+                { worktreePath: earlier, settledAt: '2026-12-17T10:00:00.123Z' },
                 { worktreePath: earlier, archivedAt: '2026-12-17T10:01:00Z' },
-                { worktreePath: earlier, deletedAt: '2026-12-17T10:02:00Z' },
+                { worktreePath: earlier, deletedAt: '2026-12-17T10:02:00+00:00' },
             ],
             true,
         ],
@@ -1288,6 +1296,37 @@ describe('closing an approved step', () => {
         [
             'has a non-string settledAt',
             (earlier) => writeT3Threads([{ worktreePath: earlier, settledAt: false }]),
+        ],
+        [
+            'has a malformed JSON settledAt timestamp',
+            (earlier) => writeT3Threads([{ worktreePath: earlier, settledAt: 'unknown' }]),
+        ],
+        [
+            'has a timezone-less settledAt timestamp',
+            (earlier) =>
+                writeT3Threads([{ worktreePath: earlier, settledAt: '2026-12-17T10:00:00' }]),
+        ],
+        [
+            'has a malformed JSON archivedAt timestamp',
+            (earlier) =>
+                writeT3Threads([
+                    { worktreePath: earlier, archivedAt: 'unknown', archivedAtColumn: null },
+                ]),
+        ],
+        [
+            'has a malformed JSON deletedAt timestamp',
+            (earlier) =>
+                writeT3Threads([
+                    { worktreePath: earlier, deletedAt: 'unknown', deletedAtColumn: null },
+                ]),
+        ],
+        [
+            'has a malformed SQL archived_at timestamp',
+            (earlier) => writeT3Threads([{ worktreePath: earlier, archivedAtColumn: 'unknown' }]),
+        ],
+        [
+            'has a malformed SQL deleted_at timestamp',
+            (earlier) => writeT3Threads([{ worktreePath: earlier, deletedAtColumn: 'unknown' }]),
         ],
         ['has an array worktreePath', (earlier) => writeT3Threads([{ worktreePath: [earlier] }])],
         [

@@ -584,6 +584,7 @@ is_closed() {
 removable_t3_worktrees() {
     /usr/bin/python3 -I - "$@" << 'PY'
 import contextlib
+from datetime import datetime
 import json
 import os
 import sqlite3
@@ -603,6 +604,20 @@ def optional_string(value, name):
     return value
 
 
+def optional_timestamp(value, name):
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise ValueError(f'unexpected {name}: {value!r}')
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError as error:
+        raise ValueError(f'unexpected {name}: {value!r}') from error
+    if parsed.tzinfo is None:
+        raise ValueError(f'unexpected {name}: {value!r}')
+    return value
+
+
 try:
     active = set()
     # Read-only, because T3 is running and writes to this database.
@@ -610,14 +625,14 @@ try:
         for archived_at, deleted_at, payload_json in database.execute(
             'SELECT archived_at, deleted_at, payload_json FROM orchestration_v2_projection_threads'
         ):
-            optional_string(archived_at, 'archived_at')
-            optional_string(deleted_at, 'deleted_at')
+            optional_timestamp(archived_at, 'archived_at')
+            optional_timestamp(deleted_at, 'deleted_at')
             payload = json.loads(payload_json)
             if not isinstance(payload, dict) or 'worktreePath' not in payload or 'settledAt' not in payload:
                 raise ValueError('unexpected thread payload shape')
-            payload_archived_at = optional_string(payload.get('archivedAt'), 'archivedAt')
-            payload_deleted_at = optional_string(payload.get('deletedAt'), 'deletedAt')
-            settled_at = optional_string(payload.get('settledAt'), 'settledAt')
+            payload_archived_at = optional_timestamp(payload.get('archivedAt'), 'archivedAt')
+            payload_deleted_at = optional_timestamp(payload.get('deletedAt'), 'deletedAt')
+            settled_at = optional_timestamp(payload.get('settledAt'), 'settledAt')
             worktree_path = optional_string(payload.get('worktreePath'), 'worktreePath')
             if worktree_path is not None and not os.path.isabs(worktree_path):
                 raise ValueError(f'unexpected worktreePath: {worktree_path!r}')
