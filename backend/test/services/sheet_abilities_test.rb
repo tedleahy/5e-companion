@@ -85,4 +85,19 @@ class SheetAbilitiesTest < ActiveSupport::TestCase
   def checks(sheet)
     sheet.skills.values_at(0, 1, 3).map { |skill| [ skill[:rank], skill.dig(:bonus, :value) ] }
   end
+
+  test "Jack of all trades rounds down and never stacks with training or Remarkable athlete" do
+    source = SrdImporter.new.call
+    grant(source, "jack-of-all-trades")
+    train("Athletics", "str", "expertise")
+    assert_equal [ [ "half", 2 ], [ "half", -1 ], [ "expertise", 5 ] ], checks(@sheet)
+
+    assert_match(/Jack of all trades.*rounded down/, @sheet.skills_note)
+
+    grant(source, "remarkable-athlete")
+    both = SheetAbilities.new(@character)
+    assert_equal [ [ "half", 3 ], [ "half", -1 ], [ "expertise", 5 ] ], checks(both)
+
+    assert_match(/Remarkable athlete.*Jack of all trades/, both.skills_note)
+  end
 end

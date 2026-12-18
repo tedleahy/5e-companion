@@ -68,6 +68,23 @@ class SheetAbilities
     end
   end
 
+  # Applies to any untrained ability check.
+  class JackOfAllTrades
+    def self.applies?(_ability)
+      true
+    end
+
+    def self.bonus(proficiency)
+      proficiency.div(2)
+    end
+
+    def self.note
+      "Jack of all trades adds half proficiency, rounded down, to checks without proficiency, initiative included."
+    end
+  end
+
+  HALF_RULES = { "remarkable-athlete" => RemarkableAthlete, "jack-of-all-trades" => JackOfAllTrades }.freeze
+
   private
 
   def half_rules
@@ -75,7 +92,7 @@ class SheetAbilities
       features = @character.character_features.filter_map(&:feature).select do |feature|
         feature.content_source.reference_key == SrdImporter::SOURCE_KEY
       end
-      { "remarkable-athlete" => RemarkableAthlete }.values_at(*features.map(&:external_key)).compact
+      HALF_RULES.filter_map { |key, rule| rule if features.any? { |feature| feature.external_key == key } }
     end
   end
 
