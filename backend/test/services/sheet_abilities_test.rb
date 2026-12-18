@@ -12,4 +12,14 @@ class SheetAbilitiesTest < ActiveSupport::TestCase
       [ "int", 18, 4 ], [ "wis", 7, -2 ], [ "cha", nil, nil ] ],
       @sheet.abilities.map(&:values)
   end
+
+  test "proficiency uses total class levels across all five bands" do
+    levels = { [] => nil, [ 1 ] => 2, [ 4 ] => 2, [ 3, 2 ] => 3, [ 8 ] => 3,
+      [ 9 ] => 4, [ 12 ] => 4, [ 13 ] => 5, [ 16 ] => 5, [ 17 ] => 6, [ 20 ] => 6 }
+    assert_equal levels.values, levels.keys.map { |classes|
+      character = Character.new
+      classes.each { |level| character.character_classes.build(level: level) }
+      SheetAbilities.new(character).proficiency_bonus
+    }
+  end
 end

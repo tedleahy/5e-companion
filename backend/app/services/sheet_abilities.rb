@@ -19,4 +19,9 @@ class SheetAbilities
     score = @character[SCORES.find { |column| column.start_with?(ability) }]
     (score - 10).div(2) if score
   end
+
+  def proficiency_bonus
+    level = @character.total_level
+    2 + (level - 1).div(4) if level.positive?
+  end
 end
