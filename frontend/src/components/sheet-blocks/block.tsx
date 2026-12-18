@@ -1,9 +1,8 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { Heading, type HeadingLevel } from '@/components/heading';
 import { colors, offsetShadow, typography } from '@/theme';
-
-import { Heading, type HeadingLevel } from './heading';
 
 type BlockProps = {
     title: string;

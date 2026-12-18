@@ -1,10 +1,9 @@
 import { StyleSheet, Text } from 'react-native';
 
+import { OverrideBadge } from '@/components/override-badge';
+import { PrintPressable } from '@/components/print-pressable';
 import { scaleText, useTextScale } from '@/hooks/use-text-scale';
 import { colors, fonts, typography } from '@/theme';
-
-import { OverrideBadge } from './override-badge';
-import { PrintPressable } from './print-pressable';
 
 type ArmorRingProps = {
     value: number | null;

@@ -3,9 +3,8 @@ import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } fro
 
 import type { CharacterSheet } from '@/api/character-sheet';
 import { hitPoints as formatHitPoints } from '@/characters/display';
+import { isFocusVisible } from '@/components/focus-visible';
 import { colors, fonts, typography } from '@/theme';
-
-import { isFocusVisible } from './focus-visible';
 
 const SEGMENTS = Array.from({ length: 10 }, (_, index) => index);
 

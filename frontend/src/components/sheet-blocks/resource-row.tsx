@@ -1,10 +1,10 @@
 import { StyleSheet, Text, View } from 'react-native';
 
+import { PrintPressable } from '@/components/print-pressable';
 import { useStackedRows } from '@/hooks/use-text-scale';
 import { colors, fonts } from '@/theme';
 
 import { MAX_PIPS, PipRow } from './pip-row';
-import { PrintPressable } from './print-pressable';
 import { RowText } from './row-text';
 
 type ResourceRowProps = {

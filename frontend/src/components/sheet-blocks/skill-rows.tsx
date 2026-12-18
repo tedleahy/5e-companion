@@ -2,10 +2,10 @@ import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import type { DerivedValue, Rank } from '@/api/character-sheet';
 import { formatSigned } from '@/characters/display';
+import { InsetPressable } from '@/components/inset-pressable';
+import { OverrideBadge } from '@/components/override-badge';
 import { colors, fonts } from '@/theme';
 
-import { InsetPressable } from './inset-pressable';
-import { OverrideBadge } from './override-badge';
 import { RankShape } from './rank-shape';
 
 /**

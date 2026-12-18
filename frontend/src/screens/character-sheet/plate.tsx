@@ -6,6 +6,7 @@ import Svg, { Path } from 'react-native-svg';
 import { isFocusVisible } from '@/components/focus-visible';
 import { Heading } from '@/components/heading';
 import { HitArea } from '@/components/hit-area';
+import { plateFocusRing } from '@/components/sheet-plate/focus-ring';
 import { colors, dropShadow, typography } from '@/theme';
 
 /** The structural plate across the top of a sheet, with Back and a title, such as the name. */
@@ -35,7 +36,7 @@ function BackLink() {
                 onBlur={() => setFocusVisible(false)}
                 hitSlop={BACK_HIT_SLOP}
                 // Link's child can't take an array of styles.
-                style={StyleSheet.flatten([styles.back, focusVisible && styles.backFocusRing])}
+                style={StyleSheet.flatten([styles.back, focusVisible && plateFocusRing])}
             >
                 <HitArea hitSlop={BACK_HIT_SLOP} />
                 <Svg width={16} height={16} viewBox="0 0 16 16" fill="none" strokeWidth={1.8}>
@@ -70,11 +71,5 @@ const styles = StyleSheet.create({
         height: BACK_SIZE,
         alignItems: 'center',
         justifyContent: 'center',
-    },
-    backFocusRing: {
-        outlineStyle: 'solid',
-        outlineWidth: 2,
-        outlineOffset: 3,
-        outlineColor: colors.onStructural,
     },
 });

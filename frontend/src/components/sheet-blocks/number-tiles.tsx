@@ -1,8 +1,7 @@
 import { Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
+import { VisuallyHidden } from '@/components/visually-hidden';
 import { colors, fonts } from '@/theme';
-
-import { VisuallyHidden } from './visually-hidden';
 
 /** One tile: a short number or word over what it is. */
 export type NumberTile = {
