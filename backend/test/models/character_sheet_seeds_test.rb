@@ -60,8 +60,10 @@ class CharacterSheetSeedsTest < ActiveSupport::TestCase
 
   test "ordered features including choices and class scoped resources" do
     each_sheet do |c, sheet|
-      features = sheet["feature_groups"].flat_map { |g| g["features"] }.flat_map { |f| [ f, *f["children"] ] }
-      assert_equal features.pluck("name"), c.character_features.order(:position).pluck(:name)
+      expected = sheet["feature_groups"].flat_map do |group|
+        group["features"].flat_map { |f| [ f, *f["children"] ] }.map { |f| [ f["name"], group["label"] ] }
+      end
+      assert_equal expected, c.character_features.order(:position).map { |f| [ f.name, group_label(c, f.origins.first) ] }
 
       assert c.character_features.all? { |f| f.origins.present? && (f.feature || f.trait || f.description.present?) }
 
@@ -77,6 +79,42 @@ class CharacterSheetSeedsTest < ActiveSupport::TestCase
     assert_equal "Half-elf", @brenna.character_features.find_by!(name: "Darkvision").origins.first.dig("source", "name")
   end
 
+  # Rebuilds a fixture's group heading from the saved origin, so a wrong origin shows up as a wrong heading.
+  def group_label(character, origin)
+    name = origin.dig("source", "name")
+    case origin["kind"]
+    when "class" then "#{name} #{character.character_classes.find_by!(name: name).level}"
+    when "subclass" then name
+    when "race", "subrace" then character.subrace_name || character.race_name
+    when "background" then "#{name} background"
+    when "feat" then "Feat, taken at level #{origin["level"]}"
+    end
+  end
+
+  test "resources keep their owners, fixed maximums, slot levels and hit dice" do
+    fixed_maximums = [ "Magic initiate", "Portent", "Ring of spell storing" ]
+    each_sheet do |c, sheet|
+      resources = sheet["resources"]
+      rows = c.character_resources
+      slots = resources.select { |r| r["kind"] == "spell_slots" }
+
+      assert_equal slots.map { |r| r.values_at("name", "slot_level") },
+        rows.where("key LIKE 'spell_slot_%'").order(:key).map { |r| [ r.name, r.state["slot_level"] ] }
+
+      assert_equal (slots.pluck("name") + (resources.pluck("name") & [ "Magic initiate", "Ring of spell storing" ])).sort,
+        rows.where(character_class_id: nil).pluck(:name).sort
+
+      assert_equal resources.select { |r| fixed_maximums.include?(r["name"]) }.map { |r| r.values_at("name", "maximum") }.sort,
+        rows.where.not(maximum_override: nil).pluck(:name, :maximum_override).sort
+
+      # The fixture's line starts with the die, such as "d8, half recovered on a long rest".
+      assert_equal resources.select { |r| r["kind"] == "hit_dice" }.map { |r| [ r["name"], r["summary"][/\Ad(\d+)/, 1].to_i ] }.sort,
+        rows.where(key: "hit_dice").map { |r| [ r.name, r.state["hit_die"] ] }.sort
+    end
+    vesper = @demo.characters.find_by!(name: "Vesper Quill")
+    assert_equal [ "Wizard" ], vesper.character_resources.where(key: %w[arcane_recovery portent]).map { |r| r.character_class.name }.uniq
+  end
+
   test "inventory retains stack order, equipment, attunement and containers" do
     each_sheet do |c, sheet|
       items = sheet["items"].index_by { |i| i["id"] }
@@ -86,7 +124,12 @@ class CharacterSheetSeedsTest < ActiveSupport::TestCase
       actual = c.character_items.order(:position).map { |i| [ i.name, i.quantity, i.equipped, i.equipped_slot, i.attuned, i.container_item&.name ] }
       assert_equal expected, actual
 
-      assert_empty c.character_items.where(equipment_id: nil).where.not(name: [ "Prayer book", "300 gp diamond" ])
+      catalog_names = {
+        "Rations" => "Rations (1 day)", "Hempen rope" => "Rope, hempen (50 feet)", "Light crossbow" => "Crossbow, light",
+        "Prayer book" => nil, "300 gp diamond" => nil,
+      }
+      assert_equal items.values.map { |i| catalog_names.fetch(i["name"], i["name"]) },
+        c.character_items.order(:position).map { |i| i.equipment&.name }
     end
   end
 
@@ -110,8 +153,17 @@ class CharacterSheetSeedsTest < ActiveSupport::TestCase
         [ s.spell.name, s.level, s.prepared? || s.roles.include?("always_prepared"), source ]
       end
       assert_equal expected.sort_by(&:to_s), actual.sort_by(&:to_s)
+
+      # Attack cantrips follow the order they were added.
+      cantrips = c.character_spells.where(level: 0).order(:id).pluck(:name)
+      attacks = sheet["attacks"].pluck("name")
+      assert_equal attacks & cantrips, cantrips & attacks
     end
-    assert_equal 7, @demo.characters.find_by!(name: "Alarra Vane").character_spells.count { |s| s.roles.include?("always_prepared") }
+    domain = @demo.characters.find_by!(name: "Alarra Vane").character_spells.select { |s| s.roles.include?("always_prepared") }
+    assert_equal [ [ "subclass", "Life domain" ] ] * 7, domain.map { |s| [ s.origins.first["kind"], s.origins.first.dig("source", "name") ] }
+
+    vesper = @demo.characters.find_by!(name: "Vesper Quill")
+    assert_equal [ [ "spellbook" ] ], vesper.character_spells.where("level > 0").distinct.pluck(:roles)
 
     paths = @brenna.character_spells.where(name: "Cure wounds").order(:cast_at_level)
     assert_equal [ 1, 2 ], paths.pluck(:cast_at_level)
@@ -136,6 +188,13 @@ class CharacterSheetSeedsTest < ActiveSupport::TestCase
     assert_equal sources.first, @brenna.character_features.find_by!(name: "Magic initiate").origins.first.fetch("source")
   end
 
+  test "the ring's Cure wounds keeps Alarra's save DC and attack bonus" do
+    alarra = JSON.parse(Rails.root.join("../contracts/character-sheet/alarra.json").read)
+    expected = alarra["spellcasting"].sole.values_at("save_dc", "attack_bonus").pluck("value")
+    ring = @brenna.character_spells.find_by!(name: "Cure wounds", cast_at_level: 2)
+    assert_equal expected, [ ring.spell_save_dc, ring.spell_attack_bonus ]
+  end
+
   test "sparse resources use sentence case" do
     assert_equal "Lay on hands", @demo.characters.find_by!(name: "Kethra Ironsong").character_resources.sole.name
 
@@ -157,6 +216,11 @@ class CharacterSheetSeedsTest < ActiveSupport::TestCase
 
   test "reseed upgrades old list rows in place and leaves sparse characters alone" do
     @brenna.update!(overrides: { armor_class: 13 })
+    # Rows the player added, which the ID comparison below expects to survive.
+    @brenna.character_items.create!(name: "Lucky coin", container_item: @brenna.character_items.find_by!(name: "Backpack"))
+    @brenna.character_spells.create!(name: "Bless", level: 1, access_key: SecureRandom.uuid)
+    @brenna.character_features.create!(name: "Old scar")
+    @brenna.character_resources.create!(key: SecureRandom.uuid, name: "Favor", current: 1, maximum_override: 1, reset_on: "manual")
     models = [ Character, CharacterItem, CharacterResource, CharacterFeature, CharacterLanguage, CharacterProficiency, CharacterSpell, CharacterAction, Spell ]
     ids = models.map { |m| m.order(:id).ids }
     capture_io { load Rails.root.join("db/seeds.rb") }

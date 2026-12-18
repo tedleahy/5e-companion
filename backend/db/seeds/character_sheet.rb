@@ -75,7 +75,9 @@ class CharacterSheetSeed
       save_path(spell, origins, spellcasting_ability: "wis", prepared: true, cast_at_level: spell.level.nonzero?)
     end
     ring = limited_grant("ring_of_spell_storing", "spell:cure-wounds", roles: [ "known" ])
-    save_path(catalog(Spell, "cure-wounds"), ring, prepared: true, cast_at_level: 2)
+    # A stored spell uses its original caster's numbers, and Alarra cast this one.
+    save_path(catalog(Spell, "cure-wounds"), ring, prepared: true, cast_at_level: 2,
+      spell_save_dc: 15, spell_attack_bonus: 7)
 
     # The list seed skips Hex when another concentration is already active.
     effect = @character.character_effects.find_by(effect_key: "hex", is_concentration: true)
