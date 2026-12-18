@@ -25,3 +25,15 @@ facts:
     flaws: "Trusts a bargain more than a friend."
     allies: "Alarra Vane, who knows."
     enemies: "Brother Tamsin, who suspects."
+proficiencies:
+  saving-throw-wis: {"name": "WIS", "category": "saving_throw", "ability": "wis"}
+  saving-throw-cha: {"name": "CHA", "category": "saving_throw", "ability": "cha"}
+  skill-arcana: {"name": "Arcana", "category": "skill", "ability": "int"}
+  skill-deception: {"name": "Deception", "category": "skill", "ability": "cha"}
+  skill-insight: {"name": "Insight", "category": "skill", "ability": "wis"}
+  skill-perception: {"name": "Perception", "category": "skill", "ability": "wis"}
+  skill-persuasion: {"name": "Persuasion", "category": "skill", "ability": "cha"}
+  skill-religion: {"name": "Religion", "category": "skill", "ability": "int"}
+  light-armor: {"name": "Light armor", "category": "armor"}
+  simple-weapons: {"name": "Simple weapons", "category": "weapon"}
+languages: ["Common", "Elvish", "Celestial", "Infernal"]

@@ -25,3 +25,16 @@ facts:
     flaws: "Will spend a slot on a stranger before she spends one on herself."
     allies: "Brenna Duskhollow, who has the ring. Brother Tamsin, who still writes."
     enemies: "The Duskhollow pact's patron, who wants the ring back."
+proficiencies:
+  saving-throw-wis: {"name": "WIS", "category": "saving_throw", "ability": "wis"}
+  saving-throw-cha: {"name": "CHA", "category": "saving_throw", "ability": "cha"}
+  skill-insight: {"name": "Insight", "category": "skill", "ability": "wis"}
+  skill-medicine: {"name": "Medicine", "category": "skill", "ability": "wis"}
+  skill-persuasion: {"name": "Persuasion", "category": "skill", "ability": "cha"}
+  skill-religion: {"name": "Religion", "category": "skill", "ability": "int"}
+  light-armor: {"name": "Light armor", "category": "armor"}
+  medium-armor: {"name": "Medium armor", "category": "armor"}
+  heavy-armor: {"name": "Heavy armor", "category": "armor"}
+  shields: {"name": "Shields", "category": "armor"}
+  simple-weapons: {"name": "Simple weapons", "category": "weapon"}
+languages: ["Common", "Celestial", "Dwarvish", "Infernal"]

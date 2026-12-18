@@ -17,3 +17,17 @@ facts:
     age: "73"
     height: "4 ft 6 in"
     appearance: "A beard braided with iron rings, one for each debt repaid"
+proficiencies:
+  saving-throw-str: {"name": "STR", "category": "saving_throw", "ability": "str"}
+  saving-throw-con: {"name": "CON", "category": "saving_throw", "ability": "con"}
+  skill-athletics: {"name": "Athletics", "category": "skill", "ability": "str"}
+  skill-insight: {"name": "Insight", "category": "skill", "ability": "wis"}
+  skill-intimidation: {"name": "Intimidation", "category": "skill", "ability": "cha"}
+  skill-perception: {"name": "Perception", "category": "skill", "ability": "wis"}
+  all-armor: {"name": "All armor", "category": "armor"}
+  shields: {"name": "Shields", "category": "armor"}
+  simple-weapons: {"name": "Simple weapons", "category": "weapon"}
+  martial-weapons: {"name": "Martial weapons", "category": "weapon"}
+  smiths-tools: {"name": "Smith's tools", "category": "tool"}
+  brewers-supplies: {"name": "Brewer's supplies", "category": "tool"}
+languages: ["Common", "Dwarvish"]

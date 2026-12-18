@@ -19,9 +19,36 @@ class CharacterSheetSeed
       row.update!(catalog_class: catalog(CatalogClass, row.name.downcase),
         subclass: catalog(Subclass, subclasses[row.subclass_name]))
     end
+    training(data)
   end
 
   private
+
+  def training(data)
+    data.fetch("proficiencies").each do |key, attributes|
+      rank = attributes.fetch("rank", "proficient")
+      origins = acolyte_grant(key, rank: rank) if %w[skill-insight skill-religion].include?(key)
+      @character.character_proficiencies.find_or_initialize_by(proficiency: catalog(Proficiency, key))
+        .update!(attributes.merge(rank: rank, origins: origins || []))
+    end
+    data.fetch("languages").each do |name|
+      language = catalog(Language, name.downcase) unless name == "Thieves' Cant"
+      origins = acolyte_grant(name.downcase) if %w[Celestial Infernal].include?(name)
+      @character.character_languages.find_or_initialize_by(name: name).update!(language: language, origins: origins || [])
+    end
+  end
+
+  # Backgrounds have stable SRD identities even before the background table is imported.
+  def acolyte_grant(key, contribution = nil)
+    return [] unless @character.background_name == "Acolyte"
+
+    origin("background", "acolyte", "Acolyte", key, contribution: contribution)
+  end
+
+  def origin(kind, key, name, grant, contribution: nil, level: nil, source: @source, type: kind)
+    reference = { content_type: type, source_key: source.reference_key, external_key: key, name: name }
+    [ { kind: kind, source: reference, grant_key: "#{kind}:#{key}:#{grant}", contribution: contribution, level: level }.compact ]
+  end
 
   # Nil keys mark saved names with no SRD record, such as Divination.
   def catalog(model, key)

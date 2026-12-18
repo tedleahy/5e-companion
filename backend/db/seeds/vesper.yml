@@ -22,3 +22,18 @@ facts:
     ideals: "A locked door is a question."
     bonds: "The observatory that expelled her, and the key she kept."
     flaws: "Would rather be right than safe."
+proficiencies:
+  saving-throw-int: {"name": "INT", "category": "saving_throw", "ability": "int"}
+  saving-throw-wis: {"name": "WIS", "category": "saving_throw", "ability": "wis"}
+  skill-arcana: {"name": "Arcana", "category": "skill", "ability": "int"}
+  skill-investigation: {"name": "Investigation", "category": "skill", "ability": "int", "rank": "expertise"}
+  skill-stealth: {"name": "Stealth", "category": "skill", "ability": "dex"}
+  light-armor: {"name": "Light armor", "category": "armor"}
+  daggers: {"name": "Daggers", "category": "weapon"}
+  darts: {"name": "Darts", "category": "weapon"}
+  slings: {"name": "Slings", "category": "weapon"}
+  quarterstaffs: {"name": "Quarterstaffs", "category": "weapon"}
+  crossbows-light: {"name": "Light crossbows", "category": "weapon"}
+  thieves-tools: {"name": "Thieves' tools", "category": "tool", "rank": "expertise"}
+  tinkers-tools: {"name": "Tinker's tools", "category": "tool"}
+languages: ["Common", "Gnomish", "Thieves' Cant"]
