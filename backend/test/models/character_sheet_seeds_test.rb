@@ -72,6 +72,8 @@ class CharacterSheetSeedsTest < ActiveSupport::TestCase
       assert_empty c.character_resources.where("key LIKE 'spell_slot_%'").where.not(character_class_id: nil)
     end
     assert_equal "eldritch-invocation-agonizing-blast", @brenna.character_features.find_by!(name: "Agonizing blast").feature.external_key
+
+    assert_equal "Half-elf", @brenna.character_features.find_by!(name: "Darkvision").origins.first.dig("source", "name")
   end
 
   test "inventory retains stack order, equipment, attunement and containers" do

@@ -103,7 +103,12 @@ class CharacterSheetSeed
       key = entry.fetch("source")
       racial = %w[race subrace].include?(kind)
       record = catalog(racial ? Trait : Feature, entry["key"])
-      label = { "life" => "Life domain", "fiend" => "The Fiend" }.fetch(key) { key.tr("-", " ").capitalize }
+      label = case kind
+      when "race" then @character.race_name
+      when "subrace" then @character.subrace_name
+      when "feat" then entry.fetch("name")
+      else { "life" => "Life domain", "fiend" => "The Fiend" }.fetch(key) { key.capitalize }
+      end
       source = %w[divination magic-initiate].include?(key) ? @character.user.homebrew_source : @source
       origins = origin(kind, key, label, "feature:#{position}", level: entry["level"], source: source)
       @character.character_features.find_or_initialize_by(name: entry.fetch("name")).update!(
@@ -162,6 +167,14 @@ class CharacterSheetSeed
     origin("background", "acolyte", "Acolyte", key, contribution: contribution)
   end
 
+  # @param kind [String] - Where the character got the grant, used for sheet grouping.
+  # @param key [String] - Stable external key within the source collection.
+  # @param name [String] - Saved label even when the catalog record is unavailable.
+  # @param grant [String] - Identifies the grant within its parent.
+  # @param contribution [Hash, nil] - Table-specific contribution, omitted for descriptive origins.
+  # @param level [Integer, nil] - Level of a selected feat.
+  # @param source [ContentSource] - Official SRD unless the grant is local to the demo user.
+  # @param type [String] - Catalog type when the grant kind differs, such as equipment for items.
   def origin(kind, key, name, grant, contribution: nil, level: nil, source: @source, type: kind)
     reference = { content_type: type, source_key: source.reference_key, external_key: key, name: name }
     [ { kind: kind, source: reference, grant_key: "#{kind}:#{key}:#{grant}", contribution: contribution, level: level }.compact ]
