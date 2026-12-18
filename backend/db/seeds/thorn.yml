@@ -1,0 +1,53 @@
+name: Thorn Grimsby
+facts:
+  alignment: "lawful_neutral"
+  inspiration: false
+  strength: 18
+  dexterity: 12
+  constitution: 16
+  intelligence: 10
+  wisdom: 13
+  charisma: 8
+  copper_pieces: 18
+  silver_pieces: 25
+  electrum_pieces: 0
+  gold_pieces: 63
+  platinum_pieces: 2
+  profile:
+    age: "73"
+    height: "4 ft 6 in"
+    appearance: "A beard braided with iron rings, one for each debt repaid"
+proficiencies:
+  saving-throw-str: {"name": "STR", "category": "saving_throw", "ability": "str"}
+  saving-throw-con: {"name": "CON", "category": "saving_throw", "ability": "con"}
+  skill-athletics: {"name": "Athletics", "category": "skill", "ability": "str"}
+  skill-insight: {"name": "Insight", "category": "skill", "ability": "wis"}
+  skill-intimidation: {"name": "Intimidation", "category": "skill", "ability": "cha"}
+  skill-perception: {"name": "Perception", "category": "skill", "ability": "wis"}
+  all-armor: {"name": "All armor", "category": "armor"}
+  shields: {"name": "Shields", "category": "armor"}
+  simple-weapons: {"name": "Simple weapons", "category": "weapon"}
+  martial-weapons: {"name": "Martial weapons", "category": "weapon"}
+  smiths-tools: {"name": "Smith's tools", "category": "tool"}
+  brewers-supplies: {"name": "Brewer's supplies", "category": "tool"}
+languages: ["Common", "Dwarvish"]
+items:
+  - {"name": "Chain mail", "key": "equipment/chain-mail", "slot": "worn"}
+  - {"name": "Shield", "key": "equipment/shield", "slot": "in_hand"}
+  - {"name": "Warhammer", "key": "equipment/warhammer", "slot": "in_hand"}
+  - {"name": "Handaxe", "key": "equipment/handaxe", "quantity": 2}
+  - {"name": "Explorer's pack", "key": "equipment/explorers-pack"}
+  - {"name": "Smith's tools", "key": "equipment/smiths-tools"}
+features:
+  - {"name": "Fighting style: Dueling", "kind": "class", "source": "fighter", "key": "fighter-fighting-style-dueling"}
+  - {"name": "Second wind", "kind": "class", "source": "fighter", "key": "second-wind"}
+  - {"name": "Action surge", "kind": "class", "source": "fighter", "key": "action-surge-1-use"}
+  - {"name": "Extra attack", "kind": "class", "source": "fighter", "key": "extra-attack-1"}
+  - {"name": "Improved critical", "kind": "subclass", "source": "champion", "key": "improved-critical"}
+  - {"name": "Remarkable athlete", "kind": "subclass", "source": "champion", "key": "remarkable-athlete"}
+  - {"name": "Darkvision", "kind": "race", "source": "dwarf", "key": "darkvision"}
+  - {"name": "Dwarven resilience", "kind": "race", "source": "dwarf", "key": "dwarven-resilience"}
+resources:
+  - {"key": "second_wind", "name": "Second wind", "current": 1, "reset_on": "short_rest", "class_name": "Fighter"}
+  - {"key": "action_surge", "name": "Action surge", "current": 1, "reset_on": "short_rest", "class_name": "Fighter"}
+  - {"key": "hit_dice", "name": "Hit dice", "current": 8, "reset_on": "long_rest", "class_name": "Fighter"}
