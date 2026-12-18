@@ -37,3 +37,16 @@ proficiencies:
   light-armor: {"name": "Light armor", "category": "armor"}
   simple-weapons: {"name": "Simple weapons", "category": "weapon"}
 languages: ["Common", "Elvish", "Celestial", "Infernal"]
+items:
+  - {"name": "Leather armor", "key": "equipment/leather-armor", "slot": "worn"}
+  - {"name": "Crystal", "key": "equipment/crystal", "slot": "in_hand"}
+  - {"name": "Dagger", "key": "equipment/dagger", "slot": "belt", "quantity": 2}
+  - {"name": "Ring of spell storing", "key": "magic-items/ring-of-spell-storing", "slot": "worn", "attuned": true}
+  - {"name": "Potion of healing", "key": "magic-items/potion-of-healing-common", "quantity": 2}
+  - {"name": "Backpack", "key": "equipment/backpack"}
+  - {"name": "Bedroll", "key": "equipment/bedroll", "container": "Backpack"}
+  - {"name": "Rations", "key": "equipment/rations-1-day", "quantity": 5, "container": "Backpack"}
+  - {"name": "Hempen rope", "key": "equipment/rope-hempen-50-feet", "container": "Backpack"}
+  - {"name": "Waterskin", "key": "equipment/waterskin", "container": "Backpack"}
+  - {"name": "Tinderbox", "key": "equipment/tinderbox", "container": "Backpack"}
+  - {"name": "Prayer book"}

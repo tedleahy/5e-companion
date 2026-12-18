@@ -31,3 +31,10 @@ proficiencies:
   smiths-tools: {"name": "Smith's tools", "category": "tool"}
   brewers-supplies: {"name": "Brewer's supplies", "category": "tool"}
 languages: ["Common", "Dwarvish"]
+items:
+  - {"name": "Chain mail", "key": "equipment/chain-mail", "slot": "worn"}
+  - {"name": "Shield", "key": "equipment/shield", "slot": "in_hand"}
+  - {"name": "Warhammer", "key": "equipment/warhammer", "slot": "in_hand"}
+  - {"name": "Handaxe", "key": "equipment/handaxe", "quantity": 2}
+  - {"name": "Explorer's pack", "key": "equipment/explorers-pack"}
+  - {"name": "Smith's tools", "key": "equipment/smiths-tools"}

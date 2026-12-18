@@ -20,9 +20,25 @@ class CharacterSheetSeed
         subclass: catalog(Subclass, subclasses[row.subclass_name]))
     end
     training(data)
+    inventory(data.fetch("items"))
   end
 
   private
+
+  # Containers precede their contents so the link is available on the first run.
+  def inventory(items)
+    rows = @character.character_items
+    items.each_with_index do |item, position|
+      name = item.fetch("name")
+      container = rows.find_by!(name: item["container"]) if item["container"]
+      origins = name == "Prayer book" ? acolyte_grant("prayer-book", quantity: 1) : []
+      rows.find_or_initialize_by(name: name).update!(
+        equipment: catalog(Equipment, item["key"]), quantity: item.fetch("quantity", 1),
+        equipped: item.key?("slot"), equipped_slot: item["slot"], attuned: item.fetch("attuned", false),
+        container_item: container, position: position, notes: item["notes"], origins: origins
+      )
+    end
+  end
 
   def training(data)
     data.fetch("proficiencies").each do |key, attributes|

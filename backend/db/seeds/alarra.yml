@@ -38,3 +38,16 @@ proficiencies:
   shields: {"name": "Shields", "category": "armor"}
   simple-weapons: {"name": "Simple weapons", "category": "weapon"}
 languages: ["Common", "Celestial", "Dwarvish", "Infernal"]
+items:
+  - {"name": "Chain mail", "key": "equipment/chain-mail", "slot": "worn"}
+  - {"name": "Shield", "key": "equipment/shield", "slot": "in_hand"}
+  - {"name": "Mace", "key": "equipment/mace", "slot": "belt"}
+  - {"name": "Amulet", "key": "equipment/amulet", "slot": "worn"}
+  - {"name": "Potion of healing", "key": "magic-items/potion-of-healing-common"}
+  - {"name": "Healer's kit", "key": "equipment/healers-kit"}
+  - {"name": "Backpack", "key": "equipment/backpack"}
+  - {"name": "Blanket", "key": "equipment/blanket", "container": "Backpack"}
+  - {"name": "Rations", "key": "equipment/rations-1-day", "quantity": 4, "container": "Backpack"}
+  - {"name": "Waterskin", "key": "equipment/waterskin", "container": "Backpack"}
+  - {"name": "Tinderbox", "key": "equipment/tinderbox", "container": "Backpack"}
+  - {"name": "300 gp diamond", "notes": "Material for Revivify"}

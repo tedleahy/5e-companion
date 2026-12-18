@@ -37,3 +37,15 @@ proficiencies:
   thieves-tools: {"name": "Thieves' tools", "category": "tool", "rank": "expertise"}
   tinkers-tools: {"name": "Tinker's tools", "category": "tool"}
 languages: ["Common", "Gnomish", "Thieves' Cant"]
+items:
+  - {"name": "Leather armor", "key": "equipment/leather-armor", "slot": "worn"}
+  - {"name": "Light crossbow", "key": "equipment/crossbow-light", "slot": "in_hand"}
+  - {"name": "Dagger", "key": "equipment/dagger", "slot": "belt"}
+  - {"name": "Component pouch", "key": "equipment/component-pouch", "slot": "belt"}
+  - {"name": "Crossbow bolt", "key": "equipment/crossbow-bolt", "quantity": 20}
+  - {"name": "Spellbook", "key": "equipment/spellbook"}
+  - {"name": "Thieves' tools", "key": "equipment/thieves-tools"}
+  - {"name": "Backpack", "key": "equipment/backpack"}
+  - {"name": "Rations", "key": "equipment/rations-1-day", "quantity": 3, "container": "Backpack"}
+  - {"name": "Waterskin", "key": "equipment/waterskin", "container": "Backpack"}
+  - {"name": "Tinker's tools", "key": "equipment/tinkers-tools", "container": "Backpack"}
