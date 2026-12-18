@@ -73,4 +73,14 @@ character rows matched their pre-trial state.
 - Accessibility was skipped because the diff changes no frontend files. Frame and
   screenshot comparison is inapplicable.
 
-Open must-fix findings: 2
+## After the review
+
+Added by Opus 5.5, which fixed the findings. GPT-6.2 Sol hasn't rechecked them.
+
+Both must-fix findings are closed by changes to the test alone. The link test now covers SRD
+rows at either end of all five tables, and checks the Fiend's links while it's retired and after
+it returns. I broke the importer in the two ways the findings describe, deleting by the spell,
+trait or item side alone, and deleting a retired subclass's spell links. The test failed each
+time. `bin/check-step B3` passes with 151 tests and 925 assertions.
+
+Open must-fix findings: 0
