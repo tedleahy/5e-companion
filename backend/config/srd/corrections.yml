@@ -35,6 +35,8 @@ Spells:
     level: 2
     remove:
       heal_at_slot_level: {"2": "5", "3": "10", "4": "15", "5": "20", "6": "25", "7": "30", "8": "35", "9": "40"}
+    add:
+      hit_point_maximum_at_slot_level: {"2": "5", "3": "10", "4": "15", "5": "20", "6": "25", "7": "30", "8": "35", "9": "40"}
   sanctuary:
     level: 1
     add:

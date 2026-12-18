@@ -127,23 +127,23 @@ class SrdImporter
   end
 
   def memberships
-    replace(ClassSpell, CatalogClass, :class_id, @files["Spells"].flat_map do |key, spell|
+    replace(ClassSpell, @files["Spells"].flat_map do |key, spell|
       spell.fetch("classes").map { |ref| { class_id: id(CatalogClass, ref), spell_id: @ids[Spell].fetch(key) } }
     end)
-    replace(SubclassSpell, Subclass, :subclass_id, @files["Subclasses"].flat_map do |key, subclass|
+    replace(SubclassSpell, @files["Subclasses"].flat_map do |key, subclass|
       subclass.fetch("spells", []).map do |grant|
         { subclass_id: @ids[Subclass].fetch(key), spell_id: id(Spell, grant.fetch("spell")) }
       end.uniq
     end)
-    replace(EquipmentCategoryMember, EquipmentCategory, :equipment_category_id, @files["Equipment-Categories"].flat_map do |key, category|
+    replace(EquipmentCategoryMember, @files["Equipment-Categories"].flat_map do |key, category|
       # The bundled mounts and standard gear lists repeat several items.
       category.fetch("equipment").uniq { |ref| ref.fetch("url") }.map do |ref|
         { equipment_category_id: @ids[EquipmentCategory].fetch(key),
           equipment_id: @ids[Equipment].fetch(reference(ref).fetch("external_key")), }
       end
     end)
-    replace(RaceTrait, Race, :race_id, grants(Race, :race_id, "Races", "traits"))
-    replace(SubraceTrait, Subrace, :subrace_id, grants(Subrace, :subrace_id, "Subraces", "racial_traits"))
+    replace(RaceTrait, grants(Race, :race_id, "Races", "traits"))
+    replace(SubraceTrait, grants(Subrace, :subrace_id, "Subraces", "racial_traits"))
   end
 
   def grants(model, column, file, field)
@@ -154,9 +154,13 @@ class SrdImporter
     end
   end
 
-  # Include retired owners when removing the preceding revision's links.
-  def replace(join, model, column, rows)
-    join.where(column => model.where(content_source: @source).select(:id)).delete_all
+  # Remove only links with both ends in this source, retired rows included. A link
+  # to homebrew content isn't in the SRD files, so an import couldn't restore it.
+  def replace(join, rows)
+    ends = join.reflect_on_all_associations(:belongs_to).to_h do |association|
+      [ association.foreign_key, association.klass.where(content_source: @source).select(:id) ]
+    end
+    join.where(ends).delete_all
     join.insert_all!(rows)
   end
 
@@ -271,7 +275,8 @@ class SrdImporter
       validate_spell(r)
       { level: r.fetch("level"), school: r.fetch("school").fetch("index"), is_ritual: r.fetch("ritual"),
         requires_concentration: r.fetch("concentration"), data: r.slice("higher_level", "duration",
-          "casting_time", "range", "components", "material", "heal_at_slot_level", "dc", "attack_type", "area_of_effect", "damage"), }
+          "casting_time", "range", "components", "material", "heal_at_slot_level",
+          "hit_point_maximum_at_slot_level", "dc", "attack_type", "area_of_effect", "damage"), }
     end
   end
 
@@ -282,7 +287,7 @@ class SrdImporter
     if row.key?("dc")
       raise ArgumentError, invalid unless %w[str dex con int wis cha].include?(row.dig("dc", "dc_type", "index"))
     end
-    tables = row.slice("heal_at_slot_level").values
+    tables = row.slice("heal_at_slot_level", "hit_point_maximum_at_slot_level").values
     if row.key?("damage")
       damage = row["damage"]
       raise ArgumentError, invalid unless damage.is_a?(Hash)

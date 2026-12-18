@@ -165,6 +165,8 @@ class SrdImporterTest < ActiveSupport::TestCase
     rules = ->(key) { record(Spell, key).data }
     refute rules.call("aid").key?("heal_at_slot_level")
 
+    assert_equal (2..9).to_h { |i| [ i.to_s, ((i - 1) * 5).to_s ] }, rules.call("aid")["hit_point_maximum_at_slot_level"]
+
     assert_equal "ranged", rules.call("scorching-ray")["attack_type"]
 
     %w[sanctuary spirit-guardians flaming-sphere].zip(%w[wis wis dex]).each do |key, ability|
@@ -242,6 +244,50 @@ class SrdImporterTest < ActiveSupport::TestCase
     assert_equal "Custom", foreign.reload.name
 
     assert_nil foreign.retired_at
+  end
+
+  test "links to another source's content survive a refresh and the class's retirement" do
+    import
+    other = ContentSource.create!(source_type: "third_party", name: "Other")
+    custom = { content_source: other, external_key: "custom", name: "Custom" }
+    hex = Spell.create!(**custom, level: 1, school: "enchantment")
+    trait = Trait.create!(**custom)
+    item = Equipment.create!(**custom)
+    warlock = record(CatalogClass, "warlock")
+    fiend = record(Subclass, "fiend")
+    links = [
+      ClassSpell.create!(catalog_class: warlock, spell: hex),
+      SubclassSpell.create!(subclass: fiend, spell: hex),
+      RaceTrait.create!(race: record(Race, "elf"), trait: trait, position: 9),
+      SubraceTrait.create!(subrace: record(Subrace, "high-elf"), trait: trait, position: 9),
+      EquipmentCategoryMember.create!(equipment_category: record(EquipmentCategory, "holy-symbols"), equipment: item),
+    ]
+    import
+    assert_nothing_raised { links.each(&:reload) }
+
+    originals = %w[Classes Subclasses Levels Features Spells].to_h do |file|
+      path = @dir.join("5e-SRD-#{file}.json")
+      [ path, path.read ]
+    end
+    edit("Classes") { |rows| rows.reject! { |r| r["index"] == "warlock" } }
+    %w[Subclasses Levels Features].each do |file|
+      edit(file) { |rows| rows.reject! { |r| r.dig("class", "index") == "warlock" } }
+    end
+    edit("Spells") { |rows| rows.each { |r| r["classes"].reject! { |c| c["index"] == "warlock" } } }
+    capture_io { import }
+    assert_predicate warlock.reload.retired_at, :present?
+
+    assert_equal [ hex ], warlock.spells.to_a
+
+    originals.each { |path, raw| path.write(raw) }
+    import
+    assert_nil warlock.reload.retired_at
+
+    assert_equal warlock.id, record(CatalogClass, "warlock").id
+
+    assert_includes warlock.spells.reload, hex
+
+    assert_operator warlock.spells.count, :>, 1
   end
 
   {
