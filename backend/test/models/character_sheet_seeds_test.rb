@@ -124,6 +124,15 @@ class CharacterSheetSeedsTest < ActiveSupport::TestCase
     assert_equal "1d6+2", @brenna.character_actions.find_by!(name: "Pact blade").state["damage"]
   end
 
+  test "each fixed Cure wounds path shares a source with its own resource" do
+    paths = @brenna.character_spells.where(name: "Cure wounds").order(:cast_at_level)
+    sources = paths.map { |path| path.origins.first.fetch("source") }
+    pools = @brenna.character_resources.where(key: %w[magic_initiate ring_of_spell_storing]).order(:key)
+    assert_equal sources, pools.map { |pool| pool.origins.dig(0, "source") }
+
+    assert_equal sources.first, @brenna.character_features.find_by!(name: "Magic initiate").origins.first.fetch("source")
+  end
+
   test "reseed upgrades old list rows in place and leaves sparse characters alone" do
     @brenna.update!(overrides: { armor_class: 13 })
     models = [ Character, CharacterItem, CharacterResource, CharacterFeature, CharacterLanguage, CharacterProficiency, CharacterSpell, CharacterAction, Spell ]

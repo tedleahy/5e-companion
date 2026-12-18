@@ -58,10 +58,9 @@ class CharacterSheetSeed
 
   def save_path(spell, origins, **attributes)
     grant = origins.first
-    @character.character_spells.find_or_initialize_by(access_key: grant.fetch(:grant_key)).tap do |row|
-      row.update!(**attributes, spell: spell, name: spell.name, level: spell.level,
-        roles: grant.dig(:contribution, :roles), origins: origins)
-    end
+    row = @character.character_spells.find_or_initialize_by(access_key: grant.fetch(:grant_key))
+    row.update!(**attributes, spell: spell, name: spell.name, level: spell.level,
+      roles: grant.dig(:contribution, :roles), origins: origins)
   end
 
   def pact_and_feat
@@ -72,12 +71,10 @@ class CharacterSheetSeed
 
     %w[guidance sacred-flame cure-wounds].each do |key|
       spell = catalog(Spell, key)
-      origins = origin("feat", "magic-initiate", "Magic initiate", "spell:#{key}",
-        contribution: { roles: [ "known" ] }, source: @character.user.homebrew_source, level: 4)
+      origins = limited_grant("magic_initiate", "spell:#{key}", roles: [ "known" ])
       save_path(spell, origins, spellcasting_ability: "wis", prepared: true, cast_at_level: spell.level.nonzero?)
     end
-    ring = origin("item", "magic-items/ring-of-spell-storing", "Ring of spell storing", "spell:cure-wounds",
-      contribution: { roles: [ "known" ] }, type: "equipment")
+    ring = limited_grant("ring_of_spell_storing", "spell:cure-wounds", roles: [ "known" ])
     save_path(catalog(Spell, "cure-wounds"), ring, prepared: true, cast_at_level: 2)
 
     # The list seed skips Hex when another concentration is already active.
@@ -86,13 +83,27 @@ class CharacterSheetSeed
       source_character_spell: @character.character_spells.find_by!(name: "Hex"))
   end
 
+  # Match a limited spell to its pool by source, even when two paths share a spell.
+  def limited_grant(key, grant, contribution)
+    case key
+    when "magic_initiate"
+      origin("feat", "magic-initiate", "Magic initiate", grant, contribution: contribution,
+        source: @character.user.homebrew_source, level: 4)
+    when "ring_of_spell_storing"
+      origin("item", "magic-items/ring-of-spell-storing", "Ring of spell storing", grant,
+        contribution: contribution, type: "equipment")
+    else
+      []
+    end
+  end
+
   def features(entries)
     entries.each_with_index do |entry, position|
       kind = entry.fetch("kind")
       key = entry.fetch("source")
       racial = %w[race subrace].include?(kind)
       record = catalog(racial ? Trait : Feature, entry["key"])
-      label = { "life" => "Life domain", "fiend" => "The Fiend" }.fetch(key) { key.humanize }
+      label = { "life" => "Life domain", "fiend" => "The Fiend" }.fetch(key) { key.tr("-", " ").capitalize }
       source = %w[divination magic-initiate].include?(key) ? @character.user.homebrew_source : @source
       origins = origin(kind, key, label, "feature:#{position}", level: entry["level"], source: source)
       @character.character_features.find_or_initialize_by(name: entry.fetch("name")).update!(
@@ -108,8 +119,9 @@ class CharacterSheetSeed
       key = entry.fetch("key")
       state = entry.slice("slot_level")
       state["hit_die"] = owner.catalog_class.hit_die if key == "hit_dice"
+      origins = limited_grant(key, "resource", rule_key: key)
       @character.character_resources.find_or_initialize_by(character_class: owner, key: key).update!(
-        entry.slice("name", "current", "reset_on").merge(state: state, maximum_override: entry["maximum_override"])
+        entry.slice("name", "current", "reset_on").merge(state: state, origins: origins, maximum_override: entry["maximum_override"])
       )
     end
   end
