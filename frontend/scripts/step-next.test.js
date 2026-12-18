@@ -1112,6 +1112,17 @@ describe('closing an approved step', () => {
     }
 
     /**
+     * Stages an approved step ready to close and runs `bin/step-next <id> --close`.
+     */
+    function closeApprovedStep() {
+        writeBrief();
+        recordBuild();
+        recordReview(1, 0);
+        writeLog();
+        return next([id, '--close']);
+    }
+
+    /**
      * Writes T3's thread projection table so worktree cleanup can inspect thread state.
      *
      * @param threads - Thread rows to insert, each with its worktree path and optional state flags.
@@ -1139,8 +1150,8 @@ describe('closing an approved step', () => {
             };
             insert.run(
                 `thread-${index}`,
-                thread.archivedAt ?? null,
-                thread.deletedAt ?? null,
+                typeof thread.archivedAt === 'string' ? thread.archivedAt : null,
+                typeof thread.deletedAt === 'string' ? thread.deletedAt : null,
                 JSON.stringify(payload),
             );
         });
@@ -1156,12 +1167,8 @@ describe('closing an approved step', () => {
         const earlierBranch = 'sheet-m0/0.2a-earlier-step';
         const earlier = addEarlierStep('earlier step', earlierBranch, setup);
         writeT3Threads();
-        writeBrief();
-        recordBuild();
-        recordReview(1, 0);
-        writeLog();
 
-        const result = next([id, '--close']);
+        const result = closeApprovedStep();
         expect(result.status).toBe(0);
 
         expect(existsSync(earlier)).toBe(!removed);
@@ -1203,12 +1210,24 @@ describe('closing an approved step', () => {
             false,
         ],
         [
-            'keeps an earlier worktree when settledOverride forces a thread unsettled',
+            'keeps an earlier worktree when settled and unsettled top-level threads both point at it',
             (earlier) => [
                 {
                     worktreePath: earlier,
                     settledAt: '2026-12-17T10:00:00Z',
-                    settledOverride: 'unsettled',
+                    settledOverride: 'settled',
+                },
+                { worktreePath: earlier },
+            ],
+            false,
+        ],
+        [
+            'keeps an earlier worktree when settledOverride marks a thread active',
+            (earlier) => [
+                {
+                    worktreePath: earlier,
+                    settledAt: '2026-12-17T10:00:00Z',
+                    settledOverride: 'active',
                 },
             ],
             false,
@@ -1217,12 +1236,8 @@ describe('closing an approved step', () => {
         const earlierBranch = 'sheet-m0/0.2a-earlier-step';
         const earlier = addEarlierStep('earlier step', earlierBranch);
         writeT3Threads(makeThreads(earlier));
-        writeBrief();
-        recordBuild();
-        recordReview(1, 0);
-        writeLog();
 
-        const result = next([id, '--close']);
+        const result = closeApprovedStep();
         expect(result.status).toBe(0);
 
         expect(existsSync(earlier)).toBe(!removed);
@@ -1247,12 +1262,8 @@ describe('closing an approved step', () => {
             { worktreePath: kept },
             { worktreePath: settled, settledAt: '2026-12-17T10:00:00Z' },
         ]);
-        writeBrief();
-        recordBuild();
-        recordReview(1, 0);
-        writeLog();
 
-        const result = next([id, '--close']);
+        const result = closeApprovedStep();
         expect(result.status).toBe(0);
 
         expect(existsSync(kept)).toBe(true);
@@ -1265,25 +1276,54 @@ describe('closing an approved step', () => {
     });
 
     it.each([
-        ['missing', () => {}],
+        ['is missing', () => {}],
         [
-            'corrupt',
+            'is corrupt',
             () => writeFile(path.join(fixture.home, '.t3/userdata/statev2.sqlite'), 'Not SQLite'),
         ],
         [
-            'of an unexpected payload shape',
+            'has an unexpected payload shape',
             () => writeT3Threads([{ payload: { workspacePath: '/tmp/other' } }]),
         ],
-    ])('keeps earlier worktrees and warns when the T3 database is %s', (_case, prepareDb) => {
+        [
+            'has a non-string settledAt',
+            (earlier) => writeT3Threads([{ worktreePath: earlier, settledAt: false }]),
+        ],
+        ['has an array worktreePath', (earlier) => writeT3Threads([{ worktreePath: [earlier] }])],
+        [
+            'has a non-string archivedAt',
+            (earlier) => writeT3Threads([{ worktreePath: earlier, archivedAt: false }]),
+        ],
+        [
+            'has an unknown settledOverride',
+            (earlier) =>
+                writeT3Threads([
+                    {
+                        worktreePath: earlier,
+                        settledAt: '2026-12-17T10:00:00Z',
+                        settledOverride: 'unsettled',
+                    },
+                ]),
+        ],
+        [
+            'has a malformed lineage',
+            (earlier) =>
+                writeT3Threads([
+                    {
+                        payload: {
+                            worktreePath: earlier,
+                            settledAt: null,
+                            lineage: 'subagent',
+                        },
+                    },
+                ]),
+        ],
+    ])('keeps earlier worktrees and warns when the T3 database %s', (_case, prepareDb) => {
         const earlierBranch = 'sheet-m0/0.2a-earlier-step';
         const earlier = addEarlierStep('earlier step', earlierBranch);
-        prepareDb();
-        writeBrief();
-        recordBuild();
-        recordReview(1, 0);
-        writeLog();
+        prepareDb(earlier);
 
-        const result = next([id, '--close']);
+        const result = closeApprovedStep();
         expect(result.status).toBe(0);
 
         expect(existsSync(earlier)).toBe(true);

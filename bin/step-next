@@ -583,6 +583,7 @@ is_closed() {
 # rather than guessing if T3's database is missing or no longer matches this layout.
 removable_t3_worktrees() {
     /usr/bin/python3 -I - "$@" << 'PY'
+import contextlib
 import json
 import os
 import sqlite3
@@ -593,39 +594,52 @@ db_path = Path.home() / '.t3' / 'userdata' / 'statev2.sqlite'
 if not db_path.is_file():
     sys.exit(f'Could not read T3 threads from {db_path}: file not found')
 
-try:
-    # Read-only, because T3 is running and writes to this database.
-    database = sqlite3.connect(f'{db_path.as_uri()}?mode=ro', uri=True)
-    try:
-        rows = database.execute(
-            'SELECT archived_at, deleted_at, payload_json FROM orchestration_v2_projection_threads'
-        ).fetchall()
-    finally:
-        database.close()
 
+def optional_string(value, name):
+    if value is None:
+        return None
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f'unexpected {name}: {value!r}')
+    return value
+
+
+try:
     active = set()
-    for archived_at, deleted_at, payload_json in rows:
-        payload = json.loads(payload_json)
-        if not isinstance(payload, dict) or 'worktreePath' not in payload or 'settledAt' not in payload:
-            raise ValueError('unexpected thread payload shape')
-        if (
-            archived_at is not None
-            or deleted_at is not None
-            or payload.get('archivedAt') is not None
-            or payload.get('deletedAt') is not None
+    # Read-only, because T3 is running and writes to this database.
+    with contextlib.closing(sqlite3.connect(f'{db_path.as_uri()}?mode=ro', uri=True)) as database:
+        for archived_at, deleted_at, payload_json in database.execute(
+            'SELECT archived_at, deleted_at, payload_json FROM orchestration_v2_projection_threads'
         ):
-            continue
-        lineage = payload.get('lineage')
-        if isinstance(lineage, dict) and lineage.get('relationshipToParent') == 'subagent':
-            continue
-        if (
-            payload.get('settledOverride') == 'settled'
-            or (payload.get('settledAt') is not None and payload.get('settledOverride') != 'unsettled')
-        ):
-            continue
-        worktree_path = payload.get('worktreePath')
-        if isinstance(worktree_path, str) and worktree_path:
-            active.add(os.path.realpath(worktree_path))
+            optional_string(archived_at, 'archived_at')
+            optional_string(deleted_at, 'deleted_at')
+            payload = json.loads(payload_json)
+            if not isinstance(payload, dict) or 'worktreePath' not in payload or 'settledAt' not in payload:
+                raise ValueError('unexpected thread payload shape')
+            payload_archived_at = optional_string(payload.get('archivedAt'), 'archivedAt')
+            payload_deleted_at = optional_string(payload.get('deletedAt'), 'deletedAt')
+            settled_at = optional_string(payload.get('settledAt'), 'settledAt')
+            worktree_path = optional_string(payload.get('worktreePath'), 'worktreePath')
+            if worktree_path is not None and not os.path.isabs(worktree_path):
+                raise ValueError(f'unexpected worktreePath: {worktree_path!r}')
+            settled_override = payload.get('settledOverride')
+            if settled_override not in (None, 'settled', 'active'):
+                raise ValueError(f'unexpected settledOverride: {settled_override!r}')
+            lineage = payload.get('lineage')
+            if lineage is not None and not isinstance(lineage, dict):
+                raise ValueError(f'unexpected lineage: {lineage!r}')
+            relationship = optional_string(
+                lineage.get('relationshipToParent') if lineage else None,
+                'relationshipToParent',
+            )
+
+            if archived_at or deleted_at or payload_archived_at or payload_deleted_at:
+                continue
+            if relationship == 'subagent':
+                continue
+            if settled_override == 'settled' or (settled_override is None and settled_at is not None):
+                continue
+            if worktree_path is not None:
+                active.add(os.path.realpath(worktree_path))
 except (sqlite3.Error, ValueError, TypeError, OSError) as error:
     sys.exit(f'Could not read T3 threads from {db_path}: {error!r}')
 
