@@ -67,3 +67,26 @@ resources:
   - {"key": "spell_slot_4", "name": "4th-level slots", "current": 1, "reset_on": "long_rest", "slot_level": 4}
   - {"key": "channel_divinity", "name": "Channel divinity", "current": 1, "reset_on": "short_rest", "class_name": "Cleric"}
   - {"key": "hit_dice", "name": "Hit dice", "current": 5, "reset_on": "long_rest", "class_name": "Cleric"}
+spells:
+  guidance: prepared
+  sacred-flame: prepared
+  spare-the-dying: prepared
+  thaumaturgy: prepared
+  bless: domain
+  cure-wounds: domain
+  healing-word: prepared
+  sanctuary: prepared
+  shield-of-faith: prepared
+  lesser-restoration: domain
+  spiritual-weapon: domain
+  aid: prepared
+  hold-person: prepared
+  prayer-of-healing: prepared
+  beacon-of-hope: domain
+  revivify: domain
+  dispel-magic: prepared
+  mass-healing-word: prepared
+  spirit-guardians: prepared
+  death-ward: domain
+  banishment: prepared
+  freedom-of-movement: prepared

@@ -23,9 +23,68 @@ class CharacterSheetSeed
     inventory(data.fetch("items"))
     features(data.fetch("features"))
     resources(data.fetch("resources"))
+    spellbook(data["spells"]) if data["spells"]
+    pact_and_feat if @character.name == "Brenna Duskhollow"
   end
 
   private
+
+  # Class spells follow acquisition order, which also breaks ties on the attack table.
+  def spellbook(entries)
+    owner = @classes.first
+    homebrew = { "hex" => DemoHomebrew::HEX, "armor-of-agathys" => DemoHomebrew::ARMOR }
+    entries.each do |key, status|
+      spell = if homebrew.key?(key)
+        Spell.find_by!(content_source: @character.user.homebrew_source, external_key: homebrew.fetch(key))
+      else
+        catalog(Spell, key)
+      end
+      if status == "domain"
+        roles = [ "always_prepared" ]
+        origins = origin("subclass", "life", "Life domain", "spell:#{key}", contribution: { roles: roles })
+      else
+        roles = if spell.level.zero? || owner.name == "Warlock"
+          [ "known" ]
+        elsif owner.name == "Wizard"
+          [ "spellbook" ]
+        else
+          []
+        end
+        origins = origin("class", owner.catalog_class.external_key, owner.name, "spell:#{key}", contribution: { roles: roles })
+      end
+      save_path(spell, origins, character_class: owner, prepared: status == "prepared")
+    end
+  end
+
+  def save_path(spell, origins, **attributes)
+    grant = origins.first
+    @character.character_spells.find_or_initialize_by(access_key: grant.fetch(:grant_key)).tap do |row|
+      row.update!(**attributes, spell: spell, name: spell.name, level: spell.level,
+        roles: grant.dig(:contribution, :roles), origins: origins)
+    end
+  end
+
+  def pact_and_feat
+    @character.character_actions.find_or_initialize_by(name: "Pact blade").update!(
+      action_type: "attack", origin: { properties: [ "Finesse" ] },
+      state: { range: "5 ft", attack_bonus: 5, damage: "1d6+2", damage_type: "slashing" }
+    )
+
+    %w[guidance sacred-flame cure-wounds].each do |key|
+      spell = catalog(Spell, key)
+      origins = origin("feat", "magic-initiate", "Magic initiate", "spell:#{key}",
+        contribution: { roles: [ "known" ] }, source: @character.user.homebrew_source, level: 4)
+      save_path(spell, origins, spellcasting_ability: "wis", prepared: true, cast_at_level: spell.level.nonzero?)
+    end
+    ring = origin("item", "magic-items/ring-of-spell-storing", "Ring of spell storing", "spell:cure-wounds",
+      contribution: { roles: [ "known" ] }, type: "equipment")
+    save_path(catalog(Spell, "cure-wounds"), ring, prepared: true, cast_at_level: 2)
+
+    # The list seed skips Hex when another concentration is already active.
+    effect = @character.character_effects.find_by(effect_key: "hex", is_concentration: true)
+    effect&.update!(source_kind: "character_spell", source_character: @character,
+      source_character_spell: @character.character_spells.find_by!(name: "Hex"))
+  end
 
   def features(entries)
     entries.each_with_index do |entry, position|

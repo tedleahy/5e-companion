@@ -70,3 +70,14 @@ resources:
   - {"key": "hit_dice", "name": "Hit dice", "current": 4, "reset_on": "long_rest", "class_name": "Warlock"}
   - {"key": "magic_initiate", "name": "Magic initiate", "current": 1, "reset_on": "long_rest", "maximum_override": 1}
   - {"key": "ring_of_spell_storing", "name": "Ring of spell storing", "current": 3, "reset_on": "manual", "maximum_override": 5}
+spells:
+  eldritch-blast: prepared
+  chill-touch: prepared
+  prestidigitation: prepared
+  armor-of-agathys: prepared
+  charm-person: prepared
+  hex: prepared
+  invisibility: prepared
+  mirror-image: prepared
+  scorching-ray: prepared
+  fireball: prepared

@@ -70,3 +70,22 @@ resources:
   - {"key": "portent", "name": "Portent", "current": 1, "reset_on": "long_rest", "maximum_override": 2, "class_name": "Wizard"}
   - {"key": "hit_dice", "name": "Wizard hit dice", "current": 3, "reset_on": "long_rest", "class_name": "Wizard"}
   - {"key": "hit_dice", "name": "Rogue hit dice", "current": 2, "reset_on": "long_rest", "class_name": "Rogue"}
+spells:
+  fire-bolt: prepared
+  mage-hand: prepared
+  message: prepared
+  minor-illusion: prepared
+  charm-person: prepared
+  comprehend-languages: unprepared
+  detect-magic: unprepared
+  disguise-self: unprepared
+  find-familiar: unprepared
+  identify: unprepared
+  mage-armor: prepared
+  shield: prepared
+  detect-thoughts: prepared
+  flaming-sphere: prepared
+  invisibility: unprepared
+  misty-step: prepared
+  clairvoyance: prepared
+  counterspell: prepared
