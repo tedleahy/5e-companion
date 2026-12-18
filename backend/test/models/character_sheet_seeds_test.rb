@@ -18,7 +18,7 @@ class CharacterSheetSeedsTest < ActiveSupport::TestCase
     each_sheet do |c, sheet|
       assert_equal sheet["abilities"].pluck("score"), [ c.strength, c.dexterity, c.constitution, c.intelligence, c.wisdom, c.charisma ]
 
-      assert_equal sheet["ancestry"].values, [ c.race.name, c.subrace&.name ]
+      assert_equal sheet["ancestry"].values, [ c.race.name, c.subrace_name ]
 
       assert_equal sheet["classes"].map { |row| row.values_at("name", "level", "subclass_name") },
         c.character_classes.order(:position).map { |row| [ row.catalog_class.name, row.level, row.subclass_name ] }

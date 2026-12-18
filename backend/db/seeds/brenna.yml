@@ -1,0 +1,27 @@
+name: Brenna Duskhollow
+facts:
+  alignment: "chaotic_neutral"
+  background_name: "Acolyte"
+  inspiration: true
+  notes: "Owes the Fiend one favor, unspecified.\nSunless Crown: the third door on the left is a mimic.\nSession 11: the ferryman takes silver, not gold.\nBrother Tamsin keeps a ledger of everyone who visits the shrine.\nSession 12: borrowed Alarra's ring of spell storing. Give it back.\nThe ogre chieftain wants the brand on her palm, not her.\nSession 13: the map in the chapel is upside down on purpose."
+  strength: 10
+  dexterity: 14
+  constitution: 14
+  intelligence: 12
+  wisdom: 12
+  charisma: 18
+  copper_pieces: 5
+  silver_pieces: 30
+  electrum_pieces: 0
+  gold_pieces: 112
+  platinum_pieces: 2
+  profile:
+    age: "27"
+    height: "5 ft 7 in"
+    appearance: "Ash-gray hair, and a brand on her left palm that warms near fiends"
+    personality_traits: "Quotes scripture at the worst moments, and means it less every year."
+    ideals: "Knowledge is owed to whoever will use it."
+    bonds: "The temple that raised her, and the thing that answered when the temple didn't."
+    flaws: "Trusts a bargain more than a friend."
+    allies: "Alarra Vane, who knows."
+    enemies: "Brother Tamsin, who suspects."

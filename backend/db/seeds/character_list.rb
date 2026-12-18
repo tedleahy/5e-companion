@@ -28,7 +28,7 @@ ActiveRecord::Base.transaction do
       subrace_name: "Mountain dwarf",
       maximum_hit_points: 72,
       current_hit_points: 68,
-      overrides: { "armor_class" => 18 },
+      overrides: {},
       classes: [
         { name: "Fighter", level: 8, subclass_name: "Champion" },
       ],
@@ -62,7 +62,7 @@ ActiveRecord::Base.transaction do
       subrace_name: "Rock gnome",
       maximum_hit_points: 26,
       current_hit_points: 12,
-      overrides: { "armor_class" => 12 },
+      overrides: {},
       classes: [
         { name: "Wizard", level: 5, subclass_name: "Divination" },
         { name: "Rogue", level: 2, subclass_name: nil },
@@ -82,7 +82,7 @@ ActiveRecord::Base.transaction do
       maximum_hit_points: 44,
       current_hit_points: 31,
       temporary_hit_points: 5,
-      overrides: { "armor_class" => 13 },
+      overrides: {},
       classes: [
         { name: "Warlock", level: 6, subclass_name: "the Fiend" },
       ],

@@ -1,0 +1,24 @@
+name: Vesper Quill
+facts:
+  alignment: "chaotic_good"
+  inspiration: false
+  notes: "Foretold this morning: a 3 and a 17. The 17 is spent.\nThe observatory changes its locks at midwinter."
+  strength: 8
+  dexterity: 16
+  constitution: 11
+  intelligence: 17
+  wisdom: 13
+  charisma: 12
+  copper_pieces: 12
+  silver_pieces: 7
+  electrum_pieces: 3
+  gold_pieces: 48
+  platinum_pieces: 0
+  profile:
+    age: "64"
+    height: "3 ft 4 in"
+    appearance: "Ink to the elbows, and spectacles she only needs for small print"
+    personality_traits: "Answers the question you were about to ask."
+    ideals: "A locked door is a question."
+    bonds: "The observatory that expelled her, and the key she kept."
+    flaws: "Would rather be right than safe."

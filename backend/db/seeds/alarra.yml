@@ -1,0 +1,27 @@
+name: Alarra Vane
+facts:
+  alignment: "lawful_good"
+  background_name: "Acolyte"
+  inspiration: false
+  notes: "Lent Brenna the ring of spell storing in session 12. Get it back after Sunless Crown.\nBrother Tamsin wants a report she has not written.\nThe diamond is for Revivify. Do not spend it."
+  strength: 14
+  dexterity: 10
+  constitution: 14
+  intelligence: 10
+  wisdom: 18
+  charisma: 12
+  copper_pieces: 8
+  silver_pieces: 14
+  electrum_pieces: 0
+  gold_pieces: 73
+  platinum_pieces: 0
+  profile:
+    age: "31"
+    height: "5 ft 5 in"
+    appearance: "Dark hair in a knot, and a sunburst inked on her wrist"
+    personality_traits: "Counts the cost of a slot out loud before she spends it."
+    ideals: "The wounded come first."
+    bonds: "The shrine that sent her after Brenna, and Brenna anyway."
+    flaws: "Will spend a slot on a stranger before she spends one on herself."
+    allies: "Brenna Duskhollow, who has the ring. Brother Tamsin, who still writes."
+    enemies: "The Duskhollow pact's patron, who wants the ring back."

@@ -1,0 +1,19 @@
+name: Thorn Grimsby
+facts:
+  alignment: "lawful_neutral"
+  inspiration: false
+  strength: 18
+  dexterity: 12
+  constitution: 16
+  intelligence: 10
+  wisdom: 13
+  charisma: 8
+  copper_pieces: 18
+  silver_pieces: 25
+  electrum_pieces: 0
+  gold_pieces: 63
+  platinum_pieces: 2
+  profile:
+    age: "73"
+    height: "4 ft 6 in"
+    appearance: "A beard braided with iron rings, one for each debt repaid"
