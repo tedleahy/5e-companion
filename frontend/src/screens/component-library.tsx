@@ -13,7 +13,6 @@ import {
     resourceSummary,
     savingThrowRows,
 } from '@/characters/display';
-import { ArmorRing } from '@/components/armor-ring';
 import { PrimaryButton, SecondaryButton } from '@/components/buttons';
 import { CharacterToken } from '@/components/character-token';
 import { ClearIcon } from '@/components/clear-icon';
@@ -24,7 +23,6 @@ import { ConditionButton, Mark, MarkButton } from '@/components/marks';
 import { OverrideBadge } from '@/components/override-badge';
 import { Paper } from '@/components/paper';
 import { PrintPressable } from '@/components/print-pressable';
-import { RailTile } from '@/components/rail-tile';
 import { SearchIcon } from '@/components/search-icon';
 import { ActionRow } from '@/components/sheet-blocks/action-row';
 import { AttackTable } from '@/components/sheet-blocks/attack-table';
@@ -37,11 +35,13 @@ import { PipRow } from '@/components/sheet-blocks/pip-row';
 import { RankShape } from '@/components/sheet-blocks/rank-shape';
 import { ResourceRow } from '@/components/sheet-blocks/resource-row';
 import { SkillRows } from '@/components/sheet-blocks/skill-rows';
-import { CompactSheetPlate, SheetPlate } from '@/components/sheet-plate';
+import { ArmorRing } from '@/components/sheet-plate/armor-ring';
+import { RailTile } from '@/components/sheet-plate/rail-tile';
+import { CompactSheetPlate, SheetPlate } from '@/components/sheet-plate/sheet-plate';
+import { VitalsCutout } from '@/components/sheet-plate/vitals-cutout';
 import { SheetTabs, type SheetTab } from '@/components/sheet-tabs';
 import { Spinner } from '@/components/spinner';
 import { VisuallyHidden } from '@/components/visually-hidden';
-import { VitalsCutout } from '@/components/vitals-cutout';
 import { WarningIcon } from '@/components/warning-icon';
 import { WarningStrip } from '@/components/warning-strip';
 import { useBreakpoint } from '@/hooks/use-breakpoint';
@@ -471,7 +471,7 @@ const ENTRIES: Entry[] = [
     },
     {
         name: 'ArmorRing',
-        path: 'src/components/armor-ring.tsx',
+        path: 'src/components/sheet-plate/armor-ring.tsx',
         description: 'The round armor class button on the tall and compact sheet plates.',
         demo: () => (
             <View style={styles.plate}>
@@ -500,7 +500,7 @@ const ENTRIES: Entry[] = [
     },
     {
         name: 'VitalsCutout',
-        path: 'src/components/vitals-cutout.tsx',
+        path: 'src/components/sheet-plate/vitals-cutout.tsx',
         description: 'The card cutout on the tall plate holding the meter and hit point line.',
         demo: () => (
             <View style={[styles.plate, styles.plateFrame]}>
@@ -521,7 +521,7 @@ const ENTRIES: Entry[] = [
     },
     {
         name: 'RailTile',
-        path: 'src/components/rail-tile.tsx',
+        path: 'src/components/sheet-plate/rail-tile.tsx',
         description: 'A stat rail cutout on the tall plate for Initiative, Speed, and Spell save.',
         demo: () => (
             <View style={[styles.plate, styles.plateFrame]}>
@@ -604,7 +604,7 @@ const ENTRIES: Entry[] = [
     },
     {
         name: 'SheetPlate',
-        path: 'src/components/sheet-plate.tsx',
+        path: 'src/components/sheet-plate/sheet-plate.tsx',
         description: 'The tall character sheet header in its full set of character states.',
         demo: () =>
             DEMO_SHEETS ? (
@@ -640,7 +640,7 @@ const ENTRIES: Entry[] = [
     },
     {
         name: 'CompactSheetPlate',
-        path: 'src/components/sheet-plate.tsx',
+        path: 'src/components/sheet-plate/sheet-plate.tsx',
         description: 'The single-row compact plate with priority status mark collapsing.',
         demo: () =>
             DEMO_SHEETS ? (

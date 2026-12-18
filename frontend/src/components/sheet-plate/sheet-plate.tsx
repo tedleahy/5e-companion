@@ -10,15 +10,15 @@ import {
     hitPoints as formatHitPoints,
     sheetSubtitle,
 } from '@/characters/display';
+import { CharacterToken } from '@/components/character-token';
+import { isFocusVisible } from '@/components/focus-visible';
+import { Heading, type HeadingLevel } from '@/components/heading';
+import { HitArea, type HitSlop } from '@/components/hit-area';
+import { ConditionButton, MarkButton, type MarkTone } from '@/components/marks';
 import { scaleText, useTextScale } from '@/hooks/use-text-scale';
 import { colors, dropShadow, fonts } from '@/theme';
 
 import { ArmorRing } from './armor-ring';
-import { CharacterToken } from './character-token';
-import { isFocusVisible } from './focus-visible';
-import { Heading, type HeadingLevel } from './heading';
-import { HitArea, type HitSlop } from './hit-area';
-import { ConditionButton, MarkButton, type MarkTone } from './marks';
 import { RailTile } from './rail-tile';
 import { VitalsCutout } from './vitals-cutout';
 

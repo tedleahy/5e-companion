@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 
+import { isFocusVisible } from '@/components/focus-visible';
+import { OverrideBadge } from '@/components/override-badge';
 import { scaleText, useTextScale } from '@/hooks/use-text-scale';
 import { colors, fonts } from '@/theme';
-
-import { isFocusVisible } from './focus-visible';
-import { OverrideBadge } from './override-badge';
 
 /** The most the text grows with the system text size. Three tiles still fit a 320-wide phone. */
 const MAX_FONT_SCALE = 1.4;
