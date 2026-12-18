@@ -1,6 +1,6 @@
 # Read-only ability and training calculations for one sheet.
 class SheetAbilities
-  SCORES = %w[strength dexterity constitution intelligence wisdom charisma].freeze
+  SCORES = %w[strength dexterity constitution intelligence wisdom charisma].index_by { |column| column.first(3) }.freeze
 
   # @param character [Character] - Character with the classes, training and features to use for this read.
   def initialize(character)
@@ -8,15 +8,14 @@ class SheetAbilities
   end
 
   def abilities
-    SCORES.map do |column|
-      ability = column.first(3)
+    SCORES.map do |ability, column|
       { ability: ability, score: @character[column], modifier: modifier(ability) }
     end
   end
 
   # @param ability [String] - Three-letter ability key, such as dex.
   def modifier(ability)
-    score = @character[SCORES.find { |column| column.start_with?(ability) }]
+    score = @character[SCORES.fetch(ability)]
     (score - 10).div(2) if score
   end
 
@@ -30,15 +29,13 @@ class SheetAbilities
     CharacterPayloads::ABILITIES.map do |ability|
       row = saves[ability]
       { ability: ability, proficient: row.present?,
-        bonus: bonus(ability, row ? proficiency_bonus : 0, row&.bonus_override) }
+        bonus: bonus(ability, row ? proficiency_bonus : 0, row&.bonus_override), }
     end
   end
 
   def skills
-    rows = training("skill").index_by { |row| row.proficiency&.external_key || row.name.downcase.parameterize.prepend("skill-") }
-    source = ContentSource.find_by!(reference_key: SrdImporter::SOURCE_KEY)
-    Proficiency.active.where(content_source: source, category: "skill").order(:external_key).map do |skill|
-      skill_result(skill, rows[skill.external_key])
+    @skills ||= standard_skills.map do |skill|
+      skill_result(skill, skill_training[skill.external_key])
     end
   end
 
@@ -95,6 +92,17 @@ class SheetAbilities
 
   private
 
+  def standard_skills
+    source = ContentSource.find_by!(reference_key: SrdImporter::SOURCE_KEY)
+    Proficiency.active.where(content_source: source, category: "skill").order(:external_key)
+  end
+
+  def skill_training
+    @skill_training ||= training("skill").index_by do |row|
+      row.proficiency&.external_key || "skill-#{row.name.parameterize}"
+    end
+  end
+
   def half_rules
     @half_rules ||= begin
       features = @character.character_features.filter_map(&:feature).select do |feature|
@@ -116,7 +124,7 @@ class SheetAbilities
 
   def skill_result(skill, row)
     key = skill.external_key.delete_prefix("skill-").tr("-", "_")
-    ability = row&.ability && !row.proficiency ? row.ability : skill.ability
+    ability = row&.proficiency ? skill.ability : row&.ability || skill.ability
     rank = row&.rank_override || row&.rank
     rank ||= "half" if half_rules.any? { |rule| rule.applies?(ability) }
     increase = case rank
@@ -126,6 +134,6 @@ class SheetAbilities
     else 0
     end
     { key: key, name: skill.name.delete_prefix("Skill: "), ability: ability, rank: rank,
-      rank_overridden: !row&.rank_override.nil?, bonus: bonus(ability, increase, row&.bonus_override) }
+      rank_overridden: !row&.rank_override.nil?, bonus: bonus(ability, increase, row&.bonus_override), }
   end
 end

@@ -9,13 +9,13 @@ class SheetAbilitiesTest < ActiveSupport::TestCase
 
   test "modifiers round down and preserve missing scores in sheet order" do
     assert_equal [ [ "str", 9, -1 ], [ "dex", 12, 1 ], [ "con", 10, 0 ],
-      [ "int", 18, 4 ], [ "wis", 7, -2 ], [ "cha", nil, nil ] ],
+      [ "int", 18, 4 ], [ "wis", 7, -2 ], [ "cha", nil, nil ], ],
       @sheet.abilities.map(&:values)
   end
 
   test "proficiency uses total class levels across all five bands" do
     levels = { [] => nil, [ 1 ] => 2, [ 4 ] => 2, [ 3, 2 ] => 3, [ 8 ] => 3,
-      [ 9 ] => 4, [ 12 ] => 4, [ 13 ] => 5, [ 16 ] => 5, [ 17 ] => 6, [ 20 ] => 6 }
+      [ 9 ] => 4, [ 12 ] => 4, [ 13 ] => 5, [ 16 ] => 5, [ 17 ] => 6, [ 20 ] => 6, }
     assert_equal levels.values, levels.keys.map { |classes|
       character = Character.new
       classes.each { |level| character.character_classes.build(level: level) }
@@ -30,7 +30,7 @@ class SheetAbilitiesTest < ActiveSupport::TestCase
       rank: "proficient", bonus_override: 0)
 
     assert_equal [ [ "str", true, 2 ], [ "dex", true, 0 ], [ "con", false, 0 ],
-      [ "int", false, 4 ], [ "wis", false, -2 ], [ "cha", false, nil ] ],
+      [ "int", false, 4 ], [ "wis", false, -2 ], [ "cha", false, nil ], ],
       @sheet.saving_throws.map { |save| [ save[:ability], save[:proficient], save.dig(:bonus, :value) ] }
 
     assert_equal({ value: 0, calculated: 4, override: 0 }, @sheet.saving_throws.second[:bonus])
@@ -54,7 +54,7 @@ class SheetAbilitiesTest < ActiveSupport::TestCase
         .map { |skill| [ skill[:rank], skill.dig(:bonus, :value) ] }
 
     assert_equal({ key: "stealth", name: "Stealth", ability: "dex", rank: "expertise",
-      rank_overridden: true, bonus: { value: 6, calculated: 7, override: 6 } }, skills["stealth"])
+      rank_overridden: true, bonus: { value: 6, calculated: 7, override: 6 }, }, skills["stealth"])
   end
 
   def train(name, ability, rank, override = nil)
