@@ -318,7 +318,7 @@ it('keeps a loaded sheet on screen when refreshing it fails', async () => {
 
 describe('loaded sheet shell', () => {
     /** Fires a scroll event on the sheet's ScrollView with layout and content heights. */
-    async function scrollSheet(y: number, contentHeight = 1400, layoutHeight = 508) {
+    async function scrollSheet(y: number, contentHeight = 1700, layoutHeight = 812) {
         await fireEvent.scroll(screen.getByTestId('sheet-scroll'), {
             nativeEvent: {
                 contentOffset: { x: 0, y },
@@ -380,17 +380,9 @@ describe('loaded sheet shell', () => {
 
         expect(screen.getByTestId('sheet-header')).toHaveStyle({ zIndex: 1 });
 
-        // Header sits pinned as a sibling before the ScrollView rather than scrolling inside it.
-        const headerParentChildren = screen.getByTestId('sheet-header').parent?.children ?? [];
-        const headerIndex = headerParentChildren.findIndex(
-            (child) => typeof child !== 'string' && child.props.testID === 'sheet-header',
-        );
-        const scrollIndex = headerParentChildren.findIndex(
-            (child) => typeof child !== 'string' && child.props.testID === 'sheet-scroll',
-        );
-        expect(headerIndex).toBeGreaterThanOrEqual(0);
-
-        expect(scrollIndex).toBe(headerIndex + 1);
+        // Header is pinned as the ScrollView's sticky first child, so header and body share the
+        // exact same inner width even when a desktop scrollbar is present.
+        expect(screen.getByTestId('sheet-scroll')).toHaveProp('stickyHeaderIndices', [0]);
 
         expect(screen.getByTestId('sheet-body')).toHaveStyle({
             paddingTop: 17,
@@ -505,7 +497,14 @@ describe('loaded sheet shell', () => {
     });
 
     it('snaps to CompactSheetPlate past 56 points and restores SheetPlate at 16 or less', async () => {
+        jest.replaceProperty(Platform, 'OS', 'web');
         await renderScreen('brenna');
+
+        // Disables browser scroll anchoring so shrinking the sticky header doesn't pull scrollTop
+        // back to 0 and bounce the tall plate open again.
+        expect(screen.getByTestId('sheet-scroll')).toHaveStyle({
+            overflowAnchor: 'none',
+        } as object);
 
         expect(screen.getByTestId('sheet-plate-tall')).toBeOnTheScreen();
 
@@ -540,8 +539,8 @@ describe('loaded sheet shell', () => {
     it('skips collapsing when the body would fit under the compact plate', async () => {
         await renderScreen('brenna');
 
-        // 650 - (508 + (246 - 54)) = -50 <= 16, so collapsing would clamp scroll back to 0.
-        await scrollSheet(60, 650, 508);
+        // 950 - (812 + (246 - 54)) = -54 <= 16, so collapsing would clamp scroll back to 0.
+        await scrollSheet(60, 950, 812);
 
         expect(screen.getByTestId('sheet-plate-tall')).toBeOnTheScreen();
 

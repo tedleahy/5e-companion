@@ -10,6 +10,7 @@ import {
     type NativeSyntheticEvent,
     type ScrollViewInstance,
     type ViewInstance,
+    type ViewStyle,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -166,37 +167,44 @@ export function CharacterSheetScreen({ id, renderTab = emptyTab }: CharacterShee
     return (
         <Paper>
             <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
-                <View testID="sheet-header" style={[styles.header, wide && styles.centeredColumn]}>
-                    {data ? (
-                        <>
-                            <View onLayout={handlePlateLayout}>
-                                {compact ? (
-                                    <CompactSheetPlate sheet={data} testID="sheet-plate-compact" />
-                                ) : (
-                                    <SheetPlate sheet={data} testID="sheet-plate-tall" />
-                                )}
-                            </View>
-                            <SheetTabs
-                                activeTab={effectiveTab}
-                                onSelect={selectTab}
-                                includeSpells={includeSpells}
-                            />
-                        </>
-                    ) : (
-                        <Plate title="Character" />
-                    )}
-                </View>
-
                 <ScrollView
                     ref={scrollRef}
                     testID="sheet-scroll"
-                    style={styles.scroll}
+                    style={[styles.scroll, Platform.OS === 'web' && WEB_SCROLL_STYLE]}
                     contentContainerStyle={styles.grow}
+                    stickyHeaderIndices={[0]}
                     onScroll={data ? handleScroll : undefined}
                     scrollEventThrottle={16}
                     onLayout={handleScrollLayout}
                     onContentSizeChange={handleContentSizeChange}
                 >
+                    <View
+                        testID="sheet-header"
+                        style={[styles.header, wide && styles.centeredColumn]}
+                    >
+                        {data ? (
+                            <>
+                                <View onLayout={handlePlateLayout}>
+                                    {compact ? (
+                                        <CompactSheetPlate
+                                            sheet={data}
+                                            testID="sheet-plate-compact"
+                                        />
+                                    ) : (
+                                        <SheetPlate sheet={data} testID="sheet-plate-tall" />
+                                    )}
+                                </View>
+                                <SheetTabs
+                                    activeTab={effectiveTab}
+                                    onSelect={selectTab}
+                                    includeSpells={includeSpells}
+                                />
+                            </>
+                        ) : (
+                            <Plate title="Character" />
+                        )}
+                    </View>
+
                     <View
                         ref={bodyRef}
                         testID="sheet-body"
@@ -323,6 +331,12 @@ function NotFoundNotice() {
         </Notice>
     );
 }
+
+/**
+ * Browser scroll anchoring adjusts scrollTop by the sticky header's height delta when it snaps
+ * between tall and compact, which pulls scrollTop back to 0 and bounces the header open again.
+ */
+const WEB_SCROLL_STYLE = { overflowAnchor: 'none' } as unknown as ViewStyle;
 
 const styles = StyleSheet.create({
     safeArea: {
