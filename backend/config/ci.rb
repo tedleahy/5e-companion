@@ -1,7 +1,7 @@
 # Run using bin/ci
 
 CI.run do
-  step "Setup", "bin/setup --skip-server"
+  step "Setup", "env RAILS_ENV=test bin/setup --skip-server"
 
   step "Style: Ruby", "bin/rubocop"
 
@@ -9,6 +9,8 @@ CI.run do
   step "Security: Brakeman code analysis", "bin/brakeman --quiet --no-pager --exit-on-warn --exit-on-error"
   step "Tests: Rails", "bin/rails test"
   step "Tests: Seeds", "env RAILS_ENV=test bin/rails db:seed:replant"
+  # Fixtures only clear their own tables. Run cleanup even if seeding failed partway.
+  step "Clean up test seeds", "env RAILS_ENV=test bin/rails db:truncate_all"
 
   # Optional: Run system tests
   # step "Tests: System", "bin/rails test:system"
