@@ -99,7 +99,8 @@ class SrdImporter
         end
         return reference(value)
       end
-      value.transform_values { |child| normalize(child) }
+      # One bundled image path starts like a record URL, so images skip the conversion.
+      value.to_h { |key, child| [ key, key == "image" ? child : normalize(child) ] }
     when String
       value.start_with?("/api/2014/") ? reference("url" => value) : value
     else value
@@ -236,10 +237,9 @@ class SrdImporter
     write(Trait, "Traits") do |r|
       unless r["parent"]
         r.fetch("races").each do |ref|
-          race = @files["Races"].fetch(ref.fetch("index"))
-          unless race.fetch("traits").any? { |t| t["index"] == r["index"] }
-            warn "#{race["index"]} does not grant #{r["index"]}"
-          end
+          race = ref.fetch("index")
+          granted = @files["Races"].dig(race, "traits") || []
+          warn "#{race} does not grant #{r["index"]}" unless granted.any? { |t| t["index"] == r["index"] }
         end
       end
       { parent_trait_id: nil, data: r.slice("trait_specific", "proficiencies", "proficiency_choices", "language_options") }

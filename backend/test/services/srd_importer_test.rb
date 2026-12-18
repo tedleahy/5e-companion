@@ -100,7 +100,7 @@ class SrdImporterTest < ActiveSupport::TestCase
   test "normalizes embedded rules and enriches weapon properties" do
     import
     [ CatalogClass, Subclass, Feature, Race, Subrace, Trait, Spell, Equipment ].each do |model|
-      refute model.where("data::text LIKE '%/api/2014/%'").exists?, model.name
+      refute model.where("(data - 'image')::text LIKE '%/api/2014/%'").exists?, model.name
     end
     pack = record(Equipment, "equipment/explorers-pack")
     assert_equal({ "source_key" => @source.reference_key, "content_type" => "equipment",
@@ -109,6 +109,9 @@ class SrdImporterTest < ActiveSupport::TestCase
     assert_equal "magic-items/weapon-1", record(Equipment, "magic-items/weapon").data.dig("variants", 0, "external_key")
 
     assert_predicate record(Equipment, "equipment/crossbow-heavy").data["image"], :present?
+
+    assert_equal "/api/2014/magic-items/potion-of-resistance-fire.png",
+      record(Equipment, "magic-items/potion-of-resistance-fire").data["image"]
 
     dagger = record(Equipment, "equipment/dagger").data
     refute dagger.key?("category_range")
@@ -352,9 +355,10 @@ class SrdImporterTest < ActiveSupport::TestCase
     edit("Equipment-Categories") { |rows| rows.each { |r| r["equipment"].reject! { |e| e["index"] == "bedroll" } } }
     edit("Levels") { |rows| rows.first["features"].first["index"] = "missing" }
     edit("Races") { |rows| rows.find { |r| r["index"] == "dwarf" }["traits"].shift }
+    edit("Traits") { |rows| rows.find { |r| r["index"] == "darkvision" }["races"] << { "index" => "kobold" } }
     edit("Proficiencies") { |rows| rows.first["type"] = "Mystery" }
     _, warnings = capture_io { import }
-    %w[bedroll missing rage darkvision Mystery].each { |word| assert_includes warnings, word }
+    [ "bedroll", "missing", "rage", "dwarf does not grant darkvision", "kobold does not grant darkvision", "Mystery" ].each { |word| assert_includes warnings, word }
 
     assert_equal "other", record(Proficiency, "light-armor").category
   end
