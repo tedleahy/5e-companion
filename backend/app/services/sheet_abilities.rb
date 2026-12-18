@@ -42,6 +42,14 @@ class SheetAbilities
     end
   end
 
+  def passives
+    by_key = skills.index_by { |skill| skill[:key] }
+    %i[perception investigation insight].index_with do |key|
+      value = by_key.fetch(key.to_s).dig(:bonus, :value)
+      10 + value if value
+    end
+  end
+
   def skills_note
     half_rules.map(&:note).join(" ").presence
   end

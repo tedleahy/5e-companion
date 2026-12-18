@@ -100,4 +100,13 @@ class SheetAbilitiesTest < ActiveSupport::TestCase
 
     assert_match(/Remarkable athlete.*Jack of all trades/, both.skills_note)
   end
+
+  test "passives add ten to effective bonuses and leave unknown values nil" do
+    SrdImporter.new.call
+    train("Perception", "wis", "expertise")
+    train("Investigation", "int", "proficient", 0)
+    assert_equal({ perception: 14, investigation: 10, insight: 8 }, @sheet.passives)
+
+    assert_equal({ perception: nil, investigation: nil, insight: nil }, SheetAbilities.new(Character.new).passives)
+  end
 end
