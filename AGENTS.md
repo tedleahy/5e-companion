@@ -47,6 +47,11 @@
 - Use `useBreakpoint()` for layout that depends on window width.
 - UI copy uses American spelling and sentence case.
 - Nothing but routes in `src/app/`. Every file there becomes a route, tests included.
+- Give each exported component its own file. Keep two together only when they're versions of one thing
+  that share styles, such as `PrimaryButton` and `SecondaryButton`, or when one only works inside the
+  other, such as `GroupLabel` in a `Block`. A helper used by one component stays in that component's file.
+- Group the components for one part of the app in a directory, such as `src/components/sheet-plate/`. Keep
+  general ones, such as `buttons.tsx`, directly in `src/components/`.
 - `bin/android-shot` screenshots a route on an Android emulator at any system text size. The web can't
   show text scaling. See `frontend/README.md`.
 - The app runs in Expo Go. Say so before adding a package with native code that Expo Go lacks.
