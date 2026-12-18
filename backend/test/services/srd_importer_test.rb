@@ -256,6 +256,11 @@ class SrdImporterTest < ActiveSupport::TestCase
     hex = Spell.create!(**custom, level: 1, school: "enchantment")
     trait = Trait.create!(**custom)
     item = Equipment.create!(**custom)
+    witch = CatalogClass.create!(**custom, hit_die: 8)
+    coven = Subclass.create!(**custom, catalog_class: witch)
+    moth = Race.create!(**custom, walking_speed: 30, size: "small")
+    moon_moth = Subrace.create!(**custom, race: moth)
+    category = EquipmentCategory.create!(**custom)
     warlock = record(CatalogClass, "warlock")
     fiend = record(Subclass, "fiend")
     links = [
@@ -264,6 +269,11 @@ class SrdImporterTest < ActiveSupport::TestCase
       RaceTrait.create!(race: record(Race, "elf"), trait: trait, position: 9),
       SubraceTrait.create!(subrace: record(Subrace, "high-elf"), trait: trait, position: 9),
       EquipmentCategoryMember.create!(equipment_category: record(EquipmentCategory, "holy-symbols"), equipment: item),
+      ClassSpell.create!(catalog_class: witch, spell: record(Spell, "fireball")),
+      SubclassSpell.create!(subclass: coven, spell: record(Spell, "fireball")),
+      RaceTrait.create!(race: moth, trait: record(Trait, "darkvision"), position: 0),
+      SubraceTrait.create!(subrace: moon_moth, trait: record(Trait, "darkvision"), position: 0),
+      EquipmentCategoryMember.create!(equipment_category: category, equipment: record(Equipment, "equipment/dagger")),
     ]
     import
     assert_nothing_raised { links.each(&:reload) }
@@ -278,19 +288,24 @@ class SrdImporterTest < ActiveSupport::TestCase
     end
     edit("Spells") { |rows| rows.each { |r| r["classes"].reject! { |c| c["index"] == "warlock" } } }
     capture_io { import }
-    assert_predicate warlock.reload.retired_at, :present?
+    [ warlock, fiend ].each do |row|
+      assert_predicate row.reload.retired_at, :present?
 
-    assert_equal [ hex ], warlock.spells.to_a
+      assert_equal [ hex ], row.spells.to_a
+    end
 
     originals.each { |path, raw| path.write(raw) }
     import
-    assert_nil warlock.reload.retired_at
+    [ warlock, fiend ].each do |row|
+      assert_nil row.reload.retired_at
 
-    assert_equal warlock.id, record(CatalogClass, "warlock").id
+      assert_equal row, record(row.class, row.external_key)
 
-    assert_includes warlock.spells.reload, hex
+      assert_includes row.spells.reload, hex
 
-    assert_operator warlock.spells.count, :>, 1
+      assert_operator row.spells.count, :>, 1
+    end
+    assert_nothing_raised { links.each(&:reload) }
   end
 
   {
