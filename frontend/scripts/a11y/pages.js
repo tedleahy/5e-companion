@@ -101,6 +101,9 @@ function errorReply(status) {
  *   leave it loading. Leave this out on a page that calls no API.
  * - `unset`: a setting to open the page without, such as `EXPO_PUBLIC_API_TOKEN`.
  * - `type`: types `text` into the input whose `aria-label` is `into`, then waits for `shows`.
+ * - `click`: clicks `selector`, then waits for `waitFor` (a CSS selector) or `shows` (text).
+ * - `scroll`: scrolls `selector` to `y` (optionally appending a `fillHeight`-tall hidden spacer in
+ *   `fillSelector` when a tab has no blocks yet), waits for `waitFor`, and skips `growToFit`.
  */
 const PAGES = [
     { name: 'list', route: '/', shows: 'Corwin Pell', reply: listReply },
@@ -130,6 +133,32 @@ const PAGES = [
         route: '/characters/brenna',
         shows: 'Brenna Duskhollow',
         reply: () => ({ status: 200, body: brenna }),
+    },
+    ...['stats', 'spells', 'gear', 'character'].map((tab) => {
+        const label = tab[0].toUpperCase() + tab.slice(1);
+        return {
+            name: `sheet ${tab} tab`,
+            route: '/characters/brenna',
+            shows: 'Brenna Duskhollow',
+            reply: () => ({ status: 200, body: brenna }),
+            click: {
+                selector: `[data-testid="sheet-tab-${tab}"]`,
+                waitFor: `[role="tabpanel"][aria-label="${label}"]`,
+            },
+        };
+    }),
+    {
+        name: 'sheet compact',
+        route: '/characters/brenna',
+        shows: 'Brenna Duskhollow',
+        reply: () => ({ status: 200, body: brenna }),
+        scroll: {
+            selector: '[data-testid="sheet-scroll"]',
+            y: 120,
+            fillSelector: '[role="tabpanel"]',
+            fillHeight: 1600,
+            waitFor: '[data-testid="sheet-plate-compact"]',
+        },
     },
     {
         name: 'sheet without spells',
