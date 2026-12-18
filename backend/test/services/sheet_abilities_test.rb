@@ -22,4 +22,17 @@ class SheetAbilitiesTest < ActiveSupport::TestCase
       SheetAbilities.new(character).proficiency_bonus
     }
   end
+
+  test "saves use catalog or manual training and retain the original bonus" do
+    @character.character_proficiencies.build(category: "tool", ability: "wis", rank: "proficient",
+      proficiency: Proficiency.new(category: "saving_throw", ability: "str"))
+    @character.character_proficiencies.build(category: "saving_throw", ability: "dex",
+      rank: "proficient", bonus_override: 0)
+
+    assert_equal [ [ "str", true, 2 ], [ "dex", true, 0 ], [ "con", false, 0 ],
+      [ "int", false, 4 ], [ "wis", false, -2 ], [ "cha", false, nil ] ],
+      @sheet.saving_throws.map { |save| [ save[:ability], save[:proficient], save.dig(:bonus, :value) ] }
+
+    assert_equal({ value: 0, calculated: 4, override: 0 }, @sheet.saving_throws.second[:bonus])
+  end
 end
