@@ -344,7 +344,7 @@ class SrdImporter
 
   CATEGORIES = { "Skills" => "skill", "Saving Throws" => "saving_throw", "Weapons" => "weapon",
     "Armor" => "armor", "Artisan's Tools" => "tool", "Musical Instruments" => "tool",
-    "Gaming Sets" => "tool", "Vehicles" => "tool", "Other" => "other", }.freeze
+    "Gaming Sets" => "tool", "Vehicles" => "tool", "Other" => "tool", }.freeze
 
   def import_proficiencies
     write(Proficiency, "Proficiencies") do |r|

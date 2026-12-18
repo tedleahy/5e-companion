@@ -23,6 +23,13 @@ class SrdImporterTest < ActiveSupport::TestCase
     model.find_by!(content_source: @source, external_key: key)
   end
 
+  test "imports all five Other proficiencies as tools" do
+    import
+    %w[thieves-tools navigators-tools disguise-kit herbalism-kit poisoners-kit].each do |key|
+      assert_equal "tool", record(Proficiency, key).category, key
+    end
+  end
+
   test "imports the eleven catalogs and resolves forward references" do
     edit("Traits", &:reverse!)
     edit("Features", &:reverse!)

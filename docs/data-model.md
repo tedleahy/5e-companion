@@ -1636,7 +1636,7 @@ CharacterProficiencies:
 - `Armor` becomes `armor`
 - `Artisan's Tools`, `Musical Instruments`, `Gaming Sets`, and `Vehicles`
   become `tool`
-- `Other` becomes `other`
+- `Other` becomes `tool` because all five entries are tools or kits.
 
 Resolve a skill's ability through the source Skills file and a saving throw's
 ability through its direct Ability Scores reference. Do not infer either from
