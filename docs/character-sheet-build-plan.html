@@ -777,9 +777,10 @@
               -p "/usage"</code> gives Claude's two percentages.</li>
             <li><code>bin/step-next &lt;id&gt; --close</code> does what <code>docs/sheet-build/chain.md</code>
               lists under "Closing a step": the log entry, the push, merging the pull request, and
-              removing the worktrees of steps that closed earlier. The step's own worktree stays until a
-              later step closes, so you can still reply in its threads. The pull request is
-              already open by then, because the script opens it when the step reaches you.</li>
+              removing the worktrees of steps that closed earlier once their T3 threads are settled,
+              archived or deleted. The step's own worktree stays, so you can still reply in its threads.
+              The pull request is already open by then, because the script opens it when the step
+              reaches you.</li>
           </ul>
 
           <h3>0.2c Unattended running <span class="tag strong">Opus 5.5</span></h3>
@@ -1053,7 +1054,8 @@
               thrown</code>, or else the melee reach, such as <code>Melee, 5 ft</code>, or the range. Then
               the properties that change the roll, such as finesse and versatile, and then the API's
               <code>summary</code>. Light and thrown don't show, because the range already says
-              thrown.</td></tr>
+              thrown. A rule that changes the roll but isn't one of those properties goes in the
+              <code>summary</code>, so a lance reads <code>Melee, 10 ft, disadvantage within 5 ft</code>.</td></tr>
             <tr><td>Spell order</td><td>By level, then always-prepared spells, then by name.</td></tr>
             <tr><td>Spell summary</td><td>Casting time and range, then the first of: concentration, the
               save with its DC, the healing dice, the duration unless instantaneous. A spell that deals

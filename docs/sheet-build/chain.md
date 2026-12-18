@@ -137,9 +137,11 @@ When the plan owner approves the step, the thread they approve it in does this:
 3. Run `bin/step-next <id> --close`. It fills in the usage lines, commits the log entry, pushes the
    branch, merges the pull request, and deletes the branch on GitHub. This step's worktree stays, so the
    plan owner can still reply in its threads. The worktrees and local branches of steps that closed
-   earlier are removed. If it prints `Could not clean up`, tell the plan owner which worktree was left,
-   and carry on. If it prints `Could not update the local <milestone>`, the pull request is still merged.
-   Fix that branch before the next step starts, because its scope check compares against the local branch.
+   earlier are removed once every top-level T3 thread in them is settled, archived or deleted. If it
+   prints `Could not clean up` or warns that T3 threads could not be checked, tell the plan owner which
+   worktrees were left, and carry on. If it prints `Could not update the local <milestone>`, the pull
+   request is still merged. Fix that branch before the next step starts, because its scope check
+   compares against the local branch.
    If you can't, stop and tell the plan owner.
 4. Start the next step, as below. If this was the milestone's last step, stop and tell the plan owner it's
    ready for their decisions.

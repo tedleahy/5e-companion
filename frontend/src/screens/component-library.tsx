@@ -2,27 +2,48 @@ import { useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import type { CharacterSheet } from '@/api/character-sheet';
-import { hitPoints } from '@/characters/display';
+import type { Attack, CharacterSheet, Item, ResetOn } from '@/api/character-sheet';
+import {
+    ACTION_TYPE_LABELS,
+    castingTiles,
+    firstName,
+    formatSigned,
+    hitPoints,
+    passiveTiles,
+    resourceSummary,
+    savingThrowRows,
+} from '@/characters/display';
+import { ActionRow } from '@/components/action-row';
 import { ArmorRing } from '@/components/armor-ring';
+import { AttackTable } from '@/components/attack-table';
+import { Block, GroupLabel } from '@/components/block';
 import { PrimaryButton, SecondaryButton } from '@/components/buttons';
 import { CharacterToken } from '@/components/character-token';
 import { ClearIcon } from '@/components/clear-icon';
+import { CoinTiles } from '@/components/coin-tiles';
 import { Heading } from '@/components/heading';
 import { HitPoints } from '@/components/hit-points';
+import { ItemRow } from '@/components/item-row';
+import { LabeledValues } from '@/components/labeled-values';
+import { NumberTiles } from '@/components/number-tiles';
 import { LevelBlock } from '@/components/level-block';
 import { ConditionButton, Mark, MarkButton } from '@/components/marks';
 import { OverrideBadge } from '@/components/override-badge';
 import { Paper } from '@/components/paper';
 import { PrintPressable } from '@/components/print-pressable';
 import { RailTile } from '@/components/rail-tile';
+import { RankShape } from '@/components/rank-shape';
+import { PipRow } from '@/components/pip-row';
+import { ResourceRow } from '@/components/resource-row';
 import { SearchIcon } from '@/components/search-icon';
 import { CompactSheetPlate, SheetPlate } from '@/components/sheet-plate';
 import { SheetTabs, type SheetTab } from '@/components/sheet-tabs';
+import { SkillRows } from '@/components/skill-rows';
 import { Spinner } from '@/components/spinner';
 import { VisuallyHidden } from '@/components/visually-hidden';
 import { VitalsCutout } from '@/components/vitals-cutout';
 import { WarningIcon } from '@/components/warning-icon';
+import { WarningStrip } from '@/components/warning-strip';
 import { useBreakpoint } from '@/hooks/use-breakpoint';
 import { colors, offsetShadow, typography } from '@/theme';
 
@@ -115,6 +136,14 @@ function loadDemoSheets(): DemoSheets | null {
 }
 
 const DEMO_SHEETS = loadDemoSheets();
+
+/** One for each way uses come back. Frame 62's Lay on hands is too big for pips. */
+const NO_SUMMARY_RESOURCES: { name: string; reset_on: ResetOn; uses: number }[] = [
+    { name: 'Lay on hands', reset_on: 'long_rest', uses: 15 },
+    { name: 'Channel divinity', reset_on: 'short_rest', uses: 1 },
+    { name: 'Wand charges', reset_on: 'dawn', uses: 7 },
+    { name: 'Lucky coin', reset_on: 'manual', uses: 1 },
+];
 
 /** One component on the page: where it lives, what it's for, and its variants rendered live. */
 type Entry = {
@@ -657,7 +686,381 @@ const ENTRIES: Entry[] = [
                 </View>
             ) : null,
     },
+    {
+        name: 'Block',
+        path: 'src/components/block.tsx',
+        description:
+            'The card around each group of content on a tab: a heading, an optional note, and rows. GroupLabel starts a cluster of them.',
+        demo: () => (
+            <View style={styles.blocks}>
+                <Block title="Attuned" note="1 of 3" headingLevel={3}>
+                    <GroupLabel first>Group label</GroupLabel>
+                    <ActionRow name="First row" summary="No rule above it" />
+                    <ActionRow name="Second row" summary="Ruled" ruled />
+                </Block>
+                <Block title="A heading alone" headingLevel={3} />
+            </View>
+        ),
+    },
+    {
+        name: 'PipRow',
+        path: 'src/components/resource-row.tsx',
+        description:
+            'A pip per use, filled for the uses left. Narrower from five up. One control for screen readers and the keyboard.',
+        demo: () => (
+            <Row>
+                {[
+                    { current: 1, maximum: 1 },
+                    { current: 0, maximum: 2 },
+                    { current: 3, maximum: 4 },
+                    { current: 3, maximum: 5 },
+                    { current: 8, maximum: 8 },
+                ].map(({ current, maximum }) => (
+                    <Variant key={maximum} label={`${current} of ${maximum}`}>
+                        <PipRow
+                            label={`Example with ${maximum}`}
+                            current={current}
+                            maximum={maximum}
+                        />
+                    </Variant>
+                ))}
+            </Row>
+        ),
+    },
+    {
+        name: 'ResourceRow',
+        path: 'src/components/resource-row.tsx',
+        description:
+            'A resource with its pips, or a count between minus and plus for more than eight.',
+        demo: () => (
+            <View style={styles.stack}>
+                <SheetBlocks title="No summary" names={['brenna']}>
+                    {({ resources: [resource] }) =>
+                        NO_SUMMARY_RESOURCES.map(({ name, reset_on, uses }, index) => (
+                            <ResourceRow
+                                key={name}
+                                name={name}
+                                summary={resourceSummary({ ...resource, summary: null, reset_on })}
+                                current={uses}
+                                maximum={uses}
+                                ruled={index > 0}
+                            />
+                        ))
+                    }
+                </SheetBlocks>
+                <SheetBlocks title="Resources" names={['brenna', 'thorn']}>
+                    {({ resources }) =>
+                        resources.map((resource, index) => (
+                            <ResourceRow
+                                key={resource.id}
+                                name={resource.name}
+                                summary={resourceSummary(resource)}
+                                current={resource.current}
+                                maximum={resource.maximum}
+                                ruled={index > 0}
+                            />
+                        ))
+                    }
+                </SheetBlocks>
+            </View>
+        ),
+    },
+    {
+        name: 'AttackTable',
+        path: 'src/components/attack-table.tsx',
+        description: 'Attacks with their hit and damage in columns. Enlarged text stacks them.',
+        demo: () => (
+            <View style={styles.stack}>
+                <SheetBlocks title="Attacks" names={['brenna', 'thorn', 'alarra']}>
+                    {({ attacks }) => <AttackTable attacks={attacks} />}
+                </SheetBlocks>
+                <SheetBlocks title="Not set, and two rolls" names={['thorn']}>
+                    {({ attacks: [warhammer, handaxe] }) => (
+                        <AttackTable
+                            attacks={[
+                                {
+                                    ...warhammer,
+                                    attack_bonus: null,
+                                    damage: [...warhammer.damage, { dice: '1d6', type: 'cold' }],
+                                },
+                                {
+                                    ...handaxe,
+                                    attack_bonus: null,
+                                    save: { ability: 'wis', dc: null },
+                                },
+                            ]}
+                        />
+                    )}
+                </SheetBlocks>
+            </View>
+        ),
+    },
+    {
+        name: 'ActionRow',
+        path: 'src/components/action-row.tsx',
+        description: 'A row that opens the details of an action, spell or feature.',
+        demo: () => (
+            <SheetBlocks title="Actions" names={['brenna']}>
+                {({ actions }) =>
+                    actions.map((action, index) => (
+                        <View key={action.id}>
+                            {action.type !== actions[index - 1]?.type && (
+                                <GroupLabel first={index === 0}>
+                                    {ACTION_TYPE_LABELS[action.type]}
+                                </GroupLabel>
+                            )}
+                            <ActionRow
+                                name={action.name}
+                                summary={action.summary}
+                                marks={action.marks}
+                                ruled={index > 0}
+                            />
+                        </View>
+                    ))
+                }
+            </SheetBlocks>
+        ),
+    },
+    {
+        name: 'RankShape',
+        path: 'src/components/rank-shape.tsx',
+        description: 'Proficiency as a shape, never as color alone.',
+        demo: () => (
+            <Row>
+                <Variant label="None">
+                    <RankShape rank={null} />
+                </Variant>
+                <Variant label="Half">
+                    <RankShape rank="half" />
+                </Variant>
+                <Variant label="Proficient">
+                    <RankShape rank="proficient" />
+                </Variant>
+                <Variant label="Expertise">
+                    <RankShape rank="expertise" />
+                </Variant>
+            </Row>
+        ),
+    },
+    {
+        name: 'SkillRows',
+        path: 'src/components/skill-rows.tsx',
+        description:
+            'Skills or saving throws in two columns, with the rank, the bonus and a badge on a replaced bonus.',
+        demo: () => (
+            <View style={styles.stack}>
+                <SheetBlocks title="Skills" names={['alarra']}>
+                    {({ skills }) => <SkillRows rows={skills} />}
+                </SheetBlocks>
+                <SheetBlocks title="Half ranks" names={['thorn']}>
+                    {({ skills }) => (
+                        <SkillRows rows={skills.filter(({ rank }) => rank === 'half')} />
+                    )}
+                </SheetBlocks>
+                <SheetBlocks title="Expertise" names={['vesperAfflicted']}>
+                    {({ skills }) => (
+                        <SkillRows rows={skills.filter(({ rank }) => rank === 'expertise')} />
+                    )}
+                </SheetBlocks>
+                <SheetBlocks title="Saving throws" names={['brenna']}>
+                    {({ saving_throws }) => <SkillRows rows={savingThrowRows(saving_throws)} />}
+                </SheetBlocks>
+                <SheetBlocks title="Not set" names={['brenna']}>
+                    {({ saving_throws }) => (
+                        <SkillRows
+                            rows={savingThrowRows(saving_throws.slice(0, 2)).map((row) => ({
+                                ...row,
+                                bonus: { value: null, calculated: null, override: null },
+                            }))}
+                        />
+                    )}
+                </SheetBlocks>
+            </View>
+        ),
+    },
+    {
+        name: 'CoinTiles',
+        path: 'src/components/coin-tiles.tsx',
+        description: 'A tile per coin, zero included. Enlarged text wraps them.',
+        demo: () => (
+            <SheetBlocks title="Money" names={['brenna']}>
+                {({ money }) => <CoinTiles money={money} />}
+            </SheetBlocks>
+        ),
+    },
+    {
+        name: 'NumberTiles',
+        path: 'src/components/number-tiles.tsx',
+        description:
+            'Numbers over their captions, on casting cards, passive scores and detail cards. Enlarged text stacks them.',
+        demo: () => (
+            <View style={styles.stack}>
+                <SheetBlocks title="Casting" names={['brenna']}>
+                    {({ spellcasting }) =>
+                        spellcasting.map((source, index) => (
+                            <View key={source.id}>
+                                <GroupLabel first={index === 0}>{source.name}</GroupLabel>
+                                <NumberTiles tiles={castingTiles(source)} />
+                            </View>
+                        ))
+                    }
+                </SheetBlocks>
+                <SheetBlocks title="Passive scores" names={['alarra']}>
+                    {({ passives }) => <NumberTiles tiles={passiveTiles(passives)} />}
+                </SheetBlocks>
+                <SheetBlocks title="Dagger" names={['brenna']}>
+                    {({ attacks }) => <NumberTiles tiles={daggerTiles(attacks)} />}
+                </SheetBlocks>
+                <SheetBlocks title="Not set" names={['brenna']}>
+                    {({ spellcasting: [pactMagic] }) => (
+                        <NumberTiles
+                            tiles={castingTiles({
+                                ...pactMagic,
+                                ability: null,
+                                save_dc: { value: null, calculated: null, override: null },
+                                attack_bonus: { value: null, calculated: null, override: null },
+                            })}
+                        />
+                    )}
+                </SheetBlocks>
+            </View>
+        ),
+    },
+    {
+        name: 'ItemRow',
+        path: 'src/components/item-row.tsx',
+        description:
+            'An item with its quantity and where it is. A container shows its contents underneath.',
+        demo: () => (
+            <View style={styles.stack}>
+                <SheetBlocks title="Items" names={['brenna']}>
+                    {({ items }) => <LooseItems items={items} />}
+                </SheetBlocks>
+                <SheetBlocks title="Own words, and nested" names={['brenna']}>
+                    {({ items }) => <LooseItems items={nestedItems(items)} />}
+                </SheetBlocks>
+            </View>
+        ),
+    },
+    {
+        name: 'LabeledValues',
+        path: 'src/components/labeled-values.tsx',
+        description: 'Short facts as labels with their values beside them.',
+        demo: () => (
+            <SheetBlocks title="About" names={['brenna']}>
+                {({ profile: { age, height, appearance } }) => (
+                    <LabeledValues
+                        values={[
+                            { label: 'Age', value: age ?? '' },
+                            { label: 'Height', value: height ?? '' },
+                            { label: 'Appearance', value: appearance ?? '' },
+                        ]}
+                    />
+                )}
+            </SheetBlocks>
+        ),
+    },
+    {
+        name: 'WarningStrip',
+        path: 'src/components/warning-strip.tsx',
+        description: 'A rules warning in the margin, with a button when there is something to do.',
+        demo: () => (
+            <Paper style={styles.stripDemo}>
+                <WarningStrip
+                    lead="Three slots marked spent, two exist."
+                    detail="Pact magic went from three slots to two when you rebuilt level 6."
+                    action="Fix"
+                />
+                <WarningStrip
+                    lead="Hunger of Hadar is no longer in your sources."
+                    detail="The saved spell stays on the sheet. Open it to enter the details by hand."
+                    action="Open"
+                />
+                <WarningStrip
+                    lead="No ability scores yet."
+                    detail={'Anything that needs them shows a dash until they\u2019re entered.'}
+                />
+            </Paper>
+        ),
+    },
 ];
+
+/**
+ * The same block for some of the demo characters, so rows show with real data. The accessibility
+ * check slows down sharply as this page grows, so name only characters that show something new.
+ *
+ * @param props.title - What the block holds. Its note is the character's first name.
+ * @param props.names - The characters to show a block for.
+ * @param props.children - Renders the block's rows for one character.
+ */
+function SheetBlocks({
+    title,
+    names,
+    children,
+}: {
+    title: string;
+    names: (keyof DemoSheets)[];
+    children: (sheet: CharacterSheet) => ReactNode;
+}) {
+    if (!DEMO_SHEETS) return null;
+
+    return (
+        <View style={styles.blocks}>
+            {names.map((name) => {
+                const sheet = DEMO_SHEETS[name];
+                return (
+                    <Block key={name} title={title} note={firstName(sheet.name)} headingLevel={3}>
+                        {children(sheet)}
+                    </Block>
+                );
+            })}
+        </View>
+    );
+}
+
+function LooseItems({ items }: { items: Item[] }) {
+    return items
+        .filter(({ container_id }) => container_id === null)
+        .map((item, index) => (
+            <ItemRow key={item.id} item={item} items={items} ruled={index > 0} />
+        ));
+}
+
+/** A dagger kept somewhere the app has no label for, and a pouch inside a backpack. */
+function nestedItems(items: Item[]): Item[] {
+    const find = (name: string) => items.filter((item) => item.name === name);
+
+    return [
+        ...find('Dagger').map((dagger) => ({
+            ...dagger,
+            equipped_slot: 'Strapped across the outside of my left boot',
+        })),
+        ...find('Backpack').flatMap((backpack) => [
+            { ...backpack, summary: '1 thing inside' },
+            {
+                ...backpack,
+                id: 'pouch',
+                name: 'Pouch',
+                summary: '1 thing inside',
+                container_id: backpack.id,
+            },
+        ]),
+        ...find('Tinderbox').map((tinderbox) => ({ ...tinderbox, container_id: 'pouch' })),
+    ];
+}
+
+/** Frame 17's numbers for a thrown dagger: to hit, damage and range. */
+function daggerTiles(attacks: Attack[]) {
+    const dagger = attacks.find(({ name }) => name === 'Dagger');
+    if (!dagger) return [];
+    const [{ dice, type }] = dagger.damage;
+
+    return [
+        { label: 'To hit', value: formatSigned(dagger.attack_bonus) },
+        { label: `${type[0].toUpperCase()}${type.slice(1)}`, value: dice },
+        { label: 'Thrown, ft', value: `${dagger.range?.normal}/${dagger.range?.long}` },
+    ];
+}
 
 function InteractiveSheetTabs({ includeSpells }: { includeSpells: boolean }) {
     const [activeTab, setActiveTab] = useState<SheetTab>('play');
@@ -925,6 +1328,19 @@ const styles = StyleSheet.create({
     },
     plateStory: {
         gap: 10,
+    },
+    // Pulls blocks out to nearly the width they have on the sheet, which the Section's padding and
+    // border would narrow.
+    blocks: {
+        gap: 18,
+        maxWidth: 366,
+        marginHorizontal: -12,
+    },
+    stripDemo: {
+        gap: 10,
+        maxWidth: 366,
+        marginHorizontal: -12,
+        paddingVertical: 12,
     },
     phonePreview: {
         width: '100%',

@@ -578,12 +578,100 @@ is_closed() {
     grep -qvxF -e "refs/remotes/origin/${branch}" -e '' <<< "$refs"
 }
 
-# Removes the worktrees and local branches of steps that closed before this one. This step's own
-# worktree stays, because T3 can't reopen a thread whose folder is gone, and the plan owner often
-# replies after closing. The pull request is already merged by now, so a failure here only warns.
-# Git refuses to remove a worktree with uncommitted files, which keeps them.
+# Prints the 0-based indices of candidate worktrees that no unsettled top-level T3 thread points at.
+# Subagent threads are ignored because T3 can leave them unsettled after their parent settles. Fails
+# rather than guessing if T3's database is missing or no longer matches this layout.
+removable_t3_worktrees() {
+    /usr/bin/python3 -I - "$@" << 'PY'
+import contextlib
+from datetime import datetime
+import json
+import os
+import sqlite3
+import sys
+from pathlib import Path
+
+db_path = Path.home() / '.t3' / 'userdata' / 'statev2.sqlite'
+if not db_path.is_file():
+    sys.exit(f'Could not read T3 threads from {db_path}: file not found')
+
+
+def optional_string(value, name):
+    if value is None:
+        return None
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f'unexpected {name}: {value!r}')
+    return value
+
+
+def optional_timestamp(value, name):
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise ValueError(f'unexpected {name}: {value!r}')
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError as error:
+        raise ValueError(f'unexpected {name}: {value!r}') from error
+    if parsed.tzinfo is None:
+        raise ValueError(f'unexpected {name}: {value!r}')
+    return value
+
+
+try:
+    active = set()
+    # Read-only, because T3 is running and writes to this database.
+    with contextlib.closing(sqlite3.connect(f'{db_path.as_uri()}?mode=ro', uri=True)) as database:
+        for archived_at, deleted_at, payload_json in database.execute(
+            'SELECT archived_at, deleted_at, payload_json FROM orchestration_v2_projection_threads'
+        ):
+            optional_timestamp(archived_at, 'archived_at')
+            optional_timestamp(deleted_at, 'deleted_at')
+            payload = json.loads(payload_json)
+            if not isinstance(payload, dict) or 'worktreePath' not in payload or 'settledAt' not in payload:
+                raise ValueError('unexpected thread payload shape')
+            payload_archived_at = optional_timestamp(payload.get('archivedAt'), 'archivedAt')
+            payload_deleted_at = optional_timestamp(payload.get('deletedAt'), 'deletedAt')
+            settled_at = optional_timestamp(payload.get('settledAt'), 'settledAt')
+            worktree_path = optional_string(payload.get('worktreePath'), 'worktreePath')
+            if worktree_path is not None and not os.path.isabs(worktree_path):
+                raise ValueError(f'unexpected worktreePath: {worktree_path!r}')
+            settled_override = payload.get('settledOverride')
+            if settled_override not in (None, 'settled', 'active'):
+                raise ValueError(f'unexpected settledOverride: {settled_override!r}')
+            lineage = payload.get('lineage')
+            if lineage is not None and not isinstance(lineage, dict):
+                raise ValueError(f'unexpected lineage: {lineage!r}')
+            relationship = optional_string(
+                lineage.get('relationshipToParent') if lineage else None,
+                'relationshipToParent',
+            )
+
+            if archived_at or deleted_at or payload_archived_at or payload_deleted_at:
+                continue
+            if relationship == 'subagent':
+                continue
+            if settled_override == 'settled' or (settled_override is None and settled_at is not None):
+                continue
+            if worktree_path is not None:
+                active.add(os.path.realpath(worktree_path))
+except (sqlite3.Error, ValueError, TypeError, OSError) as error:
+    sys.exit(f'Could not read T3 threads from {db_path}: {error!r}')
+
+for index, candidate in enumerate(sys.argv[1:]):
+    if os.path.realpath(candidate) not in active:
+        print(index)
+PY
+}
+
+# Removes the worktrees and local branches of earlier closed steps once every top-level T3 thread in
+# them is settled, archived or deleted. This step's own worktree stays, because T3 can't reopen a
+# thread whose folder is gone, and the plan owner often replies after closing. The pull request is
+# already merged by now, so a failure here only warns. Git refuses to remove a worktree with
+# uncommitted files, which keeps them.
 remove_closed_worktrees() {
     local key value wt= head= branch
+    local -a candidates_wt=() candidates_branch=()
     while read -r key value; do
         case "$key" in
             worktree) wt=$value ;;
@@ -592,14 +680,30 @@ remove_closed_worktrees() {
                 branch=${value#refs/heads/}
                 [[ "$branch" != "$step_branch" ]] || continue
                 is_closed "$head" "$branch" || continue
-                if git worktree remove "$wt" && git branch --quiet -D "$branch"; then
-                    printf 'Removed the worktree of an earlier step: %s\n' "$wt"
-                else
-                    printf 'Could not clean up %s, left by an earlier step.\n' "$wt" >&2
-                fi
+                candidates_wt+=("$wt")
+                candidates_branch+=("$branch")
                 ;;
         esac
     done < <(git worktree list --porcelain)
+
+    [[ "${#candidates_wt[@]}" -gt 0 ]] || return 0
+
+    local removable index
+    if ! removable=$(removable_t3_worktrees "${candidates_wt[@]}"); then
+        printf 'Left earlier step worktrees in place because T3 threads could not be checked.\n' >&2
+        return 0
+    fi
+
+    while IFS= read -r index; do
+        [[ -n "$index" ]] || continue
+        wt=${candidates_wt[$index]}
+        branch=${candidates_branch[$index]}
+        if git worktree remove "$wt" && git branch --quiet -D "$branch"; then
+            printf 'Removed the worktree of an earlier step: %s\n' "$wt"
+        else
+            printf 'Could not clean up %s, left by an earlier step.\n' "$wt" >&2
+        fi
+    done <<< "$removable"
 }
 
 close_step() {

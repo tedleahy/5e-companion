@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 
+import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
 import { setFontScale } from '@/test-utils/window';
 
 import { ComponentLibrary } from './component-library';
@@ -36,6 +37,18 @@ describe('ComponentLibrary', () => {
             'SheetTabs',
             'SheetPlate',
             'CompactSheetPlate',
+            'Block',
+            'PipRow',
+            'ResourceRow',
+            'AttackTable',
+            'ActionRow',
+            'RankShape',
+            'SkillRows',
+            'CoinTiles',
+            'NumberTiles',
+            'ItemRow',
+            'LabeledValues',
+            'WarningStrip',
         ]);
     });
 
@@ -109,6 +122,119 @@ describe('ComponentLibrary', () => {
         await fireEvent.press(fourTabGear);
 
         expect(fourTabGear).toHaveProp('accessibilityState', { selected: true });
+    });
+
+    it('renders the F3 blocks and rows in their states', async () => {
+        await render(<ComponentLibrary />);
+
+        const brenna = loadSheetFixture('brenna');
+
+        for (const { name } of brenna.resources) {
+            expect(screen.getAllByRole('adjustable', { name }).length).toBeGreaterThan(0);
+        }
+
+        // Contained items too, since every container is open.
+        for (const { name } of [...brenna.attacks, ...brenna.actions, ...brenna.items]) {
+            expect(screen.getAllByText(name, { exact: false }).length).toBeGreaterThan(0);
+        }
+
+        // Frame 62's pool is too big for pips.
+        expect(screen.getByRole('button', { name: 'Spend 1 from Lay on hands' })).toBeOnTheScreen();
+
+        expect(
+            screen.getByRole('button', { name: 'Medicine +9, proficient, set by you' }),
+        ).toBeOnTheScreen();
+
+        expect(
+            screen.getByRole('button', { name: 'Stealth +3, half proficient' }),
+        ).toBeOnTheScreen();
+
+        expect(
+            screen.getByRole('button', { name: 'Investigation +9, expertise' }),
+        ).toBeOnTheScreen();
+
+        expect(
+            screen.getByRole('button', { name: 'Strength not set, not proficient' }),
+        ).toBeOnTheScreen();
+
+        expect(screen.getByRole('button', { name: 'Charisma +7, proficient' })).toBeOnTheScreen();
+
+        expect(screen.getByText('Electrum')).toBeOnTheScreen();
+
+        // A bonus action, two rolls on one attack, and a bonus and DC nobody can work out.
+        expect(screen.getByText('Bonus action, 60 ft', { exact: false })).toBeOnTheScreen();
+
+        // Both rolls sit in the Warhammer's own damage cell, not just somewhere on the page.
+        const coldRows = screen
+            .getAllByRole('row')
+            .filter((row) => within(row).queryByText('cold'));
+
+        expect(coldRows).toHaveLength(1);
+
+        expect(within(coldRows[0]).getByText('Warhammer')).toBeOnTheScreen();
+
+        const [, , damage] = coldRows[0].children as (typeof coldRows)[number][];
+
+        expect(damage).toHaveProp('role', 'cell');
+
+        expect(damage).toHaveTextContent('1d8+6bludgeoning1d6cold');
+
+        expect(screen.getByLabelText('Hit not set')).toBeOnTheScreen();
+
+        expect(screen.getByLabelText('Wis save not set')).toBeOnTheScreen();
+
+        // Resources with no summary say when they come back.
+        for (const rest of ['Short rest', 'Long rest', 'Dawn', 'By hand']) {
+            expect(screen.getByText(rest)).toBeOnTheScreen();
+        }
+
+        // Casting cards, passive scores, a detail card's numbers, and numbers nobody can work out.
+        for (const name of [
+            'Ability Cha',
+            'Save DC 15',
+            'Attack +7',
+            'Ability Wis',
+            'Save DC 12',
+            'Perception 14',
+            'Insight 17',
+            'To hit +5',
+            'Piercing 1d4+2',
+            'Thrown, ft 20/60',
+            'Ability not set',
+            'Save DC not set',
+            'Attack not set',
+        ]) {
+            expect(screen.getByLabelText(name)).toBeOnTheScreen();
+        }
+
+        const nests = screen.getAllByTestId('nest');
+
+        expect(nests.some((nest) => within(nest).queryByTestId('nest'))).toBe(true);
+
+        expect(screen.getByText('Strapped across the outside of my left boot')).toBeOnTheScreen();
+
+        expect(screen.getByText(brenna.profile.age as string)).toBeOnTheScreen();
+
+        expect(screen.getByText(brenna.profile.appearance as string)).toBeOnTheScreen();
+
+        // Frame 6's strips have buttons, and frame 62's doesn't.
+        const strips = screen.getAllByTestId('warning-strip');
+
+        expect(strips).toHaveLength(3);
+
+        expect(strips[2]).toHaveTextContent(/shows a dash until they\u2019re entered\.$/);
+
+        expect(
+            strips.map((strip) =>
+                within(strip)
+                    .queryAllByRole('button')
+                    .map((button) => within(button).getByText(/./).props.children),
+            ),
+        ).toEqual([['Fix'], ['Open'], []]);
+
+        expect(strips[0]).toHaveTextContent(/^Three slots marked spent/);
+
+        expect(strips[1]).toHaveTextContent(/^Hunger of Hadar/);
     });
 
     it('does not load sheet fixtures when __DEV__ is false', () => {
