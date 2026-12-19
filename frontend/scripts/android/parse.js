@@ -25,8 +25,11 @@ function parseArgs(args) {
         else if (arg === '--port') options.port = positive(value);
         else throw new Error(USAGE);
     }
-    // The route goes into a command run on the emulator, so only plain paths are allowed.
-    if (!/^\/[\w./-]*$/.test(options.route ?? '')) throw new Error(USAGE);
+    // The route goes into a command run on the emulator, so only plain paths and simple query
+    // parameters are allowed.
+    if (!/^\/[\w./-]*(?:\?[\w.-]+=[\w.-]+(?:&[\w.-]+=[\w.-]+)*)?$/.test(options.route ?? '')) {
+        throw new Error(USAGE);
+    }
     if (options.fontScales.length === 0) options.fontScales.push(1);
     return options;
 }
