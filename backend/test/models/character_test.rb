@@ -70,13 +70,18 @@ class CharacterTest < ActiveSupport::TestCase
 
     assert_equal 12, character.effective_armor_class
 
-    character.overrides = { "armor_class" => 18 }
+    character.update!(overrides: { "armor_class" => 18 })
+    reloaded = Character.find(character.id)
 
-    assert_equal 18, character.effective_armor_class
+    assert_no_queries do
+      assert_equal 18, reloaded.effective_armor_class
+    end
 
-    character.overrides = { "armor_class" => 0 }
+    reloaded.overrides = { "armor_class" => 0 }
 
-    assert_equal 0, character.effective_armor_class
+    assert_no_queries do
+      assert_equal 0, reloaded.effective_armor_class
+    end
   end
 
   test "destroying a character destroys its owned rows" do

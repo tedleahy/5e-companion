@@ -38,6 +38,6 @@ class Character < ApplicationRecord
   end
 
   def effective_armor_class
-    SheetCombatStats.new(self).armor_class[:value]
+    overrides["armor_class"] || SheetCombatStats.new(self).armor_class[:value]
   end
 end

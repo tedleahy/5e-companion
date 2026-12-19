@@ -9,8 +9,16 @@ Fighting Style: Defense, plus `armor_class` overrides. Initiative combines Dexte
 Remarkable athlete or Jack of all trades and leaves `override` nil until milestone 4. Walking speed
 starts from the linked catalog race, applies the heavy armor Strength minimum penalty with the SRD
 Dwarf exception, adds Barbarian Fast Movement and Monk Unarmored Movement, and honors
-`overrides["speed"]["walk"]`. Updated `Character#effective_armor_class` to fall back to the
-calculated armor class when no override is set.
+`overrides["speed"]["walk"]`. Updated `Character#effective_armor_class` to return a stored
+`armor_class` override directly without loading associations, falling back to the calculated armor
+class when no override is set.
+
+Following owner review, simplified `SheetCombatStats` (185 to 144 lines) by factoring `shield_bonus`
+into `armor_class`, collapsing unarmored formula candidates, normalizing `armor_category` once,
+generalizing `srd_feature?` / `srd_record?`, tightening `armor_value` and `armor_speed_penalty`, and
+skipping `half_bonus` when Dexterity is missing. Also compacted `SheetCombatStatsTest` (596 to 321
+lines) and settled round-1 should-fix findings 4 and 6 (distinct shield bonuses in the two-shield
+test and zero-query override short-circuit in `Character#effective_armor_class`).
 
 ## Choices the plan left open
 - Ignore equipped items placed inside a container, manual items without catalog equipment, and
@@ -56,9 +64,10 @@ None.
 - Whether a character wearing two suits of armor at once should evaluate `str_minimum` across all
   equipped worn armors (as implemented) or only the armor providing the winning AC. In normal play
   only one suit of armor is equipped.
-- `Character#effective_armor_class` instantiates `SheetCombatStats` on each call; fine for single
-  character reads, though callers loading many characters without overrides will need
-  `character_items: :equipment` and `character_features: { feature: :content_source }` preloaded.
+- `Character#effective_armor_class` short-circuits on stored overrides with zero queries, and
+  instantiates `SheetCombatStats` when falling back to calculated AC; callers loading many
+  characters without overrides will need `character_items: :equipment` and
+  `character_features: { feature: :content_source }` preloaded.
 
 ## Must-fix findings
 Round 1 reported four must-fix findings (1, 2, 3 and 5):
@@ -76,10 +85,15 @@ Round 1 reported four must-fix findings (1, 2, 3 and 5):
    `shield_bonus` when `armor_class` is absent. Added tests for AC-less heavy armor and AC-less
    shields across Fast Movement, Strength penalties, Monk Unarmored Movement, and unarmored AC.
 
-Should-fix findings 4 and 6 were left unchanged for the plan owner.
+Round-1 should-fix findings 4 and 6 were also settled during owner review:
+4. **Two-shield bonus tie:** Changed the two-shield test case to pair a `+2` shield with a `+3`
+   homebrew tower shield, verifying the highest single shield bonus (`+3`) is applied.
+6. **Stored AC override queries:** Short-circuited `Character#effective_armor_class` on
+   `overrides["armor_class"]` (preserving `0` overrides) and added `assert_no_queries` coverage on
+   a reloaded character.
 
 ## Checks
 `env BUNDLE_FROZEN=true bin/check-step B5b` passed scope, frontend (73 suites, 849 tests, CSpell 0
-issues) and backend (182 tests, 1,124 assertions, RuboCop, bundler-audit, Brakeman and seeds).
-Accessibility skipped because no frontend files changed. Size: 186 lines added against about 125
+issues) and backend (182 tests, 1,128 assertions, RuboCop, bundler-audit, Brakeman and seeds).
+Accessibility skipped because no frontend files changed. Size: 149 lines added against about 125
 expected.      Comparison page: none (backend-only step).
