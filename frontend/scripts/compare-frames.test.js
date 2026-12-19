@@ -122,12 +122,14 @@ done`,
 image=seeded
 if [[ "$EXPO_PUBLIC_API_TOKEN" == '${wrongToken}' ]]; then image=signedOut; fi
 if [[ "$EXPO_PUBLIC_API_URL" == '${wrongUrl}' ]]; then image=unavailable; fi
-if [[ "\${2:-}" == 'stats' ]]; then image=signedOut; fi
-if [[ "\${2:-}" == 'spells' ]]; then image=unavailable; fi
+if [[ "$1" == *'?tab=stats' ]]; then image=signedOut; fi
+if [[ "$1" == *'?tab=spells' ]]; then image=unavailable; fi
+name="$(echo "$1" | tr -c 'a-z0-9-\n' '-' | sed 's/^-*//; s/-*$//')"
+name="\${name:-characters}"
 mkdir -p shots
 for size in 390x812 820x1180 1180x820 1440x900; do
     [[ "$size" == "\${OMIT_VIEWPORT:-}" ]] && continue
-    cp "$FIXTURE_ROOT/images/$image.png" "shots/characters-$size.png"
+    cp "$FIXTURE_ROOT/images/$image.png" "shots/$name-$size.png"
 done`,
     );
     stub(
@@ -331,21 +333,25 @@ it('groups each route and environment and copies its shots before the next expor
     expect(readFileSync(comparisonFile('d8-app.png')).toString('base64')).toBe(images.signedOut);
 });
 
-it('captures different tabs on the same route and groups sizes of the same tab', () => {
-    const stats = { ...phone, tab: 'stats' };
-    writeFrames([stats, { ...desktop, tab: 'stats' }, { ...phone, frame: '7', tab: 'spells' }]);
+it('captures distinct tab query routes and groups sizes of the same tab', () => {
+    const stats = { ...phone, route: '/characters/brenna?tab=stats' };
+    const statsDesktop = { ...desktop, route: '/characters/brenna?tab=stats' };
+    const spells = { ...phone, frame: '7', route: '/characters/brenna?tab=spells' };
+    writeFrames([stats, statsDesktop, spells]);
     const result = compare();
     expect(result.status).toBe(0);
 
     const frontend = path.join(fixture.root, 'frontend');
     expect(result.calls.filter((call) => call.startsWith('app\t'))).toEqual([
-        `app\t${frontend}\t/ stats\t${apiUrl}\t${apiToken}`,
-        `app\t${frontend}\t/ spells\t${apiUrl}\t${apiToken}`,
+        `app\t${frontend}\t/characters/brenna?tab=stats\t${apiUrl}\t${apiToken}`,
+        `app\t${frontend}\t/characters/brenna?tab=spells\t${apiUrl}\t${apiToken}`,
     ]);
+
     expect(readFileSync(comparisonFile('1-app.png')).toString('base64')).toBe(images.signedOut);
+
     expect(readFileSync(comparisonFile('d1-app.png')).toString('base64')).toBe(images.signedOut);
+
     expect(readFileSync(comparisonFile('7-app.png')).toString('base64')).toBe(images.unavailable);
-    expect(readFileSync(comparisonFile('index.html'), 'utf8')).toContain('stats tab');
 });
 
 it('writes the commit, paired images, and controls in frame order', () => {

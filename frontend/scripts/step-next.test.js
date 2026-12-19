@@ -137,11 +137,9 @@ case "$1 $2" in
         git --git-dir="$FIXTURE_ROOT/origin.git" rev-parse "refs/heads/${branch}" > "$FIXTURE_ROOT/pushed-head"
         while [[ "$1" != --body-file ]]; do shift; done
         cp "$2" "$FIXTURE_ROOT/pr-body"
-        if [[ -n "\${ADVANCE_MILESTONE_TO:-}" ]]; then
-            git --git-dir="$FIXTURE_ROOT/origin.git" update-ref "refs/heads/${milestone}" "$ADVANCE_MILESTONE_TO"
-        fi
         echo '${pullRequest}' ;;
     "pr merge")
+        [[ -z "\${PR_MERGE_FAILS:-}" ]] || exit 1
         git --git-dir="$FIXTURE_ROOT/origin.git" update-ref "refs/heads/${milestone}" "refs/heads/${branch}"
         # Deleting the remote branch makes the fetch that follows the merge fail.
         if [[ -n "\${MILESTONE_GONE:-}" ]]; then
@@ -1036,37 +1034,31 @@ describe('closing an approved step', () => {
         const result = next([id, '--close']);
 
         expect(result.status).not.toBe(0);
+
         expect(result.output).toContain(`origin/${milestone} has moved`);
+
         expect(git('rev-parse', 'HEAD')).toBe(head);
+
         expect(calls().some((call) => call.startsWith('gh pr merge '))).toBe(false);
     });
 
-    it('stops if the milestone moves during publication and can close after integrating it', () => {
+    it('can retry closing after a failed merge without duplicating the log commit', () => {
         writeBrief();
         recordBuild();
         recordReview(1, 0);
         writeLog();
-        const base = git('rev-parse', `origin/${milestone}`);
-        const advanced = git(
-            'commit-tree',
-            `${base}^{tree}`,
-            '-p',
-            base,
-            '-m',
-            'Another step merged',
-        );
-        git('push', 'origin', `${advanced}:refs/heads/another-step`);
 
-        const first = next([id, '--close'], { ADVANCE_MILESTONE_TO: advanced });
+        const first = next([id, '--close'], { PR_MERGE_FAILS: '1' });
 
         expect(first.status).not.toBe(0);
-        expect(first.output).toContain(`origin/${milestone} moved during close`);
-        expect(calls().some((call) => call.startsWith('gh pr merge '))).toBe(false);
 
-        git('merge', '--no-edit', `origin/${milestone}`);
+        const committedLog = git('rev-parse', 'HEAD');
 
         expect(next([id, '--close']).status).toBe(0);
-        expect(calls().some((call) => call.startsWith('gh pr merge '))).toBe(true);
+
+        expect(git('rev-parse', 'HEAD')).toBe(committedLog);
+
+        expect(calls().filter((call) => call.startsWith('gh pr merge '))).toHaveLength(2);
     });
 
     it('merges the pull request that is already open, with the log entry in it', () => {

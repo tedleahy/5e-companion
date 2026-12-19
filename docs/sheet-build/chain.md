@@ -110,11 +110,12 @@ and carry on.
 `docs/sheet-build/comparison/<id>/`. Taking one needs Docker and Chromium.
 
 So a step that changes what a screen or a mockup frame looks like lists those frames there. An entry with a
-`route` pairs the app with its mockup frame. Set `tab` to `play`, `stats`, `spells`, `gear` or
-`character` to select that section and wait for its panel before capture. One with only `frame` and
-`mockup` is a mockup frame the app doesn't have yet. Comparison runs on this PC take turns because
-they share capture ports and the seeded comparison database. A seeded comparison leaves the shared
-Postgres service running for other worktrees.
+`route` pairs the app with its mockup frame. To capture a specific character sheet tab, add
+`?tab=<name>` (`play`, `stats`, `spells`, `gear` or `character`) to the route, which also works with
+`bin/android-shot`. One with only `frame` and `mockup` is a mockup frame the app doesn't have yet.
+Fixture comparisons can run side by side across worktrees because capture servers use ephemeral ports
+and each worktree has its own Metro cache. Seeded comparisons take turns because they share port 3933
+and the seeded comparison database, and leave the shared Postgres service running for other worktrees.
 
 When `bin/step-next` opens or refreshes the pull request, it puts the same pictures in the description. It
 pushes them to the `screenshots` branch, which is never merged. The repository is public, so the pictures
@@ -146,8 +147,8 @@ When the plan owner approves the step, the thread they approve it in does this:
    usage isn't recorded.
 3. Run `bin/step-next <id> --close`. It fills in the usage lines, commits the log entry, pushes the
    branch, merges the pull request, and deletes the branch on GitHub. The script serializes closes
-   across this repository's worktrees and verifies the fetched milestone tip before merging. If the
-   milestone moves during close, repeat step 1 before retrying. This step's worktree stays, so the
+   across this repository's worktrees and verifies the fetched milestone tip before committing the log
+   and merging. This step's worktree stays, so the
    plan owner can still reply in its threads. The worktrees and local branches of steps that closed
    earlier are removed once every top-level T3 thread in them is settled, archived or deleted. Once a
    worktree is removed, the script drops its default test database and Rails worker databases. If it

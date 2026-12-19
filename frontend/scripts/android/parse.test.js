@@ -19,11 +19,21 @@ describe('parseArgs', () => {
         );
     });
 
+    it('accepts a route with query parameters', () => {
+        expect(parseArgs(['/characters/brenna?tab=spells'])).toEqual({
+            route: '/characters/brenna?tab=spells',
+            fontScales: [1],
+            targets: [],
+            port: null,
+        });
+    });
+
     it.each([
         ['no route', []],
         ['two routes', ['/', '/characters/brenna']],
         ['a route without a slash', ['component-library']],
         ['a route that could run a command', ["/'; reboot; '"]],
+        ['a query parameter that could run a command', ['/characters/brenna?tab=spells;reboot']],
         ['an option without a value', ['/', '--to']],
         ['a text size that is not a number', ['/', '--font-scale', 'big']],
         ['an unknown option', ['/', '--width', '390']],
@@ -58,6 +68,7 @@ describe('shotName', () => {
     it.each([
         ['/', null, 1, 'characters-1x.png'],
         ['/characters/brenna', null, 1.3, 'characters-brenna-1.3x.png'],
+        ['/characters/brenna?tab=spells', null, 2, 'characters-brenna-tab-spells-2x.png'],
         ['/component-library', 'ArmorRing', 2, 'component-library-armorring-2x.png'],
     ])('names %s at %s', (route, target, fontScale, name) => {
         expect(shotName(route, target, fontScale)).toBe(name);

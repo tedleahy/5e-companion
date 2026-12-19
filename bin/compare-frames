@@ -58,9 +58,9 @@ html_escape() {
     printf '%s' "$text"
 }
 
-# Route, tab and env distinguish captures of different states on the same route.
+# Route plus its env, so two builds of the same route stay different shots.
 group_key() {
-    "$jq" -c '[.route, .tab, (.env // {} | to_entries | sort_by(.key))]' <<< "$1"
+    "$jq" -c '[.route, (.env // {} | to_entries | sort_by(.key))]' <<< "$1"
 }
 
 # shoot.sh names files from the route. "/" is empty after the trim, so it uses characters.
@@ -203,13 +203,12 @@ shoot_mockups() {
     done < <("$jq" -r --arg id "$id" '[.[$id][].mockup] | unique | .[]' "$frames_file")
 }
 
-# One app capture per route, tab and env. Copy before the next export overwrites frontend/shots.
+# One app export per route and env. Copy before the next export overwrites frontend/shots.
 shoot_one_group() {
-    local entry=$1 key route tab env_json name frame viewport src assignment
+    local entry=$1 key route env_json name frame viewport src assignment
     local shoot_status=0 missing=0
     key=$(group_key "$entry")
     route=$("$jq" -r '.route' <<< "$entry")
-    tab=$("$jq" -r '.tab // empty' <<< "$entry")
     env_json=$("$jq" -c '.env // {}' <<< "$entry")
     name=$(shot_basename "$route")
 
@@ -231,7 +230,7 @@ shoot_one_group() {
             export "$assignment"
         done < <("$jq" -r 'to_entries[] | "\(.key)=\(.value)"' <<< "$env_json")
         # shoot.sh calls npx. From frontend/, mise exec puts the pinned Node on PATH.
-        env mise exec -- ./scripts/shoot.sh "$route" ${tab:+"$tab"}
+        env mise exec -- ./scripts/shoot.sh "$route"
     ); then
         shoot_status=1
     fi
@@ -267,7 +266,7 @@ mockup_shot() {
 }
 
 write_page() {
-    local commit entry frame viewport tab env_text heading app_px mock_px shot_px
+    local commit entry frame viewport env_text heading app_px mock_px shot_px
     commit=$(git rev-parse HEAD)
     printf '%s\n' "$commit" > "${out}/commit"
 
@@ -321,10 +320,6 @@ EOF
             shot_px=$mock_px
         fi
         heading="Frame $(html_escape "$frame"), $(html_escape "$viewport")"
-        tab=$("$jq" -r '.tab // empty' <<< "$entry")
-        if [[ -n "$tab" ]]; then
-            heading+=" · $(html_escape "$tab") tab"
-        fi
         if [[ -n "$env_text" ]]; then
             heading+=", $(html_escape "$env_text")"
         fi
@@ -377,17 +372,17 @@ if [[ "$count" -eq 0 ]]; then
     exit 0
 fi
 
-mkdir -p "$HOME/.cache"
-exec {lock}>"$HOME/.cache/5e-compare-frames.lock"
-flock -w 900 "$lock" || { echo 'Timed out waiting for another frame comparison.' >&2; exit 1; }
 trap cleanup EXIT
+
+if [[ "$("$jq" --arg id "$id" '.[$id] | any(.[]; .data == "seeded")' "$frames_file")" == true ]]; then
+    mkdir -p "$HOME/.cache"
+    exec {lock}>"$HOME/.cache/5e-compare-frames.lock"
+    flock -w 900 "$lock" || { echo 'Timed out waiting for another frame comparison.' >&2; exit 1; }
+    start_api
+fi
 
 rm -rf "$out"
 mkdir -p "$out"
-
-if [[ "$("$jq" --arg id "$id" '.[$id] | any(.[]; .data == "seeded")' "$frames_file")" == true ]]; then
-    start_api
-fi
 redirect_chromium_shots
 shoot_mockups
 shoot_apps

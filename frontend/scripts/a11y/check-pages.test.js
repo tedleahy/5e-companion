@@ -270,45 +270,6 @@ it('clicks a matching control and checks the revealed state', async () => {
     );
 });
 
-it('captures the selected sheet tab at 2× and keeps it selected across sizes', async () => {
-    const { shootTab } = require('../shoot-tab');
-    html = `<!doctype html>
-        <button role="tab" data-testid="sheet-tab-play" aria-selected="true">Play</button>
-        <button role="tab" data-testid="sheet-tab-stats" aria-selected="false">Stats</button>
-        <div role="tabpanel" aria-label="Play">Play panel</div>
-        <script>
-            const stats = document.querySelector('[data-testid="sheet-tab-stats"]');
-            stats.onclick = () => {
-                stats.setAttribute('aria-selected', 'true');
-                setTimeout(() => {
-                    const panel = document.querySelector('[role="tabpanel"]');
-                    panel.setAttribute('aria-label', 'Stats');
-                    panel.textContent = 'Stats panel';
-                    document.body.style.background = 'blue';
-                }, 75);
-            };
-        </script>`;
-    const directory = mkdtempSync(path.join(tmpdir(), 'sheet-tab-shots-'));
-    try {
-        await shootTab(origin + route, 'play', path.join(directory, 'play'), ['200x140']);
-        await shootTab(origin + route, 'stats', path.join(directory, 'stats'), [
-            '200x140',
-            '225x150',
-        ]);
-
-        const play = readFileSync(path.join(directory, 'play-200x140.png'));
-        const stats = readFileSync(path.join(directory, 'stats-200x140.png'));
-        const resized = readFileSync(path.join(directory, 'stats-225x150.png'));
-        expect(stats.equals(play)).toBe(false);
-        expect(stats.readUInt32BE(16)).toBe(400);
-        expect(stats.readUInt32BE(20)).toBe(280);
-        expect(resized.readUInt32BE(16)).toBe(450);
-        expect(resized.readUInt32BE(20)).toBe(300);
-    } finally {
-        rmSync(directory, { recursive: true, force: true });
-    }
-});
-
 it('scrolls a container into a scrolled state without growing it back out of view', async () => {
     const violations = await check(
         `<div id="scroller" style="height: 300px; overflow-y: auto">

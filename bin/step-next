@@ -443,7 +443,7 @@ write_usage() {
 # is never merged, which keeps pictures out of main. Each commit holds one step's pictures, and its
 # parents keep the earlier ones, so a link to a commit goes on working.
 push_screenshots() {
-    local dir="docs/sheet-build/comparison/${id}" file tree parent=
+    local dir="docs/sheet-build/comparison/${id}" file tree
     pictures_commit=
     # compare-frames writes this file once it has every picture.
     [[ -f "${dir}/commit" ]] || return 0
@@ -452,27 +452,25 @@ push_screenshots() {
             printf '100644 blob %s\t%s\n' "$(git hash-object -w "$file")" "${file##*/}"
         done | git mktree
     )
-    pictures_commit=$(publish_screenshot_tree "$tree")
-}
-
-# The lock spans reading and pushing the ref, across this repository's worktrees.
-publish_screenshot_tree() (
-    local tree=$1 parent= commit existing
-    exec {lock}>"$(git rev-parse --path-format=absolute --git-common-dir)/sheet-screenshots.lock"
-    flock -w 900 "$lock" || die "Timed out waiting to publish screenshots."
-    existing=$(git ls-remote origin refs/heads/screenshots) || return
-    if [[ -n "$existing" ]]; then
-        git fetch --quiet origin refs/heads/screenshots || return
-        parent=$(git rev-parse FETCH_HEAD) || return
-        if [[ "$(git rev-parse "${parent}^{tree}")" == "$tree" ]]; then
-            printf '%s\n' "$parent"
-            return 0
+    # The lock spans reading and pushing the ref, across this repository's worktrees.
+    pictures_commit=$(
+        local parent= commit existing
+        exec {lock}>"$(git rev-parse --path-format=absolute --git-common-dir)/sheet-screenshots.lock"
+        flock -w 900 "$lock" || die "Timed out waiting to publish screenshots."
+        existing=$(git ls-remote origin refs/heads/screenshots)
+        if [[ -n "$existing" ]]; then
+            git fetch --quiet origin refs/heads/screenshots
+            parent=$(git rev-parse FETCH_HEAD)
+            if [[ "$(git rev-parse "${parent}^{tree}")" == "$tree" ]]; then
+                printf '%s\n' "$parent"
+                exit 0
+            fi
         fi
-    fi
-    commit=$(git commit-tree "$tree" ${parent:+-p "$parent"} -m "Step ${id} screenshots") || return
-    git push --quiet origin "${commit}:refs/heads/screenshots" || return
-    printf '%s\n' "$commit"
-)
+        commit=$(git commit-tree "$tree" ${parent:+-p "$parent"} -m "Step ${id} screenshots")
+        git push --quiet origin "${commit}:refs/heads/screenshots"
+        printf '%s\n' "$commit"
+    )
+}
 
 # One picture for the description. Takes the frame, and app or mockup.
 picture() {
@@ -760,7 +758,7 @@ close_step() {
         die "origin/${milestone} has moved. Merge it into the step and rerun bin/check-step ${id}."
     fi
 
-    # A previous close can have published the log but stopped when the base moved.
+    # A previous close can have committed the log before a push or merge failure.
     if [[ "$(git log -1 --format=%s)" != "docs(${id}): log the step" ]] ||
         ! git diff --quiet HEAD -- "$log_path"; then
         write_usage "$log_path"
@@ -770,10 +768,6 @@ close_step() {
     fi
 
     update_pull_request
-    git fetch --quiet origin "$milestone"
-    if [[ "$(git rev-parse FETCH_HEAD)" != "$milestone_tip" ]]; then
-        die "origin/${milestone} moved during close. Merge it into the step and rerun bin/check-step ${id}."
-    fi
     # GitHub can take a moment to notice a push, and merging before it does would lose the log entry.
     gh pr merge "$pr_url" --merge --match-head-commit "$(git rev-parse HEAD)"
     update_milestone
