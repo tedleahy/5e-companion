@@ -1,5 +1,5 @@
 import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { router, Stack } from 'expo-router';
 import { AccessibilityInfo, Platform, ScrollView, Text, View } from 'react-native';
 
@@ -535,6 +535,23 @@ describe('loaded sheet shell', () => {
         });
 
         expect(screen.getByLabelText('Play')).toHaveProp('role', 'tabpanel');
+    });
+
+    it('opens on the Play tab filled from the sheet, and keeps it out of the other tabs', async () => {
+        await open('/characters/brenna');
+        const panel = () => screen.getByTestId('sheet-body');
+
+        expect(within(panel()).getByRole('heading', { name: 'Resources' })).toBeOnTheScreen();
+
+        expect(within(panel()).getByText('Pact magic')).toBeOnTheScreen();
+
+        await fireEvent.press(screen.getByTestId('sheet-tab-stats'));
+
+        expect(within(panel()).queryByRole('heading', { name: 'Resources' })).toBeNull();
+
+        await fireEvent.press(screen.getByTestId('sheet-tab-play'));
+
+        expect(within(panel()).getByRole('heading', { name: 'Resources' })).toBeOnTheScreen();
     });
 
     it('snaps to CompactSheetPlate past 56 points and restores SheetPlate at 16 or less', async () => {

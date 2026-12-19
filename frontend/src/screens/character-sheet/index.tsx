@@ -1,5 +1,5 @@
 import { Link } from 'expo-router';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import {
     Platform,
     ScrollView,
@@ -34,6 +34,7 @@ import {
 } from '@/screens/characters/list-messages';
 
 import { Plate } from './plate';
+import { PlayTab } from './play';
 
 /** Width of the centered phone column on screens wider than a phone, until milestone 2. */
 const PHONE_COLUMN_WIDTH = 390;
@@ -64,9 +65,18 @@ type CharacterSheetScreenProps = {
     renderTab?: (tab: SheetTab, sheet: CharacterSheet) => ReactNode;
 };
 
-/** Default tab renderer until steps F5 to F9 fill in each tab's blocks. */
-function emptyTab(): ReactNode {
-    return null;
+/** What each tab shows, or null for one that steps F6 to F9 haven't filled in yet. */
+const TAB_CONTENT: Record<SheetTab, ComponentType<{ sheet: CharacterSheet }> | null> = {
+    play: PlayTab,
+    stats: null,
+    spells: null,
+    gear: null,
+    character: null,
+};
+
+function renderTabContent(tab: SheetTab, sheet: CharacterSheet): ReactNode {
+    const Content = TAB_CONTENT[tab];
+    return Content && <Content sheet={sheet} />;
 }
 
 /**
@@ -75,10 +85,13 @@ function emptyTab(): ReactNode {
  * on screen when refreshing it fails, so a player doesn't lose it in the middle of a session.
  *
  * @param props.id - The character's id from the URL, which may not be a real one.
- * @param props.renderTab - Renders the active tab's content. Defaults to empty until F5 to F9 fill
- *   each tab in.
+ * @param props.renderTab - Renders the active tab's content. Defaults to `TAB_CONTENT`, and tests of
+ *   the shell replace it.
  */
-export function CharacterSheetScreen({ id, renderTab = emptyTab }: CharacterSheetScreenProps) {
+export function CharacterSheetScreen({
+    id,
+    renderTab = renderTabContent,
+}: CharacterSheetScreenProps) {
     const { data, error, refetch } = useCharacterSheet(id);
     const wide = useBreakpoint() !== 'phone';
     const [shellState, setShellState] = useState<{
