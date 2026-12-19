@@ -461,6 +461,13 @@ For catalog-backed rows, the combination of `character_id` and
 `proficiency_id` must be unique. Postgres still permits multiple manual rows
 because their `proficiency_id` is null.
 
+When several rows match one skill, compare each row's `rank_override` or, if
+absent, its `rank`. Use the strongest (expertise, then proficient, then half).
+Only the winning row determines `rank_overridden`. For both skills and saves,
+keep a `bonus_override` from any matching row, independently of rank. Prefer
+the catalog row for the ability, tied ranks and conflicting bonus overrides.
+Break remaining ties by lowest CharacterProficiency id, independent of load order.
+
 `category` uses the same vocabulary as the catalog Proficiencies table. The
 importer maps the source `type` values (`Skills`, `Armor`, `Artisan's Tools`,
 and so on) onto it once. For a catalog-backed row, the API uses the current
@@ -1636,7 +1643,7 @@ CharacterProficiencies:
 - `Armor` becomes `armor`
 - `Artisan's Tools`, `Musical Instruments`, `Gaming Sets`, and `Vehicles`
   become `tool`
-- `Other` becomes `other`
+- `Other` becomes `tool` because all five entries are tools or kits.
 
 Resolve a skill's ability through the source Skills file and a saving throw's
 ability through its direct Ability Scores reference. Do not infer either from
