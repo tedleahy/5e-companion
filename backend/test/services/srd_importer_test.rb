@@ -85,8 +85,12 @@ class SrdImporterTest < ActiveSupport::TestCase
     assert_predicate land.data["levels"], :present?
 
     alternatives = land.data["spells"].select { |s| s.dig("spell", "external_key") == "spider-climb" }
-    assert_equal [ %w[druid-3 circle-of-the-land-forest], %w[druid-3 circle-of-the-land-mountain] ],
-      alternatives.map { |a| a["prerequisites"].pluck("external_key") }
+    expected_prerequisites = [
+      %w[druid-3 circle-of-the-land-forest],
+      %w[druid-3 circle-of-the-land-mountain],
+    ]
+
+    assert_equal expected_prerequisites, alternatives.map { |a| a["prerequisites"].pluck("external_key") }
 
     assert_equal 1, land.spells.where(external_key: "spider-climb").count
 
@@ -96,8 +100,15 @@ class SrdImporterTest < ActiveSupport::TestCase
 
     assert_equal 7, SubraceTrait.count
 
-    assert_equal %w[darkvision dwarven-resilience stonecunning dwarven-combat-training tool-proficiency],
-      record(Race, "dwarf").traits.pluck(:external_key)
+    expected_dwarf_traits = %w[
+      darkvision
+      dwarven-resilience
+      stonecunning
+      dwarven-combat-training
+      tool-proficiency
+    ]
+
+    assert_equal expected_dwarf_traits, record(Race, "dwarf").traits.pluck(:external_key)
 
     assert_equal 4, record(Equipment, "equipment/dagger").categories.count
 
@@ -110,8 +121,14 @@ class SrdImporterTest < ActiveSupport::TestCase
       refute model.where("(data - 'image')::text LIKE '%/api/2014/%'").exists?, model.name
     end
     pack = record(Equipment, "equipment/explorers-pack")
-    assert_equal({ "source_key" => @source.reference_key, "content_type" => "equipment",
-      "external_key" => "equipment/backpack", "name" => "Backpack", }, pack.data.dig("contents", 0, "item"))
+    expected_item = {
+      "source_key" => @source.reference_key,
+      "content_type" => "equipment",
+      "external_key" => "equipment/backpack",
+      "name" => "Backpack",
+    }
+
+    assert_equal expected_item, pack.data.dig("contents", 0, "item")
 
     assert_equal "magic-items/weapon-1", record(Equipment, "magic-items/weapon").data.dig("variants", 0, "external_key")
 
@@ -158,7 +175,15 @@ class SrdImporterTest < ActiveSupport::TestCase
   test "corrects omitted Land grants and the selectable Twinned spell" do
     import
     grants = Feature.where(is_automatic: true, source_position: nil).order(:level)
-    assert_equal %w[circle-of-the-land circle-spells-1 circle-spells-2 circle-spells-3 circle-spells-4], grants.pluck(:external_key)
+    expected_grants = %w[
+      circle-of-the-land
+      circle-spells-1
+      circle-spells-2
+      circle-spells-3
+      circle-spells-4
+    ]
+
+    assert_equal expected_grants, grants.pluck(:external_key)
 
     assert_equal [ 2, 3, 5, 7, 9 ], grants.pluck(:level)
 

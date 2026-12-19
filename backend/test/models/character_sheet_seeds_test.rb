@@ -139,8 +139,12 @@ class CharacterSheetSeedsTest < ActiveSupport::TestCase
 
     assert_equal [ false, true ], spells.pluck(:requires_concentration)
 
-    assert_equal [ [ "1 action", "Self", "1 hour" ], [ "1 bonus action", "90 feet", "Up to 1 hour" ] ],
-      spells.map { |s| s.data.values_at("casting_time", "range", "duration") }
+    expected_casting = [
+      { "casting_time" => "1 action", "range" => "Self", "duration" => "1 hour" },
+      { "casting_time" => "1 bonus action", "range" => "90 feet", "duration" => "Up to 1 hour" },
+    ]
+
+    assert_equal expected_casting, spells.map { |s| s.data.slice("casting_time", "range", "duration") }
   end
 
   test "casting paths, limited uses, attack order and concentration" do

@@ -257,9 +257,19 @@ class CharacterTablesTest < ActiveSupport::TestCase
       "quantity", "equipped", "attuned", "position", "state"
     )
 
-    assert_equal [ equipment.id, 2, true, "hand", true, pouch.id, { "current_charges" => 0 }, 4, "From the tower" ],
-      wand.reload.attributes.values_at("equipment_id", "quantity", "equipped", "equipped_slot",
-        "attuned", "container_item_id", "state", "position", "notes")
+    expected_wand = {
+      "equipment_id" => equipment.id,
+      "quantity" => 2,
+      "equipped" => true,
+      "equipped_slot" => "hand",
+      "attuned" => true,
+      "container_item_id" => pouch.id,
+      "state" => { "current_charges" => 0 },
+      "position" => 4,
+      "notes" => "From the tower",
+    }
+
+    assert_equal expected_wand, wand.reload.attributes.slice(*expected_wand.keys)
 
     assert_database_rejects { wand.update_column(:quantity, 0) }
 
@@ -401,9 +411,17 @@ class CharacterTablesTest < ActiveSupport::TestCase
       notes: "From the cleric"
     )
 
-    assert_equal [ "character_spell", spell.id, "bless-activation", [ "concentration_end" ], 3, "end_of_source_turn",
-      "From the cleric", ], effect.reload.attributes.values_at("source_kind", "source_character_spell_id",
-        "source_instance_key", "expiry_triggers", "remaining_rounds", "rounds_tick_on", "notes")
+    expected_effect = {
+      "source_kind" => "character_spell",
+      "source_character_spell_id" => spell.id,
+      "source_instance_key" => "bless-activation",
+      "expiry_triggers" => [ "concentration_end" ],
+      "remaining_rounds" => 3,
+      "rounds_tick_on" => "end_of_source_turn",
+      "notes" => "From the cleric",
+    }
+
+    assert_equal expected_effect, effect.reload.attributes.slice(*expected_effect.keys)
 
     assert_database_rejects(ActiveRecord::InvalidForeignKey) do
       effect.update_column(:source_character_spell_id, other_spell.id)
@@ -467,9 +485,16 @@ class CharacterTablesTest < ActiveSupport::TestCase
     effect.update!(source_kind: "character_feature", source_character_feature: feature)
     source.delete
 
-    assert_equal [ nil, nil, "character:#{source.id}", "Bless", "bless-activation", "end_of_source_turn" ],
-      effect.reload.attributes.values_at("source_character_id", "source_character_feature_id",
-        "source_actor_key", "source_name", "source_instance_key", "rounds_tick_on")
+    expected_context = {
+      "source_character_id" => nil,
+      "source_character_feature_id" => nil,
+      "source_actor_key" => "character:#{source.id}",
+      "source_name" => "Bless",
+      "source_instance_key" => "bless-activation",
+      "rounds_tick_on" => "end_of_source_turn",
+    }
+
+    assert_equal expected_context, effect.reload.attributes.slice(*expected_context.keys)
   end
 
   test "deleting an effect's feature or item preserves the source actor and activation" do
@@ -491,9 +516,15 @@ class CharacterTablesTest < ActiveSupport::TestCase
 
       detail.delete
 
-      assert_equal [ source.id, nil, detail.name, actor_key, "#{source_kind}-activation" ],
-        effect.reload.attributes.values_at("source_character_id", "#{link}_id", "source_name",
-          "source_actor_key", "source_instance_key")
+      expected_source = {
+        "source_character_id" => source.id,
+        "#{link}_id" => nil,
+        "source_name" => detail.name,
+        "source_actor_key" => actor_key,
+        "source_instance_key" => "#{source_kind}-activation",
+      }
+
+      assert_equal expected_source, effect.reload.attributes.slice(*expected_source.keys)
     end
   end
 
