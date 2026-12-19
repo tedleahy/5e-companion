@@ -120,7 +120,8 @@ function errorReply(status) {
  * - `click`: clicks `selector`, then waits for `waitFor` (a CSS selector) or `shows` (text).
  * - `scroll`: scrolls `selector` to `y` (optionally appending a `fillHeight`-tall hidden spacer in
  *   `fillSelector` when the page is too short to scroll), waits for `waitFor`, and skips
- *   `growToFit`.
+ *   `growToFit`. Use a page with no controls in what scrolls. One that's scrolled out of view fails,
+ *   although a person could scroll to it.
  */
 const PAGES = [
     { name: 'list', route: '/', shows: 'Corwin Pell', reply: listReply },
@@ -168,10 +169,15 @@ const PAGES = [
         name: 'sheet compact',
         route: '/characters/brenna',
         shows: 'Brenna Duskhollow',
-        reply: () => ({ status: 200, body: brenna }),
+        reply: () => ({
+            status: 200,
+            body: { ...brenna, resources: [], attacks: [], actions: [] },
+        }),
         scroll: {
             selector: '[data-testid="sheet-scroll"]',
             y: 120,
+            fillSelector: '[role="tabpanel"]',
+            fillHeight: 1600,
             waitFor: '[data-testid="sheet-plate-compact"]',
         },
     },
