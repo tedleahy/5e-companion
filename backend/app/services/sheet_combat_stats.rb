@@ -5,6 +5,7 @@ class SheetCombatStats
     fighting-style-defense
     ranger-fighting-style-defense
   ].freeze
+  UNARMORED_MOVEMENT_KEYS = %w[unarmored-movement-1 unarmored-movement-2].freeze
 
   # @param character [Character] - Character whose gear, ancestry, features and overrides to read.
   # @param abilities [SheetAbilities] - Ability and proficiency calculations for the same character.
@@ -30,6 +31,11 @@ class SheetCombatStats
     half = @abilities.half_bonus("dex")
     calculated = dex + (half || 0) if dex && (half || !dex_half_feature?)
     derived(calculated, nil)
+  end
+
+  # @return [Hash] - DerivedValue hash with :value, :calculated and :override keys.
+  def speed
+    derived(calculated_speed, @character.overrides.dig("speed", "walk"))
   end
 
   private
@@ -94,6 +100,58 @@ class SheetCombatStats
 
   def shield?(equipment)
     equipment.data["armor_category"]&.casecmp?("shield") || false
+  end
+
+  def heavy_armor?(equipment)
+    equipment.data["armor_category"]&.casecmp?("heavy") || false
+  end
+
+  def calculated_speed
+    base = @character.race&.walking_speed
+    return unless base
+
+    penalty = armor_speed_penalty
+    bonus = unarmored_movement_bonus
+    return unless penalty && bonus
+
+    [ base - penalty + fast_movement_bonus + bonus, 0 ].max
+  end
+
+  def armor_speed_penalty
+    minimums = worn_armors.filter_map do |armor|
+      next if srd_dwarf? && heavy_armor?(armor)
+
+      minimum = armor.data["str_minimum"].to_i
+      minimum if minimum.positive?
+    end
+    return 0 if minimums.empty?
+
+    strength = @character.strength
+    return unless strength
+
+    strength < minimums.max ? 10 : 0
+  end
+
+  def fast_movement_bonus
+    srd_feature?("fast-movement") && worn_armors.none? { |armor| heavy_armor?(armor) } ? 10 : 0
+  end
+
+  def unarmored_movement_bonus
+    return 0 unless UNARMORED_MOVEMENT_KEYS.any? { |key| srd_feature?(key) }
+    return 0 unless worn_armors.empty? && shields.empty?
+
+    monk_rows = @character.character_classes.select do |row|
+      srd_record?(row.catalog_class) && row.catalog_class.external_key == "monk"
+    end
+    return if monk_rows.empty?
+
+    monk_level = monk_rows.sum(&:level)
+    levels = monk_rows.first.catalog_class.data["levels"] || []
+    levels.find { |entry| entry["level"] == monk_level }&.dig("class_specific", "unarmored_movement")
+  end
+
+  def srd_dwarf?
+    srd_record?(@character.race) && @character.race.external_key == "dwarf"
   end
 
   def dex_half_feature?
