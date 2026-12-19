@@ -42,9 +42,10 @@ class SheetResources
       kind = resource_kind(resource)
       level = slot_level(resource)
       maximum = effective_maximum(resource)
+      reset_on = kind == "hit_dice" ? "long_rest" : resource.reset_on
       { id: resource.id.to_s, kind: kind, name: resource.name, current: resource.current,
-        maximum: maximum, reset_on: resource.reset_on, slot_level: level,
-        summary: summary(resource, kind, maximum, level), }
+        maximum: maximum, reset_on: reset_on, slot_level: level,
+        summary: summary(resource, kind, maximum, level, reset_on), }
     end
   end
 
@@ -94,11 +95,18 @@ class SheetResources
     rows.map { |row| row.id.to_s }
   end
 
-  # @param source_key [String] - Catalog source UUID from a grant origin.
-  # @param external_key [String] - External key from a grant origin.
+  # @param identity [Array<String>] - Full grant origin identity: [kind, content_type, source_key, external_key].
   # @return [Array<String>] - Resource ids carrying a matching origin, in display order.
-  def resource_ids_for_origin(source_key, external_key)
-    ordered_resources.select { |row| origin_matches?(row.origins, source_key, external_key) }.map { |row| row.id.to_s }
+  def resource_ids_for_origin(identity)
+    return [] unless identity
+
+    ordered_resources.select { |row| origin_matches?(row.origins, identity) }.map { |row| row.id.to_s }
+  end
+
+  # @param origins [Array<Hash>] - Origin entries from a spell or resource row.
+  # @return [Array<String>, nil] - Canonical identity [kind, content_type, source_key, external_key], or nil.
+  def primary_origin_identity(origins)
+    origin_identity(Array(origins).first)
   end
 
   # @param character_class [CharacterClass, nil] - Class row to inspect.
@@ -179,6 +187,8 @@ class SheetResources
 
     if (field = CLASS_SPECIFIC_MAXIMUMS[key])
       value = class_specific(klass)&.dig(field)
+      # The bundled SRD encodes level-20 unlimited Rage as 9999.
+      return nil if key == "rage" && value == 9999
       return value unless value.nil?
       return klass.level >= 3 ? 1 : 0 if key == "channel_divinity" && srd_class?(klass, "paladin")
     end
@@ -215,10 +225,10 @@ class SheetResources
     catalog&.external_key == external_key && catalog.content_source&.reference_key == SrdImporter::SOURCE_KEY
   end
 
-  def summary(resource, kind, maximum, level)
+  def summary(resource, kind, maximum, level, reset_on)
     return nil if kind == "spell_slots"
 
-    rest = REST_PHRASES.fetch(resource.reset_on)
+    rest = REST_PHRASES.fetch(reset_on)
     case kind
     when "hit_dice"
       die = resource.state["hit_die"] || resource.character_class&.catalog_class&.hit_die
@@ -247,26 +257,31 @@ class SheetResources
         (resource.character_class && (resource.character_class.level + 1).div(2))
       "Up to #{count_word(budget)} slot #{budget == 1 ? 'level' : 'levels'} after a short rest, once per #{rest}" if budget&.positive?
     else
-      return "Stored levels, #{rest}" if ring_of_spell_storing?(resource)
-
-      linked_spell_summary(resource, maximum, rest) || manual_feature_description(resource)
+      manifest_resource_summary(resource) || linked_spell_summary(resource, maximum, rest) ||
+        manual_feature_description(resource)
     end
   end
 
-  def ring_of_spell_storing?(resource)
-    resource.key == "ring_of_spell_storing" ||
-      Array(resource.origins).any? { |origin| origin.deep_stringify_keys.dig("source", "external_key") == "magic-items/ring-of-spell-storing" }
+  def manifest_resource_summary(resource)
+    Array(resource.origins).each do |origin|
+      source = origin.deep_stringify_keys["source"]
+      next unless source && source["source_key"] == SrdImporter::SOURCE_KEY
+
+      line = SrdImporter::SUMMARIES.dig(source["content_type"], source["external_key"], "resource_summary")
+      return line if line
+    end
+    nil
   end
 
   def linked_spell_summary(resource, maximum, rest)
     return nil unless maximum&.positive? && resource.reset_on != "manual"
 
-    origin_pair = primary_origin_pair(resource.origins)
-    return nil unless origin_pair
+    identity = primary_origin_identity(resource.origins)
+    return nil unless identity
 
     spells = @character.character_spells.select do |spell|
       spell.character_class.nil? && (spell.spell&.level || spell.level).to_i.positive? &&
-        origin_matches?(spell.origins, *origin_pair)
+        origin_matches?(spell.origins, identity)
     end
     return nil unless spells.one?
 
@@ -289,16 +304,17 @@ class SheetResources
     end.min_by { |row| [ row.position, row.id || Float::INFINITY ] }
   end
 
-  def primary_origin_pair(origins)
-    source = Array(origins).first&.deep_stringify_keys&.dig("source")
-    [ source["source_key"], source["external_key"] ] if source && source["source_key"] && source["external_key"]
+  def origin_identity(origin)
+    return nil unless origin
+
+    entry = origin.deep_stringify_keys
+    source = entry["source"]
+    values = [ entry["kind"], source&.dig("content_type"), source&.dig("source_key"), source&.dig("external_key") ]
+    values if values.all?(&:present?)
   end
 
-  def origin_matches?(origins, source_key, external_key)
-    Array(origins).any? do |origin|
-      source = origin.deep_stringify_keys["source"]
-      source && source["source_key"] == source_key && source["external_key"] == external_key
-    end
+  def origin_matches?(origins, identity)
+    Array(origins).any? { |origin| origin_identity(origin) == identity }
   end
 
   def count_word(count)

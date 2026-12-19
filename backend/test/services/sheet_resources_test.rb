@@ -16,18 +16,18 @@ class SheetResourcesTest < ActiveSupport::TestCase
     character.character_resources.build(id: 2, key: "hit_dice", name: "Rogue hit dice", current: 2,
       reset_on: "long_rest", character_class: rogue)
     character.character_resources.build(id: 3, key: "hit_dice", name: "Scout hit dice", current: 1,
-      reset_on: "long_rest", character_class: manual)
+      reset_on: "short_rest", character_class: manual)
     character.character_resources.build(id: 4, key: "hit_dice", name: "Overridden hit dice", current: 0,
       reset_on: "long_rest", character_class: rogue, maximum_override: 0)
 
     expected = [
-      [ "Wizard hit dice", "hit_dice", 5, nil, "d6, half recovered on a long rest" ],
-      [ "Rogue hit dice", "hit_dice", 2, nil, "d8, half recovered on a long rest" ],
-      [ "Overridden hit dice", "hit_dice", 0, nil, "d8, half recovered on a long rest" ],
-      [ "Scout hit dice", "hit_dice", 4, nil, "Half recovered on a long rest" ],
+      [ "Wizard hit dice", "hit_dice", 5, "long_rest", nil, "d6, half recovered on a long rest" ],
+      [ "Rogue hit dice", "hit_dice", 2, "long_rest", nil, "d8, half recovered on a long rest" ],
+      [ "Overridden hit dice", "hit_dice", 0, "long_rest", nil, "d8, half recovered on a long rest" ],
+      [ "Scout hit dice", "hit_dice", 4, "long_rest", nil, "Half recovered on a long rest" ],
     ]
     actual = SheetResources.new(character).resources.map do |row|
-      [ row[:name], row[:kind], row[:maximum], row[:slot_level], row[:summary] ]
+      [ row[:name], row[:kind], row[:maximum], row[:reset_on], row[:slot_level], row[:summary] ]
     end
 
     assert_equal expected, actual
@@ -70,24 +70,27 @@ class SheetResourcesTest < ActiveSupport::TestCase
 
   test "spell slots derive from a single casting class or the multiclass caster table" do
     cases = {
-      "cleric 7" => [ [ [ "cleric", 7 ] ], [ 4, 3, 3, 1, 0 ] ],
-      "wizard 5 / rogue 2" => [ [ [ "wizard", 5 ], [ "rogue", 2 ] ], [ 4, 3, 2, 0, 0 ] ],
-      "paladin 1" => [ [ [ "paladin", 1 ] ], [ 0, 0, 0, 0, 0 ] ],
-      "paladin 2" => [ [ [ "paladin", 2 ] ], [ 2, 0, 0, 0, 0 ] ],
-      "paladin 3" => [ [ [ "paladin", 3 ] ], [ 3, 0, 0, 0, 0 ] ],
-      "paladin 3 / ranger 1" => [ [ [ "paladin", 3 ], [ "ranger", 1 ] ], [ 3, 0, 0, 0, 0 ] ],
-      "paladin 5" => [ [ [ "paladin", 5 ] ], [ 4, 2, 0, 0, 0 ] ],
-      "cleric 3 / paladin 3" => [ [ [ "cleric", 3 ], [ "paladin", 3 ] ], [ 4, 3, 0, 0, 0 ] ],
-      "wizard 5 / cleric 2" => [ [ [ "wizard", 5 ], [ "cleric", 2 ] ], [ 4, 3, 3, 1, 0 ] ],
-      "cleric 5 / warlock 3" => [ [ [ "cleric", 5 ], [ "warlock", 3 ] ], [ 4, 3, 2, 0, 0 ] ],
-      "wizard 12 / cleric 10" => [ [ [ "wizard", 12 ], [ "cleric", 10 ] ], [ 4, 3, 3, 3, 3 ] ],
+      "cleric 7" => [ [ [ "cleric", 7 ] ], [ 4, 3, 3, 1, 0, 0, 0, 0, 0 ] ],
+      "wizard 17" => [ [ [ "wizard", 17 ] ], [ 4, 3, 3, 3, 2, 1, 1, 1, 1 ] ],
+      "cleric 20" => [ [ [ "cleric", 20 ] ], [ 4, 3, 3, 3, 3, 2, 2, 1, 1 ] ],
+      "wizard 5 / rogue 2" => [ [ [ "wizard", 5 ], [ "rogue", 2 ] ], [ 4, 3, 2, 0, 0, 0, 0, 0, 0 ] ],
+      "paladin 1" => [ [ [ "paladin", 1 ] ], [ 0, 0, 0, 0, 0, 0, 0, 0, 0 ] ],
+      "paladin 2" => [ [ [ "paladin", 2 ] ], [ 2, 0, 0, 0, 0, 0, 0, 0, 0 ] ],
+      "paladin 3" => [ [ [ "paladin", 3 ] ], [ 3, 0, 0, 0, 0, 0, 0, 0, 0 ] ],
+      "paladin 3 / ranger 1" => [ [ [ "paladin", 3 ], [ "ranger", 1 ] ], [ 3, 0, 0, 0, 0, 0, 0, 0, 0 ] ],
+      "paladin 5" => [ [ [ "paladin", 5 ] ], [ 4, 2, 0, 0, 0, 0, 0, 0, 0 ] ],
+      "cleric 3 / paladin 3" => [ [ [ "cleric", 3 ], [ "paladin", 3 ] ], [ 4, 3, 0, 0, 0, 0, 0, 0, 0 ] ],
+      "wizard 5 / cleric 2" => [ [ [ "wizard", 5 ], [ "cleric", 2 ] ], [ 4, 3, 3, 1, 0, 0, 0, 0, 0 ] ],
+      "cleric 5 / warlock 3" => [ [ [ "cleric", 5 ], [ "warlock", 3 ] ], [ 4, 3, 2, 0, 0, 0, 0, 0, 0 ] ],
+      "wizard 10 / cleric 9" => [ [ [ "wizard", 10 ], [ "cleric", 9 ] ], [ 4, 3, 3, 3, 3, 2, 1, 1, 1 ] ],
+      "wizard 12 / cleric 10" => [ [ [ "wizard", 12 ], [ "cleric", 10 ] ], [ 4, 3, 3, 3, 3, 2, 2, 1, 1 ] ],
     }
 
     expected = cases.transform_values(&:last)
     actual = cases.transform_values do |classes, _|
       character = Character.new
       classes.each_with_index { |(key, level), index| build_class(character, key, level, position: index) }
-      (1..5).each do |slot_level|
+      (1..9).each do |slot_level|
         character.character_resources.build(id: slot_level, key: "spell_slot_#{slot_level}",
           name: "#{slot_level} slots", current: 0, reset_on: "long_rest", state: { "slot_level" => slot_level })
       end
@@ -125,6 +128,8 @@ class SheetResourcesTest < ActiveSupport::TestCase
       "fighter 13 indomitable" => [ 2, nil ],
       "monk 6 ki" => [ 6, nil ],
       "barbarian 6 rage" => [ 4, nil ],
+      "barbarian 19 rage" => [ 6, nil ],
+      "barbarian 20 rage unlimited" => [ nil, nil ],
       "sorcerer 6 sorcery_points" => [ 6, nil ],
       "druid 1 wild_shape" => [ 0, nil ],
       "druid 2 wild_shape" => [ 2, nil ],
@@ -133,6 +138,12 @@ class SheetResourcesTest < ActiveSupport::TestCase
       "bard 5 cha nil bardic_inspiration" => [ nil, nil ],
       "warlock 10 mystic_arcanum_6" => [ 0, nil ],
       "warlock 11 mystic_arcanum_6" => [ 1, nil ],
+      "warlock 12 mystic_arcanum_7" => [ 0, nil ],
+      "warlock 13 mystic_arcanum_7" => [ 1, nil ],
+      "warlock 14 mystic_arcanum_8" => [ 0, nil ],
+      "warlock 15 mystic_arcanum_8" => [ 1, nil ],
+      "warlock 16 mystic_arcanum_9" => [ 0, nil ],
+      "warlock 17 mystic_arcanum_9" => [ 1, nil ],
     }
 
     specs = {
@@ -153,6 +164,8 @@ class SheetResourcesTest < ActiveSupport::TestCase
       "fighter 13 indomitable" => [ "fighter", 13, "indomitable", "long_rest", {} ],
       "monk 6 ki" => [ "monk", 6, "ki", "short_rest", {} ],
       "barbarian 6 rage" => [ "barbarian", 6, "rage", "long_rest", {} ],
+      "barbarian 19 rage" => [ "barbarian", 19, "rage", "long_rest", {} ],
+      "barbarian 20 rage unlimited" => [ "barbarian", 20, "rage", "long_rest", {} ],
       "sorcerer 6 sorcery_points" => [ "sorcerer", 6, "sorcery_points", "long_rest", {} ],
       "druid 1 wild_shape" => [ "druid", 1, "wild_shape", "short_rest", {} ],
       "druid 2 wild_shape" => [ "druid", 2, "wild_shape", "short_rest", {} ],
@@ -161,6 +174,12 @@ class SheetResourcesTest < ActiveSupport::TestCase
       "bard 5 cha nil bardic_inspiration" => [ "bard", 5, "bardic_inspiration", "short_rest", {} ],
       "warlock 10 mystic_arcanum_6" => [ "warlock", 10, "mystic_arcanum_6", "long_rest", {} ],
       "warlock 11 mystic_arcanum_6" => [ "warlock", 11, "mystic_arcanum_6", "long_rest", {} ],
+      "warlock 12 mystic_arcanum_7" => [ "warlock", 12, "mystic_arcanum_7", "long_rest", {} ],
+      "warlock 13 mystic_arcanum_7" => [ "warlock", 13, "mystic_arcanum_7", "long_rest", {} ],
+      "warlock 14 mystic_arcanum_8" => [ "warlock", 14, "mystic_arcanum_8", "long_rest", {} ],
+      "warlock 15 mystic_arcanum_8" => [ "warlock", 15, "mystic_arcanum_8", "long_rest", {} ],
+      "warlock 16 mystic_arcanum_9" => [ "warlock", 16, "mystic_arcanum_9", "long_rest", {} ],
+      "warlock 17 mystic_arcanum_9" => [ "warlock", 17, "mystic_arcanum_9", "long_rest", {} ],
     }
 
     actual = specs.transform_values do |class_key, level, key, reset_on, attrs|
@@ -198,6 +217,8 @@ class SheetResourcesTest < ActiveSupport::TestCase
       "external_key" => "magic-initiate", "name" => "Magic initiate", }
     ring_source = { "content_type" => "equipment", "source_key" => @source.reference_key,
       "external_key" => "magic-items/ring-of-spell-storing", "name" => "Ring of spell storing", }
+    homebrew_ring_source = { "content_type" => "equipment", "source_key" => "11111111-1111-1111-1111-111111111111",
+      "external_key" => "magic-items/ring-of-spell-storing", "name" => "Homebrew ring", }
 
     character.character_spells.build(access_key: "feat:cure-wounds", name: "Cure wounds", level: 1,
       spellcasting_ability: "wis", prepared: true, cast_at_level: 1,
@@ -210,6 +231,9 @@ class SheetResourcesTest < ActiveSupport::TestCase
     character.character_resources.build(id: 50, key: "ring_of_spell_storing", name: "Ring of spell storing",
       current: 3, reset_on: "manual", maximum_override: 5,
       origins: [ { "kind" => "item", "grant_key" => "item:ring:res", "source" => ring_source } ])
+    character.character_resources.build(id: 55, key: "homebrew_ring", name: "Homebrew ring",
+      current: 2, reset_on: "dawn", maximum_override: 3,
+      origins: [ { "kind" => "item", "grant_key" => "item:hb-ring:res", "source" => homebrew_ring_source } ])
     character.character_resources.build(id: 40, key: "magic_initiate", name: "Magic initiate",
       current: 1, reset_on: "long_rest", maximum_override: 1,
       origins: [ { "kind" => "feat", "grant_key" => "feat:mi:res", "source" => feat_source } ])
@@ -240,6 +264,7 @@ class SheetResourcesTest < ActiveSupport::TestCase
       [ "32", "Rogue hit dice", "d8, half recovered on a long rest" ],
       [ "40", "Magic initiate", "Cure wounds once, long rest" ],
       [ "50", "Ring of spell storing", "Stored levels, refilled by hand" ],
+      [ "55", "Homebrew ring", nil ],
       [ "60", "Lucky coin", nil ],
     ]
     actual = SheetResources.new(character).resources.map { |row| [ row[:id], row[:name], row[:summary] ] }

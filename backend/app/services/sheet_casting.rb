@@ -118,12 +118,10 @@ class SheetCasting
     origin = primary_origin(first)
     kind, detail = ORIGIN_KINDS.fetch(origin&.dig("kind"), [ "manual", "Manual" ])
     source = origin&.dig("source")
-    ability = first.spellcasting_ability || first.spellcasting_ability_override
-    resource_ids = if source && source["source_key"] && source["external_key"]
-      @resources.resource_ids_for_origin(source["source_key"], source["external_key"])
-    else
-      []
-    end
+    # Follow the overridden ability when every path on the card shares one; otherwise keep the card's base ability.
+    abilities = spells.map { |spell| effective_non_class_ability(spell) }.uniq
+    ability = abilities.one? ? abilities.first : (first.spellcasting_ability || abilities.first)
+    resource_ids = @resources.resource_ids_for_origin(@resources.primary_origin_identity(first.origins))
     {
       id: "origin-#{index + 1}", kind: kind, name: source&.dig("name") || first.name, detail: detail,
       ability: ability, save_dc: derived_value(calculated_save_dc(ability), nil),
@@ -148,16 +146,17 @@ class SheetCasting
     return spell.cast_at_level if spell.cast_at_level
 
     klass = spell.character_class
-    return nil unless klass && @resources.pact_magic_class?(klass) && spell_level(spell).to_i.positive?
+    return nil unless klass && @resources.pact_magic_class?(klass) && !spell.roles.include?("mystic_arcanum")
 
-    @resources.pact_magic_slot_level(klass)
+    level = spell_level(spell)
+    slot_level = @resources.pact_magic_slot_level(klass)
+    slot_level if level&.positive? && slot_level && level <= slot_level
   end
 
   def uses_resource_id(spell)
     return nil unless spell.character_class.nil? && spell_level(spell).to_i.positive?
 
-    source = primary_origin(spell)&.dig("source")
-    @resources.resource_ids_for_origin(source["source_key"], source["external_key"]).first if source&.values_at("source_key", "external_key")&.all?
+    @resources.resource_ids_for_origin(@resources.primary_origin_identity(spell.origins)).first
   end
 
   def calculated_stat(stat, ability)
@@ -189,13 +188,7 @@ class SheetCasting
   end
 
   def non_class_group_key(spell)
-    origin = primary_origin(spell)
-    source = origin&.dig("source")
-    if source && source["source_key"] && source["external_key"]
-      [ origin["kind"], source["source_key"], source["external_key"] ]
-    else
-      [ "manual", spell.access_key ]
-    end
+    @resources.primary_origin_identity(spell.origins) || [ "manual", spell.access_key ]
   end
 
   def primary_origin(spell)

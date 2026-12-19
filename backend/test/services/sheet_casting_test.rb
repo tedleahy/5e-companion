@@ -66,6 +66,13 @@ class SheetCastingTest < ActiveSupport::TestCase
 
     assert_equal [], SheetCasting.new(sparse).spellcasting
 
+    # Two eligible casting classes inserted out of position order still sort by position.
+    multiclass = Character.new(intelligence: 16, wisdom: 16)
+    build_class(multiclass, "cleric", 3, position: 1)
+    build_class(multiclass, "wizard", 5, position: 0)
+
+    assert_equal [ "Wizard", "Cleric" ], SheetCasting.new(multiclass).spellcasting.map { |card| card[:name] }
+
     # An unlinked class with an explicit override or linked spell gets a class card.
     homebrew = Character.new(intelligence: 16)
     homebrew.character_classes.build(id: 99, name: "Artificer", level: 4, position: 0,
@@ -75,6 +82,15 @@ class SheetCastingTest < ActiveSupport::TestCase
     assert_equal [ "Artificer", "Level 4", "int", 13, 5 ],
       [ homebrew_card[:name], homebrew_card[:detail], homebrew_card[:ability],
         homebrew_card.dig(:save_dc, :value), homebrew_card.dig(:attack_bonus, :value), ]
+
+    linked_char = Character.new
+    linked_only = linked_char.character_classes.build(id: 100, name: "Runecaster", level: 2, position: 0)
+    linked_char.character_spells.build(access_key: "rune:1", name: "Light", level: 0, character_class: linked_only)
+    linked_card = SheetCasting.new(linked_char).spellcasting.first
+
+    assert_equal [ "Runecaster", "Level 2", nil, nil, nil ],
+      [ linked_card[:name], linked_card[:detail], linked_card[:ability],
+        linked_card.dig(:save_dc, :value), linked_card.dig(:attack_bonus, :value), ]
   end
 
   test "class save DC and attack bonus derive from ability and proficiency with overrides and nil scores" do
@@ -214,6 +230,39 @@ class SheetCastingTest < ActiveSupport::TestCase
 
     assert_equal [ nil, "2", "3", nil ],
       [ guidance, cure_feat, cure_ring, thaumaturgy ].map { |spell| casting.path_casting(spell)[:uses_resource_id] }
+
+    # Overriding every path's casting ability on a non-class card updates the card's own ability and stats.
+    [ guidance, cure_feat ].each { |spell| spell.spellcasting_ability_override = "cha" }
+    overridden_feat_card = SheetCasting.new(character).spellcasting.second
+
+    assert_equal [ "cha", 15, 7 ],
+      [ overridden_feat_card[:ability], overridden_feat_card.dig(:save_dc, :value),
+        overridden_feat_card.dig(:attack_bonus, :value), ]
+
+    # Two distinct grant origins sharing a source_key and external_key stay isolated in cards and resource links.
+    shared_source_key = "22222222-2222-2222-2222-222222222222"
+    ward_feat_origin = { "kind" => "feat", "grant_key" => "feat:ward",
+      "source" => { "content_type" => "feat", "source_key" => shared_source_key,
+        "external_key" => "ward", "name" => "Ward feat", }, }
+    ward_item_origin = { "kind" => "item", "grant_key" => "item:ward",
+      "source" => { "content_type" => "equipment", "source_key" => shared_source_key,
+        "external_key" => "ward", "name" => "Ward charm", }, }
+    character.character_resources.build(id: 4, key: "ward_feat", name: "Ward feat", current: 1,
+      reset_on: "long_rest", maximum_override: 1, origins: [ ward_feat_origin ])
+    character.character_resources.build(id: 5, key: "ward_item", name: "Ward charm", current: 1,
+      reset_on: "dawn", maximum_override: 1, origins: [ ward_item_origin ])
+    ward_feat_spell = character.character_spells.build(id: 15, access_key: "feat:ward:shield", name: "Shield",
+      level: 1, spellcasting_ability: "cha", prepared: true, origins: [ ward_feat_origin ])
+    ward_item_spell = character.character_spells.build(id: 16, access_key: "item:ward:shield", name: "Shield",
+      level: 1, spellcasting_ability: "cha", prepared: true, origins: [ ward_item_origin ])
+    isolated = SheetCasting.new(character)
+    ward_cards = isolated.spellcasting.last(2).index_by { |card| card[:name] }
+
+    assert_equal({ "Ward feat" => [ "4" ], "Ward charm" => [ "5" ] },
+      ward_cards.transform_values { |card| card[:resource_ids] })
+
+    assert_equal [ "4", "5" ],
+      [ ward_feat_spell, ward_item_spell ].map { |spell| isolated.path_casting(spell)[:uses_resource_id] }
   end
 
   test "per-path casting honors override, fixed value, ability override, class stats and Pact Magic cast_at_level" do
@@ -264,6 +313,18 @@ class SheetCastingTest < ActiveSupport::TestCase
     assert_equal({ value: 17, calculated: 15, override: 17 }, casting.path_casting(ring_overridden)[:save_dc])
 
     assert_equal({ value: 19, calculated: 15, override: 19 }, casting.path_casting(path_override_spell)[:save_dc])
+
+    # Mystic Arcanum spells on a Warlock 11+ cast at their own level, never at the Pact Magic slot level.
+    high_warlock_char = Character.new(charisma: 18)
+    high_warlock = build_class(high_warlock_char, "warlock", 11)
+    arcanum = high_warlock_char.character_spells.build(access_key: "w:arcanum6", name: "Mass suggestion",
+      level: 6, roles: [ "mystic_arcanum" ], character_class: high_warlock)
+    pact_high = high_warlock_char.character_spells.build(access_key: "w:fireball", name: "Fireball",
+      level: 3, roles: [ "known" ], character_class: high_warlock)
+    high_casting = SheetCasting.new(high_warlock_char)
+
+    assert_equal [ nil, 5 ],
+      [ arcanum, pact_high ].map { |spell| high_casting.path_casting(spell)[:cast_at_level] }
   end
 
   private
