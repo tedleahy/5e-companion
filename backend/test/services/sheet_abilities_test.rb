@@ -8,19 +8,40 @@ class SheetAbilitiesTest < ActiveSupport::TestCase
   end
 
   test "modifiers round down and preserve missing scores in sheet order" do
-    assert_equal [ [ "str", 9, -1 ], [ "dex", 12, 1 ], [ "con", 10, 0 ],
-      [ "int", 18, 4 ], [ "wis", 7, -2 ], [ "cha", nil, nil ], ],
-      @sheet.abilities.map(&:values)
+    expected_abilities = [
+      [ "str", 9, -1 ],
+      [ "dex", 12, 1 ],
+      [ "con", 10, 0 ],
+      [ "int", 18, 4 ],
+      [ "wis", 7, -2 ],
+      [ "cha", nil, nil ],
+    ]
+
+    assert_equal expected_abilities, @sheet.abilities.map(&:values)
   end
 
   test "proficiency uses total class levels across all five bands" do
-    levels = { [] => nil, [ 1 ] => 2, [ 4 ] => 2, [ 3, 2 ] => 3, [ 8 ] => 3,
-      [ 9 ] => 4, [ 12 ] => 4, [ 13 ] => 5, [ 16 ] => 5, [ 17 ] => 6, [ 20 ] => 6, }
-    assert_equal levels.values, levels.keys.map { |classes|
-      character = Character.new
-      classes.each { |level| character.character_classes.build(level: level) }
-      SheetAbilities.new(character).proficiency_bonus
+    expected_bonuses = {
+      [] => nil,
+      [ 1 ] => 2,
+      [ 4 ] => 2,
+      [ 3, 2 ] => 3,
+      [ 8 ] => 3,
+      [ 9 ] => 4,
+      [ 12 ] => 4,
+      [ 13 ] => 5,
+      [ 16 ] => 5,
+      [ 17 ] => 6,
+      [ 20 ] => 6,
     }
+
+    bonuses = expected_bonuses.keys.index_with do |class_levels|
+      character = Character.new
+      class_levels.each { |level| character.character_classes.build(level: level) }
+      SheetAbilities.new(character).proficiency_bonus
+    end
+
+    assert_equal expected_bonuses, bonuses
   end
 
   test "saves use catalog or manual training and retain the original bonus" do
@@ -29,9 +50,17 @@ class SheetAbilitiesTest < ActiveSupport::TestCase
     @character.character_proficiencies.build(category: "saving_throw", ability: "dex",
       rank: "proficient", bonus_override: 0)
 
-    assert_equal [ [ "str", true, 2 ], [ "dex", true, 0 ], [ "con", false, 0 ],
-      [ "int", false, 4 ], [ "wis", false, -2 ], [ "cha", false, nil ], ],
-      @sheet.saving_throws.map { |save| [ save[:ability], save[:proficient], save.dig(:bonus, :value) ] }
+    expected_saves = [
+      [ "str", true, 2 ],
+      [ "dex", true, 0 ],
+      [ "con", false, 0 ],
+      [ "int", false, 4 ],
+      [ "wis", false, -2 ],
+      [ "cha", false, nil ],
+    ]
+    saves = @sheet.saving_throws.map { |save| [ save[:ability], save[:proficient], save.dig(:bonus, :value) ] }
+
+    assert_equal expected_saves, saves
 
     assert_equal({ value: 0, calculated: 4, override: 0 }, @sheet.saving_throws.second[:bonus])
   end
@@ -48,17 +77,53 @@ class SheetAbilitiesTest < ActiveSupport::TestCase
     train("Deception", "cha", "expertise", 2)
     skills = @sheet.skills.index_by { |skill| skill[:key] }
 
-    assert_equal %w[acrobatics animal_handling arcana athletics deception history insight intimidation
-      investigation medicine nature perception performance persuasion religion sleight_of_hand stealth survival], skills.keys
+    expected_skill_keys = %w[
+      acrobatics
+      animal_handling
+      arcana
+      athletics
+      deception
+      history
+      insight
+      intimidation
+      investigation
+      medicine
+      nature
+      perception
+      performance
+      persuasion
+      religion
+      sleight_of_hand
+      stealth
+      survival
+    ]
+
+    assert_equal expected_skill_keys, skills.keys
 
     assert_equal "Sleight of hand", skills.fetch("sleight_of_hand")[:name]
 
-    assert_equal [ [ nil, 1 ], [ "proficient", 7 ], [ "half", 0 ], [ "expertise", 2 ], [ nil, nil ] ],
-      skills.values_at("acrobatics", "animal_handling", "athletics", "deception", "performance")
-        .map { |skill| [ skill[:rank], skill.dig(:bonus, :value) ] }
+    expected_ranks_and_bonuses = {
+      "acrobatics" => [ nil, 1 ],
+      "animal_handling" => [ "proficient", 7 ],
+      "athletics" => [ "half", 0 ],
+      "deception" => [ "expertise", 2 ],
+      "performance" => [ nil, nil ],
+    }
+    ranks_and_bonuses = skills.slice(*expected_ranks_and_bonuses.keys)
+      .transform_values { |skill| [ skill[:rank], skill.dig(:bonus, :value) ] }
 
-    assert_equal({ key: "stealth", name: "Stealth", ability: "dex", rank: "expertise",
-      rank_overridden: true, bonus: { value: 6, calculated: 7, override: 6 }, }, skills["stealth"])
+    assert_equal expected_ranks_and_bonuses, ranks_and_bonuses
+
+    expected_stealth = {
+      key: "stealth",
+      name: "Stealth",
+      ability: "dex",
+      rank: "expertise",
+      rank_overridden: true,
+      bonus: { value: 6, calculated: 7, override: 6 },
+    }
+
+    assert_equal expected_stealth, skills["stealth"]
   end
 
   test "duplicate skills resolve rank, ability and bonus independently in both orders" do
@@ -77,12 +142,20 @@ class SheetAbilitiesTest < ActiveSupport::TestCase
     train("History", "int", "half", 8).id = 2
     train("History", "wis", "proficient", 5).id = 1
 
+    # Each skill's rank, whether that rank is overridden, its calculated bonus and its bonus override.
+    expected_results = {
+      "perception" => [ "proficient", false, 4, 6 ],
+      "medicine" => [ "proficient", false, 4, 9 ],
+      "insight" => [ "expertise", true, 7, 0 ],
+    }
+
     both_orders do |sheet|
       skills = sheet.skills.index_by { |skill| skill[:key] }
-      assert_equal [ [ "proficient", false, 4, 6 ], [ "proficient", false, 4, 9 ], [ "expertise", true, 7, 0 ] ],
-        skills.values_at("perception", "medicine", "insight").map { |skill|
-          [ skill[:rank], skill[:rank_overridden], skill.dig(:bonus, :calculated), skill.dig(:bonus, :override) ]
-        }
+      results = skills.slice(*expected_results.keys).transform_values do |skill|
+        [ skill[:rank], skill[:rank_overridden], skill.dig(:bonus, :calculated), skill.dig(:bonus, :override) ]
+      end
+
+      assert_equal expected_results, results
 
       assert_equal({ value: 5, calculated: 4, override: 5 }, skills.fetch("history")[:bonus])
 
@@ -128,7 +201,10 @@ class SheetAbilitiesTest < ActiveSupport::TestCase
 
     assert_equal 1, sheet.saving_throws.second.dig(:bonus, :value)
 
-    assert_equal "Remarkable athlete adds half proficiency, rounded up, to Strength, Dexterity and Constitution checks without proficiency, initiative included.", sheet.skills_note
+    expected_note = "Remarkable athlete adds half proficiency, rounded up, to Strength, Dexterity and Constitution " \
+      "checks without proficiency, initiative included."
+
+    assert_equal expected_note, sheet.skills_note
   end
 
   def grant(source, key)

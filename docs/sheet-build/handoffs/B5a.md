@@ -44,6 +44,9 @@ Round 2 left one should-fix test gap: no test failed if a skill took its bonus o
 the row with the winning rank. The plan owner asked the reviewer to close it. The duplicate skills
 test now puts an override of 6 on the losing Perception row. No app code changed.
 
+The plan owner then asked for long expected values in that test file to be named variables, with
+one entry per line. The expected values are the same.
+
 ## Checks
 bin/check-step B5a passed scope, frontend (834 tests) and backend (174 tests, 1,099 assertions).
 147 lines added against 145 expected. Accessibility skipped because no frontend files changed.
