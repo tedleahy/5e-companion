@@ -3,10 +3,8 @@ class SheetCasting
   FULL_PREPARERS = %w[cleric druid wizard].freeze
   HALF_PREPARERS = %w[paladin].freeze
   ORIGIN_KINDS = {
-    "feat" => [ "feature", "Feat" ],
-    "feature" => [ "feature", "Feature" ],
-    "race" => [ "race", "Trait" ],
-    "subrace" => [ "race", "Trait" ],
+    "feat" => [ "feature", "Feat" ], "feature" => [ "feature", "Feature" ],
+    "race" => [ "race", "Trait" ], "subrace" => [ "race", "Trait" ],
     "item" => [ "item", "Item" ],
   }.freeze
 
@@ -40,9 +38,7 @@ class SheetCasting
   def path_casting(character_spell)
     class_card = character_spell.character_class && class_cards_by_key[class_key(character_spell.character_class)]
     ability = character_spell.spellcasting_ability_override ||
-      character_spell.spellcasting_ability ||
-      class_card&.dig(:ability)
-
+      character_spell.spellcasting_ability || class_card&.dig(:ability)
     {
       ability: ability,
       save_dc: path_stat(character_spell, class_card, ability, :save_dc,
@@ -67,34 +63,22 @@ class SheetCasting
   def class_entries
     @class_entries ||= @character.character_classes
       .sort_by { |klass| [ klass.position, klass.id || Float::INFINITY ] }
-      .filter_map do |klass|
-        next unless class_casts?(klass)
-
-        [ class_key(klass), build_class_card(klass) ]
-      end
+      .filter_map { |klass| [ class_key(klass), build_class_card(klass) ] if class_casts?(klass) }
   end
 
   def class_casts?(klass)
-    catalog_casting_active?(klass) ||
-      klass.spellcasting_ability_override.present? ||
-      !klass.spell_save_dc_override.nil? ||
-      !klass.spell_attack_bonus_override.nil? ||
-      spells_for_class(klass).any?
-  end
-
-  def catalog_casting_active?(klass)
     casting = klass.catalog_class&.data&.dig("spellcasting")
-    casting.is_a?(Hash) && klass.level >= casting.fetch("level", 1)
+    (casting.is_a?(Hash) && klass.level >= casting.fetch("level", 1)) ||
+      klass.spellcasting_ability_override.present? || !klass.spell_save_dc_override.nil? ||
+      !klass.spell_attack_bonus_override.nil? || spells_for_class(klass).any?
   end
 
   def build_class_card(klass)
     pact = @resources.pact_magic_class?(klass)
     ability = klass.spellcasting_ability_override ||
       klass.catalog_class&.data&.dig("spellcasting", "spellcasting_ability", "external_key")
-
     {
-      id: "class-#{class_key(klass)}",
-      kind: "class",
+      id: "class-#{class_key(klass)}", kind: "class",
       name: pact ? "Pact magic" : klass.name,
       detail: pact ? "#{klass.name} #{klass.level}" : "Level #{klass.level}",
       ability: ability,
@@ -116,25 +100,17 @@ class SheetCasting
     always_prepared = levelled.count { |spell| spell.roles.include?("always_prepared") }
     prepared = levelled.count { |spell| spell.prepared && !spell.roles.include?("always_prepared") }
     modifier = ability && @abilities.modifier(ability)
-    limit = if modifier
-      base = HALF_PREPARERS.include?(key) ? klass.level.div(2) : klass.level
-      [ 1, base + modifier ].max
-    end
-
+    limit = [ 1, (HALF_PREPARERS.include?(key) ? klass.level.div(2) : klass.level) + modifier ].max if modifier
     { prepared: prepared, limit: limit, always_prepared: always_prepared }
   end
 
   def non_class_entries
-    @non_class_entries ||= begin
-      ability_spells = @character.character_spells.each_with_index
-        .select { |spell, _| spell.character_class.nil? && effective_non_class_ability(spell) }
-        .sort_by { |spell, index| [ spell.id || Float::INFINITY, index ] }
-        .map(&:first)
-
-      ability_spells.group_by { |spell| non_class_group_key(spell) }.each_with_index.map do |(group_key, spells), index|
-        [ group_key, build_non_class_card(spells, index) ]
-      end
-    end
+    @non_class_entries ||= @character.character_spells.each_with_index
+      .select { |spell, _| spell.character_class.nil? && effective_non_class_ability(spell) }
+      .sort_by { |spell, index| [ spell.id || Float::INFINITY, index ] }
+      .map(&:first)
+      .group_by { |spell| non_class_group_key(spell) }
+      .each_with_index.map { |(group_key, spells), index| [ group_key, build_non_class_card(spells, index) ] }
   end
 
   def build_non_class_card(spells, index)
@@ -148,17 +124,11 @@ class SheetCasting
     else
       []
     end
-
     {
-      id: "origin-#{index + 1}",
-      kind: kind,
-      name: source&.dig("name") || first.name,
-      detail: detail,
-      ability: ability,
-      save_dc: derived_value(calculated_save_dc(ability), nil),
+      id: "origin-#{index + 1}", kind: kind, name: source&.dig("name") || first.name, detail: detail,
+      ability: ability, save_dc: derived_value(calculated_save_dc(ability), nil),
       attack_bonus: derived_value(calculated_attack_bonus(ability), nil),
-      preparation: nil,
-      resource_ids: resource_ids,
+      preparation: nil, resource_ids: resource_ids,
     }
   end
 
@@ -168,7 +138,7 @@ class SheetCasting
     elsif spell.spellcasting_ability_override
       derived_value(calculated_stat(stat, ability), override)
     elsif class_card
-      override.nil? ? class_card[stat] : derived_value(class_card.dig(stat, :value), override)
+      override.nil? ? class_card[stat] : derived_value(class_card.dig(stat, :calculated), override)
     else
       derived_value(calculated_stat(stat, ability), override)
     end
@@ -187,9 +157,7 @@ class SheetCasting
     return nil unless spell.character_class.nil? && spell_level(spell).to_i.positive?
 
     source = primary_origin(spell)&.dig("source")
-    return nil unless source && source["source_key"] && source["external_key"]
-
-    @resources.resource_ids_for_origin(source["source_key"], source["external_key"]).first
+    @resources.resource_ids_for_origin(source["source_key"], source["external_key"]).first if source&.values_at("source_key", "external_key")&.all?
   end
 
   def calculated_stat(stat, ability)
@@ -202,9 +170,7 @@ class SheetCasting
   end
 
   def calculated_attack_bonus(ability)
-    return nil unless ability
-
-    modifier = @abilities.modifier(ability)
+    modifier = ability && @abilities.modifier(ability)
     proficiency = @abilities.proficiency_bonus
     proficiency + modifier if modifier && proficiency
   end

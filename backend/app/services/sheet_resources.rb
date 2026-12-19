@@ -2,51 +2,31 @@
 class SheetResources
   # 5e SRD multiclass spell slot table indexed by effective caster level (1..20).
   MULTICLASS_SLOTS = [
-    [ 2, 0, 0, 0, 0, 0, 0, 0, 0 ],
-    [ 3, 0, 0, 0, 0, 0, 0, 0, 0 ],
-    [ 4, 2, 0, 0, 0, 0, 0, 0, 0 ],
-    [ 4, 3, 0, 0, 0, 0, 0, 0, 0 ],
-    [ 4, 3, 2, 0, 0, 0, 0, 0, 0 ],
-    [ 4, 3, 3, 0, 0, 0, 0, 0, 0 ],
-    [ 4, 3, 3, 1, 0, 0, 0, 0, 0 ],
-    [ 4, 3, 3, 2, 0, 0, 0, 0, 0 ],
-    [ 4, 3, 3, 3, 1, 0, 0, 0, 0 ],
-    [ 4, 3, 3, 3, 2, 0, 0, 0, 0 ],
-    [ 4, 3, 3, 3, 2, 1, 0, 0, 0 ],
-    [ 4, 3, 3, 3, 2, 1, 0, 0, 0 ],
-    [ 4, 3, 3, 3, 2, 1, 1, 0, 0 ],
-    [ 4, 3, 3, 3, 2, 1, 1, 0, 0 ],
-    [ 4, 3, 3, 3, 2, 1, 1, 1, 0 ],
-    [ 4, 3, 3, 3, 2, 1, 1, 1, 0 ],
-    [ 4, 3, 3, 3, 2, 1, 1, 1, 1 ],
-    [ 4, 3, 3, 3, 3, 1, 1, 1, 1 ],
-    [ 4, 3, 3, 3, 3, 2, 1, 1, 1 ],
-    [ 4, 3, 3, 3, 3, 2, 2, 1, 1 ],
+    [ 2, 0, 0, 0, 0, 0, 0, 0, 0 ], [ 3, 0, 0, 0, 0, 0, 0, 0, 0 ], [ 4, 2, 0, 0, 0, 0, 0, 0, 0 ],
+    [ 4, 3, 0, 0, 0, 0, 0, 0, 0 ], [ 4, 3, 2, 0, 0, 0, 0, 0, 0 ], [ 4, 3, 3, 0, 0, 0, 0, 0, 0 ],
+    [ 4, 3, 3, 1, 0, 0, 0, 0, 0 ], [ 4, 3, 3, 2, 0, 0, 0, 0, 0 ], [ 4, 3, 3, 3, 1, 0, 0, 0, 0 ],
+    [ 4, 3, 3, 3, 2, 0, 0, 0, 0 ], [ 4, 3, 3, 3, 2, 1, 0, 0, 0 ], [ 4, 3, 3, 3, 2, 1, 0, 0, 0 ],
+    [ 4, 3, 3, 3, 2, 1, 1, 0, 0 ], [ 4, 3, 3, 3, 2, 1, 1, 0, 0 ], [ 4, 3, 3, 3, 2, 1, 1, 1, 0 ],
+    [ 4, 3, 3, 3, 2, 1, 1, 1, 0 ], [ 4, 3, 3, 3, 2, 1, 1, 1, 1 ], [ 4, 3, 3, 3, 3, 1, 1, 1, 1 ],
+    [ 4, 3, 3, 3, 3, 2, 1, 1, 1 ], [ 4, 3, 3, 3, 3, 2, 2, 1, 1 ],
   ].freeze
 
   CLASS_SPECIFIC_MAXIMUMS = {
-    "action_surge" => "action_surges",
-    "channel_divinity" => "channel_divinity_charges",
-    "indomitable" => "indomitable_uses",
-    "ki" => "ki_points",
-    "rage" => "rage_count",
-    "sorcery_points" => "sorcery_points",
+    "action_surge" => "action_surges", "channel_divinity" => "channel_divinity_charges",
+    "indomitable" => "indomitable_uses", "ki" => "ki_points",
+    "rage" => "rage_count", "sorcery_points" => "sorcery_points",
   }.freeze
 
   FEATURE_PREFIXES = {
-    "action_surge" => "action-surge",
-    "arcane_recovery" => "arcane-recovery",
-    "channel_divinity" => "channel-divinity",
-    "dark_ones_own_luck" => "dark-ones-own-luck",
+    "action_surge" => "action-surge", "arcane_recovery" => "arcane-recovery",
+    "channel_divinity" => "channel-divinity", "dark_ones_own_luck" => "dark-ones-own-luck",
     "second_wind" => "second-wind",
   }.freeze
 
   NUMBER_WORDS = %w[zero one two three four five six seven eight nine ten].freeze
   REST_PHRASES = {
-    "short_rest" => "short rest",
-    "long_rest" => "long rest",
-    "dawn" => "at dawn",
-    "manual" => "refilled by hand",
+    "short_rest" => "short rest", "long_rest" => "long rest",
+    "dawn" => "at dawn", "manual" => "refilled by hand",
   }.freeze
 
   # @param character [Character] - Character whose classes, features, spells and resources to read.
@@ -62,16 +42,9 @@ class SheetResources
       kind = resource_kind(resource)
       level = slot_level(resource)
       maximum = effective_maximum(resource)
-      {
-        id: resource.id.to_s,
-        kind: kind,
-        name: resource.name,
-        current: resource.current,
-        maximum: maximum,
-        reset_on: resource.reset_on,
-        slot_level: level,
-        summary: summary(resource, kind, maximum, level),
-      }
+      { id: resource.id.to_s, kind: kind, name: resource.name, current: resource.current,
+        maximum: maximum, reset_on: resource.reset_on, slot_level: level,
+        summary: summary(resource, kind, maximum, level), }
     end
   end
 
@@ -97,10 +70,8 @@ class SheetResources
   # @return [Integer, nil] - Slot level for spell slots and Pact magic, otherwise nil.
   def slot_level(resource)
     case resource_kind(resource)
-    when "spell_slots"
-      resource.state["slot_level"] || resource.key.delete_prefix("spell_slot_").to_i.nonzero?
-    when "pact_magic"
-      pact_magic_entry(resource.character_class)&.first || resource.state["slot_level"]
+    when "spell_slots" then resource.state["slot_level"] || resource.key.delete_prefix("spell_slot_").to_i.nonzero?
+    when "pact_magic" then pact_magic_entry(resource.character_class)&.first || resource.state["slot_level"]
     end
   end
 
@@ -113,21 +84,21 @@ class SheetResources
   # @param character_class [CharacterClass] - A casting class row.
   # @return [Array<String>] - Resource ids spent by this class's casting card, in display order.
   def resource_ids_for_class(character_class)
-    if pact_magic_class?(character_class)
+    rows = if pact_magic_class?(character_class)
       ordered_resources.select { |row| resource_kind(row) == "pact_magic" && row.character_class == character_class }
     else
       ordered_resources.select do |row|
         resource_kind(row) == "spell_slots" && (row.character_class.nil? || row.character_class == character_class)
       end
-    end.map { |row| row.id.to_s }
+    end
+    rows.map { |row| row.id.to_s }
   end
 
   # @param source_key [String] - Catalog source UUID from a grant origin.
   # @param external_key [String] - External key from a grant origin.
   # @return [Array<String>] - Resource ids carrying a matching origin, in display order.
   def resource_ids_for_origin(source_key, external_key)
-    ordered_resources.select { |row| origin_matches?(row.origins, source_key, external_key) }
-      .map { |row| row.id.to_s }
+    ordered_resources.select { |row| origin_matches?(row.origins, source_key, external_key) }.map { |row| row.id.to_s }
   end
 
   # @param character_class [CharacterClass, nil] - Class row to inspect.
@@ -140,22 +111,17 @@ class SheetResources
 
   def ordered_resources
     @ordered_resources ||= @character.character_resources.each_with_index
-      .sort_by { |resource, index| order_key(resource, index) }
-      .map(&:first)
+      .sort_by { |resource, index| order_key(resource, index) }.map(&:first)
   end
 
   def order_key(resource, index)
     kind = resource_kind(resource)
     row_id = resource.id || Float::INFINITY
     class_pos = resource.character_class&.position || Float::INFINITY
-
     case kind
-    when "spell_slots"
-      [ 0, 0, slot_level(resource) || 0, class_pos, row_id, index ]
-    when "pact_magic"
-      [ 0, 1, class_pos, slot_level(resource) || 0, row_id, index ]
-    when "hit_dice"
-      [ 2, class_pos, row_id, index ]
+    when "spell_slots" then [ 0, 0, slot_level(resource) || 0, class_pos, row_id, index ]
+    when "pact_magic" then [ 0, 1, class_pos, slot_level(resource) || 0, row_id, index ]
+    when "hit_dice" then [ 2, class_pos, row_id, index ]
     else
       if resource.character_class
         feature = matching_feature(resource)
@@ -182,22 +148,19 @@ class SheetResources
     end
     return nil if casters.empty?
 
-    if casters.one?
-      row = level_row(casters.first)
-      return row&.dig("spellcasting", "spell_slots_level_#{level}") || 0 if row
+    # Only classes that have unlocked Spellcasting participate in multiclass slot combining.
+    active = casters.select { |klass| klass.level >= klass.catalog_class.data.dig("spellcasting", "level").to_i }
+    return 0 if active.empty?
 
-      return nil
+    if active.one?
+      row = level_row(active.first)
+      return row ? (row.dig("spellcasting", "spell_slots_level_#{level}") || 0) : nil
     end
 
-    effective_level = casters.sum { |klass| multiclass_caster_levels(klass) }
-    return 0 unless effective_level.positive?
-
-    MULTICLASS_SLOTS[[ effective_level, 20 ].min - 1][level - 1]
-  end
-
-  def multiclass_caster_levels(klass)
-    start_level = klass.catalog_class.data.dig("spellcasting", "level")
-    start_level == 1 ? klass.level : klass.level.div(2)
+    effective_level = active.sum do |klass|
+      klass.catalog_class.data.dig("spellcasting", "level") == 1 ? klass.level : klass.level.div(2)
+    end
+    effective_level.positive? ? MULTICLASS_SLOTS[[ effective_level, 20 ].min - 1][level - 1] : 0
   end
 
   def pact_magic_entry(character_class)
@@ -231,9 +194,7 @@ class SheetResources
     when "lay_on_hands" then srd_class?(klass, "paladin") ? klass.level * 5 : nil
     when "wild_shape" then srd_class?(klass, "druid") ? (klass.level >= 2 ? 2 : 0) : nil
     when "bardic_inspiration"
-      return nil unless srd_class?(klass, "bard")
-
-      modifier = @abilities.modifier("cha")
+      modifier = srd_class?(klass, "bard") ? @abilities.modifier("cha") : nil
       [ 1, modifier ].max if modifier
     end
   end
@@ -242,8 +203,7 @@ class SheetResources
     levels = character_class&.catalog_class&.data&.dig("levels")
     return nil unless levels.is_a?(Array) && character_class.level.positive?
 
-    capped = [ character_class.level, 20 ].min
-    levels.find { |row| row["level"] == capped }
+    levels.find { |row| row["level"] == [ character_class.level, 20 ].min }
   end
 
   def class_specific(character_class)
@@ -285,14 +245,11 @@ class SheetResources
     when "arcane_recovery"
       budget = class_specific(resource.character_class)&.dig("arcane_recovery_levels") ||
         (resource.character_class && (resource.character_class.level + 1).div(2))
-      return nil unless budget&.positive?
-
-      "Up to #{count_word(budget)} slot #{budget == 1 ? 'level' : 'levels'} after a short rest, once per #{rest}"
+      "Up to #{count_word(budget)} slot #{budget == 1 ? 'level' : 'levels'} after a short rest, once per #{rest}" if budget&.positive?
     else
       return "Stored levels, #{rest}" if ring_of_spell_storing?(resource)
-      return linked_spell_summary(resource, maximum, rest) if linked_spell_summary(resource, maximum, rest)
 
-      manual_feature_description(resource)
+      linked_spell_summary(resource, maximum, rest) || manual_feature_description(resource)
     end
   end
 
@@ -308,14 +265,12 @@ class SheetResources
     return nil unless origin_pair
 
     spells = @character.character_spells.select do |spell|
-      spell.character_class.nil? &&
-        (spell.spell&.level || spell.level).to_i.positive? &&
+      spell.character_class.nil? && (spell.spell&.level || spell.level).to_i.positive? &&
         origin_matches?(spell.origins, *origin_pair)
     end
     return nil unless spells.one?
 
-    frequency = maximum == 1 ? "once" : "#{count_word(maximum)} times"
-    "#{spells.first.name} #{frequency}, #{rest}"
+    "#{spells.first.name} #{maximum == 1 ? 'once' : "#{count_word(maximum)} times"}, #{rest}"
   end
 
   def manual_feature_description(resource)
@@ -327,17 +282,16 @@ class SheetResources
 
   def matching_feature(resource)
     prefix = FEATURE_PREFIXES[resource.key]
-    @character.character_features.find do |row|
-      (prefix && row.feature&.external_key&.start_with?(prefix)) ||
-        row.name.casecmp?(resource.name)
-    end
+    @character.character_features.select do |row|
+      srd_prefix = prefix && row.feature&.content_source&.reference_key == SrdImporter::SOURCE_KEY &&
+        row.feature.external_key.start_with?(prefix)
+      srd_prefix || row.name.casecmp?(resource.name)
+    end.min_by { |row| [ row.position, row.id || Float::INFINITY ] }
   end
 
   def primary_origin_pair(origins)
     source = Array(origins).first&.deep_stringify_keys&.dig("source")
-    return nil unless source && source["source_key"] && source["external_key"]
-
-    [ source["source_key"], source["external_key"] ]
+    [ source["source_key"], source["external_key"] ] if source && source["source_key"] && source["external_key"]
   end
 
   def origin_matches?(origins, source_key, external_key)
@@ -352,11 +306,6 @@ class SheetResources
   end
 
   def ordinal(level)
-    case level
-    when 1 then "1st"
-    when 2 then "2nd"
-    when 3 then "3rd"
-    else "#{level}th"
-    end
+    { 1 => "1st", 2 => "2nd", 3 => "3rd" }.fetch(level) { "#{level}th" }
   end
 end

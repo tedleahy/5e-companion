@@ -75,6 +75,7 @@ class SheetResourcesTest < ActiveSupport::TestCase
       "paladin 1" => [ [ [ "paladin", 1 ] ], [ 0, 0, 0, 0, 0 ] ],
       "paladin 2" => [ [ [ "paladin", 2 ] ], [ 2, 0, 0, 0, 0 ] ],
       "paladin 3" => [ [ [ "paladin", 3 ] ], [ 3, 0, 0, 0, 0 ] ],
+      "paladin 3 / ranger 1" => [ [ [ "paladin", 3 ], [ "ranger", 1 ] ], [ 3, 0, 0, 0, 0 ] ],
       "paladin 5" => [ [ [ "paladin", 5 ] ], [ 4, 2, 0, 0, 0 ] ],
       "cleric 3 / paladin 3" => [ [ [ "cleric", 3 ], [ "paladin", 3 ] ], [ 4, 3, 0, 0, 0 ] ],
       "wizard 5 / cleric 2" => [ [ [ "wizard", 5 ], [ "cleric", 2 ] ], [ 4, 3, 3, 1, 0 ] ],
@@ -185,9 +186,13 @@ class SheetResourcesTest < ActiveSupport::TestCase
     wizard = build_class(character, "wizard", 5, position: 0)
     rogue = build_class(character, "rogue", 2, position: 1)
 
-    character.character_features.build(name: "Arcane recovery", position: 1)
     character.character_features.build(name: "Portent", position: 3,
       description: "Swap a roll for a foretold d20, long rest")
+    character.character_features.build(name: "Preserve life", position: 4,
+      feature: Feature.find_by!(content_source: @source, external_key: "channel-divinity-preserve-life"))
+    character.character_features.build(name: "Channel divinity", position: 0,
+      feature: Feature.find_by!(content_source: @source, external_key: "channel-divinity-2-rest"))
+    character.character_features.build(name: "Arcane recovery", position: 1)
 
     feat_source = { "content_type" => "feat", "source_key" => "11111111-1111-1111-1111-111111111111",
       "external_key" => "magic-initiate", "name" => "Magic initiate", }
@@ -216,6 +221,8 @@ class SheetResourcesTest < ActiveSupport::TestCase
       current: 3, reset_on: "long_rest", character_class: wizard, state: { "hit_die" => 6 })
     character.character_resources.build(id: 22, key: "portent", name: "Portent",
       current: 1, reset_on: "long_rest", maximum_override: 2, character_class: wizard)
+    character.character_resources.build(id: 23, key: "channel_divinity", name: "Channel divinity",
+      current: 1, reset_on: "short_rest", maximum_override: 2, character_class: wizard)
     character.character_resources.build(id: 21, key: "arcane_recovery", name: "Arcane recovery",
       current: 1, reset_on: "long_rest", character_class: wizard)
     character.character_resources.build(id: 12, key: "spell_slot_2", name: "2nd-level slots",
@@ -226,6 +233,7 @@ class SheetResourcesTest < ActiveSupport::TestCase
     expected = [
       [ "11", "1st-level slots", nil ],
       [ "12", "2nd-level slots", nil ],
+      [ "23", "Channel divinity", "Two uses, short rest" ],
       [ "21", "Arcane recovery", "Up to three slot levels after a short rest, once per long rest" ],
       [ "22", "Portent", "Swap a roll for a foretold d20, long rest" ],
       [ "31", "Wizard hit dice", "d6, half recovered on a long rest" ],

@@ -107,6 +107,12 @@ class SheetCastingTest < ActiveSupport::TestCase
     end
 
     assert_equal expected, actual
+
+    no_levels = Character.new(wisdom: 16)
+    no_levels.character_spells.build(access_key: "race:1", name: "Guidance", level: 0, spellcasting_ability: "wis")
+    card = SheetCasting.new(no_levels).spellcasting.first
+
+    assert_equal [ nil, nil ], [ card.dig(:save_dc, :value), card.dig(:attack_bonus, :value) ]
   end
 
   test "preparing classes count prepared and always-prepared levelled spells and derive limits" do
@@ -256,6 +262,8 @@ class SheetCastingTest < ActiveSupport::TestCase
     assert_equal expected, actual
 
     assert_equal({ value: 17, calculated: 15, override: 17 }, casting.path_casting(ring_overridden)[:save_dc])
+
+    assert_equal({ value: 19, calculated: 15, override: 19 }, casting.path_casting(path_override_spell)[:save_dc])
   end
 
   private
