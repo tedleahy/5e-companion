@@ -37,6 +37,10 @@
 - Don't add YARD documentation to `scope` declarations. YARD doesn't attach comments to them, so
   the docs never appear.
 - Separate adjacent assertions in tests with newlines.
+- In tests, assign a long expected array or hash to a named variable, with one entry per line, then pass
+  the variable to the assertion. If an array's values aren't clear without labels, use a hash. Short
+  one-line literals can stay inline, and so can hashes with one entry per line, such as expected JSON
+  responses.
 
 ### Front-end Expo code
 - Build UI from React Native primitives styled with `@/theme`, not `@expo/ui` or other native-look
