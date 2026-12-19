@@ -433,13 +433,43 @@ describe('the build', () => {
         expect(calls()).toEqual([`check-step ${id} ${fixture.worktree}`]);
 
         const prompt = promptOf(result);
-        expect(prompt).toContain(`git diff ${milestone}...${branch}`);
+        expect(prompt).toContain(`git diff origin/${milestone}...${branch}`);
 
         expect(prompt).toContain(reviewPath(1));
 
         expect(prompt).toContain(
             'Scope: passed\nFrontend: passed\nAccessibility: passed\nBackend: skipped, no backend changes\nSize: 42 lines added.',
         );
+
+        expect(prompt).toMatch(/Changes to the brief[^\n]*\n\nNone\.\n$/);
+    });
+
+    it('uses the local milestone for the review diff when there is no remote', () => {
+        git('remote', 'remove', 'origin');
+        writeBrief();
+        recordBuild();
+
+        const result = next();
+        expectStage(result, 'review', 'GPT-6.2 Sol');
+
+        expect(promptOf(result)).toContain(`git diff ${milestone}...${branch}`);
+    });
+
+    it('starts the review at the step changes after a newer milestone was merged in', () => {
+        git('switch', '-c', 'upstream', milestone);
+        writeBrief();
+        git('push', 'origin', `HEAD:${milestone}`);
+        git('switch', branch);
+        git('merge', '--ff-only', `origin/${milestone}`);
+        write(brief, `${readFileSync(path.join(fixture.worktree, brief), 'utf8')}\nStep detail.\n`);
+        commit('Start step work', [brief]);
+        recordBuild();
+
+        const result = next();
+        expectStage(result, 'review', 'GPT-6.2 Sol');
+
+        const prompt = promptOf(result);
+        expect(prompt).toContain(`git diff origin/${milestone}...${branch}`);
 
         expect(prompt).toMatch(/Changes to the brief[^\n]*\n\nNone\.\n$/);
     });
