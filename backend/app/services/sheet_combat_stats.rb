@@ -24,6 +24,14 @@ class SheetCombatStats
     derived(calculated, @character.overrides["armor_class"])
   end
 
+  # @return [Hash] - DerivedValue hash with :value, :calculated and :override keys.
+  def initiative
+    dex = @abilities.modifier("dex")
+    half = @abilities.half_bonus("dex")
+    calculated = dex + (half || 0) if dex && (half || !dex_half_feature?)
+    derived(calculated, nil)
+  end
+
   private
 
   def derived(calculated, override)
@@ -86,6 +94,10 @@ class SheetCombatStats
 
   def shield?(equipment)
     equipment.data["armor_category"]&.casecmp?("shield") || false
+  end
+
+  def dex_half_feature?
+    SheetAbilities::HALF_RULES.any? { |key, rule| srd_feature?(key) && rule.applies?("dex") }
   end
 
   def srd_feature?(key)
