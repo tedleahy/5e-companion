@@ -59,6 +59,7 @@ beforeEach(() => {
         [
             'add',
             '--',
+            'backend/.gitkeep',
             'bin/check-step',
             'bin/compare-frames',
             'frontend/package.json',
@@ -110,6 +111,14 @@ fi
         0o755,
     );
     writeFile(path.join(fixture.main, 'frontend/package.json'), '{}');
+    writeFile(path.join(fixture.main, 'backend/.gitkeep'), '');
+    stub(
+        'mise',
+        `[[ "$#" -eq 7 && "$*" == 'exec -- bundle exec ruby script/drop_worktree_test_databases.rb '* ]] || exit 98
+[[ ! -e "$7" && -z "\${DATABASE_URL:-}" ]] || exit 98
+exit "\${DROP_DATABASES_STATUS:-0}"
+`,
+    );
     stub('codex', 'exit 98');
     stub(
         'claude',
@@ -1188,6 +1197,28 @@ describe('closing an approved step', () => {
         expect(result.output.includes(`Could not clean up ${earlier}`)).toBe(Boolean(setup.dirty));
 
         expect(existsSync(fixture.worktree)).toBe(true);
+
+        expect(calls().filter((call) => call.startsWith('mise '))).toEqual(
+            removed
+                ? [
+                      `mise exec -- bundle exec ruby script/drop_worktree_test_databases.rb ${earlier} ${fixture.worktree}/backend`,
+                  ]
+                : [],
+        );
+    });
+
+    it('still closes the step when dropping an earlier worktree database fails', () => {
+        const earlier = addEarlierStep('earlier step', 'sheet-m0/0.2a-earlier-step');
+        writeT3Threads();
+        fixture.env.DATABASE_URL = 'postgres://localhost/override';
+        fixture.env.DROP_DATABASES_STATUS = '1';
+
+        const result = closeApprovedStep();
+        expect(result.status).toBe(0);
+
+        expect(result.output).toContain(`Could not drop test databases for ${earlier}`);
+
+        expect(existsSync(earlier)).toBe(false);
     });
 
     it.each([
