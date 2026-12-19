@@ -151,7 +151,7 @@ async function openTab(browser) {
     };
 }
 
-async function checkPage(tab, origin, { route, shows, reply, type, unset }, width) {
+async function checkPage(tab, origin, { route, shows, reply, type, click, scroll, unset }, width) {
     await resize(tab, width, START_HEIGHT);
     if (reply) await tab.answerApi(origin, reply);
     // A development build defines each setting on process.env as it starts, so this drops one then.
@@ -172,9 +172,49 @@ async function checkPage(tab, origin, { route, shows, reply, type, unset }, widt
         await tab.send('Input.insertText', { text: type.text });
         await waitForText(tab, type.shows);
     }
+    if (click) {
+        const selector = JSON.stringify(click.selector);
+        const clicked = await tab.evaluate(`(() => {
+            const element = document.querySelector(${selector});
+            if (!element) return false;
+            element.click();
+            return true;
+        })()`);
+        if (!clicked) throw new Error(`${click.selector} not found`);
+        if (click.waitFor) await waitForSelector(tab, click.waitFor);
+        if (click.shows) await waitForText(tab, click.shows);
+    }
+    if (scroll) {
+        const scrollerSelector = JSON.stringify(scroll.selector);
+        const fillSelector = JSON.stringify(scroll.fillSelector ?? null);
+        const fillHeight = Number(scroll.fillHeight ?? 0);
+        const y = Number(scroll.y);
+        const scrolled = await tab.evaluate(`(() => {
+            if (${fillSelector} && ${fillHeight} > 0) {
+                const container = document.querySelector(${fillSelector});
+                if (!container) return false;
+                const filler = document.createElement('div');
+                filler.setAttribute('aria-hidden', 'true');
+                filler.style.height = '${fillHeight}px';
+                container.appendChild(filler);
+            }
+            const scroller = document.querySelector(${scrollerSelector});
+            if (!scroller) return false;
+            scroller.scrollTop = ${y};
+            scroller.dispatchEvent(new Event('scroll'));
+            return true;
+        })()`);
+        if (!scrolled) throw new Error(`could not scroll ${scroll.selector}`);
+        if (scroll.waitFor) await waitForSelector(tab, scroll.waitFor);
+    }
 
     await tab.evaluate(PAGE_SCRIPT);
-    await growToFit(tab, width);
+    // A scrolled state (such as a compact sticky header) would un-scroll if the window grew to fit.
+    if (!scroll) await growToFit(tab, width);
+    else
+        await tab.evaluate(
+            'new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))',
+        );
     return tab.evaluate('pageChecks.violations()');
 }
 
@@ -191,6 +231,14 @@ async function waitForText(tab, text) {
     const deadline = Date.now() + SHOWS_TIMEOUT;
     while (!(await tab.evaluate(`document.body?.innerText.includes(${JSON.stringify(text)})`))) {
         if (Date.now() > deadline) throw new Error(`"${text}" never appeared`);
+        await sleep(50);
+    }
+}
+
+async function waitForSelector(tab, selector) {
+    const deadline = Date.now() + SHOWS_TIMEOUT;
+    while (!(await tab.evaluate(`Boolean(document.querySelector(${JSON.stringify(selector)}))`))) {
+        if (Date.now() > deadline) throw new Error(`"${selector}" never appeared`);
         await sleep(50);
     }
 }

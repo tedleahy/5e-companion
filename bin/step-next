@@ -12,6 +12,7 @@ id=
 close=0
 title=
 milestone=
+comparison_branch=
 implementer=
 reviewer=
 step_branch=
@@ -88,7 +89,11 @@ brief_field() {
 }
 
 read_state() {
-    base=$(git merge-base "$milestone" HEAD)
+    comparison_branch=$milestone
+    if git show-ref --verify --quiet "refs/remotes/origin/$milestone"; then
+        comparison_branch="origin/$milestone"
+    fi
+    base=$(git merge-base "$comparison_branch" HEAD)
     R=0
     while git cat-file -e "HEAD:docs/sheet-build/reviews/${id}-round-$((R + 1)).md" 2>/dev/null; do
         R=$((R + 1))
@@ -113,7 +118,7 @@ fill_template() {
     # Quote the replacement. An unquoted & would be read as the matched text.
     text="${text//'<id>'/"$id"}"
     text="${text//'<r>'/"$round"}"
-    text="${text//'<milestone>'/"$milestone"}"
+    text="${text//'<comparison-branch>'/"$comparison_branch"}"
     text="${text//'<step-branch>'/"$step_branch"}"
     text="${text//'<round-start>'/"$round_start"}"
     printf '%s' "$text"
@@ -688,7 +693,7 @@ remove_closed_worktrees() {
 
     [[ "${#candidates_wt[@]}" -gt 0 ]] || return 0
 
-    local removable index
+    local removable index canonical_wt
     if ! removable=$(removable_t3_worktrees "${candidates_wt[@]}"); then
         printf 'Left earlier step worktrees in place because T3 threads could not be checked.\n' >&2
         return 0
@@ -698,7 +703,20 @@ remove_closed_worktrees() {
         [[ -n "$index" ]] || continue
         wt=${candidates_wt[$index]}
         branch=${candidates_branch[$index]}
-        if git worktree remove "$wt" && git branch --quiet -D "$branch"; then
+        canonical_wt=$(cd -- "$wt" && pwd -P) || canonical_wt=
+        if ! git worktree remove "$wt"; then
+            printf 'Could not clean up %s, left by an earlier step.\n' "$wt" >&2
+            continue
+        fi
+
+        if [[ -n "$canonical_wt" ]] && ! (
+            cd backend &&
+            env -u DATABASE_URL mise exec -- bundle exec ruby script/drop_worktree_test_databases.rb "$canonical_wt"
+        ); then
+            printf 'Could not drop test databases for %s.\n' "$wt" >&2
+        fi
+
+        if git branch --quiet -D "$branch"; then
             printf 'Removed the worktree of an earlier step: %s\n' "$wt"
         else
             printf 'Could not clean up %s, left by an earlier step.\n' "$wt" >&2

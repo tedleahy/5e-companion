@@ -27,7 +27,11 @@ expected=$(sed -n 's/^Expected size: about \([0-9][0-9]*\) lines.*/\1/p' "$brief
 expected=${expected%%$'\n'*}
 
 # Commits that land on the milestone branch after the fork are not this step.
-base=$(git merge-base "$milestone" HEAD)
+comparison_branch=$milestone
+if git show-ref --verify --quiet "refs/remotes/origin/$milestone"; then
+    comparison_branch="origin/$milestone"
+fi
+base=$(git merge-base "$comparison_branch" HEAD)
 
 globs=()
 in_allowed=0

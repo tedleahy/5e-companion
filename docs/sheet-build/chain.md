@@ -30,6 +30,7 @@ flowchart TD
   asks for a different model, edit the brief's `Implementer:` or `Reviewer:` line, commit it, and run
   `bin/step-next <id>` again.
 - **Streams:** one backend step and one frontend step can be open at once, each in its own worktree.
+  The plan owner's 18 December 2026 exception for B5b and B5c is under "Starting a step" below.
 - **One round of fixes:** whatever is still open after the fix check goes to the plan owner.
 
 ## Every stage
@@ -45,6 +46,9 @@ flowchart TD
 
 Run `bin/step-next <id>` at the worktree root. It checks the work, commits a finished review, and prints
 what comes next.
+
+`bin/check-step`, `bin/step-next`, and the review diff compare against the last-fetched
+`origin/<milestone>`, falling back to the local milestone branch if that ref is absent.
 
 **If it prints `Next: you`,** start nothing. Give the plan owner the `Why:` line in your final message. If
 it also prints `Pull request:`, the step is ready for them: link it to this thread with
@@ -127,8 +131,9 @@ They review the step on its pull request. The thread they ask in does this:
 
 When the plan owner approves the step, the thread they approve it in does this:
 
-1. If the milestone branch has moved since the step started, merge it into the step branch and run
-   `bin/check-step <id>`. If that takes more than a trivial conflict to settle, tell the plan owner first.
+1. Run `git fetch origin <milestone>`. If `origin/<milestone>` has moved since the step started, merge it into
+   the step branch and run `bin/check-step <id>`. If that takes more than a trivial conflict to settle, tell
+   the plan owner first.
 2. Write `docs/sheet-build/log/<id>.md` from the log entry template, all but the three usage lines. Use
    the brief's implementer and reviewer, and their review time if they gave it. The usage lines
    cover Claude, Codex and Antigravity, but Antigravity's limits aren't recorded, only its tokens. Add
@@ -137,11 +142,12 @@ When the plan owner approves the step, the thread they approve it in does this:
 3. Run `bin/step-next <id> --close`. It fills in the usage lines, commits the log entry, pushes the
    branch, merges the pull request, and deletes the branch on GitHub. This step's worktree stays, so the
    plan owner can still reply in its threads. The worktrees and local branches of steps that closed
-   earlier are removed once every top-level T3 thread in them is settled, archived or deleted. If it
+   earlier are removed once every top-level T3 thread in them is settled, archived or deleted. Once a
+   worktree is removed, the script drops its default test database and Rails worker databases. If it
    prints `Could not clean up` or warns that T3 threads could not be checked, tell the plan owner which
-   worktrees were left, and carry on. If it prints `Could not update the local <milestone>`, the pull
-   request is still merged. Fix that branch before the next step starts, because its scope check
-   compares against the local branch.
+   worktrees were left, and carry on. If it prints `Could not drop test databases`, report the path it
+   names and carry on. If it prints `Could not update the local <milestone>`, the pull
+   request is still merged. Bring the local branch up to `origin/<milestone>` before the next step starts.
    If you can't, stop and tell the plan owner.
 4. Start the next step, as below. If this was the milestone's last step, stop and tell the plan owner it's
    ready for their decisions.
@@ -150,6 +156,13 @@ When the plan owner approves the step, the thread they approve it in does this:
 
 The next step is the one after this in the plan, in the same stream. When a step opens both streams, start
 the first step of each. When the next step needs both streams, start it only once the other has finished.
+
+**B5b and B5c exception (18 December 2026).** B5a runs alone in the backend stream first, because
+both steps use its ability modifiers and proficiency bonus. When B5a closes, start B5b and B5c in
+separate worktrees with separate pull requests if the per-worktree test database fix has merged. If
+the fix is still open, start B5b, then start B5c when the fix merges. The second of B5b and B5c to
+close takes in the first and reruns its checks as under "Closing a step". Start B6a only after both
+have closed. The usual stream rule applies to every other step.
 
 B1 and F1 are the trial of this chain. When either closes, stop instead of starting B2 or F2. Give the plan
 owner its usage and what its review caught, and start the next step when they say to.

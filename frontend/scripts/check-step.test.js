@@ -206,13 +206,35 @@ describe('step scope', () => {
         expect(result.status === 0).toBe(status === 0);
     });
 
-    it('ignores milestone commits made after the step branched', () => {
+    it('uses the local milestone as the diff base in a repo without a remote', () => {
         git('switch', 'feature/sheet-m0');
-        write('milestone-only.txt', 'not part of the step\n');
+        write('milestone-only.txt', 'milestone change\n');
         commit('Advance milestone');
         git('switch', 'step');
+        git('merge', '--ff-only', 'feature/sheet-m0');
         write('frontend/src/existing.js', 'step change\n');
-        expect(check().status).toBe(0);
+        const result = check();
+        expect(result.status).toBe(0);
+
+        expect(result.output).toMatch(/Size: 1 lines added\b/);
+    });
+
+    it('excludes merged milestone changes from scope and size when the local branch is stale', () => {
+        write('frontend/src/existing.js', 'step change\n');
+        commit('Step change');
+        git('switch', '-c', 'upstream', 'feature/sheet-m0');
+        write('backend/config/ci.rb', 'milestone change\n');
+        commit('Advance milestone');
+        git('update-ref', 'refs/remotes/origin/feature/sheet-m0', 'HEAD');
+        git('switch', 'step');
+        git('merge', '--no-edit', 'origin/feature/sheet-m0');
+
+        const result = check();
+        expect(result.output).toMatch(/Scope: passed\n/);
+
+        expect(result.output).toMatch(/Size: 1 lines added\b/);
+
+        expect(result.status).toBe(0);
     });
 });
 

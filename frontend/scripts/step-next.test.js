@@ -59,6 +59,7 @@ beforeEach(() => {
         [
             'add',
             '--',
+            'backend/.gitkeep',
             'bin/check-step',
             'bin/compare-frames',
             'frontend/package.json',
@@ -110,6 +111,14 @@ fi
         0o755,
     );
     writeFile(path.join(fixture.main, 'frontend/package.json'), '{}');
+    writeFile(path.join(fixture.main, 'backend/.gitkeep'), '');
+    stub(
+        'mise',
+        `[[ "$#" -eq 7 && "$*" == 'exec -- bundle exec ruby script/drop_worktree_test_databases.rb '* ]] || exit 98
+[[ ! -e "$7" && -z "\${DATABASE_URL:-}" ]] || exit 98
+exit "\${DROP_DATABASES_STATUS:-0}"
+`,
+    );
     stub('codex', 'exit 98');
     stub(
         'claude',
@@ -424,13 +433,43 @@ describe('the build', () => {
         expect(calls()).toEqual([`check-step ${id} ${fixture.worktree}`]);
 
         const prompt = promptOf(result);
-        expect(prompt).toContain(`git diff ${milestone}...${branch}`);
+        expect(prompt).toContain(`git diff origin/${milestone}...${branch}`);
 
         expect(prompt).toContain(reviewPath(1));
 
         expect(prompt).toContain(
             'Scope: passed\nFrontend: passed\nAccessibility: passed\nBackend: skipped, no backend changes\nSize: 42 lines added.',
         );
+
+        expect(prompt).toMatch(/Changes to the brief[^\n]*\n\nNone\.\n$/);
+    });
+
+    it('uses the local milestone for the review diff when there is no remote', () => {
+        git('remote', 'remove', 'origin');
+        writeBrief();
+        recordBuild();
+
+        const result = next();
+        expectStage(result, 'review', 'GPT-6.2 Sol');
+
+        expect(promptOf(result)).toContain(`git diff ${milestone}...${branch}`);
+    });
+
+    it('starts the review at the step changes after a newer milestone was merged in', () => {
+        git('switch', '-c', 'upstream', milestone);
+        writeBrief();
+        git('push', 'origin', `HEAD:${milestone}`);
+        git('switch', branch);
+        git('merge', '--ff-only', `origin/${milestone}`);
+        write(brief, `${readFileSync(path.join(fixture.worktree, brief), 'utf8')}\nStep detail.\n`);
+        commit('Start step work', [brief]);
+        recordBuild();
+
+        const result = next();
+        expectStage(result, 'review', 'GPT-6.2 Sol');
+
+        const prompt = promptOf(result);
+        expect(prompt).toContain(`git diff origin/${milestone}...${branch}`);
 
         expect(prompt).toMatch(/Changes to the brief[^\n]*\n\nNone\.\n$/);
     });
@@ -1188,6 +1227,28 @@ describe('closing an approved step', () => {
         expect(result.output.includes(`Could not clean up ${earlier}`)).toBe(Boolean(setup.dirty));
 
         expect(existsSync(fixture.worktree)).toBe(true);
+
+        expect(calls().filter((call) => call.startsWith('mise '))).toEqual(
+            removed
+                ? [
+                      `mise exec -- bundle exec ruby script/drop_worktree_test_databases.rb ${earlier} ${fixture.worktree}/backend`,
+                  ]
+                : [],
+        );
+    });
+
+    it('still closes the step when dropping an earlier worktree database fails', () => {
+        const earlier = addEarlierStep('earlier step', 'sheet-m0/0.2a-earlier-step');
+        writeT3Threads();
+        fixture.env.DATABASE_URL = 'postgres://localhost/override';
+        fixture.env.DROP_DATABASES_STATUS = '1';
+
+        const result = closeApprovedStep();
+        expect(result.status).toBe(0);
+
+        expect(result.output).toContain(`Could not drop test databases for ${earlier}`);
+
+        expect(existsSync(earlier)).toBe(false);
     });
 
     it.each([

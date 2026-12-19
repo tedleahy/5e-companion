@@ -1,4 +1,28 @@
 const brenna = require('../../../contracts/character-sheet/brenna.json');
+const thorn = require('../../../contracts/character-sheet/thorn.json');
+
+/** Frame 62's sparse sheet shape, with unset ability-derived values and the missing-scores warning. */
+const sparseSheet = {
+    ...thorn,
+    id: 'kethra',
+    name: 'Kethra Ironsong',
+    ancestry: { race_name: 'Dwarf', subrace_name: 'Hill dwarf' },
+    classes: [{ id: 'cls-1', name: 'Paladin', level: 3, subclass_name: 'Oath of devotion' }],
+    total_level: 3,
+    proficiency_bonus: 2,
+    hit_points: { current: 28, maximum: 28, temporary: 0 },
+    armor_class: { value: 18, calculated: null, override: 18 },
+    initiative: { value: null, calculated: null, override: null },
+    speed: { value: null, calculated: null, override: null },
+    warnings: [
+        {
+            code: 'missing_ability_scores',
+            lead: 'No ability scores yet.',
+            detail: "Anything that needs them shows a dash until they're entered.",
+            target_id: null,
+        },
+    ],
+};
 
 /** One window width for each layout in `useBreakpoint()`, in points. */
 const WIDTHS = [390, 820, 1180, 1440];
@@ -77,6 +101,9 @@ function errorReply(status) {
  *   leave it loading. Leave this out on a page that calls no API.
  * - `unset`: a setting to open the page without, such as `EXPO_PUBLIC_API_TOKEN`.
  * - `type`: types `text` into the input whose `aria-label` is `into`, then waits for `shows`.
+ * - `click`: clicks `selector`, then waits for `waitFor` (a CSS selector) or `shows` (text).
+ * - `scroll`: scrolls `selector` to `y` (optionally appending a `fillHeight`-tall hidden spacer in
+ *   `fillSelector` when a tab has no blocks yet), waits for `waitFor`, and skips `growToFit`.
  */
 const PAGES = [
     { name: 'list', route: '/', shows: 'Corwin Pell', reply: listReply },
@@ -106,6 +133,44 @@ const PAGES = [
         route: '/characters/brenna',
         shows: 'Brenna Duskhollow',
         reply: () => ({ status: 200, body: brenna }),
+    },
+    ...['stats', 'spells', 'gear', 'character'].map((tab) => {
+        const label = tab[0].toUpperCase() + tab.slice(1);
+        return {
+            name: `sheet ${tab} tab`,
+            route: '/characters/brenna',
+            shows: 'Brenna Duskhollow',
+            reply: () => ({ status: 200, body: brenna }),
+            click: {
+                selector: `[data-testid="sheet-tab-${tab}"]`,
+                waitFor: `[role="tabpanel"][aria-label="${label}"]`,
+            },
+        };
+    }),
+    {
+        name: 'sheet compact',
+        route: '/characters/brenna',
+        shows: 'Brenna Duskhollow',
+        reply: () => ({ status: 200, body: brenna }),
+        scroll: {
+            selector: '[data-testid="sheet-scroll"]',
+            y: 120,
+            fillSelector: '[role="tabpanel"]',
+            fillHeight: 1600,
+            waitFor: '[data-testid="sheet-plate-compact"]',
+        },
+    },
+    {
+        name: 'sheet without spells',
+        route: '/characters/thorn',
+        shows: 'Thorn Grimsby',
+        reply: () => ({ status: 200, body: thorn }),
+    },
+    {
+        name: 'sheet sparse',
+        route: '/characters/kethra',
+        shows: 'No ability scores yet.',
+        reply: () => ({ status: 200, body: sparseSheet }),
     },
     {
         name: 'sheet loading',
