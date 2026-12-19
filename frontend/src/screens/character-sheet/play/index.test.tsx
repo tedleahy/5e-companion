@@ -34,7 +34,7 @@ function sparseSheet(): CharacterSheet {
             {
                 ...sheet.resources[0],
                 name: 'Lay on hands',
-                current: 15,
+                current: 12,
                 maximum: 15,
                 reset_on: 'long_rest',
                 summary: null,
@@ -67,6 +67,18 @@ describe('PlayTab', () => {
             ...['Ring of spell storing', 'Stored levels, refilled by hand'],
         ];
         expect(blocks().Resources).toEqual(expectedResources);
+
+        const usesLeft = screen
+            .getAllByRole('adjustable')
+            .map(({ props }) => [props['aria-label'], props['aria-valuetext']]);
+        const expectedUses = [
+            ['Pact magic', '1 of 2 left'],
+            ["Dark One's own luck", '1 of 1 left'],
+            ['Hit dice', '4 of 6 left'],
+            ['Magic initiate', '1 of 1 left'],
+            ['Ring of spell storing', '3 of 5 left'],
+        ];
+        expect(usesLeft).toEqual(expectedUses);
 
         const expectedAttacks = [
             ...['Attack', 'Hit', 'Damage'],
@@ -156,12 +168,23 @@ describe('PlayTab', () => {
 
         expect(blocks().Resources.slice(0, 2)).toEqual(['Lay on hands', 'Long rest']);
 
+        expect(screen.getByText('12/15')).toBeOnTheScreen();
+
         expect(screen.queryByText('Tap a box to spend')).toBeNull();
     });
 
-    it('leaves out Resources for a character with none', async () => {
-        await render(<PlayTab sheet={{ ...sparseSheet(), resources: [] }} />);
+    it('shows the hint when only some resources have a box to tap', async () => {
+        const [layOnHands] = sparseSheet().resources;
+        const sheet = loadSheetFixture('thorn');
+        await render(<PlayTab sheet={{ ...sheet, resources: [layOnHands, ...sheet.resources] }} />);
 
-        expect(Object.keys(blocks())).toEqual(['Actions']);
+        expect(screen.getByText('Tap a box to spend')).toBeOnTheScreen();
+    });
+
+    it('leaves out Resources and Actions when a character has none', async () => {
+        const sheet = loadSheetFixture('thorn');
+        await render(<PlayTab sheet={{ ...sheet, resources: [], actions: [] }} />);
+
+        expect(Object.keys(blocks())).toEqual(['Attacks']);
     });
 });
