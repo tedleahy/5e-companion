@@ -1,0 +1,104 @@
+# Handoff: step B5c
+
+## What changed
+`SheetResources` derives resource maximums (hit dice, Pact magic slots and levels, single-class and
+5e multiclass spell slots, and SRD class feature resources), normalizes hit dice `reset_on` to
+`long_rest`, orders resources per the plan's resource order rule, and produces resource summaries
+(reading static catalog resource lines from `backend/config/srd/summaries.yml` by full SRD catalog
+identity). `SheetCasting` builds class and non-class `spellcasting` cards (including Warlock Pact
+magic, preparing counts and limits, and linked `resource_ids`) and resolves per-path casting
+statistics, `cast_at_level`, and `uses_resource_id` for B6a, B6b and B7.
+
+## Choices the plan left open
+- Cap class and multiclass spell slot progression lookups at level 20 when a class or combined
+  caster level exceeds 20, since the SRD tables end at 20 and levels above 20 produce a warning.
+- Return `nil` for unknown maximums and level-20 unlimited Barbarian Rage (instead of leaking the
+  SRD `9999` sentinel) until the plan owner decides how the contract should represent unknown or
+  unlimited maximums (review finding 3).
+- Match class feature resources to `CharacterFeatures` for ordering and manual description fallback
+  (such as Portent) by SRD catalog feature key prefix or case-insensitive saved name, choosing the
+  earliest match by `[position, id]` so results do not depend on database load order.
+- Group non-class ability-casting spell paths and link their origin resources by full grant origin
+  identity `(kind, content_type, source_key, external_key)`, mapping `feat` to `feature`/`Feat`,
+  `feature` to `feature`/`Feature`, `race`/`subrace` to `race`/`Trait`, `item` to `item`/`Item`,
+  and `manual` to `manual`/`Manual`.
+- Emit `"Half recovered on a long rest"` for hit dice when neither `state["hit_die"]` nor a linked
+  `catalog_class` supplies a die size (such as Mudge), instead of falling back to plain `"Long rest"`.
+- Spell out counts 1 through 10 as English words (`one`–`ten`) in resource summaries, using digits
+  above 10.
+
+## Tried for real
+Ran `bin/rails db:prepare db:seed` against the local development database and verified both services
+via `bin/rails runner`, comparing normalized `resources`, `spellcasting`, and every spell path's
+`casting_source_id`, `cast_at_level` and `uses_resource_id` against all four contract fixtures in
+`contracts/character-sheet/`:
+- Brenna: 5 resources, 2 casting cards (Pact magic DC 15/+7, Magic initiate DC 12/+4), 14 spell
+  paths (including Warlock `cast_at_level: 3`, feat Cure wounds `cast_at_level: 1` linked to Magic
+  initiate, and ring Cure wounds `casting_source_id: null`, `cast_at_level: 2` linked to Ring of
+  spell storing) — exact match.
+- Alarra: 6 resources, 1 casting card (Cleric level 7, DC 15/+7, prepared 11/11 with 7 always
+  prepared), 22 spell paths — exact match.
+- Thorn: 3 resources, 0 casting cards, 0 spell paths — exact match.
+- Vesper: 7 resources (including Wizard and Rogue hit dice in class order, Arcane recovery and
+  Portent), 1 casting card (Wizard level 5, DC 14/+6, prepared 8/8), 18 spell paths — exact match.
+- Kethra (sparse): `spellcasting: []`, 1 resource (`Lay on hands`, 15/15, `summary: null`).
+- Mudge (sparse): `spellcasting: []`, 1 resource (`Hit dice`, 1/4, `"Half recovered on a long rest"`).
+
+After round 1 fixes, re-verified all four fixtures and reproduced every reviewer scenario in a
+rolled-back transaction against the seeded database: Mudge's legacy `short_rest` hit dice emitted
+`reset_on: "long_rest"`; a homebrew item sharing `magic-items/ring-of-spell-storing` returned
+`summary: nil`; overriding all three of Brenna's Magic initiate paths to `cha` updated the card to
+`cha`, DC 15, +7; raising Brenna to Warlock 11 with 6th-level `mystic_arcanum` Mass suggestion
+returned `cast_at_level: nil`; adding Barbarian 20 Rage to Thorn returned `maximum: nil`; and adding
+both a feat and an item grant with external key `ward` in the demo homebrew source kept their cards
+and `uses_resource_id` links isolated.
+
+No UI changed, so no Android screenshots or comparison frames were needed.
+
+## Departures from the mockup or the plan
+None.
+
+## Least confident about
+The step added 535 lines of service and manifest code against the brief's 240-line estimate. The
+brief combined both `SheetResources` (327 lines: 20-level multiclass slot table, 13 SRD class
+resource maximums, plan-rule ordering, and resource summaries) and `SheetCasting` (206 lines: class
+cards, preparation math, non-class origin grouping, and 3-tier per-path casting resolution for
+B6a–B7), plus 2 lines in `backend/config/srd/summaries.yml`. Question 3 (how `Resource.maximum`
+should represent unknown or unlimited pools) and should-fix 10 (same-name manual feature priority)
+remain open for the plan owner.
+
+## Must-fix findings
+Updated `docs/sheet-build/briefs/B5c.md` in its own commit (`3877ab3`) for findings 1, 2, 7, 8 and 9
+(adding the hit-die reset rule, `backend/config/srd/summaries.yml` to allowed paths and static
+resource summary rules, Mystic Arcanum exclusion, level-20 unlimited Rage handling, and 4-tuple
+origin identity), then fixed all eight must-fix findings in `8a0871b`:
+1. **Hit-die reset rule:** `SheetResources` now always emits `reset_on: "long_rest"` for `hit_dice`
+   rows, including legacy `short_rest` rows; covered in `SheetResourcesTest`.
+2. **Static resource summary manifest:** Added `magic-items/ring-of-spell-storing` `resource_summary`
+   to `backend/config/srd/summaries.yml` and replaced `ring_of_spell_storing?` with a manifest
+   lookup requiring `source_key == SrdImporter::SOURCE_KEY`, `content_type`, and `external_key`;
+   added a homebrew same-key negative test in `SheetResourcesTest`.
+4. **Class order and linked-spell eligibility tests:** Added an out-of-order two-caster class test
+   and an unlinked class whose only casting evidence is a linked spell in `SheetCastingTest`.
+5. **High-level slot and Mystic Arcanum coverage:** Expanded the spell-slot table test to slots 1–9
+   (covering single-class and multiclass high-level unlocks and distinguishing level 20 from 19 on
+   7th-level slots) and tested Mystic Arcanum tiers 6 through 9 in `SheetResourcesTest`.
+6. **Non-class card ability override:** `SheetCasting#build_non_class_card` now uses the paths'
+   effective ability when they agree (including overrides) instead of preferring the un-overridden
+   column; covered in `SheetCastingTest`.
+7. **Mystic Arcanum `cast_at_level`:** `SheetCasting#effective_cast_at_level` excludes
+   `mystic_arcanum` paths and spells above the Pact Magic slot level; covered with a Warlock 11
+   6th-level `mystic_arcanum` test in `SheetCastingTest`.
+8. **Level-20 Barbarian Rage sentinel:** `SheetResources` returns `nil` when SRD Rage reports the
+   `9999` unlimited sentinel; added Barbarian 19 and 20 boundary tests in `SheetResourcesTest`.
+9. **Full origin identity for resource links:** Both `SheetResources` and `SheetCasting` now match
+   grant origins by `[kind, content_type, source_key, external_key]`; added a feat-vs-item collision
+   test sharing `source_key` and `external_key` in `SheetCastingTest`.
+
+Left question 3 and should-fix 10 untouched for the plan owner.
+
+## Checks
+`bin/check-step B5c` passed scope, frontend (73 suites, 849 tests, 0 spelling issues) and backend
+(186 tests, 1,143 assertions, RuboCop, Brakeman, bundler-audit and seed replant). 535 lines added
+against 240 expected. Accessibility skipped because no frontend files changed. Used
+`BUNDLE_FROZEN=true` so Bundler does not modify `Gemfile.lock`. No comparison page needed.
