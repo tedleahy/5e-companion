@@ -95,6 +95,15 @@ export function formatSigned(value: number | null): string | null {
     return value >= 0 ? `+${value}` : String(value);
 }
 
+/**
+ * Writes a spell level as `1st`, `2nd` and so on.
+ *
+ * @param level - A spell or slot level from 1 to 9. The teens would come out wrong.
+ */
+export function ordinal(level: number): string {
+    return ['1st', '2nd', '3rd'][level - 1] ?? `${level}th`;
+}
+
 /** The Play tab's action groups, as headings. */
 export const ACTION_TYPE_LABELS: Record<ActionType, string> = {
     action: 'Action',

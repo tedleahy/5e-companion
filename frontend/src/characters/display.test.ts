@@ -11,6 +11,7 @@ import {
     hitPoints,
     initial,
     itemMark,
+    ordinal,
     passiveTiles,
     resourceSummary,
     savingThrowRows,
@@ -320,6 +321,14 @@ describe('formatSigned', () => {
         expect(formatSigned(-1)).toBe('-1');
 
         expect(formatSigned(null)).toBeNull();
+    });
+});
+
+describe('ordinal', () => {
+    it('writes each spell level', () => {
+        const levels = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(ordinal);
+
+        expect(levels).toEqual(['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th']);
     });
 });
 

@@ -143,5 +143,24 @@
       "env": { "EXPO_PUBLIC_FIXTURES": "true" }
     },
     { "frame": "62", "mockup": "character-sheet" }
+  ],
+  "F5": [
+    {
+      "frame": "1",
+      "mockup": "character-sheet",
+      "route": "/characters/brenna",
+      "viewport": "390x812",
+      "env": { "EXPO_PUBLIC_FIXTURES": "true" }
+    },
+    { "frame": "2", "mockup": "character-sheet" },
+    {
+      "frame": "7",
+      "mockup": "character-sheet",
+      "route": "/characters/alarra",
+      "viewport": "390x812",
+      "env": { "EXPO_PUBLIC_FIXTURES": "true" }
+    },
+    { "frame": "62", "mockup": "character-sheet" },
+    { "frame": "d41", "mockup": "character-sheet" }
   ]
 }
