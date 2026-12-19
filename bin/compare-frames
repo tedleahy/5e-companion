@@ -2,8 +2,8 @@
 # Screenshot each frames.json pair and write one dark comparison page. An
 # entry with no route is a mockup frame the app doesn't have yet, and gets
 # only its mockup shot.
-# Starts Postgres and Rails when a pair needs the seeded API, and stops
-# whatever this run started, including when a later step fails.
+# Starts the shared Postgres service and a private Rails process for seeded frames.
+# Stops Rails even on failure. Other worktrees can still be using Postgres.
 set -euo pipefail
 
 repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -14,9 +14,7 @@ id=${1:-}
 frames_file=docs/sheet-build/frames.json
 out="docs/sheet-build/comparison/${id}"
 
-# Set before anything starts, so a failure mid-run still stops the server
-# and a Postgres this run started.
-started_postgres=0
+# Set before anything starts so a failure mid-run still stops Rails.
 server_pid=
 # Visible directory for screenshots. Snap Chromium cannot write into a
 # toplevel hidden directory, and this worktree lives under one.
@@ -24,22 +22,14 @@ shot_dir=
 
 cleanup() {
     local status=$?
-    local stop_status=0
     trap - EXIT
     cd "$repo_root"
     # This PID is Ruby: mise exec replaces itself.
     if [[ -n "$server_pid" ]]; then
         stop_server
     fi
-    if [[ "$started_postgres" -eq 1 ]]; then
-        # This run started the service, so a failed stop fails the run.
-        docker compose stop postgres || stop_status=$?
-    fi
     if [[ -n "$shot_dir" ]]; then
         rm -rf -- "$shot_dir"
-    fi
-    if [[ "$status" -eq 0 ]]; then
-        status=$stop_status
     fi
     exit "$status"
 }
@@ -68,9 +58,9 @@ html_escape() {
     printf '%s' "$text"
 }
 
-# Route plus its env, so two builds of the same route stay different shots.
+# Route, tab and env distinguish captures of different states on the same route.
 group_key() {
-    "$jq" -c '[.route, (.env // {} | to_entries | sort_by(.key))]' <<< "$1"
+    "$jq" -c '[.route, .tab, (.env // {} | to_entries | sort_by(.key))]' <<< "$1"
 }
 
 # shoot.sh names files from the route. "/" is empty after the trim, so it uses characters.
@@ -104,12 +94,9 @@ wait_for_api() {
 }
 
 start_api() {
-    local running port
-    running=$(docker compose ps --status running --services)
-    if ! grep -qx postgres <<< "$running"; then
-        started_postgres=1
-        docker compose up -d --wait postgres
-    fi
+    local port
+    # Another worktree may have started the container before it was ready.
+    docker compose up -d --wait postgres
 
     # compose.yaml binds 127.0.0.1 and sets the user and password itself. An
     # exported POSTGRES_USER from another project must not change this URL.
@@ -216,12 +203,13 @@ shoot_mockups() {
     done < <("$jq" -r --arg id "$id" '[.[$id][].mockup] | unique | .[]' "$frames_file")
 }
 
-# One app export per route and env. Copy before the next export overwrites frontend/shots.
+# One app capture per route, tab and env. Copy before the next export overwrites frontend/shots.
 shoot_one_group() {
-    local entry=$1 key route env_json name frame viewport src assignment
+    local entry=$1 key route tab env_json name frame viewport src assignment
     local shoot_status=0 missing=0
     key=$(group_key "$entry")
     route=$("$jq" -r '.route' <<< "$entry")
+    tab=$("$jq" -r '.tab // empty' <<< "$entry")
     env_json=$("$jq" -c '.env // {}' <<< "$entry")
     name=$(shot_basename "$route")
 
@@ -243,7 +231,7 @@ shoot_one_group() {
             export "$assignment"
         done < <("$jq" -r 'to_entries[] | "\(.key)=\(.value)"' <<< "$env_json")
         # shoot.sh calls npx. From frontend/, mise exec puts the pinned Node on PATH.
-        env mise exec -- ./scripts/shoot.sh "$route"
+        env mise exec -- ./scripts/shoot.sh "$route" ${tab:+"$tab"}
     ); then
         shoot_status=1
     fi
@@ -279,7 +267,7 @@ mockup_shot() {
 }
 
 write_page() {
-    local commit entry frame viewport env_text heading app_px mock_px shot_px
+    local commit entry frame viewport tab env_text heading app_px mock_px shot_px
     commit=$(git rev-parse HEAD)
     printf '%s\n' "$commit" > "${out}/commit"
 
@@ -333,6 +321,10 @@ EOF
             shot_px=$mock_px
         fi
         heading="Frame $(html_escape "$frame"), $(html_escape "$viewport")"
+        tab=$("$jq" -r '.tab // empty' <<< "$entry")
+        if [[ -n "$tab" ]]; then
+            heading+=" · $(html_escape "$tab") tab"
+        fi
         if [[ -n "$env_text" ]]; then
             heading+=", $(html_escape "$env_text")"
         fi
@@ -385,6 +377,9 @@ if [[ "$count" -eq 0 ]]; then
     exit 0
 fi
 
+mkdir -p "$HOME/.cache"
+exec {lock}>"$HOME/.cache/5e-compare-frames.lock"
+flock -w 900 "$lock" || { echo 'Timed out waiting for another frame comparison.' >&2; exit 1; }
 trap cleanup EXIT
 
 rm -rf "$out"

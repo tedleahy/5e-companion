@@ -3,6 +3,7 @@
 #
 #   ./scripts/shoot.sh                          # the character list, at /
 #   ./scripts/shoot.sh /component-library       # any other route
+#   ./scripts/shoot.sh /characters/brenna spells  # select a sheet tab
 #   EXPO_PUBLIC_API_TOKEN=wrong ./scripts/shoot.sh   # EXPO_PUBLIC_* overrides reach the build
 #
 # Expects PostgreSQL, a seeded database and `bin/rails s` to be running already. Compare the
@@ -14,6 +15,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 ROUTE="${1:-/}"
+TAB="${2:-}"
 PORT=8933
 # Width by height, in points. Each is taken at 2x.
 SIZES=(390x812 820x1180 1180x820 1440x900)
@@ -26,8 +28,17 @@ if ! curl -s -o /dev/null --max-time 3 "$API_URL/up"; then
 fi
 
 mkdir -p "$HOME/.cache"
+exec {lock}>"$HOME/.cache/5e-web-shot.lock"
+flock -w 900 "$lock" || { echo 'Timed out waiting for another web capture.' >&2; exit 1; }
 WORK="$(mktemp -d "$HOME/.cache/app-shots.XXXXXX")"
-trap 'rm -rf "$WORK"; [ -n "${SERVER:-}" ] && kill "$SERVER" 2>/dev/null || true' EXIT
+cleanup() {
+  if [[ -n "${SERVER:-}" ]]; then
+    kill "$SERVER" 2>/dev/null || true
+    wait "$SERVER" 2>/dev/null || true
+  fi
+  rm -rf "$WORK"
+}
+trap cleanup EXIT
 mkdir -p shots
 
 # The component library only exists in development builds, and redirects to / in a release one.
@@ -57,9 +68,15 @@ http.server.ThreadingHTTPServer(
 PY
 SERVER=$!
 sleep 1
+kill -0 "$SERVER" 2>/dev/null || { echo "Could not serve app shots on port $PORT." >&2; exit 1; }
 
 NAME="$(echo "$ROUTE" | tr -c 'a-z0-9-\n' '-' | sed 's/^-*//; s/-*$//')"
 NAME="${NAME:-characters}"
+
+if [[ -n "$TAB" ]]; then
+  node scripts/shoot-tab.js "http://localhost:$PORT$ROUTE" "$TAB" "shots/$NAME" "${SIZES[@]}"
+  exit
+fi
 
 for size in "${SIZES[@]}"; do
   out="shots/$NAME-$size.png"

@@ -17,8 +17,18 @@ shift || true
 SRC="mockups/$NAME.html"
 [ -f "$SRC" ] || { echo "no such mockup: $SRC" >&2; exit 1; }
 
+mkdir -p "$HOME/.cache"
+exec {lock}>"$HOME/.cache/5e-mockup-shot.lock"
+flock -w 900 "$lock" || { echo 'Timed out waiting for another mockup capture.' >&2; exit 1; }
 WORK="$(mktemp -d "$HOME/.cache/mockup-shots.XXXXXX")"
-trap 'rm -rf "$WORK"; [ -n "${SERVER:-}" ] && kill "$SERVER" 2>/dev/null || true' EXIT
+cleanup() {
+  if [[ -n "${SERVER:-}" ]]; then
+    kill "$SERVER" 2>/dev/null || true
+    wait "$SERVER" 2>/dev/null || true
+  fi
+  rm -rf "$WORK"
+}
+trap cleanup EXIT
 mkdir -p mockups/shots
 
 # A copy with a helper that isolates one frame and strips the gallery chrome.
@@ -70,9 +80,10 @@ helper = """
 open(dst, 'w').write(open(src).read().replace('</body>', helper, 1))
 PY
 
-python3 -m http.server 8932 --directory "$WORK" >/dev/null 2>&1 &
+python3 -m http.server 8932 --bind 127.0.0.1 --directory "$WORK" >/dev/null 2>&1 &
 SERVER=$!
 sleep 1
+kill -0 "$SERVER" 2>/dev/null || { echo "Could not serve mockup shots on port 8932." >&2; exit 1; }
 
 # Phone frames are numbered, desktop frames are d1, d2 and on, tablet frames t1 and on.
 # Parts are not frames.

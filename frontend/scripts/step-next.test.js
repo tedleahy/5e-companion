@@ -137,6 +137,9 @@ case "$1 $2" in
         git --git-dir="$FIXTURE_ROOT/origin.git" rev-parse "refs/heads/${branch}" > "$FIXTURE_ROOT/pushed-head"
         while [[ "$1" != --body-file ]]; do shift; done
         cp "$2" "$FIXTURE_ROOT/pr-body"
+        if [[ -n "\${ADVANCE_MILESTONE_TO:-}" ]]; then
+            git --git-dir="$FIXTURE_ROOT/origin.git" update-ref "refs/heads/${milestone}" "$ADVANCE_MILESTONE_TO"
+        fi
         echo '${pullRequest}' ;;
     "pr merge")
         git --git-dir="$FIXTURE_ROOT/origin.git" update-ref "refs/heads/${milestone}" "refs/heads/${branch}"
@@ -1009,6 +1012,61 @@ describe('closing an approved step', () => {
         expect(git('rev-parse', 'HEAD')).toBe(pushedHead);
 
         expect(mainGit('ls-remote', '--heads', 'origin', branch)).toBe('');
+    });
+
+    it('requires the current remote milestone before closing even if the fetched ref is stale', () => {
+        writeBrief();
+        recordBuild();
+        recordReview(1, 0);
+        writeLog();
+        const head = git('rev-parse', 'HEAD');
+        const base = git('rev-parse', `origin/${milestone}`);
+        const advanced = git(
+            'commit-tree',
+            `${base}^{tree}`,
+            '-p',
+            base,
+            '-m',
+            'Another step merged',
+        );
+        git('push', 'origin', `${advanced}:refs/heads/another-step`);
+        git('--git-dir', fixture.origin, 'update-ref', `refs/heads/${milestone}`, advanced);
+        expect(git('rev-parse', `origin/${milestone}`)).toBe(base);
+
+        const result = next([id, '--close']);
+
+        expect(result.status).not.toBe(0);
+        expect(result.output).toContain(`origin/${milestone} has moved`);
+        expect(git('rev-parse', 'HEAD')).toBe(head);
+        expect(calls().some((call) => call.startsWith('gh pr merge '))).toBe(false);
+    });
+
+    it('stops if the milestone moves during publication and can close after integrating it', () => {
+        writeBrief();
+        recordBuild();
+        recordReview(1, 0);
+        writeLog();
+        const base = git('rev-parse', `origin/${milestone}`);
+        const advanced = git(
+            'commit-tree',
+            `${base}^{tree}`,
+            '-p',
+            base,
+            '-m',
+            'Another step merged',
+        );
+        git('push', 'origin', `${advanced}:refs/heads/another-step`);
+
+        const first = next([id, '--close'], { ADVANCE_MILESTONE_TO: advanced });
+
+        expect(first.status).not.toBe(0);
+        expect(first.output).toContain(`origin/${milestone} moved during close`);
+        expect(calls().some((call) => call.startsWith('gh pr merge '))).toBe(false);
+
+        git('merge', '--no-edit', `origin/${milestone}`);
+
+        expect(next([id, '--close']).status).toBe(0);
+        expect(calls().some((call) => call.startsWith('gh pr merge '))).toBe(true);
     });
 
     it('merges the pull request that is already open, with the log entry in it', () => {
