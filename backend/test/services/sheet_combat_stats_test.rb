@@ -96,6 +96,18 @@ class SheetCombatStatsTest < ActiveSupport::TestCase
   test "armor class applies SRD unarmored formulas and Defense fighting style" do
     leather = srd_equipment("equipment/leather-armor")
     shield = srd_equipment("equipment/shield")
+    acless_heavy = Equipment.create!(
+      content_source: @homebrew,
+      external_key: "equipment/unfinished-plate",
+      name: "Unfinished plate",
+      data: { "armor_category" => "Heavy", "str_minimum" => 13 },
+    )
+    acless_shield = Equipment.create!(
+      content_source: @homebrew,
+      external_key: "equipment/unfinished-shield",
+      name: "Unfinished shield",
+      data: { "armor_category" => "Shield" },
+    )
     homebrew_draconic = homebrew_feature("draconic-resilience", "Draconic resilience", 1)
     homebrew_defense = homebrew_feature("fighter-fighting-style-defense", "Fighting style: Defense", 1)
 
@@ -112,11 +124,18 @@ class SheetCombatStatsTest < ActiveSupport::TestCase
       barbarian_missing_con_falls_back: { dex: 14, con: nil, features: [ "barbarian-unarmored-defense" ] },
       barbarian_negative_con_keeps_base: { dex: 14, con: 8, features: [ "barbarian-unarmored-defense" ] },
       monk_unarmored: { dex: 16, wis: 16, features: [ "monk-unarmored-defense" ] },
+      monk_missing_wis_falls_back: { dex: 16, wis: nil, features: [ "monk-unarmored-defense" ] },
       monk_with_shield_disables_unarmored: {
         dex: 16,
         wis: 18,
         features: [ "monk-unarmored-defense" ],
         items: [ { equipment: shield, equipped: true } ],
+      },
+      monk_with_acless_shield_disables_unarmored: {
+        dex: 16,
+        wis: 18,
+        features: [ "monk-unarmored-defense" ],
+        items: [ { equipment: acless_shield, equipped: true } ],
       },
       draconic_unarmored: { dex: 14, features: [ "draconic-resilience" ] },
       draconic_with_shield: {
@@ -140,8 +159,15 @@ class SheetCombatStatsTest < ActiveSupport::TestCase
       armor_disables_unarmored_formulas: {
         dex: 14,
         con: 18,
-        features: [ "barbarian-unarmored-defense", "draconic-resilience" ],
+        wis: 18,
+        features: [ "barbarian-unarmored-defense", "monk-unarmored-defense", "draconic-resilience" ],
         items: [ { equipment: leather, equipped: true } ],
+      },
+      acless_armor_disables_unarmored_formulas: {
+        dex: 14,
+        wis: 18,
+        features: [ "monk-unarmored-defense", "draconic-resilience" ],
+        items: [ { equipment: acless_heavy, equipped: true } ],
       },
       fighter_defense_with_armor: {
         dex: 14,
@@ -187,12 +213,15 @@ class SheetCombatStatsTest < ActiveSupport::TestCase
       barbarian_missing_con_falls_back: 12,
       barbarian_negative_con_keeps_base: 12,
       monk_unarmored: 16,
+      monk_missing_wis_falls_back: 13,
       monk_with_shield_disables_unarmored: 15,
+      monk_with_acless_shield_disables_unarmored: 13,
       draconic_unarmored: 15,
       draconic_with_shield: 17,
       multiclass_picks_highest_no_shield: 16,
       multiclass_picks_highest_with_shield: 17,
       armor_disables_unarmored_formulas: 13,
+      acless_armor_disables_unarmored_formulas: nil,
       fighter_defense_with_armor: 14,
       paladin_defense_with_armor: 14,
       ranger_defense_with_armor: 14,
@@ -307,6 +336,16 @@ class SheetCombatStatsTest < ActiveSupport::TestCase
     )
     chain = srd_equipment("equipment/chain-mail")
     plate = srd_equipment("equipment/plate-armor")
+    medium_with_str = Equipment.create!(
+      content_source: @homebrew,
+      external_key: "equipment/bulky-hauberk",
+      name: "Bulky hauberk",
+      data: {
+        "armor_category" => "Medium",
+        "armor_class" => { "base" => 14, "dex_bonus" => true, "max_bonus" => 2 },
+        "str_minimum" => 13,
+      },
+    )
 
     cases = {
       human_base: { race: human, str: 10 },
@@ -315,6 +354,8 @@ class SheetCombatStatsTest < ActiveSupport::TestCase
       human_meets_chain_minimum: { race: human, str: 13, items: [ { equipment: chain, equipped: true } ] },
       human_below_chain_minimum: { race: human, str: 12, items: [ { equipment: chain, equipped: true } ] },
       human_below_plate_minimum: { race: human, str: 14, items: [ { equipment: plate, equipped: true } ] },
+      human_below_medium_minimum: { race: human, str: 12, items: [ { equipment: medium_with_str, equipped: true } ] },
+      srd_dwarf_below_medium_minimum: { race: dwarf, str: 12, items: [ { equipment: medium_with_str, equipped: true } ] },
       penalty_clamps_at_zero: { race: slow_race, str: 8, items: [ { equipment: chain, equipped: true } ] },
       unequipped_heavy_no_penalty: { race: human, str: 8, items: [ { equipment: chain, equipped: false } ] },
       srd_dwarf_ignores_heavy_penalty: { race: dwarf, str: 8, items: [ { equipment: plate, equipped: true } ] },
@@ -330,6 +371,8 @@ class SheetCombatStatsTest < ActiveSupport::TestCase
       human_meets_chain_minimum: 30,
       human_below_chain_minimum: 20,
       human_below_plate_minimum: 20,
+      human_below_medium_minimum: 20,
+      srd_dwarf_below_medium_minimum: 15,
       penalty_clamps_at_zero: 0,
       unequipped_heavy_no_penalty: 30,
       srd_dwarf_ignores_heavy_penalty: 25,
@@ -360,6 +403,7 @@ class SheetCombatStatsTest < ActiveSupport::TestCase
   test "speed applies Fast Movement, Monk Unarmored Movement and walk overrides" do
     human = srd_race("human")
     monk = CatalogClass.find_by!(content_source: @source, external_key: "monk")
+    fighter = CatalogClass.find_by!(content_source: @source, external_key: "fighter")
     homebrew_monk = CatalogClass.create!(
       content_source: @homebrew,
       external_key: "monk",
@@ -373,6 +417,18 @@ class SheetCombatStatsTest < ActiveSupport::TestCase
     scale = srd_equipment("equipment/scale-mail")
     chain = srd_equipment("equipment/chain-mail")
     shield = srd_equipment("equipment/shield")
+    acless_heavy = Equipment.create!(
+      content_source: @homebrew,
+      external_key: "equipment/unfinished-plate",
+      name: "Unfinished plate",
+      data: { "armor_category" => "Heavy", "str_minimum" => 13 },
+    )
+    acless_shield = Equipment.create!(
+      content_source: @homebrew,
+      external_key: "equipment/unfinished-shield",
+      name: "Unfinished shield",
+      data: { "armor_category" => "Shield" },
+    )
 
     cases = {
       fast_movement_unarmored: { race: human, features: [ "fast-movement" ] },
@@ -387,9 +443,20 @@ class SheetCombatStatsTest < ActiveSupport::TestCase
         features: [ "fast-movement" ],
         items: [ { equipment: chain, equipped: true } ],
       },
+      acless_heavy_disables_fast_movement_and_applies_penalty: {
+        race: human,
+        str: 12,
+        features: [ "fast-movement" ],
+        items: [ { equipment: acless_heavy, equipped: true } ],
+      },
       homebrew_fast_movement_ignored: { race: human, raw_features: [ homebrew_fast ] },
       monk_level_1: { race: human, features: [ "unarmored-movement-1" ], classes: [ { catalog_class: monk, level: 1 } ] },
       monk_level_2: { race: human, features: [ "unarmored-movement-1" ], classes: [ { catalog_class: monk, level: 2 } ] },
+      monk_multiclass_uses_monk_level: {
+        race: human,
+        features: [ "unarmored-movement-1" ],
+        classes: [ { catalog_class: monk, level: 2 }, { catalog_class: fighter, level: 4 } ],
+      },
       monk_level_6: { race: human, features: [ "unarmored-movement-1" ], classes: [ { catalog_class: monk, level: 6 } ] },
       monk_level_10: { race: human, features: [ "unarmored-movement-2" ], classes: [ { catalog_class: monk, level: 10 } ] },
       monk_level_14: { race: human, features: [ "unarmored-movement-2" ], classes: [ { catalog_class: monk, level: 14 } ] },
@@ -400,11 +467,24 @@ class SheetCombatStatsTest < ActiveSupport::TestCase
         classes: [ { catalog_class: monk, level: 6 } ],
         items: [ { equipment: leather, equipped: true } ],
       },
+      monk_disabled_with_acless_armor: {
+        race: human,
+        str: 14,
+        features: [ "unarmored-movement-1" ],
+        classes: [ { catalog_class: monk, level: 6 } ],
+        items: [ { equipment: acless_heavy, equipped: true } ],
+      },
       monk_disabled_with_shield: {
         race: human,
         features: [ "unarmored-movement-1" ],
         classes: [ { catalog_class: monk, level: 6 } ],
         items: [ { equipment: shield, equipped: true } ],
+      },
+      monk_disabled_with_acless_shield: {
+        race: human,
+        features: [ "unarmored-movement-1" ],
+        classes: [ { catalog_class: monk, level: 6 } ],
+        items: [ { equipment: acless_shield, equipped: true } ],
       },
       monk_without_srd_class_is_nil: {
         race: human,
@@ -427,15 +507,19 @@ class SheetCombatStatsTest < ActiveSupport::TestCase
       fast_movement_unarmored: 40,
       fast_movement_medium_and_shield: 40,
       fast_movement_disabled_in_heavy: 30,
+      acless_heavy_disables_fast_movement_and_applies_penalty: 20,
       homebrew_fast_movement_ignored: 30,
       monk_level_1: 30,
       monk_level_2: 40,
+      monk_multiclass_uses_monk_level: 40,
       monk_level_6: 45,
       monk_level_10: 50,
       monk_level_14: 55,
       monk_level_18: 60,
       monk_disabled_with_armor: 30,
+      monk_disabled_with_acless_armor: 30,
       monk_disabled_with_shield: 30,
+      monk_disabled_with_acless_shield: 30,
       monk_without_srd_class_is_nil: nil,
       homebrew_monk_feature_ignored: 30,
       fast_and_unarmored_stack: 55,

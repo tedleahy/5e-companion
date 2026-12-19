@@ -45,7 +45,8 @@ class SheetCombatStats
   end
 
   def armor_value(equipment)
-    ac = equipment.data.fetch("armor_class")
+    ac = armor_class_data(equipment)
+    return unless ac
     return ac["base"] unless ac["dex_bonus"]
 
     dex = @abilities.modifier("dex")
@@ -73,7 +74,7 @@ class SheetCombatStats
   end
 
   def shield_bonus
-    shields.map { |shield| shield.data.dig("armor_class", "base") }.max || 0
+    shields.filter_map { |shield| armor_class_data(shield)&.fetch("base") }.max || 0
   end
 
   def defense_style_bonus
@@ -85,9 +86,18 @@ class SheetCombatStats
       next unless item.equipped? && item.container_item_id.nil? && item.container_item.nil?
 
       equipment = item.equipment
-      ac = equipment&.data&.dig("armor_class")
-      equipment if ac.is_a?(Hash) && ac["base"].is_a?(Integer)
+      equipment if equipment && (armor_category(equipment) || armor_class_data(equipment))
     end
+  end
+
+  def armor_class_data(equipment)
+    ac = equipment.data["armor_class"]
+    ac if ac.is_a?(Hash) && ac["base"].is_a?(Integer)
+  end
+
+  def armor_category(equipment)
+    category = equipment.data["armor_category"]
+    category if category.is_a?(String) && category.present?
   end
 
   def shields
@@ -99,11 +109,11 @@ class SheetCombatStats
   end
 
   def shield?(equipment)
-    equipment.data["armor_category"]&.casecmp?("shield") || false
+    armor_category(equipment)&.casecmp?("shield") || false
   end
 
   def heavy_armor?(equipment)
-    equipment.data["armor_category"]&.casecmp?("heavy") || false
+    armor_category(equipment)&.casecmp?("heavy") || false
   end
 
   def calculated_speed
