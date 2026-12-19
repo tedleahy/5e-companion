@@ -25,17 +25,17 @@ class SheetAbilities
   end
 
   def saving_throws
-    saves = training("saving_throw").index_by { |row| (row.proficiency || row).ability }
+    saves = training("saving_throw").group_by { |row| (row.proficiency || row).ability }
     CharacterPayloads::ABILITIES.map do |ability|
-      row = saves[ability]
-      { ability: ability, proficient: row.present?,
-        bonus: bonus(ability, row ? proficiency_bonus : 0, row&.bonus_override), }
+      rows = saves.fetch(ability, [])
+      { ability: ability, proficient: rows.any?,
+        bonus: bonus(ability, rows.any? ? proficiency_bonus : 0, bonus_override(rows)), }
     end
   end
 
   def skills
     @skills ||= standard_skills.map do |skill|
-      skill_result(skill, skill_training[skill.external_key])
+      skill_result(skill, skill_training.fetch(skill.external_key, []))
     end
   end
 
@@ -98,7 +98,7 @@ class SheetAbilities
   end
 
   def skill_training
-    @skill_training ||= training("skill").index_by do |row|
+    @skill_training ||= training("skill").group_by do |row|
       row.proficiency&.external_key || "skill-#{row.name.parameterize}"
     end
   end
@@ -113,7 +113,13 @@ class SheetAbilities
   end
 
   def training(category)
+    # max_by keeps the first tied rank. Use the same priority for ability and conflicting overrides.
     @character.character_proficiencies.select { |row| (row.proficiency || row).category == category }
+      .sort_by { |row| [ row.proficiency ? 0 : 1, row.id.to_i ] }
+  end
+
+  def bonus_override(rows)
+    rows.find { |row| !row.bonus_override.nil? }&.bonus_override
   end
 
   def bonus(ability, increase, override)
@@ -122,9 +128,10 @@ class SheetAbilities
     { value: override || calculated, calculated: calculated, override: override }
   end
 
-  def skill_result(skill, row)
+  def skill_result(skill, rows)
     key = skill.external_key.delete_prefix("skill-").tr("-", "_")
-    ability = row&.proficiency ? skill.ability : row&.ability || skill.ability
+    ability = (rows.first&.proficiency || rows.first)&.ability || skill.ability
+    row = rows.max_by { |candidate| CharacterPayloads::RANKS.index(candidate.rank_override || candidate.rank) }
     rank = row&.rank_override || row&.rank
     rank ||= "half" if half_rules.any? { |rule| rule.applies?(ability) }
     increase = case rank
@@ -134,6 +141,6 @@ class SheetAbilities
     else 0
     end
     { key: key, name: skill.name.delete_prefix("Skill: "), ability: ability, rank: rank,
-      rank_overridden: !row&.rank_override.nil?, bonus: bonus(ability, increase, row&.bonus_override), }
+      rank_overridden: !row&.rank_override.nil?, bonus: bonus(ability, increase, bonus_override(rows)), }
   end
 end

@@ -38,6 +38,8 @@ class SheetAbilitiesTest < ActiveSupport::TestCase
 
   test "standard skills use effective training, rank and bonus overrides" do
     source = SrdImporter.new.call
+    owner = User.create!(email: "skill@example.test", password: "a-password")
+    Proficiency.create!(content_source: owner.homebrew_source, category: "skill", name: "Sailing", ability: "dex")
     stealth = Proficiency.find_by!(content_source: source, external_key: "skill-stealth")
     @character.character_proficiencies.build(proficiency: stealth, category: "tool", ability: "wis",
       rank: "proficient", rank_override: "expertise", bonus_override: 6)
@@ -49,12 +51,62 @@ class SheetAbilitiesTest < ActiveSupport::TestCase
     assert_equal %w[acrobatics animal_handling arcana athletics deception history insight intimidation
       investigation medicine nature perception performance persuasion religion sleight_of_hand stealth survival], skills.keys
 
+    assert_equal "Sleight of hand", skills.fetch("sleight_of_hand")[:name]
+
     assert_equal [ [ nil, 1 ], [ "proficient", 7 ], [ "half", 0 ], [ "expertise", 2 ], [ nil, nil ] ],
       skills.values_at("acrobatics", "animal_handling", "athletics", "deception", "performance")
         .map { |skill| [ skill[:rank], skill.dig(:bonus, :value) ] }
 
     assert_equal({ key: "stealth", name: "Stealth", ability: "dex", rank: "expertise",
       rank_overridden: true, bonus: { value: 6, calculated: 7, override: 6 }, }, skills["stealth"])
+  end
+
+  test "duplicate skills resolve rank, ability and bonus independently in both orders" do
+    source = SrdImporter.new.call
+    @character.wisdom = 13
+    %w[perception medicine insight].each do |name|
+      skill = Proficiency.find_by!(content_source: source, external_key: "skill-#{name}")
+      @character.character_proficiencies.build(proficiency: skill, rank: "proficient",
+        bonus_override: name == "medicine" ? 9 : nil)
+    end
+    train("Perception", "wis", "expertise").rank_override = "half"
+    train("medicine", "int", "half").rank_override = "proficient"
+    train("Insight", "int", "half", 0).rank_override = "expertise"
+
+    train("History", "int", "half", 8).id = 2
+    train("History", "wis", "proficient", 5).id = 1
+
+    both_orders do |sheet|
+      skills = sheet.skills.index_by { |skill| skill[:key] }
+      assert_equal [ [ "proficient", false, 4, nil ], [ "proficient", false, 4, 9 ], [ "expertise", true, 7, 0 ] ],
+        skills.values_at("perception", "medicine", "insight").map { |skill|
+          [ skill[:rank], skill[:rank_overridden], skill.dig(:bonus, :calculated), skill.dig(:bonus, :override) ]
+        }
+
+      assert_equal({ value: 5, calculated: 4, override: 5 }, skills.fetch("history")[:bonus])
+
+      assert_equal 14, sheet.passives[:perception]
+    end
+  end
+
+  test "duplicate saves keep either override and prefer the catalog on conflict in both orders" do
+    @character.strength = 18
+    %w[str dex con].each do |ability|
+      @character.character_proficiencies.build(rank: "proficient", bonus_override: ability == "dex" ? nil : 12,
+        proficiency: Proficiency.new(category: "saving_throw", ability: ability))
+      @character.character_proficiencies.build(category: "saving_throw", ability: ability,
+        rank: "proficient", bonus_override: ability == "str" ? nil : 0)
+    end
+
+    both_orders do |sheet|
+      assert_equal [ 12, 0, 12 ], sheet.saving_throws.first(3).map { |save| save.dig(:bonus, :value) }
+    end
+  end
+
+  def both_orders
+    yield SheetAbilities.new(@character)
+    @character.character_proficiencies.target.reverse!
+    yield SheetAbilities.new(@character)
   end
 
   def train(name, ability, rank, override = nil)
