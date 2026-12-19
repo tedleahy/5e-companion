@@ -27,11 +27,16 @@ fixtures, including the sparse sheet behavior. Correct the catalog category for 
 6. Passive Perception, Investigation and Insight are ten plus the effective skill bonus or nil
    when unknown (all four fixtures).
 7. Import all five SRD Other entries as tools and document that mapping (gap 11).
+8. The plan owner confirmed after round 1 that matching skill rows use the strongest effective
+   rank (expertise, proficient, half), applying each row's rank_override before comparing.
+   Skills and saves keep a bonus_override from either row, regardless of load order.
 
 ## Choices the plan left open
 Match manually saved standard skills by name ignoring case. Use ordinary rounding down for a
 manual half without a feature. When both features apply, take the higher half once and explain
 both. These choices keep manual rows usable and avoid stacking proficiency.
+Prefer catalog rows for the ability, tied ranks and conflicting bonus overrides. Break remaining
+ties by lowest saved row id so results are stable. The winning rank determines rank_overridden.
 
 ## Needs the plan owner
 None
