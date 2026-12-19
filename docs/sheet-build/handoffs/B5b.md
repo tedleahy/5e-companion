@@ -42,7 +42,12 @@ Ran `bin/rails db:seed` against the development database and evaluated `SheetCom
 Also tested in-memory mutations on the seeded characters without writing to the database: clearing
 Alarra's AC override dropped `effective_armor_class` to 18; lowering Alarra's Strength to 12 in
 Chain mail reduced her speed to 20; lowering Thorn's Strength to 10 in Chain mail kept his Dwarf
-speed at 25. No UI or endpoint changed, so no browser or Android screenshots apply.
+speed at 25. After round-1 fixes, verified in a rolled-back transaction on seeded Alarra that
+replacing her Chain mail with an equipped homebrew heavy armor row (`str_minimum: 13`, no
+`armor_class`), linking official SRD Fast Movement, and setting Strength to 12 gave
+`armor_class: { value: 19, calculated: nil, override: 19 }` and
+`speed: { value: 20, calculated: 20, override: nil }`. No UI or endpoint changed, so no browser or
+Android screenshots apply.
 
 ## Departures from the mockup or the plan
 None.
@@ -56,10 +61,25 @@ None.
   `character_items: :equipment` and `character_features: { feature: :content_source }` preloaded.
 
 ## Must-fix findings
-None yet.
+Round 1 reported four must-fix findings (1, 2, 3 and 5):
+1. **Untested Monk AC cases:** Added `monk-unarmored-defense` with Wisdom 18 to the worn-armor
+   test case (`armor_disables_unarmored_formulas`) and added `monk_missing_wis_falls_back` to check
+   missing Wisdom falls back to `10 + DEX`.
+2. **Untested non-heavy armor Strength minimum:** Added a homebrew medium armor with
+   `str_minimum: 13` to the speed rule table for both a human (`20`) and an SRD Dwarf (`15`),
+   verifying the Dwarf exception applies only to heavy armor.
+3. **Untested multiclass Monk level:** Added a Monk 2 / Fighter 4 case
+   (`monk_multiclass_uses_monk_level`) expecting speed `40` rather than `45` from total level 6.
+5. **Worn armor without stored AC invisible to movement rules:** Updated
+   `SheetCombatStats#equipped_armor_equipment` to admit any equipped, uncontained catalog equipment
+   with a present `armor_category` string or valid `armor_class` hash, guarding `armor_value` and
+   `shield_bonus` when `armor_class` is absent. Added tests for AC-less heavy armor and AC-less
+   shields across Fast Movement, Strength penalties, Monk Unarmored Movement, and unarmored AC.
+
+Should-fix findings 4 and 6 were left unchanged for the plan owner.
 
 ## Checks
 `env BUNDLE_FROZEN=true bin/check-step B5b` passed scope, frontend (73 suites, 849 tests, CSpell 0
 issues) and backend (182 tests, 1,124 assertions, RuboCop, bundler-audit, Brakeman and seeds).
-Accessibility skipped because no frontend files changed. Size: 176 lines added against about 125
+Accessibility skipped because no frontend files changed. Size: 186 lines added against about 125
 expected.      Comparison page: none (backend-only step).
