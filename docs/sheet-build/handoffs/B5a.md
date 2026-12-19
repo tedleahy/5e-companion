@@ -40,6 +40,10 @@ The service assumes the standard SRD skills have been imported and uses a fresh 
 ## Must-fix findings
 None in round 1. Both should-fix findings addressed for round 2.
 
+Round 2 left one should-fix test gap: no test failed if a skill took its bonus override only from
+the row with the winning rank. The plan owner asked the reviewer to close it. The duplicate skills
+test now puts an override of 6 on the losing Perception row. No app code changed.
+
 ## Checks
 bin/check-step B5a passed scope, frontend (834 tests) and backend (174 tests, 1,099 assertions).
 147 lines added against 145 expected. Accessibility skipped because no frontend files changed.

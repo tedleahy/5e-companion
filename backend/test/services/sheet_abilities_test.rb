@@ -69,7 +69,8 @@ class SheetAbilitiesTest < ActiveSupport::TestCase
       @character.character_proficiencies.build(proficiency: skill, rank: "proficient",
         bonus_override: name == "medicine" ? 9 : nil)
     end
-    train("Perception", "wis", "expertise").rank_override = "half"
+    # This row loses on rank, but its bonus override still applies.
+    train("Perception", "wis", "expertise", 6).rank_override = "half"
     train("medicine", "int", "half").rank_override = "proficient"
     train("Insight", "int", "half", 0).rank_override = "expertise"
 
@@ -78,14 +79,14 @@ class SheetAbilitiesTest < ActiveSupport::TestCase
 
     both_orders do |sheet|
       skills = sheet.skills.index_by { |skill| skill[:key] }
-      assert_equal [ [ "proficient", false, 4, nil ], [ "proficient", false, 4, 9 ], [ "expertise", true, 7, 0 ] ],
+      assert_equal [ [ "proficient", false, 4, 6 ], [ "proficient", false, 4, 9 ], [ "expertise", true, 7, 0 ] ],
         skills.values_at("perception", "medicine", "insight").map { |skill|
           [ skill[:rank], skill[:rank_overridden], skill.dig(:bonus, :calculated), skill.dig(:bonus, :override) ]
         }
 
       assert_equal({ value: 5, calculated: 4, override: 5 }, skills.fetch("history")[:bonus])
 
-      assert_equal 14, sheet.passives[:perception]
+      assert_equal 16, sheet.passives[:perception]
     end
   end
 
