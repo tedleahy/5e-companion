@@ -554,6 +554,28 @@ describe('loaded sheet shell', () => {
         expect(within(panel()).getByRole('heading', { name: 'Resources' })).toBeOnTheScreen();
     });
 
+    it('keeps content out from behind the sticky header and the system navigation bar', async () => {
+        jest.replaceProperty(Platform, 'OS', 'web');
+        await renderScreen('brenna');
+
+        await fireEvent(screen.getByTestId('sheet-header'), 'layout', {
+            nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 112 } },
+        });
+
+        // The browser scrolls a control that takes focus to below this, which leaves room for the
+        // header's shadow and the control's focus outline.
+        expect(screen.getByTestId('sheet-scroll')).toHaveStyle({
+            scrollPaddingTop: 124,
+        } as object);
+
+        const { children } = screen.getByTestId('sheet-body').parent!;
+        expect(children.at(-1)).toBe(screen.getByTestId('sheet-bottom-inset'));
+
+        expect(screen.getByTestId('sheet-bottom-inset').props.edges).toMatchObject({
+            bottom: 'additive',
+        });
+    });
+
     it('snaps to CompactSheetPlate past 56 points and restores SheetPlate at 16 or less', async () => {
         jest.replaceProperty(Platform, 'OS', 'web');
         await renderScreen('brenna');
