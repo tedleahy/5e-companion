@@ -1,7 +1,7 @@
 You are the reviewer of step <id> of the character sheet build. Change no files except your review.
 
 Read AGENTS.md, the brief (docs/sheet-build/briefs/<id>.md), the handoff (docs/sheet-build/handoffs/<id>.md), the review checklist (docs/sheet-build/review-checklist.md), and the diff:
-git diff <milestone>...<step-branch>
+git diff <comparison-branch>...<step-branch>
 
 The builder wrote the brief, the tests and the code, so check them in this order:
 
