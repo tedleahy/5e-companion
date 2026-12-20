@@ -52,6 +52,18 @@ class SheetActionsTest < ActiveSupport::TestCase
     assert_not_includes SheetActions.new(@brenna.reload).actions.pluck(:kind), "spell"
   end
 
+  test "recurring spell actions follow the active path and its repeat cost" do
+    vesper = Character.find_by!(name: "Vesper Quill")
+    sphere = vesper.character_spells.find_by!(name: "Flaming sphere")
+    vesper.character_effects.create!(effect_key: "sphere", name: sphere.name, is_concentration: true,
+      source_instance_key: SecureRandom.uuid, source_kind: "character_spell", source_character: vesper, source_character_spell: sphere)
+    row = SheetActions.new(vesper).actions.find { |action| action[:name] == sphere.name }
+
+    assert_equal "bonus_action", row&.dig(:type)
+
+    assert_equal "Active", row.dig(:marks, 0, :label)
+  end
+
   test "feature values follow cleric level, effective save and Destroy undead tier" do
     klass = @alarra.character_classes.first
     @alarra.character_features.find_by!(name: "Destroy undead").update!(

@@ -15,7 +15,7 @@ class SheetActions
   end
 
   def actions
-    rows = [ attack_action, cast_action, *manual_actions, common_actions, opportunity_attack ].compact
+    rows = [ attack_action, *spell_actions, cast_action, *manual_actions, common_actions, opportunity_attack ].compact
     groups = rows.group_by { |row| row[:type] }
     TYPES.flat_map { |type| groups.fetch(type, []) }
   end
@@ -41,6 +41,47 @@ class SheetActions
     return unless count
 
     action("attack", "Attack", "#{SheetResources::NUMBER_WORDS[count].capitalize} attacks, plus a special attack")
+  end
+
+  # Hex lives in the demo homebrew catalog, where the grant has a stable UUID.
+  HEX = "6a826117-428c-4c62-8a7b-8ce6d0f09f10"
+
+  def spell_actions
+    active = @character.character_effects.find(&:is_concentration)&.source_character_spell_id
+    @paths.filter_map do |spell, paths|
+      next unless spell.is_a?(Spell)
+
+      rule = SrdImporter::SUMMARIES.dig("spell", srd_key(spell)) || {}
+      recurring = spell.external_key == HEX ? spell.summary : rule["recurring_summary"]
+      if recurring && active && paths.any? { |path| path.id == active }
+        type = rule["attack_action"] || casting_time(spell)
+        action("spell", spell.name, recurring, type: type, id: "spell-#{spell.id}", marks: [ { label: "Active", tone: "conc" } ])
+      else
+        path = paths.find { |grant| @casting.path_casting(grant)[:uses_resource_id] }
+        limited_spell(path, paths.size) if path
+      end
+    end
+  end
+
+  def casting_time(spell)
+    case spell.data["casting_time"]
+    when /bonus action/ then "bonus_action"
+    when /reaction/ then "reaction"
+    else "action"
+    end
+  end
+
+  def limited_spell(path, count)
+    spell = path.spell
+    healing = SheetSpellRoll.new(path, @casting).healing
+    text = [ spell.data["range"], healing && "heals #{healing}" ].compact.join(", ")
+    marks = []
+    if count > 1
+      ways = SheetResources::NUMBER_WORDS[count] || count.to_s
+      text += ". #{ways.capitalize} ways to cast."
+      marks << { label: "#{count} paths", tone: "ok" }
+    end
+    action("spell", spell.name, text.presence, type: casting_time(spell), id: "spell-#{spell.id}", marks: marks)
   end
 
   def cast_action

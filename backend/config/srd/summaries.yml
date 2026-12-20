@@ -66,14 +66,18 @@ spell:
     attack_action: bonus_action
     attacks_after_casting: true
   flaming-sphere:
+    recurring_summary: Move the sphere up to 30 ft
     attack_action: bonus_action
     attacks_after_casting: true
   moonbeam:
+    recurring_summary: Move the beam up to 60 ft
     attacks_after_casting: true
   heat-metal:
+    recurring_summary: Deal the damage again
     attack_action: bonus_action
     attacks_after_casting: true
   arcane-sword:
+    recurring_summary: Move the sword and attack again
     attack_action: bonus_action
     attacks_after_casting: true
 equipment:

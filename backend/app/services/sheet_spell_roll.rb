@@ -27,6 +27,14 @@ class SheetSpellRoll
     { dice: expression(dice, bonus), type: data.dig("damage_type", "external_key") }
   end
 
+  def healing
+    dice = scaled(@spell.data["heal_at_slot_level"], level)
+    return unless dice
+
+    bonus = level.positive? && feature?("disciple-of-life") ? 2 + level : 0
+    expression(dice, bonus)
+  end
+
   def blast_summary
     return unless blast?
 
