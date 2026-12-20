@@ -111,79 +111,45 @@ class SheetResourcesTest < ActiveSupport::TestCase
 
   test "class feature resources derive maximums and summaries across SRD bands" do
     expected = {
-      "cleric 1 channel_divinity" => [ 0, nil ],
-      "cleric 2 channel_divinity" => [ 1, "One use, short rest" ],
-      "cleric 6 channel_divinity" => [ 2, "Two uses, short rest" ],
-      "cleric 18 channel_divinity" => [ 3, "Three uses, short rest" ],
-      "paladin 2 channel_divinity" => [ 0, nil ],
-      "paladin 3 channel_divinity" => [ 1, "One use, short rest" ],
-      "fighter 1 action_surge" => [ 0, nil ],
-      "fighter 8 action_surge" => [ 1, "One extra action, short rest" ],
-      "fighter 17 action_surge" => [ 2, "Two extra actions, short rest" ],
-      "fighter 8 second_wind" => [ 1, "Heal 1d10+8, short rest" ],
-      "warlock 6 dark_ones_own_luck" => [ 1, "Add 1d10, short rest" ],
-      "wizard 1 arcane_recovery" => [ 1, "Up to one slot level after a short rest, once per long rest" ],
-      "wizard 5 arcane_recovery" => [ 1, "Up to three slot levels after a short rest, once per long rest" ],
-      "paladin 3 lay_on_hands" => [ 15, nil ],
-      "fighter 13 indomitable" => [ 2, nil ],
-      "monk 6 ki" => [ 6, nil ],
-      "barbarian 6 rage" => [ 4, nil ],
-      "barbarian 19 rage" => [ 6, nil ],
-      "barbarian 20 rage unlimited" => [ nil, nil ],
-      "sorcerer 6 sorcery_points" => [ 6, nil ],
-      "druid 1 wild_shape" => [ 0, nil ],
-      "druid 2 wild_shape" => [ 2, nil ],
-      "bard 5 cha 16 bardic_inspiration" => [ 3, nil ],
-      "bard 5 cha 8 bardic_inspiration" => [ 1, nil ],
-      "bard 5 cha nil bardic_inspiration" => [ nil, nil ],
-      "warlock 10 mystic_arcanum_6" => [ 0, nil ],
-      "warlock 11 mystic_arcanum_6" => [ 1, nil ],
-      "warlock 12 mystic_arcanum_7" => [ 0, nil ],
-      "warlock 13 mystic_arcanum_7" => [ 1, nil ],
-      "warlock 14 mystic_arcanum_8" => [ 0, nil ],
-      "warlock 15 mystic_arcanum_8" => [ 1, nil ],
-      "warlock 16 mystic_arcanum_9" => [ 0, nil ],
-      "warlock 17 mystic_arcanum_9" => [ 1, nil ],
+      [ "cleric", 1, "channel_divinity", "short_rest" ] => [ 0, nil ],
+      [ "cleric", 2, "channel_divinity", "short_rest" ] => [ 1, "One use, short rest" ],
+      [ "cleric", 6, "channel_divinity", "short_rest" ] => [ 2, "Two uses, short rest" ],
+      [ "cleric", 18, "channel_divinity", "short_rest" ] => [ 3, "Three uses, short rest" ],
+      [ "paladin", 2, "channel_divinity", "short_rest" ] => [ 0, nil ],
+      [ "paladin", 3, "channel_divinity", "short_rest" ] => [ 1, "One use, short rest" ],
+      [ "fighter", 1, "action_surge", "short_rest" ] => [ 0, nil ],
+      [ "fighter", 8, "action_surge", "short_rest" ] => [ 1, "One extra action, short rest" ],
+      [ "fighter", 17, "action_surge", "short_rest" ] => [ 2, "Two extra actions, short rest" ],
+      [ "fighter", 8, "second_wind", "short_rest" ] => [ 1, "Heal 1d10+8, short rest" ],
+      [ "warlock", 6, "dark_ones_own_luck", "short_rest" ] => [ 1, "Add 1d10, short rest" ],
+      [ "wizard", 1, "arcane_recovery", "long_rest" ] => [ 1, "Up to one slot level after a short rest, once per long rest" ],
+      [ "wizard", 5, "arcane_recovery", "long_rest" ] => [ 1, "Up to three slot levels after a short rest, once per long rest" ],
+      [ "paladin", 3, "lay_on_hands", "long_rest" ] => [ 15, nil ],
+      [ "fighter", 13, "indomitable", "long_rest" ] => [ 2, nil ],
+      [ "monk", 6, "ki", "short_rest" ] => [ 6, nil ],
+      [ "barbarian", 6, "rage", "long_rest" ] => [ 4, nil ],
+      [ "barbarian", 19, "rage", "long_rest" ] => [ 6, nil ],
+      # Unlimited at level 20.
+      [ "barbarian", 20, "rage", "long_rest" ] => [ nil, nil ],
+      [ "sorcerer", 6, "sorcery_points", "long_rest" ] => [ 6, nil ],
+      [ "druid", 1, "wild_shape", "short_rest" ] => [ 0, nil ],
+      [ "druid", 2, "wild_shape", "short_rest" ] => [ 2, nil ],
+      # Scales with the Charisma score in the last column.
+      [ "bard", 5, "bardic_inspiration", "short_rest", 16 ] => [ 3, nil ],
+      [ "bard", 5, "bardic_inspiration", "short_rest", 8 ] => [ 1, nil ],
+      [ "bard", 5, "bardic_inspiration", "short_rest" ] => [ nil, nil ],
+      [ "warlock", 10, "mystic_arcanum_6", "long_rest" ] => [ 0, nil ],
+      [ "warlock", 11, "mystic_arcanum_6", "long_rest" ] => [ 1, nil ],
+      [ "warlock", 12, "mystic_arcanum_7", "long_rest" ] => [ 0, nil ],
+      [ "warlock", 13, "mystic_arcanum_7", "long_rest" ] => [ 1, nil ],
+      [ "warlock", 14, "mystic_arcanum_8", "long_rest" ] => [ 0, nil ],
+      [ "warlock", 15, "mystic_arcanum_8", "long_rest" ] => [ 1, nil ],
+      [ "warlock", 16, "mystic_arcanum_9", "long_rest" ] => [ 0, nil ],
+      [ "warlock", 17, "mystic_arcanum_9", "long_rest" ] => [ 1, nil ],
     }
 
-    specs = {
-      "cleric 1 channel_divinity" => [ "cleric", 1, "channel_divinity", "short_rest", {} ],
-      "cleric 2 channel_divinity" => [ "cleric", 2, "channel_divinity", "short_rest", {} ],
-      "cleric 6 channel_divinity" => [ "cleric", 6, "channel_divinity", "short_rest", {} ],
-      "cleric 18 channel_divinity" => [ "cleric", 18, "channel_divinity", "short_rest", {} ],
-      "paladin 2 channel_divinity" => [ "paladin", 2, "channel_divinity", "short_rest", {} ],
-      "paladin 3 channel_divinity" => [ "paladin", 3, "channel_divinity", "short_rest", {} ],
-      "fighter 1 action_surge" => [ "fighter", 1, "action_surge", "short_rest", {} ],
-      "fighter 8 action_surge" => [ "fighter", 8, "action_surge", "short_rest", {} ],
-      "fighter 17 action_surge" => [ "fighter", 17, "action_surge", "short_rest", {} ],
-      "fighter 8 second_wind" => [ "fighter", 8, "second_wind", "short_rest", {} ],
-      "warlock 6 dark_ones_own_luck" => [ "warlock", 6, "dark_ones_own_luck", "short_rest", {} ],
-      "wizard 1 arcane_recovery" => [ "wizard", 1, "arcane_recovery", "long_rest", {} ],
-      "wizard 5 arcane_recovery" => [ "wizard", 5, "arcane_recovery", "long_rest", {} ],
-      "paladin 3 lay_on_hands" => [ "paladin", 3, "lay_on_hands", "long_rest", {} ],
-      "fighter 13 indomitable" => [ "fighter", 13, "indomitable", "long_rest", {} ],
-      "monk 6 ki" => [ "monk", 6, "ki", "short_rest", {} ],
-      "barbarian 6 rage" => [ "barbarian", 6, "rage", "long_rest", {} ],
-      "barbarian 19 rage" => [ "barbarian", 19, "rage", "long_rest", {} ],
-      "barbarian 20 rage unlimited" => [ "barbarian", 20, "rage", "long_rest", {} ],
-      "sorcerer 6 sorcery_points" => [ "sorcerer", 6, "sorcery_points", "long_rest", {} ],
-      "druid 1 wild_shape" => [ "druid", 1, "wild_shape", "short_rest", {} ],
-      "druid 2 wild_shape" => [ "druid", 2, "wild_shape", "short_rest", {} ],
-      "bard 5 cha 16 bardic_inspiration" => [ "bard", 5, "bardic_inspiration", "short_rest", { charisma: 16 } ],
-      "bard 5 cha 8 bardic_inspiration" => [ "bard", 5, "bardic_inspiration", "short_rest", { charisma: 8 } ],
-      "bard 5 cha nil bardic_inspiration" => [ "bard", 5, "bardic_inspiration", "short_rest", {} ],
-      "warlock 10 mystic_arcanum_6" => [ "warlock", 10, "mystic_arcanum_6", "long_rest", {} ],
-      "warlock 11 mystic_arcanum_6" => [ "warlock", 11, "mystic_arcanum_6", "long_rest", {} ],
-      "warlock 12 mystic_arcanum_7" => [ "warlock", 12, "mystic_arcanum_7", "long_rest", {} ],
-      "warlock 13 mystic_arcanum_7" => [ "warlock", 13, "mystic_arcanum_7", "long_rest", {} ],
-      "warlock 14 mystic_arcanum_8" => [ "warlock", 14, "mystic_arcanum_8", "long_rest", {} ],
-      "warlock 15 mystic_arcanum_8" => [ "warlock", 15, "mystic_arcanum_8", "long_rest", {} ],
-      "warlock 16 mystic_arcanum_9" => [ "warlock", 16, "mystic_arcanum_9", "long_rest", {} ],
-      "warlock 17 mystic_arcanum_9" => [ "warlock", 17, "mystic_arcanum_9", "long_rest", {} ],
-    }
-
-    actual = specs.transform_values do |class_key, level, key, reset_on, attrs|
-      character = Character.new(**attrs)
+    actual = expected.keys.index_with do |class_key, level, key, reset_on, charisma|
+      character = Character.new(charisma: charisma)
       klass = build_class(character, class_key, level)
       character.character_resources.build(id: 1, key: key, name: key.humanize, current: 0,
         reset_on: reset_on, character_class: klass)
@@ -268,6 +234,69 @@ class SheetResourcesTest < ActiveSupport::TestCase
       [ "60", "Lucky coin", nil ],
     ]
     actual = SheetResources.new(character).resources.map { |row| [ row[:id], row[:name], row[:summary] ] }
+
+    assert_equal expected, actual
+  end
+
+  test "class resources follow the SRD feature whose key they start" do
+    cases = {
+      "druid" => [ 2, "wild_shape", "Wild shape", "wild-shape-cr-1-4-or-below-no-flying-or-swim-speed" ],
+      "bard" => [ 1, "bardic_inspiration", "Bardic inspiration", "bardic-inspiration-d6" ],
+      "fighter" => [ 9, "indomitable", "Indomitable", "indomitable-1-use" ],
+    }
+
+    expected = cases.transform_values { |_, _, name, _| [ name, "Zeal" ] }
+    actual = cases.to_h do |class_key, (level, key, name, feature_key)|
+      character = Character.new
+      klass = build_class(character, class_key, level)
+      feature = Feature.find_by!(content_source: @source, external_key: feature_key)
+      character.character_features.build(feature: feature, name: feature.name, position: 0)
+      character.character_features.build(name: "Zeal", position: 1)
+      character.character_resources.build(id: 1, key: "zeal", name: "Zeal", current: 1,
+        reset_on: "long_rest", character_class: klass)
+      character.character_resources.build(id: 2, key: key, name: name, current: 1,
+        reset_on: "long_rest", character_class: klass)
+      [ class_key, SheetResources.new(character).resources.map { |row| row[:name] } ]
+    end
+
+    assert_equal expected, actual
+  end
+
+  test "a class resource ignores an earlier manual feature with the same name" do
+    character = Character.new
+    wizard = build_class(character, "wizard", 5)
+    subclass_source = { "content_type" => "subclass", "source_key" => "11111111-1111-1111-1111-111111111111",
+      "external_key" => "divination", "name" => "Divination", }
+    character.character_features.build(name: "Portent", position: 0, description: "A weather omen",
+      origins: [ { "kind" => "manual", "grant_key" => "manual:portent" } ])
+    character.character_features.build(name: "Arcane recovery", position: 1)
+    character.character_features.build(name: "Portent", position: 2, description: "Swap a roll for a foretold d20",
+      origins: [ { "kind" => "subclass", "grant_key" => "subclass:portent", "source" => subclass_source } ])
+    character.character_resources.build(id: 1, key: "portent", name: "Portent", current: 1,
+      reset_on: "long_rest", maximum_override: 2, character_class: wizard)
+    character.character_resources.build(id: 2, key: "arcane_recovery", name: "Arcane recovery", current: 1,
+      reset_on: "long_rest", character_class: wizard)
+
+    expected = [
+      [ "Arcane recovery", "Up to three slot levels after a short rest, once per long rest" ],
+      [ "Portent", "Swap a roll for a foretold d20" ],
+    ]
+
+    assert_equal expected, SheetResources.new(character).resources.map { |row| [ row[:name], row[:summary] ] }
+  end
+
+  test "a catalog resource line ends with the saved recovery timing" do
+    ring_source = { "content_type" => "equipment", "source_key" => @source.reference_key,
+      "external_key" => "magic-items/ring-of-spell-storing", "name" => "Ring of spell storing", }
+    expected = { "manual" => "Stored levels, refilled by hand", "dawn" => "Stored levels, at dawn" }
+
+    actual = expected.keys.index_with do |reset_on|
+      character = Character.new
+      character.character_resources.build(id: 1, key: "ring_of_spell_storing", name: "Ring of spell storing",
+        current: 3, reset_on: reset_on, maximum_override: 5,
+        origins: [ { "kind" => "item", "grant_key" => "item:ring:res", "source" => ring_source } ])
+      SheetResources.new(character).resources.first[:summary]
+    end
 
     assert_equal expected, actual
   end

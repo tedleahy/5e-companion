@@ -269,43 +269,38 @@ class SheetCastingTest < ActiveSupport::TestCase
     character = Character.new(charisma: 18, intelligence: 12)
     warlock = build_class(character, "warlock", 6, spell_save_dc_override: 16)
 
-    cantrip = character.character_spells.build(access_key: "w:eb", name: "Eldritch blast", level: 0,
+    character.character_spells.build(access_key: "w:eb", name: "Eldritch blast", level: 0,
       character_class: warlock)
-    pact_spell = character.character_spells.build(access_key: "w:hex", name: "Hex", level: 1,
+    character.character_spells.build(access_key: "w:hex", name: "Hex", level: 1,
       character_class: warlock)
-    ability_override_spell = character.character_spells.build(access_key: "w:int", name: "Charm person", level: 1,
+    character.character_spells.build(access_key: "w:int", name: "Charm person", level: 1,
       character_class: warlock, spellcasting_ability_override: "int")
     path_override_spell = character.character_spells.build(access_key: "w:ovr", name: "Fireball", level: 3,
       character_class: warlock, spell_save_dc_override: 19, spell_attack_bonus_override: 10, cast_at_level: 5)
-    ring_spell = character.character_spells.build(access_key: "ring:cw", name: "Cure wounds", level: 1,
+    character.character_spells.build(access_key: "ring:cw", name: "Cure wounds", level: 1,
       spell_save_dc: 15, spell_attack_bonus: 7, cast_at_level: 2)
     ring_overridden = character.character_spells.build(access_key: "ring:ovr", name: "Hold person", level: 2,
       spell_save_dc: 15, spell_save_dc_override: 17, spell_attack_bonus: 7)
-    custom_bare = character.character_spells.build(access_key: "custom:1", name: "Mystery", level: nil)
+    character.character_spells.build(access_key: "custom:1", name: "Mystery", level: nil)
 
     casting = SheetCasting.new(character)
     expected = {
-      "cantrip inherits class override, no cast_at_level" => [ "cha", 16, 7, nil ],
-      "pact spell derives cast_at_level 3" => [ "cha", 16, 7, 3 ],
-      "path ability override re-derives from int" => [ "int", 12, 4, 3 ],
-      "path overrides win over class and keep explicit cast_at_level" => [ "cha", 19, 10, 5 ],
-      "ring uses rule fixed values" => [ nil, 15, 7, 2 ],
-      "ring path override wins over fixed value" => [ nil, 17, 7, nil ],
-      "bare custom spell invents nothing" => [ nil, nil, nil, nil ],
+      # A class path takes the class's numbers, including its DC override of 16.
+      "Eldritch blast" => [ "cha", 16, 7, nil ],
+      "Hex" => [ "cha", 16, 7, 3 ],
+      # A path's own ability replaces them.
+      "Charm person" => [ "int", 12, 4, 3 ],
+      "Fireball" => [ "cha", 19, 10, 5 ],
+      # Fixed numbers come from the ring, and a path override replaces them.
+      "Cure wounds" => [ nil, 15, 7, 2 ],
+      "Hold person" => [ nil, 17, 7, nil ],
+      # A bare custom spell gets no invented numbers.
+      "Mystery" => [ nil, nil, nil, nil ],
     }
-    paths = {
-      "cantrip inherits class override, no cast_at_level" => cantrip,
-      "pact spell derives cast_at_level 3" => pact_spell,
-      "path ability override re-derives from int" => ability_override_spell,
-      "path overrides win over class and keep explicit cast_at_level" => path_override_spell,
-      "ring uses rule fixed values" => ring_spell,
-      "ring path override wins over fixed value" => ring_overridden,
-      "bare custom spell invents nothing" => custom_bare,
-    }
-
-    actual = paths.transform_values do |spell|
+    actual = character.character_spells.to_h do |spell|
       result = casting.path_casting(spell)
-      [ result[:ability], result.dig(:save_dc, :value), result.dig(:attack_bonus, :value), result[:cast_at_level] ]
+      stats = [ result[:ability], result.dig(:save_dc, :value), result.dig(:attack_bonus, :value), result[:cast_at_level] ]
+      [ spell.name, stats ]
     end
 
     assert_equal expected, actual
