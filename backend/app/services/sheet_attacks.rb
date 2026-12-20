@@ -6,7 +6,7 @@ class SheetAttacks
   end
 
   def attacks
-    manual_attacks + weapon_attacks
+    manual_attacks + weapon_attacks + spell_attacks
   end
 
   private
@@ -77,5 +77,39 @@ class SheetAttacks
     @character.character_proficiencies.any? do |row|
       row.category == "weapon" && names.any? { |name| name.casecmp?((row.proficiency&.name || row.name).split(", ").reverse.join(" ")) }
     end
+  end
+
+  def spell_attacks
+    casting = SheetCasting.new(@character, abilities: @abilities)
+    # Group before filtering so an unprepared older grant still fixes the cantrip's place.
+    paths = @character.character_spells.sort_by(&:id).group_by(&:spell).filter_map do |spell, grants|
+      next unless spell && (spell.level.zero? || spell.attacks_after_casting)
+
+      grants.find { |path| path.prepared || path.roles.include?("always_prepared") }
+    end
+    cantrips, recurring = paths.partition { |path| path.spell.level.zero? }
+    ordered = cantrips + recurring.sort_by { |path| [ path.spell.level, path.spell.name ] }
+    ordered.filter_map { |path| spell_row(path, SheetSpellRoll.new(path, casting)) }
+  end
+
+  def spell_row(path, roll)
+    spell = path.spell
+    data = spell.data
+    ability = data.dig("dc", "dc_type", "external_key")
+    damage = roll.damage
+    return unless damage && (ability || data["attack_type"] || spell.attacks_after_casting)
+
+    feet = data["range"].to_s[/\d+/]&.to_i
+    notes = [ roll.blast_summary, spell.summary ]
+    notes << "from the feat" if path.origins.first&.dig("kind") == "feat"
+    notes << "at #{roll.level.ordinalize}" if roll.level > spell.level
+    cost = SrdImporter::SUMMARIES.dig("spell", spell.external_key, "attack_action") if spell.content_source.reference_key == SrdImporter::SOURCE_KEY
+    {
+      id: "spell-#{spell.id}", name: spell.name, action_type: cost || "action",
+      reach: data["range"] == "Touch" ? 5 : nil, range: feet && { normal: feet, long: nil },
+      attack_bonus: data["attack_type"] && roll.stats.dig(:attack_bonus, :value),
+      save: ability && { ability: ability, dc: roll.stats.dig(:save_dc, :value) },
+      damage: [ damage ], properties: [], summary: notes.compact.join(", ").presence,
+    }
   end
 end

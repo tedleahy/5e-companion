@@ -63,14 +63,18 @@ spell:
   chill-touch:
     summary: no healing for a turn
   spiritual-weapon:
+    attack_action: bonus_action
     attacks_after_casting: true
   flaming-sphere:
+    attack_action: bonus_action
     attacks_after_casting: true
   moonbeam:
     attacks_after_casting: true
   heat-metal:
+    attack_action: bonus_action
     attacks_after_casting: true
   arcane-sword:
+    attack_action: bonus_action
     attacks_after_casting: true
 equipment:
   equipment/lance:
