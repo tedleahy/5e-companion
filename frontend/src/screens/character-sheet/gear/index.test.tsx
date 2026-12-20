@@ -144,7 +144,7 @@ describe('GearTab', () => {
         ['alarra', 4, 8],
         ['thorn', 3, 3],
     ] as const)(
-        "leaves out Attuned for %s, who has nothing attuned, as d16 and d41 do",
+        'leaves out Attuned for %s, who has nothing attuned, as d16 and d41 do',
         async (name, equipped, carried) => {
             await render(<GearTab sheet={loadSheetFixture(name)} />);
 
