@@ -4,11 +4,11 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { CharacterSheet, Resource, Spell } from '@/api/character-sheet';
 import { ordinal } from '@/characters/display';
 import { ActionRow } from '@/components/sheet-blocks/action-row';
+import { FindField } from '@/components/find-field';
 import { Block } from '@/components/sheet-blocks/block';
 import { colors, offsetShadow, typography } from '@/theme';
 
 import { CastingCard } from './casting-card';
-import { FindField } from './find-field';
 import { SpellSlotsBlock } from './spell-slots-block';
 
 type SpellGroup = {
