@@ -162,5 +162,15 @@
     },
     { "frame": "62", "mockup": "character-sheet" },
     { "frame": "d41", "mockup": "character-sheet" }
+  ],
+  "F9": [
+    {
+      "frame": "15",
+      "mockup": "character-sheet",
+      "route": "/characters/brenna?tab=character",
+      "viewport": "390x812",
+      "env": { "EXPO_PUBLIC_FIXTURES": "true" }
+    },
+    { "frame": "d12", "mockup": "character-sheet" }
   ]
 }
