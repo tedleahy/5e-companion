@@ -233,7 +233,10 @@ function reviewPath(round) {
 
 function writeReview(round, findings) {
     const footer = findings === undefined ? '' : `\nOpen must-fix findings: ${findings}\n\n`;
-    write(reviewPath(round), `# Review round ${round}\n\nFinding from round ${round}.\n${footer}`);
+    write(
+        reviewPath(round),
+        `# Review round ${round}\n\n## Questions for you\n\nNone.\n\n## Findings\n\nFinding from round ${round}.\n${footer}`,
+    );
 }
 
 function recordReview(round, findings) {
@@ -654,6 +657,10 @@ describe('finished reviews', () => {
             [
                 '# Review round 1',
                 '',
+                '## Questions for you',
+                '',
+                'None.',
+                '',
                 '## Review summary',
                 '',
                 'Checked the rules. 1 must-fix, 1 should-fix.',
@@ -684,6 +691,10 @@ describe('finished reviews', () => {
             [
                 '# Review round 2',
                 '',
+                '## Questions for you',
+                '',
+                'None.',
+                '',
                 '## Details',
                 '',
                 'Closed the must-fix finding.',
@@ -711,6 +722,71 @@ describe('finished reviews', () => {
 
         expect(pullRequestBody()).not.toContain('Open must-fix findings:');
     });
+
+    it('puts the latest review questions first in the pull request description', () => {
+        const review = (round, questions) =>
+            `# Review round ${round}\n\n## Review summary\n\nSummary.\n\n## Questions for you\n\n${questions}\n\nOpen must-fix findings: 0\n`;
+        writeBrief();
+        recordBuild();
+        write(reviewPath(1), review(1, '### Which dash?\n\n- **A.** Long.\n- **B.** Short.'));
+        expectStage(next(), 'you');
+
+        expect(pullRequestBody()).toMatch(
+            /^## Questions for you\n\n### Which dash\?\n\n- \*\*A\.\*\* Long\.\n- \*\*B\.\*\* Short\.\n\n## What changed\n/,
+        );
+
+        expect(pullRequestBody().match(/Which dash/g)).toHaveLength(1);
+
+        recordBuild(2);
+        write(reviewPath(2), review(2, 'None.'));
+        expectStage(next(), 'you');
+
+        expect(pullRequestBody()).toMatch(/^## Questions for you\n\nNone\.\n\n## What changed\n/);
+
+        expect(pullRequestBody()).not.toContain('Which dash');
+    });
+
+    it.each([
+        ['no questions section', ''],
+        ['an empty questions section', '## Questions for you\n\n'],
+    ])('refuses a review with %s before committing it', (_, questions) => {
+        writeBrief();
+        recordBuild();
+        write(reviewPath(1), `# Review\n\n${questions}## Findings\n\nOpen must-fix findings: 0\n`);
+        const head = git('rev-parse', 'HEAD');
+        const refused = next();
+        expect(refused.status).not.toBe(0);
+
+        expect(refused.output).toContain(reviewPath(1));
+
+        expect(refused.output).toContain('## Questions for you');
+
+        expect(git('rev-parse', 'HEAD')).toBe(head);
+
+        // The reviewer adds the section and runs the same command again.
+        writeReview(1, 0);
+        expectStage(next(), 'you');
+    });
+
+    it.each([[[id]], [[id, '--close']]])(
+        'refuses a committed review from before the questions section: %j',
+        (args) => {
+            writeBrief();
+            recordBuild();
+            write(reviewPath(1), '# Review\n\nOpen must-fix findings: 0\n');
+            commit('Older review', [reviewPath(1)]);
+            writeLog();
+            const head = git('rev-parse', 'HEAD');
+            const refused = next(args);
+            expect(refused.status).not.toBe(0);
+
+            expect(refused.output).toContain('## Questions for you');
+
+            expect(git('rev-parse', 'HEAD')).toBe(head);
+
+            expect(calls().filter((call) => call.startsWith('gh '))).toEqual([]);
+        },
+    );
 
     it('sends must-fix findings to the builder, then the fixes to the reviewer', () => {
         writeBrief();

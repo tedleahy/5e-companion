@@ -112,6 +112,32 @@ findings_line() {
     git show "HEAD:docs/sheet-build/reviews/${id}-round-${1}.md" | awk 'NF { line = $0 } END { print line }'
 }
 
+# Prints one section of a review, read from standard input, without its heading. Prints nothing when the
+# section is missing or blank.
+review_section() {
+    local body
+    body=$(awk -v heading="$1" '
+        /^## / { show = ($0 ~ ("^## " heading "[[:space:]]*$")); next }
+        /^Open must-fix findings:/ { show = 0 }
+        show { print }
+    ')
+    [[ "$body" =~ [^[:space:]] ]] || return 0
+    printf '%s\n' "$body"
+}
+
+# Stops when a review, read from standard input, doesn't say what the plan owner has to decide. Takes
+# the review's path.
+require_questions() {
+    [[ -n "$(review_section 'Questions for you')" ]] ||
+        die "$1 needs a '## Questions for you' section, with 'None.' under it when there are none. See 'Questions for the plan owner' in docs/sheet-build/chain.md, then run this again."
+}
+
+# The same check for the last committed review, which can be older than the section.
+require_committed_questions() {
+    local review="docs/sheet-build/reviews/${id}-round-${R}.md"
+    git show "HEAD:${review}" | require_questions "$review"
+}
+
 fill_template() {
     local text
     text=$(<"$1")
@@ -157,6 +183,7 @@ print_step() {
 commit_pending_review() {
     local pending="docs/sheet-build/reviews/${id}-round-$((R + 1)).md"
     [[ -f "$pending" ]] || return 0
+    require_questions "$pending" < "$pending"
     git add -- "$pending"
     git commit --quiet -m "docs(${id}): record review round $((R + 1))" -- "$pending"
     R=$((R + 1))
@@ -225,6 +252,7 @@ show_next() {
         fi
         local n="${BASH_REMATCH[1]}"
         if [[ "$n" -eq 0 || "$R" -ge 2 ]]; then
+            require_committed_questions
             update_pull_request
             [[ "$n" -eq 0 ]] || emit_you "must-fix findings are still open after the fixes: ${n}"
             emit_you "approve the step, then run bin/step-next ${id} --close"
@@ -508,28 +536,25 @@ screenshots_section() {
     fi
 }
 
-# Copies the latest review's summary section into the pull request description, when present.
-review_summary_section() {
-    [[ "$R" -ge 1 ]] || return 0
-    local review="docs/sheet-build/reviews/${id}-round-${R}.md" summary
-    git cat-file -e "HEAD:${review}" 2>/dev/null || return 0
-    summary=$(git show "HEAD:${review}" | awk '
-        /^## / { show = /^## Review summary[[:space:]]*$/ }
-        /^Open must-fix findings:/ { show = 0 }
-        show { print }
-    ')
-    [[ -n "$summary" ]] || return 0
-    printf '\n%s\n' "$summary"
+# Copies a section of the latest review into the pull request description, when present.
+copy_review_section() {
+    local body
+    body=$(git show "HEAD:docs/sheet-build/reviews/${id}-round-${R}.md" | review_section "$1")
+    [[ -n "$body" ]] || return 0
+    printf '## %s\n%s\n\n' "$1" "$body"
 }
 
 pr_body() {
     local head=$1 handoff="docs/sheet-build/handoffs/${id}.md" repo_url
     repo_url=$(gh repo view --json url --jq .url)
+    # First, because these are what the plan owner has to act on.
+    copy_review_section 'Questions for you'
     awk '
         /^## / { show = /^## (What changed|Choices the plan left open|Tried for real)/ }
         show { print }
     ' "$handoff"
-    review_summary_section
+    printf '\n'
+    copy_review_section 'Review summary'
     screenshots_section
     printf '\n'
     printf '%s\n' "${repo_url}/blob/${head}/docs/sheet-build/briefs/${id}.md"
@@ -761,6 +786,7 @@ close_step() {
     if [[ ! -f "$log_path" ]]; then
         die "No log entry at ${log_path}"
     fi
+    require_committed_questions
 
     exec {lock}>"$(git rev-parse --path-format=absolute --git-common-dir)/sheet-close.lock"
     flock -w 900 "$lock" || die "Timed out waiting for another step to close."
