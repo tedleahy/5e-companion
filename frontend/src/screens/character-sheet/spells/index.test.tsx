@@ -48,7 +48,9 @@ describe('SpellsTab', () => {
             ...['Two slots', 'Always cast at 3rd level, short rest'],
         ]);
 
-        expect(within(pactCard).getByTestId('resource-row')).toHaveStyle({ borderTopWidth: 1.5 });
+        expect(within(pactCard).getByTestId('resource-row')).not.toHaveStyle({
+            borderTopWidth: 1.5,
+        });
 
         expect(within(pactCard).getByRole('adjustable', { name: 'Two slots' })).toHaveProp(
             'aria-valuetext',
@@ -61,7 +63,9 @@ describe('SpellsTab', () => {
             ...['One casting', 'Cure wounds, once per long rest'],
         ]);
 
-        expect(within(featCard).getByTestId('resource-row')).toHaveStyle({ borderTopWidth: 1.5 });
+        expect(within(featCard).getByTestId('resource-row')).not.toHaveStyle({
+            borderTopWidth: 1.5,
+        });
 
         expect(within(featCard).getByRole('adjustable', { name: 'One casting' })).toHaveProp(
             'aria-valuetext',
@@ -130,7 +134,7 @@ describe('SpellsTab', () => {
             ...['11 of 11 prepared', "Plus 7 Life domain spells, which don't count", 'Change'],
         ]);
 
-        expect(within(clericCard).getByTestId('preparation-row')).toHaveStyle({
+        expect(within(clericCard).getByTestId('preparation-row')).not.toHaveStyle({
             borderTopWidth: 1.5,
         });
 
@@ -380,6 +384,13 @@ describe('SpellsTab', () => {
             ...['Pact slots', 'Recovered on a short rest', '\u2212', '2', '/', '?', '+'],
             ...['Mystic arcanum', '6th-level spell once, long rest'],
         ]);
+
+        const [pactFirst, pactSecond, pactThird] = within(pactCard).getAllByTestId('resource-row');
+        expect(pactFirst).not.toHaveStyle({ borderTopWidth: 1.5 });
+
+        expect(pactSecond).toHaveStyle({ borderTopWidth: 1.5 });
+
+        expect(pactThird).toHaveStyle({ borderTopWidth: 1.5 });
 
         expect(texts(featCard)).toEqual([
             ...['Magic initiate', 'Feat'],

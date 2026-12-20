@@ -68,14 +68,14 @@ export function CastingCard({ source, classes, resources, spells }: CastingCardP
                             />
                         </View>
                     )}
-                    {cardResources.map((resource) => (
+                    {cardResources.map((resource, index) => (
                         <ResourceRow
                             key={resource.id}
                             {...cardResourceText(source, resource, spells)}
                             current={resource.current}
                             maximum={resource.maximum}
                             unlimited={resource.unlimited}
-                            ruled
+                            ruled={source.preparation !== null || index > 0}
                         />
                     ))}
                 </View>
@@ -198,16 +198,14 @@ const styles = StyleSheet.create({
         marginTop: 9,
     },
     rows: {
-        marginTop: 10,
+        // Matches the mockup's transparent top border and padding under the stat tiles.
+        marginTop: 22,
     },
     prepRow: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 10,
-        paddingTop: 11,
         paddingBottom: 11,
-        borderTopWidth: 1.5,
-        borderTopColor: colors.rule,
     },
     prepRowStacked: {
         flexDirection: 'column',
