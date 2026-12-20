@@ -215,8 +215,10 @@ charges. Do not invent charges from an item name.
 
 `CharacterActions.origin` is an object with no required keys and is not an
 identity. `state` may include `attack_bonus` (integer), `damage` (text),
-`damage_type` (text), `range` (text), `save_dc` (integer), and `display_text`
-(text).
+`damage_type` (text), `save_dc` (integer), `display_text` (text), and `reach`,
+`range_normal` and `range_long` (whole, nonnegative feet). Long range requires
+normal range. Reach and range can coexist. Write shapes such as a 15 ft cone
+in `display_text`.
 
 CharacterEffects `state` is `{}` for ordinary conditions. Exhaustion uses
 `{ "level": 1 }` with an integer from 1 to 6. An active Wild Shape uses:
