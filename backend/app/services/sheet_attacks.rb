@@ -75,7 +75,7 @@ class SheetAttacks
     weapon = item.equipment.name.split(", ").reverse.join(" ")
     names = [ "#{category} weapons", weapon, weapon.pluralize ]
     @character.character_proficiencies.any? do |row|
-      row.category == "weapon" && names.any? { |name| name.casecmp?(row.proficiency&.name || row.name) }
+      row.category == "weapon" && names.any? { |name| name.casecmp?((row.proficiency&.name || row.name).split(", ").reverse.join(" ")) }
     end
   end
 end
