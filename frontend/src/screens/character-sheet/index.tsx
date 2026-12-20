@@ -1,5 +1,5 @@
 import { Link } from 'expo-router';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import {
     Platform,
     ScrollView,
@@ -33,7 +33,12 @@ import {
     SignedOutNotice,
 } from '@/screens/characters/list-messages';
 
+import { CharacterTab } from './character';
+import { GearTab } from './gear';
 import { Plate } from './plate';
+import { PlayTab } from './play';
+import { SpellsTab } from './spells';
+import { StatsTab } from './stats';
 
 /** Width of the centered phone column on screens wider than a phone, until milestone 2. */
 const PHONE_COLUMN_WIDTH = 390;
@@ -76,9 +81,18 @@ export function parseSheetTab(value: string | string[] | undefined): SheetTab {
     return 'play';
 }
 
-/** Default tab renderer until steps F5 to F9 fill in each tab's blocks. */
-function emptyTab(): ReactNode {
-    return null;
+/** What each tab shows. */
+const TAB_CONTENT: Record<SheetTab, ComponentType<{ sheet: CharacterSheet }>> = {
+    play: PlayTab,
+    stats: StatsTab,
+    spells: SpellsTab,
+    gear: GearTab,
+    character: CharacterTab,
+};
+
+function renderTabContent(tab: SheetTab, sheet: CharacterSheet): ReactNode {
+    const Content = TAB_CONTENT[tab];
+    return <Content sheet={sheet} />;
 }
 
 /**
@@ -88,13 +102,13 @@ function emptyTab(): ReactNode {
  *
  * @param props.id - The character's id from the URL, which may not be a real one.
  * @param props.initialTab - The tab to show when the sheet opens. Defaults to `play`.
- * @param props.renderTab - Renders the active tab's content. Defaults to empty until F5 to F9 fill
- *   each tab in.
+ * @param props.renderTab - Renders the active tab's content. Defaults to `TAB_CONTENT`, and tests of
+ *   the shell replace it.
  */
 export function CharacterSheetScreen({
     id,
     initialTab = 'play',
-    renderTab = emptyTab,
+    renderTab = renderTabContent,
 }: CharacterSheetScreenProps) {
     const { data, error, refetch } = useCharacterSheet(id);
     const wide = useBreakpoint() !== 'phone';
@@ -120,6 +134,7 @@ export function CharacterSheetScreen({
         setShellState({ id, initialTab, tab: 'play', compact: shellState.compact });
     }
 
+    const [headerHeight, setHeaderHeight] = useState(0);
     const scrollRef = useRef<ScrollViewInstance>(null);
     const bodyRef = useRef<ViewInstance>(null);
     const plateRef = useRef<ViewInstance>(null);
@@ -292,8 +307,9 @@ export function CharacterSheetScreen({
                 <ScrollView
                     ref={scrollRef}
                     testID="sheet-scroll"
-                    style={[styles.scroll, Platform.OS === 'web' && WEB_SCROLL_STYLE]}
+                    style={[styles.scroll, Platform.OS === 'web' && webScrollStyle(headerHeight)]}
                     contentContainerStyle={styles.grow}
+                    keyboardShouldPersistTaps="handled"
                     stickyHeaderIndices={[0]}
                     onScroll={data ? handleScroll : undefined}
                     scrollEventThrottle={16}
@@ -302,6 +318,7 @@ export function CharacterSheetScreen({
                 >
                     <View
                         testID="sheet-header"
+                        onLayout={({ nativeEvent }) => setHeaderHeight(nativeEvent.layout.height)}
                         style={[styles.header, wide && styles.centeredColumn]}
                     >
                         {data ? (
@@ -361,6 +378,8 @@ export function CharacterSheetScreen({
                             <MissingSheet error={error} onRetry={retry} />
                         )}
                     </View>
+                    {/* Lets the end of the page scroll clear of the system navigation bar. */}
+                    <SafeAreaView testID="sheet-bottom-inset" edges={['bottom']} />
                 </ScrollView>
             </SafeAreaView>
         </Paper>
@@ -526,11 +545,24 @@ function NotFoundNotice() {
     );
 }
 
+/** Room under the header for its 5-point shadow and a focus outline, in points. */
+const HEADER_CLEARANCE = 12;
+
 /**
- * Browser scroll anchoring adjusts scrollTop by the sticky header's height delta when it snaps
- * between tall and compact, which pulls scrollTop back to 0 and bounces the header open again.
+ * Scrolling fixes for browsers, which React Native's types don't know.
+ *
+ * Scroll anchoring adjusts scrollTop by the sticky header's height delta when it snaps between tall
+ * and compact, which pulls scrollTop back to 0 and bounces the header open again. The padding makes
+ * a browser scroll a control that takes keyboard focus out from behind the header.
+ *
+ * @param headerHeight - The height of the sticky header as it is now, in points.
  */
-const WEB_SCROLL_STYLE = { overflowAnchor: 'none' } as unknown as ViewStyle;
+function webScrollStyle(headerHeight: number): ViewStyle {
+    return {
+        overflowAnchor: 'none',
+        scrollPaddingTop: headerHeight + HEADER_CLEARANCE,
+    } as ViewStyle;
+}
 
 const styles = StyleSheet.create({
     safeArea: {

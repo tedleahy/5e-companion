@@ -53,3 +53,8 @@ sdkmanager
 waterskin
 warhammer
 handaxe
+Dwarvish
+quarterstaffs
+Agathys
+Counterspell
+spellbook

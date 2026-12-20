@@ -225,8 +225,10 @@ export type Resource = {
     kind: 'hit_dice' | 'spell_slots' | 'pact_magic' | 'other';
     name: string;
     current: number;
-    /** The effective maximum, the player's override when set. */
-    maximum: number;
+    /** The effective maximum, the player's override when set. Null when it's unknown or unlimited. */
+    maximum: number | null;
+    /** True when the rules set no limit, such as a level 20 barbarian's Rage. */
+    unlimited: boolean;
     reset_on: ResetOn;
     /** The slot level for spell slots and Pact magic, otherwise null. */
     slot_level: number | null;
