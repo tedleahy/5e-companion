@@ -82,7 +82,7 @@ class SheetCasting
     always, others = spells_for_class(klass).select { |spell| spell_level(spell).to_i.positive? }
       .partition { |spell| spell.roles.include?("always_prepared") }
     modifier = @abilities.modifier(ability)
-    limit = [ 1, klass.level.div(levels_per_spell) + modifier ].max if modifier
+    limit = [ 1, klass.level.div(levels_per_spell) + modifier ].max
     { prepared: others.count(&:prepared), limit: limit, always_prepared: always.size }
   end
 

@@ -58,10 +58,10 @@ class SheetAttacks
     properties = data.fetch("properties", []).map do |property|
       property["key"] == "versatile" ? "Versatile (#{data.dig("two_handed_damage", "damage_dice")})" : property["name"]
     end
-    modifier = @abilities.modifier(melee ? "str" : "dex")
-    if properties.include?("Finesse")
-      modifiers = [ @abilities.modifier("str"), @abilities.modifier("dex") ]
-      modifier = modifiers.max if modifiers.none?(&:nil?)
+    modifier = if properties.include?("Finesse")
+      [ @abilities.modifier("str"), @abilities.modifier("dex") ].max
+    else
+      @abilities.modifier(melee ? "str" : "dex")
     end
     training = trained?(item) ? @abilities.proficiency_bonus : 0
     bonus = dueling.bonus(item, properties)
@@ -69,12 +69,12 @@ class SheetAttacks
     summary = SrdImporter::SUMMARIES.dig("equipment", SheetActions::Srd.key(equipment), "attack_summary")
     damage = data["damage"]
     dice = damage&.dig("damage_dice")
-    dice += format("%+d", modifier + bonus) if dice && modifier && (modifier + bonus).nonzero?
+    dice += format("%+d", modifier + bonus) if dice && (modifier + bonus).nonzero?
     {
       id: "item-#{item.id}", name: item.name, action_type: "action",
       reach: melee ? (properties.include?("Reach") ? 10 : 5) : nil,
       range: distance && { normal: distance["normal"], long: distance["long"] },
-      attack_bonus: modifier && training && modifier + training, save: nil,
+      attack_bonus: training && modifier + training, save: nil,
       damage: dice ? [ { dice: dice, type: damage.dig("damage_type", "external_key") } ] : [],
       properties: properties, summary: summary,
     }

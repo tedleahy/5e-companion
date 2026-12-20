@@ -28,18 +28,14 @@ class SheetCombatStatsTest < ActiveSupport::TestCase
 
     cases = {
       light_with_dex: { dex: 16, equipped: [ @leather ] },
-      light_missing_dex: { dex: nil, equipped: [ @leather ] },
       medium_capped_dex: { dex: 18, equipped: [ @scale ] },
       medium_negative_dex: { dex: 8, equipped: [ @scale ] },
-      medium_missing_dex: { dex: nil, equipped: [ @scale ] },
       zero_cap_positive_dex: { dex: 16, equipped: [ zero_cap ] },
       zero_cap_negative_dex: { dex: 8, equipped: [ zero_cap ] },
       heavy_ignores_positive_dex: { dex: 18, equipped: [ @chain ] },
       heavy_ignores_negative_dex: { dex: 8, equipped: [ @chain ] },
-      heavy_missing_dex: { dex: nil, equipped: [ @chain ] },
       heavy_and_shield: { dex: 10, equipped: [ @chain, @shield ] },
       unarmored_and_shield: { dex: 14, equipped: [ @shield ] },
-      shield_without_base: { dex: nil, equipped: [ @shield ] },
       two_shields_take_highest: { dex: 14, equipped: [ @shield, tower_shield ] },
       unequipped_ignored: { dex: 14, items: [ { equipment: @chain, equipped: false }, { equipment: @shield, equipped: false } ] },
       manual_item_ignored: { dex: 14, items: [ { name: "Cloak", equipped: true } ] },
@@ -49,18 +45,14 @@ class SheetCombatStatsTest < ActiveSupport::TestCase
 
     expected_ac = {
       light_with_dex: 14,
-      light_missing_dex: nil,
       medium_capped_dex: 16,
       medium_negative_dex: 13,
-      medium_missing_dex: nil,
       zero_cap_positive_dex: 13,
       zero_cap_negative_dex: 12,
       heavy_ignores_positive_dex: 16,
       heavy_ignores_negative_dex: 16,
-      heavy_missing_dex: 16,
       heavy_and_shield: 18,
       unarmored_and_shield: 14,
-      shield_without_base: nil,
       two_shields_take_highest: 15,
       unequipped_ignored: 12,
       manual_item_ignored: 12,
@@ -87,13 +79,10 @@ class SheetCombatStatsTest < ActiveSupport::TestCase
 
     cases = {
       unarmored_base: { dex: 14 },
-      unarmored_missing_dex: { dex: nil },
       barbarian_unarmored: { dex: 14, con: 16, features: %w[barbarian-unarmored-defense] },
       barbarian_with_shield: { dex: 14, con: 16, features: %w[barbarian-unarmored-defense], equipped: [ @shield ] },
-      barbarian_missing_con_falls_back: { dex: 14, con: nil, features: %w[barbarian-unarmored-defense] },
       barbarian_negative_con_keeps_base: { dex: 14, con: 8, features: %w[barbarian-unarmored-defense] },
       monk_unarmored: { dex: 16, wis: 16, features: %w[monk-unarmored-defense] },
-      monk_missing_wis_falls_back: { dex: 16, wis: nil, features: %w[monk-unarmored-defense] },
       monk_with_shield_disables_unarmored: { dex: 16, wis: 18, features: %w[monk-unarmored-defense], equipped: [ @shield ] },
       monk_with_acless_shield_disables_unarmored: { dex: 16, wis: 18, features: %w[monk-unarmored-defense], equipped: [ @acless_shield ] },
       draconic_unarmored: { dex: 14, features: %w[draconic-resilience] },
@@ -113,13 +102,10 @@ class SheetCombatStatsTest < ActiveSupport::TestCase
 
     expected_ac = {
       unarmored_base: 12,
-      unarmored_missing_dex: nil,
       barbarian_unarmored: 15,
       barbarian_with_shield: 17,
-      barbarian_missing_con_falls_back: 12,
       barbarian_negative_con_keeps_base: 12,
       monk_unarmored: 16,
-      monk_missing_wis_falls_back: 13,
       monk_with_shield_disables_unarmored: 15,
       monk_with_acless_shield_disables_unarmored: 13,
       draconic_unarmored: 15,
@@ -142,17 +128,14 @@ class SheetCombatStatsTest < ActiveSupport::TestCase
     assert_equal expected_ac, actual_ac
   end
 
-  test "armor class preserves calculated and override values including zero and nil calculated" do
+  test "armor class preserves calculated and override values including zero" do
     alarra = build_character(dex: 10, overrides: { "armor_class" => 19 }, equipped: [ @chain, @shield ])
     zero_override = build_character(dex: 14, overrides: { "armor_class" => 0 })
-    kethra = build_character(dex: nil, overrides: { "armor_class" => 18 })
     derived = build_character(dex: 14)
 
     assert_equal({ value: 19, calculated: 18, override: 19 }, SheetCombatStats.new(alarra).armor_class)
 
     assert_equal({ value: 0, calculated: 12, override: 0 }, SheetCombatStats.new(zero_override).armor_class)
-
-    assert_equal({ value: 18, calculated: nil, override: 18 }, SheetCombatStats.new(kethra).armor_class)
 
     assert_equal({ value: 12, calculated: 12, override: nil }, SheetCombatStats.new(derived).armor_class)
   end
@@ -165,13 +148,11 @@ class SheetCombatStatsTest < ActiveSupport::TestCase
       zero_dex: { dex: 10, level: 7 },
       negative_dex: { dex: 8, level: 1 },
       level_zero_with_dex: { dex: 14, level: 0 },
-      missing_dex: { dex: nil, level: 3 },
       remarkable_athlete_odd_prof: { dex: 12, level: 8, features: %w[remarkable-athlete] },
       remarkable_athlete_prof_5: { dex: 12, level: 13, features: %w[remarkable-athlete] },
       jack_of_all_trades_odd_prof: { dex: 12, level: 8, features: %w[jack-of-all-trades] },
       jack_of_all_trades_even_prof: { dex: 12, level: 9, features: %w[jack-of-all-trades] },
       both_features_do_not_stack: { dex: 12, level: 8, features: %w[remarkable-athlete jack-of-all-trades] },
-      half_feature_missing_dex: { dex: nil, level: 8, features: %w[remarkable-athlete] },
       half_feature_missing_level: { dex: 12, level: 0, features: %w[remarkable-athlete] },
       homebrew_athlete_ignored: { dex: 12, level: 8, features: [ homebrew_athlete ] },
     }
@@ -181,13 +162,11 @@ class SheetCombatStatsTest < ActiveSupport::TestCase
       zero_dex: 0,
       negative_dex: -1,
       level_zero_with_dex: 2,
-      missing_dex: nil,
       remarkable_athlete_odd_prof: 3,
       remarkable_athlete_prof_5: 4,
       jack_of_all_trades_odd_prof: 2,
       jack_of_all_trades_even_prof: 3,
       both_features_do_not_stack: 3,
-      half_feature_missing_dex: nil,
       half_feature_missing_level: nil,
       homebrew_athlete_ignored: 1,
     }
@@ -232,9 +211,7 @@ class SheetCombatStatsTest < ActiveSupport::TestCase
       penalty_clamps_at_zero: { race: slow_race, str: 8, equipped: [ @chain ] },
       unequipped_heavy_no_penalty: { race: @human, str: 8, items: [ { equipment: @chain, equipped: false } ] },
       srd_dwarf_ignores_heavy_penalty: { race: dwarf, str: 8, equipped: [ plate ] },
-      srd_dwarf_missing_str_keeps_speed: { race: dwarf, str: nil, equipped: [ @chain ] },
       homebrew_dwarf_takes_penalty: { race: homebrew_dwarf, str: 8, equipped: [ @chain ] },
-      human_missing_str_in_heavy_is_nil: { race: @human, str: nil, equipped: [ @chain ] },
     }
 
     expected_speeds = {
@@ -249,9 +226,7 @@ class SheetCombatStatsTest < ActiveSupport::TestCase
       penalty_clamps_at_zero: 0,
       unequipped_heavy_no_penalty: 30,
       srd_dwarf_ignores_heavy_penalty: 25,
-      srd_dwarf_missing_str_keeps_speed: 25,
       homebrew_dwarf_takes_penalty: 15,
-      human_missing_str_in_heavy_is_nil: nil,
     }
 
     actual_speeds = cases.transform_values { |spec| SheetCombatStats.new(build_character(**spec)).speed[:calculated] }
@@ -364,7 +339,7 @@ class SheetCombatStatsTest < ActiveSupport::TestCase
     )
   end
 
-  def build_character(str: nil, dex: nil, con: nil, wis: nil, race: nil, race_name: nil,
+  def build_character(str: 10, dex: 10, con: 10, wis: 10, race: nil, race_name: nil,
     level: 0, classes: {}, features: [], equipped: [], items: [], overrides: {})
     character = Character.new(
       strength: str,

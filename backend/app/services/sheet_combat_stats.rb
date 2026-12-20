@@ -28,7 +28,7 @@ class SheetCombatStats
   # @return [Hash] - DerivedValue hash with :value, :calculated and :override keys.
   def initiative
     dex = @abilities.modifier("dex")
-    bonus = @abilities.half_bonus("dex") || (0 unless dex_half_feature?) if dex
+    bonus = @abilities.half_bonus("dex") || (0 unless dex_half_feature?)
     derived(bonus ? dex + bonus : nil, nil)
   end
 
@@ -49,12 +49,11 @@ class SheetCombatStats
     return ac["base"] unless ac["dex_bonus"]
 
     dex = @abilities.modifier("dex")
-    ac["base"] + [ dex, ac["max_bonus"] ].compact.min if dex
+    ac["base"] + [ dex, ac["max_bonus"] ].compact.min
   end
 
   def unarmored_base_ac
     dex = @abilities.modifier("dex")
-    return unless dex
 
     con = @abilities.modifier("con") if srd_feature?("barbarian-unarmored-defense")
     wis = @abilities.modifier("wis") if srd_feature?("monk-unarmored-defense") && shields.empty?
@@ -99,7 +98,7 @@ class SheetCombatStats
 
     penalty = armor_speed_penalty
     bonus = unarmored_movement_bonus
-    return unless penalty && bonus
+    return unless bonus
 
     [ base - penalty + fast_movement_bonus + bonus, 0 ].max
   end
@@ -110,7 +109,7 @@ class SheetCombatStats
     end.max
     return 0 unless minimum&.positive?
 
-    @character.strength < minimum ? 10 : 0 if @character.strength
+    @character.strength < minimum ? 10 : 0
   end
 
   def fast_movement_bonus

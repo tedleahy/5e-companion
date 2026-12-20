@@ -17,7 +17,7 @@ class SheetAttacksTest < ActiveSupport::TestCase
     end
   end
 
-  test "weapon order, reach, training, missing scores and Dueling with a second weapon" do
+  test "weapon order, reach, training and Dueling with a second weapon" do
     thorn = Character.find_by!(name: "Thorn Grimsby")
     axe = thorn.character_items.find_by!(name: "Handaxe")
     axe.update!(equipped: true, equipped_slot: "in_hand")
@@ -40,9 +40,6 @@ class SheetAttacksTest < ActiveSupport::TestCase
     assert_equal %w[Warhammer Lance], rows.pluck(:name)
 
     assert_equal 4, rows.last[:attack_bonus]
-
-    thorn.strength = nil
-    assert_nil SheetAttacks.new(thorn).attacks.last[:attack_bonus]
   end
 
   test "manual, weapon and spell attacks match each complete contract table" do

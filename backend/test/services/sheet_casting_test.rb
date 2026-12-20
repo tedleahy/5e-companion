@@ -93,7 +93,7 @@ class SheetCastingTest < ActiveSupport::TestCase
         linked_card.dig(:save_dc, :value), linked_card.dig(:attack_bonus, :value), ]
   end
 
-  test "class save DC and attack bonus derive from ability and proficiency with overrides and nil scores" do
+  test "class save DC and attack bonus derive from ability and proficiency with overrides" do
     cases = {
       "cleric 7 wis 18" => {
         attrs: { wisdom: 18 }, class_opts: { level: 7 },
@@ -107,10 +107,6 @@ class SheetCastingTest < ActiveSupport::TestCase
         attrs: { wisdom: 18 },
         class_opts: { level: 7, spell_save_dc_override: 18, spell_attack_bonus_override: 0 },
         expected: [ "wis", { value: 18, calculated: 15, override: 18 }, { value: 0, calculated: 7, override: 0 } ],
-      },
-      "missing ability leaves calculated nil and honors override" => {
-        attrs: {}, class_opts: { level: 7, spell_save_dc_override: 14 },
-        expected: [ "wis", { value: 14, calculated: nil, override: 14 }, { value: nil, calculated: nil, override: nil } ],
       },
     }
 
@@ -157,7 +153,6 @@ class SheetCastingTest < ActiveSupport::TestCase
       "cleric 1 wis 6 min 1" => [ "cleric", 1, { wisdom: 6 }, 1 ],
       "paladin 5 cha 16 half level" => [ "paladin", 5, { charisma: 16 }, 5 ],
       "paladin 2 cha 8 min 1" => [ "paladin", 2, { charisma: 8 }, 1 ],
-      "cleric 7 missing wis" => [ "cleric", 7, {}, nil ],
     }
     expected_limits = limit_cases.transform_values(&:last)
     actual_limits = limit_cases.transform_values do |key, level, attrs, _|
