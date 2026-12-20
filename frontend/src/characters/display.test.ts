@@ -13,6 +13,7 @@ import {
     itemMark,
     ordinal,
     passiveTiles,
+    proficiencyValues,
     resourceSummary,
     savingThrowRows,
     sheetSubtitle,
@@ -666,5 +667,67 @@ describe('itemMark', () => {
 
     it('says Attuned instead of the slot', () => {
         expect(itemMark({ ...item, equipped_slot: 'worn', attuned: true })).toBe('Attuned');
+    });
+});
+
+describe('proficiencyValues', () => {
+    it('groups each fixture into Armor, Weapons, Tools and Languages in API order', () => {
+        const brenna = loadSheetFixture('brenna');
+        const alarra = loadSheetFixture('alarra');
+        const thorn = loadSheetFixture('thorn');
+        const vesper = loadSheetFixture('vesper');
+
+        expect(proficiencyValues(brenna.proficiencies, brenna.languages)).toEqual([
+            { label: 'Armor', value: 'Light armor' },
+            { label: 'Weapons', value: 'Simple weapons' },
+            { label: 'Tools', value: 'None' },
+            { label: 'Languages', value: 'Common, Elvish, Celestial, Infernal' },
+        ]);
+
+        expect(proficiencyValues(alarra.proficiencies, alarra.languages)).toEqual([
+            { label: 'Armor', value: 'Light armor, medium armor, heavy armor, shields' },
+            { label: 'Weapons', value: 'Simple weapons' },
+            { label: 'Tools', value: 'None' },
+            { label: 'Languages', value: 'Common, Celestial, Dwarvish, Infernal' },
+        ]);
+
+        expect(proficiencyValues(thorn.proficiencies, thorn.languages)).toEqual([
+            { label: 'Armor', value: 'All armor, shields' },
+            { label: 'Weapons', value: 'Simple weapons, martial weapons' },
+            { label: 'Tools', value: "Smith's tools, brewer's supplies" },
+            { label: 'Languages', value: 'Common, Dwarvish' },
+        ]);
+
+        expect(proficiencyValues(vesper.proficiencies, vesper.languages)).toEqual([
+            { label: 'Armor', value: 'Light armor' },
+            { label: 'Weapons', value: 'Daggers, darts, slings, quarterstaffs, light crossbows' },
+            { label: 'Tools', value: "Thieves' tools (expertise), tinker's tools" },
+            { label: 'Languages', value: "Common, Gnomish, Thieves' Cant" },
+        ]);
+    });
+
+    it('adds Other only when present, notes half proficiency, and shows None when empty', () => {
+        expect(proficiencyValues([], [])).toEqual([
+            { label: 'Armor', value: 'None' },
+            { label: 'Weapons', value: 'None' },
+            { label: 'Tools', value: 'None' },
+            { label: 'Languages', value: 'None' },
+        ]);
+
+        expect(
+            proficiencyValues(
+                [
+                    { id: '1', name: 'Land vehicles', category: 'other', rank: 'half' },
+                    { id: '2', name: 'Water vehicles', category: 'other', rank: 'proficient' },
+                ],
+                [{ id: '3', name: 'Common' }],
+            ),
+        ).toEqual([
+            { label: 'Armor', value: 'None' },
+            { label: 'Weapons', value: 'None' },
+            { label: 'Tools', value: 'None' },
+            { label: 'Other', value: 'Land vehicles (half proficient), water vehicles' },
+            { label: 'Languages', value: 'Common' },
+        ]);
     });
 });
