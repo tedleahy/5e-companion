@@ -19,6 +19,9 @@ class SheetResources
     "mystic_arcanum_8" => "mystic_arcanum_level_8", "mystic_arcanum_9" => "mystic_arcanum_level_9",
   }.freeze
 
+  # The bundled SRD's count for level-20 Rage, which has no limit.
+  UNLIMITED = 9999
+
   NUMBER_WORDS = %w[zero one two three four five six seven eight nine ten].freeze
   REST_PHRASES = {
     "short_rest" => "short rest", "long_rest" => "long rest",
@@ -32,14 +35,17 @@ class SheetResources
     @abilities = abilities
   end
 
-  # @return [Array<Hash>] - Resources in sheet display order with derived maximums and summaries.
+  # @return [Array<Hash>] - Resources in sheet display order with derived maximums and summaries. The
+  #   maximum is nil both when it's unknown and when unlimited is true.
   def resources
     @resources ||= ordered_resources.map do |resource|
       kind = resource_kind(resource)
       level = slot_level(resource)
       maximum = resource.maximum_override || derived_maximum(resource)
+      unlimited = resource.maximum_override.nil? && maximum == UNLIMITED
+      maximum = nil if unlimited
       { id: resource.id.to_s, kind: kind, name: resource.name, current: resource.current, maximum: maximum,
-        reset_on: kind == "hit_dice" ? "long_rest" : resource.reset_on, slot_level: level,
+        unlimited: unlimited, reset_on: kind == "hit_dice" ? "long_rest" : resource.reset_on, slot_level: level,
         summary: summary(resource, kind, maximum, level), }
     end
   end
@@ -160,8 +166,7 @@ class SheetResources
     return nil unless klass
 
     value = class_specific(klass)&.dig(CLASS_SPECIFIC_MAXIMUMS[key])
-    # The bundled SRD encodes level-20 unlimited Rage as 9999.
-    return (value unless value == 9999) if value
+    return value if value
 
     case [ srd_class_key(klass), key ]
     when [ "fighter", "second_wind" ], [ "wizard", "arcane_recovery" ] then 1

@@ -238,6 +238,27 @@ class SheetResourcesTest < ActiveSupport::TestCase
     assert_equal expected, actual
   end
 
+  test "unlimited is true only for a level 20 barbarian's own Rage count" do
+    expected = {
+      [ "barbarian", 19, "rage", nil ] => [ 6, false ],
+      [ "barbarian", 20, "rage", nil ] => [ nil, true ],
+      # The player's own number wins.
+      [ "barbarian", 20, "rage", 8 ] => [ 8, false ],
+      # An unknown maximum isn't an unlimited one.
+      [ "barbarian", 20, "custom_pool", nil ] => [ nil, false ],
+    }
+
+    actual = expected.keys.index_with do |class_key, level, key, override|
+      character = Character.new
+      klass = build_class(character, class_key, level)
+      character.character_resources.build(id: 1, key: key, name: key.humanize, current: 2,
+        reset_on: "long_rest", character_class: klass, maximum_override: override)
+      SheetResources.new(character).resources.first.values_at(:maximum, :unlimited)
+    end
+
+    assert_equal expected, actual
+  end
+
   test "class resources follow the SRD feature whose key they start" do
     cases = {
       "druid" => [ 2, "wild_shape", "Wild shape", "wild-shape-cr-1-4-or-below-no-flying-or-swim-speed" ],
