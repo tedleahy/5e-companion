@@ -15,14 +15,13 @@ class SheetAttacks
     @character.character_actions.select { |row| row.action_type == "attack" }.sort_by(&:id).map do |row|
       state = row.state
       distances = state["range"].to_s.scan(/\d+/).map(&:to_i)
+      # Manual ranges are free text. Treat a short single distance like Pact blade's as reach.
       melee = distances.one? && distances.first <= 10
+      range = { normal: distances.first, long: distances.second } unless melee || distances.empty?
       damage = state["damage"] && { dice: state["damage"], type: state["damage_type"].to_s }
       {
         id: "manual-#{row.id}", name: row.name, action_type: "action",
-        reach: melee ? distances.first : nil,
-        range: (unless melee || distances.empty?
-          { normal: distances.first, long: distances.second }
-        end),
+        reach: melee ? distances.first : nil, range: range,
         attack_bonus: state["attack_bonus"], save: nil, damage: [ damage ].compact,
         properties: Array(row.origin["properties"]), summary: state["display_text"],
       }
@@ -31,8 +30,7 @@ class SheetAttacks
 
   def weapon_attacks
     weapons = @character.character_items.select { |item| !item.container_item_id && item.equipment&.data&.key?("weapon_range") }
-    wielded = weapons.select(&:equipped)
-    dueling = wielded.one? && @character.character_features.any? do |row|
+    dueling = weapons.one?(&:equipped) && @character.character_features.any? do |row|
       feature = row.feature
       feature&.external_key == "fighter-fighting-style-dueling" && feature.content_source.reference_key == SrdImporter::SOURCE_KEY
     end
@@ -56,6 +54,7 @@ class SheetAttacks
     training = trained?(item) ? @abilities.proficiency_bonus : 0
     bonus = dueling && melee && !properties.include?("Two-handed") ? 2 : 0
     distance = data["throw_range"] || (data["range"] unless melee)
+    summary = SrdImporter::SUMMARIES.dig("equipment", equipment.external_key, "attack_summary") if equipment.content_source.reference_key == SrdImporter::SOURCE_KEY
     damage = data["damage"]
     dice = damage&.dig("damage_dice")
     dice += format("%+d", modifier + bonus) if dice && modifier && (modifier + bonus).nonzero?
@@ -65,7 +64,7 @@ class SheetAttacks
       range: distance && { normal: distance["normal"], long: distance["long"] },
       attack_bonus: modifier && training && modifier + training, save: nil,
       damage: dice ? [ { dice: dice, type: damage.dig("damage_type", "external_key") } ] : [],
-      properties: properties, summary: SrdImporter::SUMMARIES.dig("equipment", equipment.external_key, "attack_summary"),
+      properties: properties, summary: summary,
     }
   end
 
@@ -75,7 +74,10 @@ class SheetAttacks
     weapon = item.equipment.name.split(", ").reverse.join(" ")
     names = [ "#{category} weapons", weapon, weapon.pluralize ]
     @character.character_proficiencies.any? do |row|
-      row.category == "weapon" && names.any? { |name| name.casecmp?((row.proficiency&.name || row.name).split(", ").reverse.join(" ")) }
+      next unless row.category == "weapon"
+
+      training = (row.proficiency&.name || row.name).split(", ").reverse.join(" ")
+      names.any? { |name| name.casecmp?(training) }
     end
   end
 

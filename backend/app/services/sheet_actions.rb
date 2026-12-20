@@ -9,13 +9,14 @@ class SheetActions
     @attacks = attacks
     @resources = SheetResources.new(character)
     @casting = SheetCasting.new(character, resources: @resources)
-    @features = character.character_features.sort_by { |row| [ row.position, row.id ] }
+    @features = character.character_features
     @keys = @features.filter_map { |row| srd_key(row.feature) }
     @paths = character.character_spells.sort_by(&:id).group_by { |path| path.spell || path }
   end
 
   def actions
-    rows = [ attack_action, *spell_actions, cast_action, *feature_actions, *manual_actions, common_actions, opportunity_attack ].compact
+    common = action("common_actions", "Common actions", "Dash, Disengage, Dodge, Help, Hide, Ready, Search")
+    rows = [ attack_action, *spell_actions, cast_action, *feature_actions, *manual_actions, common, opportunity_attack ].compact
     groups = rows.group_by { |row| row[:type] }
     TYPES.flat_map { |type| groups.fetch(type, []) }
   end
@@ -104,10 +105,6 @@ class SheetActions
       type = TYPES.include?(row.action_type) ? row.action_type : "no_action"
       action("manual", row.name, row.state["display_text"], type: type, id: "manual-#{row.id}")
     end
-  end
-
-  def common_actions
-    action("common_actions", "Common actions", "Dash, Disengage, Dodge, Help, Hide, Ready, Search")
   end
 
   def opportunity_attack

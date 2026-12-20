@@ -6,17 +6,6 @@ class SheetAttacksTest < ActiveSupport::TestCase
     @brenna = Character.find_by!(name: "Brenna Duskhollow")
   end
 
-  test "weapon and manual rows match the attack table before spells" do
-    %w[brenna alarra thorn vesper].each do |name|
-      sheet = JSON.parse(Rails.root.join("../contracts/character-sheet/#{name}.json").read, symbolize_names: true)
-      character = Character.find_by!(name: sheet[:name])
-      expected = sheet[:attacks].take_while { |row| row[:reach] || row.dig(:range, :long) }
-      actual = SheetAttacks.new(character).attacks.take(expected.size)
-
-      assert_equal expected.map { |row| row.except(:id) }, actual.map { |row| row.except(:id) }
-    end
-  end
-
   test "weapon order, reach, training, missing scores and Dueling with a second weapon" do
     thorn = Character.find_by!(name: "Thorn Grimsby")
     axe = thorn.character_items.find_by!(name: "Handaxe")
@@ -45,7 +34,7 @@ class SheetAttacksTest < ActiveSupport::TestCase
     assert_nil SheetAttacks.new(thorn).attacks.last[:attack_bonus]
   end
 
-  test "spell rows complete each contract attack table" do
+  test "manual, weapon and spell attacks match each complete contract table" do
     %w[brenna alarra thorn vesper].each do |name|
       sheet = JSON.parse(Rails.root.join("../contracts/character-sheet/#{name}.json").read, symbolize_names: true)
       rows = SheetAttacks.new(Character.find_by!(name: sheet[:name])).attacks
