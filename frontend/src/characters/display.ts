@@ -158,9 +158,14 @@ const REST_LABELS: Record<ResetOn, string> = {
     manual: 'By hand',
 };
 
+/** Formats when a resource recovers, such as `Long rest` or `Short rest`. */
+export function restLabel(resetOn: ResetOn): string {
+    return REST_LABELS[resetOn];
+}
+
 /** The line under a resource's name: the API's summary, or when the uses come back. */
 export function resourceSummary({ summary, reset_on }: Resource): string {
-    return summary ?? REST_LABELS[reset_on];
+    return summary ?? restLabel(reset_on);
 }
 
 /** Full ability names in sentence case, for ability tiles and saving throws. */

@@ -220,6 +220,25 @@ const PAGES = [
         reply: () => ({ status: 200, body: thorn }),
     },
     {
+        name: 'sheet spells preparing',
+        route: '/characters/alarra?tab=spells',
+        shows: '11 of 11 prepared',
+        reply: () => ({ status: 200, body: alarra }),
+    },
+    {
+        name: 'sheet spells multiclass',
+        route: '/characters/vesper?tab=spells',
+        shows: '8 of 8 prepared',
+        reply: () => ({ status: 200, body: vesper }),
+    },
+    {
+        name: 'sheet spells no results',
+        route: '/characters/brenna?tab=spells',
+        shows: 'Pact magic',
+        reply: () => ({ status: 200, body: brenna }),
+        type: { into: 'Find a spell', text: 'zzz', shows: 'No spells match “zzz”' },
+    },
+    {
         name: 'sheet sparse',
         route: '/characters/kethra',
         shows: 'Lay on hands',

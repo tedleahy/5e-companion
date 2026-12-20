@@ -55,3 +55,6 @@ warhammer
 handaxe
 Dwarvish
 quarterstaffs
+Agathys
+Counterspell
+spellbook
