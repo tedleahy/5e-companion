@@ -19,6 +19,8 @@ Must-fix: None.
 
 Should-fix: None.
 
+**Changed after this review, at the plan owner's request.** Each seed character now lives in one YAML file. This step's score move had left each full sheet's scores in `backend/db/seeds/character_list.rb` and the rest in its YAML. All seven characters now have a file in `backend/db/seeds/` whose `list` block holds what the list shows. `character_list.rb` keeps only the accounts, the demo token and Kethra's draft. Reseeding gives the same rows as before, on the existing development database and on a fresh one. **No other model has reviewed this change.** The plan owner is reviewing it.
+
 ## The brief against the plan
 
 The brief covers the plan's B5d section and the "Ability scores" and "Manual action numbers" decisions:
@@ -69,6 +71,8 @@ One thing I noticed that isn't a finding: on a manual action that isn't an attac
 ### Handoff against the diff
 
 The handoff matches the diff. It doesn't say that the four full sheets' scores moved from their YAML seeds into `backend/db/seeds/character_list.rb`. The move was needed because that file saves them first, and their values are unchanged.
+
+After this review, at the plan owner's request, each character's seed data moved into one YAML file, so the four full sheets are no longer split across two files. The handoff describes the change.
 
 ## Differences from the frames
 
