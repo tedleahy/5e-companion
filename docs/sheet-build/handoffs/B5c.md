@@ -16,8 +16,9 @@ statistics, `cast_at_level`, and `uses_resource_id` for B6a, B6b and B7.
   SRD `9999` sentinel) until the plan owner decides how the contract should represent unknown or
   unlimited maximums (review finding 3).
 - Match class feature resources to `CharacterFeatures` for ordering and manual description fallback
-  (such as Portent) by SRD catalog feature key prefix or case-insensitive saved name, choosing the
-  earliest match by `[position, id]` so results do not depend on database load order.
+  (such as Portent) by SRD catalog feature key prefix or case-insensitive saved name. The prefix is
+  the resource key with dashes. Class and subclass features win over manual ones with the same name,
+  then the earliest match by `[position, id]`, so results do not depend on database load order.
 - Group non-class ability-casting spell paths and link their origin resources by full grant origin
   identity `(kind, content_type, source_key, external_key)`, mapping `feat` to `feature`/`Feat`,
   `feature` to `feature`/`Feature`, `race`/`subrace` to `race`/`Trait`, `item` to `item`/`Item`,
@@ -59,13 +60,9 @@ No UI changed, so no Android screenshots or comparison frames were needed.
 None.
 
 ## Least confident about
-The step added 535 lines of service and manifest code against the brief's 240-line estimate. The
-brief combined both `SheetResources` (327 lines: 20-level multiclass slot table, 13 SRD class
-resource maximums, plan-rule ordering, and resource summaries) and `SheetCasting` (206 lines: class
-cards, preparation math, non-class origin grouping, and 3-tier per-path casting resolution for
-B6a–B7), plus 2 lines in `backend/config/srd/summaries.yml`. Question 3 (how `Resource.maximum`
-should represent unknown or unlimited pools) and should-fix 10 (same-name manual feature priority)
-remain open for the plan owner.
+The step is still over the brief's 240-line estimate after the simplification below, because the
+brief combined `SheetResources` and `SheetCasting`. Question 3 (how `Resource.maximum` should
+represent unknown or unlimited pools) remains open for the plan owner.
 
 ## Must-fix findings
 Updated `docs/sheet-build/briefs/B5c.md` in its own commit (`3877ab3`) for findings 1, 2, 7, 8 and 9
@@ -95,10 +92,27 @@ origin identity), then fixed all eight must-fix findings in `8a0871b`:
    grant origins by `[kind, content_type, source_key, external_key]`; added a feat-vs-item collision
    test sharing `source_key` and `external_key` in `SheetCastingTest`.
 
-Left question 3 and should-fix 10 untouched for the plan owner.
+Left question 3 untouched for the plan owner.
+
+## After round 2
+The plan owner asked for a simplification pass and for should-fix 10 to be fixed.
+- **Simplification:** Both services are shorter with the same output. `casting_stat` replaces five
+  casting helpers, each kind of card lives in one ordered hash, and code that only served unsaved
+  rows is gone. Both services now expect saved rows, or test rows with ids where order matters.
+  `slot_level` and `derived_maximum` are private, and `effective_maximum` is inlined.
+- **Round 2 regression:** The ring's manifest line is now `Stored levels`, and the service adds the
+  row's own reset timing. A ring with `reset_on: "dawn"` gives `Stored levels, at dawn`.
+- **Should-fix 10:** A manual feature no longer lends its description or position to a class
+  resource when a class or subclass feature has the same name.
+- **Feature order:** Wild shape, Bardic inspiration, Indomitable and Mystic arcanum did not match
+  their SRD features, so they sorted after every matched class resource. They now follow feature
+  order.
+
+The old and new services gave equal results for 3,000 random characters, with feature matching held
+to the old rules, and for every seeded character. The three new tests fail on the old services.
 
 ## Checks
 `bin/check-step B5c` passed scope, frontend (73 suites, 849 tests, 0 spelling issues) and backend
-(186 tests, 1,143 assertions, RuboCop, Brakeman, bundler-audit and seed replant). 535 lines added
+(189 tests, 1,146 assertions, RuboCop, Brakeman, bundler-audit and seed replant). 411 lines added
 against 240 expected. Accessibility skipped because no frontend files changed. Used
 `BUNDLE_FROZEN=true` so Bundler does not modify `Gemfile.lock`. No comparison page needed.

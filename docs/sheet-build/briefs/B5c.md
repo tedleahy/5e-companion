@@ -51,8 +51,8 @@ fixtures plus sparse sheets, along with per-path casting resolution for B6a, B6b
 7. Resource `kind`, `slot_level` and `summary` match all four fixtures and Kethra: nil for spell
    slots and plain manual resources; hit-die size and half-recovery line for hit dice; static
    catalog resource lines from `backend/config/srd/summaries.yml` matched by full catalog identity
-   `(source_key, content_type, external_key)` (including Ring of spell storing's
-   `"Stored levels, refilled by hand"`); rule-derived lines for Pact magic, Channel divinity, Second
+   `(source_key, content_type, external_key)` and followed by the row's own reset timing (Ring of
+   spell storing's `"Stored levels"` becomes `"Stored levels, refilled by hand"`); rule-derived lines for Pact magic, Channel divinity, Second
    wind, Action surge, Dark One's own luck, Arcane recovery, and spell-granting feat resources
    (`Cure wounds once, long rest`); and manual feature descriptions such as Portent.
 
@@ -60,7 +60,8 @@ fixtures plus sparse sheets, along with per-path casting resolution for B6a, B6b
 Cap class and multiclass progression lookups at level 20 when total or class level exceeds 20, since
 the SRD tables end at 20 and levels above 20 produce a warning rather than an error.
 Match class feature resources to `CharacterFeatures` for ordering and manual description fallback by
-catalog feature key or case-insensitive saved name, breaking ties by resource id and load order.
+catalog feature key or case-insensitive saved name. Class and subclass features win over manual ones
+with the same name, then position and id decide. Resources that still tie sort by id.
 Group non-class ability-casting paths and match their origin resources by
 `(kind, content_type, source_key, external_key)`, mapping `feat` to `feature`/`Feat`, `feature` to
 `feature`/`Feature`, `race`/`subrace` to `race`/`Trait`, `item` to `item`/`Item` and `manual` to
