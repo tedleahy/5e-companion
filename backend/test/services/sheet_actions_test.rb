@@ -180,6 +180,33 @@ class SheetActionsTest < ActiveSupport::TestCase
     end
   end
 
+  test "limited spell ranges abbreviate feet and preserve other units" do
+    assert_equal "1 mile", limited_summary("meteor-swarm")
+
+    assert_equal "60 ft", limited_summary("hellish-rebuke")
+
+    assert_equal "60 ft, heals 1d4+1", limited_summary("healing-word")
+  end
+
+  test "False life grants temporary hit points" do
+    assert_equal "Self, gives 1d4+4 temporary hit points", limited_summary("false-life")
+  end
+
+  test "Disciple of life increases healing but not temporary hit points" do
+    @brenna.character_features.create!(name: "Disciple of life", feature: Feature.find_by!(external_key: "disciple-of-life"))
+
+    assert_equal "Self, gives 1d4+4 temporary hit points", limited_summary("false-life")
+
+    assert_equal "60 ft, heals 1d4+4", limited_summary("healing-word")
+  end
+
+  def limited_summary(key)
+    spell = Spell.find_by!(external_key: key)
+    @limited_path ||= @brenna.character_spells.find_by!(name: "Cure wounds", cast_at_level: 1)
+    @limited_path.update!(spell: spell, name: spell.name, level: spell.level, cast_at_level: spell.level)
+    SheetActions.new(@brenna.reload).actions.find { |row| row[:name] == spell.name }.fetch(:summary)
+  end
+
   test "limited healing uses the dedicated grant even after an older class grant" do
     spell = Spell.find_by!(external_key: "cure-wounds")
     @brenna.character_spells.find_by!(name: "Fireball").update!(spell: spell, name: spell.name, level: 1)

@@ -73,10 +73,10 @@ class SheetActions
 
   def limited_spell(path, count)
     spell = path.spell
-    healing = SheetSpellRoll.new(path, @casting).healing
+    range = spell.data["range"]&.sub(/ feet\z/, " ft")
     time = spell.data["casting_time"]
     duration = time if time&.match?(/minute|hour/)
-    text = [ duration, spell.data["range"], healing && "heals #{healing}" ].compact.join(", ")
+    text = [ duration, range, SheetSpellRoll.new(path, @casting).hit_point_summary ].compact.join(", ")
     marks = []
     if count > 1
       ways = SheetResources::NUMBER_WORDS[count] || count.to_s

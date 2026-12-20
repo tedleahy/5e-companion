@@ -30,12 +30,18 @@ class SheetSpellRoll
     { dice: expression(dice, bonus), type: data.dig("damage_type", "external_key") }
   end
 
-  def healing
+  # @return [String, nil] - Complete hit point phrase for Play and spell summaries.
+  def hit_point_summary
     dice = scaled(@spell.data["heal_at_slot_level"], level)
     return unless dice
 
+    # The SRD stores temporary hit points in the healing table, but they never restore HP.
+    if SheetActions::Srd.key(@spell) == "false-life"
+      return "gives #{expression(dice, 0)} temporary hit points"
+    end
+
     bonus = level.positive? && SheetActions::Srd.feature_keys(@character).include?("disciple-of-life") ? 2 + level : 0
-    expression(dice, bonus)
+    "heals #{expression(dice, bonus)}"
   end
 
   # Each beam deals the same damage. The Spells tab can use the beam count on its own.

@@ -67,11 +67,21 @@ Round 1 findings, by review number
     switching concentration, and class, group and saved feature order.
 
 Applied simplification 11 by sharing SRD identity and feature key lookup across the three
-services. Kept the demo Hex UUID separate because Hex is homebrew. Findings 8–10 remain
-for the plan owner. Changing limited spell units and False life, incomplete finesse scores,
-or free-text manual details would change behavior beyond the requested fixes.
+services. Kept the demo Hex UUID separate because Hex is homebrew. Findings 9 and 10 remain
+for the plan owner, covering incomplete finesse scores and free-text manual details.
 
-## Checks
+## Follow-up at the plan owner's request
+Finding 8 is settled. Limited spell rows abbreviate feet to ft and preserve other ranges.
+`SheetSpellRoll#hit_point_summary` supplies the whole phrase for both Play and future spell
+summaries. It recognizes SRD False life before applying Disciple of life, so temporary hit
+points never receive the healing bonus.
+
+In a rolled-back development transaction on Brenna, False life gave 1d4+4 temporary hit
+points with or without Disciple of life. Healing word changed from 1d4+1 to 1d4+4 with the
+feature. Hellish rebuke showed 60 ft and Meteor swarm kept 1 mile. The four action fixture
+comparisons passed unchanged.
+
+## Checks after round 1
 `bin/check-step B6a` passed scope, frontend and backend. 862 Jest tests and 219 Rails
 tests passed. Accessibility skipped for no frontend changes. 529 production lines added.
 No comparison page or Android screenshots apply.
