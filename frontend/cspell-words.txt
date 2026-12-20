@@ -53,3 +53,5 @@ sdkmanager
 waterskin
 warhammer
 handaxe
+Dwarvish
+quarterstaffs
