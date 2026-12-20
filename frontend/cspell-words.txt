@@ -53,8 +53,12 @@ sdkmanager
 waterskin
 warhammer
 handaxe
+Dwarvish
+quarterstaffs
+Agathys
+Counterspell
+spellbook
 Darkvision
 Tamsin
 Metamagic
-Dwarvish
 Dwarven

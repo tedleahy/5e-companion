@@ -3,6 +3,9 @@ const brenna = require('../../../contracts/character-sheet/brenna.json');
 const thorn = require('../../../contracts/character-sheet/thorn.json');
 const vesper = require('../../../contracts/character-sheet/vesper.json');
 
+/** Unset bonus payload for a sparse sheet without ability scores. */
+const unsetBonus = { value: null, calculated: null, override: null };
+
 /** Frame 62's sparse sheet shape, with unset ability-derived values and the missing-scores warning. */
 const sparseSheet = {
     ...thorn,
@@ -16,6 +19,22 @@ const sparseSheet = {
     armor_class: { value: 18, calculated: null, override: 18 },
     initiative: { value: null, calculated: null, override: null },
     speed: { value: null, calculated: null, override: null },
+    abilities: thorn.abilities.map(({ ability }) => ({ ability, score: null, modifier: null })),
+    saving_throws: thorn.saving_throws.map(({ ability }) => ({
+        ability,
+        proficient: false,
+        bonus: unsetBonus,
+    })),
+    skills: thorn.skills.map((skill) => ({
+        ...skill,
+        rank: null,
+        rank_overridden: false,
+        bonus: unsetBonus,
+    })),
+    skills_note: null,
+    passives: { perception: null, investigation: null, insight: null },
+    proficiencies: [],
+    languages: [],
     resources: [
         {
             id: 'res-1',
@@ -211,6 +230,25 @@ const PAGES = [
         reply: () => ({ status: 200, body: thorn }),
     },
     {
+        name: 'sheet spells preparing',
+        route: '/characters/alarra?tab=spells',
+        shows: '11 of 11 prepared',
+        reply: () => ({ status: 200, body: alarra }),
+    },
+    {
+        name: 'sheet spells multiclass',
+        route: '/characters/vesper?tab=spells',
+        shows: '8 of 8 prepared',
+        reply: () => ({ status: 200, body: vesper }),
+    },
+    {
+        name: 'sheet spells no results',
+        route: '/characters/brenna?tab=spells',
+        shows: 'Pact magic',
+        reply: () => ({ status: 200, body: brenna }),
+        type: { into: 'Find a spell', text: 'zzz', shows: 'No spells match “zzz”' },
+    },
+    {
         name: 'sheet character with the note open',
         route: '/characters/brenna?tab=character',
         shows: 'Show all',
@@ -248,6 +286,30 @@ const PAGES = [
         name: 'sheet sparse',
         route: '/characters/kethra',
         shows: 'Lay on hands',
+        reply: () => ({ status: 200, body: sparseSheet }),
+    },
+    {
+        name: 'sheet stats with override',
+        route: '/characters/alarra?tab=stats',
+        shows: 'Set by you',
+        reply: () => ({ status: 200, body: alarra }),
+    },
+    {
+        name: 'sheet stats with note',
+        route: '/characters/thorn?tab=stats',
+        shows: 'Remarkable athlete',
+        reply: () => ({ status: 200, body: thorn }),
+    },
+    {
+        name: 'sheet stats with expertise',
+        route: '/characters/vesper?tab=stats',
+        shows: "Thieves' tools (expertise)",
+        reply: () => ({ status: 200, body: vesper }),
+    },
+    {
+        name: 'sheet stats sparse',
+        route: '/characters/kethra?tab=stats',
+        shows: 'Proficiencies and languages',
         reply: () => ({ status: 200, body: sparseSheet }),
     },
     {

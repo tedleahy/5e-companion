@@ -309,6 +309,7 @@ export function CharacterSheetScreen({
                     testID="sheet-scroll"
                     style={[styles.scroll, Platform.OS === 'web' && webScrollStyle(headerHeight)]}
                     contentContainerStyle={styles.grow}
+                    keyboardShouldPersistTaps="handled"
                     stickyHeaderIndices={[0]}
                     onScroll={data ? handleScroll : undefined}
                     scrollEventThrottle={16}
