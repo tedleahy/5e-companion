@@ -3,6 +3,7 @@ import { splitGraphemes } from 'unicode-segmenter/grapheme';
 import type {
     Ability,
     ActionType,
+    Alignment,
     Attack,
     CastingSource,
     CharacterSheet,
@@ -221,6 +222,11 @@ const SLOT_LABELS = new Map([
 export function itemMark({ attuned, equipped_slot }: Item): string | null {
     if (attuned) return 'Attuned';
     return equipped_slot && (SLOT_LABELS.get(equipped_slot) ?? equipped_slot);
+}
+
+/** Writes an alignment in words, such as `Chaotic neutral`. */
+export function alignmentLabel(alignment: Alignment): string {
+    return capitalize(alignment.replace('_', ' '));
 }
 
 /**
