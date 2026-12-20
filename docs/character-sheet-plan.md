@@ -86,8 +86,8 @@ enemies, and free notes.
 
 ### Meta
 
-Rules warnings, which are never blocking: current above maximum, missing ability
-scores, odd choice counts. Unresolved catalog references, which show a saved
+Rules warnings, which are never blocking: current above maximum, odd choice
+counts. Unresolved catalog references, which show a saved
 label and a manual path. Lock version conflicts when two devices edit at once.
 An in-progress level-up draft. Origins, so every derived row can explain which
 class, race or feat put it there.
@@ -408,7 +408,7 @@ All dated 12 September 2026.
   find it. Frame 62's vitals, armour class and Condition follow this. The same
   controls in the older frames don't yet. 15 December 2026.
 - A sparse sheet shows what's stored. A value that can't be worked out is a dim
-  dash, read out as "Initiative not set". A block with nothing in it doesn't
+  dash, read out as "Speed not set". A block with nothing in it doesn't
   show, and neither does Opportunity attack without a melee attack to name.
   15 December 2026.
 - A class or race saved only as a name gives no speed, hit dice or spellcasting.

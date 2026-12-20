@@ -25,7 +25,7 @@ function blocks() {
     );
 }
 
-/** Frame 62's Play: no scores, so no attacks, and a resource too big for boxes. */
+/** Frame 62's Play: no attacks, and a resource too big for boxes. */
 function sparseSheet(): CharacterSheet {
     const sheet = loadSheetFixture('thorn');
     return {
