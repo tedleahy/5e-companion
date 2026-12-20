@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
-import { AccessibilityInfo, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Platform, StyleSheet, View } from 'react-native';
 
 import type { CharacterSheet, Item } from '@/api/character-sheet';
 import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
@@ -8,6 +8,8 @@ import { setFontScale } from '@/test-utils/window';
 import { GearTab } from './index';
 
 beforeEach(() => setFontScale(1));
+
+afterEach(() => jest.restoreAllMocks());
 
 type Element = ReturnType<typeof screen.getByTestId>;
 
@@ -261,7 +263,7 @@ describe('GearTab', () => {
 
         expect(headings().map(([title]) => title)).toEqual(['Money']);
 
-        expect(screen.getByRole('status')).toHaveTextContent('No items match “zzz”');
+        expect(screen.getByText('No items match “zzz”')).toBeOnTheScreen();
 
         expect(announce).toHaveBeenCalledWith('No items match “zzz”');
 
@@ -275,6 +277,18 @@ describe('GearTab', () => {
             'Attuned',
             'Carried',
         ]);
+    });
+
+    it('keeps a live region mounted on the web, so the no-match message is read', async () => {
+        jest.replaceProperty(Platform, 'OS', 'web');
+        await render(<GearTab sheet={loadSheetFixture('brenna')} />);
+        const region = screen.getByRole('status');
+
+        await search('zzz');
+
+        expect(screen.getByRole('status')).toBe(region);
+
+        expect(region).toHaveTextContent('No items match “zzz”');
     });
 
     it("doesn't carry a search over to another character", async () => {
