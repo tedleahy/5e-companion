@@ -652,14 +652,8 @@
               the milestone branch leaves the brief's allowed paths.</li>
             <li><b>Nothing takes an agent's word for it.</b> <code>bin/step-next</code> reruns the checks and
               retakes the screenshots itself, and offers no review until they pass.</li>
-            <li><b>One step open per stream.</b> A backend and a frontend step can run side by side, so you
-              can review two in one sitting. The plan owner agreed one exception on 18 December 2026.
-              B5a runs alone in the backend stream first, because B5b and B5c both use its ability
-              modifiers and proficiency bonus. Once B5a closes and the per-worktree test database fix
-              merges, start B5b and B5c in parallel, each with its own worktree and pull request. If
-              B5a closes before the fix merges, start B5b then and B5c when the fix merges. The second
-              to close takes in the first and reruns its checks. B6a waits for both to close. The usual
-              rule applies to every other step.</li>
+            <li><b>Independent steps can overlap.</b> Use the prerequisites in the step list and the
+              <a href="sheet-build/chain.md">chain</a> for worktrees, check scheduling and closing steps.</li>
             <li><b>State lives in files.</b> Briefs, handoffs, reviews and the log are committed to the step
               branch, so a fresh thread can pick up where the last one stopped.</li>
             <li><b>Your misses feed the loop.</b> Anything you find that the reviewer missed goes in the log,
@@ -1297,13 +1291,13 @@
                   importer also starts storing the SRD's "Other" proficiencies as tools, as in
                   <a href="#gaps">data model gap</a> 11, so its brief allows the importer, its test and
                   data-model.md.</li>
-                <li><b>B5b Armour class, initiative and speed.</b> Each with a rule table test.
+                <li><b>B5b Armour class, initiative and speed.</b> After B5a. Each with a rule table test.
                   <code>Character#effective_armor_class</code> falls back to the calculated value once
                   there's no override.</li>
-                <li><b>B5c Casting and resources.</b> Casting statistics and resource maximums, each with a
-                  rule table test.</li>
-                <li><b>B6a Attacks and actions.</b> The attack table and action rows. Each of B6a to B6c
-                  builds the handlers listed in <a href="#rules">rules</a> that it's the first to need.</li>
+                <li><b>B5c Casting and resources.</b> After B5a. Casting statistics and resource maximums,
+                  each with a rule table test.</li>
+                <li><b>B6a Attacks and actions.</b> After both B5b and B5c. The attack table and action rows.
+                  Each of B6a to B6c builds the handlers listed in <a href="#rules">rules</a> that it's the first to need.</li>
                 <li><b>B6b Spell summaries.</b> The spell lines, with damage by level and the spellcasting
                   modifier.</li>
                 <li><b>B6c Feature and item lines.</b> Those lines and the warning checks, with only
@@ -1329,17 +1323,21 @@
                   stories draw frame 6's two strips with their buttons.</li>
                 <li><b>F4 Sheet shell.</b> The screen: plate, tabs, scrolling, the compact snap, four tabs
                   without spells, and the centred column on wide screens.</li>
-                <li><b>F5 to F9 Tabs.</b> Play, Stats, Spells, Gear and Character, one step each, built from
-                  F2 and F3 only.</li>
+                <li><b>F5 Play tab.</b> Establish the tab wiring and exercise the shell with real scrollable
+                  content. Use the F2 and F3 primitives.</li>
+                <li><b>F6 to F9 Tabs.</b> Stats, Spells, Gear and Character, one step each, built from
+                  F2 and F3. After F5 merges, these steps can run in parallel.</li>
               </ul>
             </div>
           </div>
-          <p class="join">Both streams meet in 1.9.</p>
+          <p class="join">1.9 waits for B7 and all five tab steps, F5 to F9.</p>
 
           <h3>1.9 Integration <span class="tag strong">Opus 5.5</span></h3>
           <p>Switch from fixtures to the endpoint, take the comparison page against the seeded API for every
             frame in scope, and run the sheet in Expo Go on a phone and in the phone's browser over
-            Tailscale, as the list's README describes.</p>
+            Tailscale, as the list's README describes. Add a whole-sheet smoke test that switches tabs
+            from scrolled Play and checks that the tall plate returns, scroll resets to the top and
+            keyboard focus stays on the newly selected tab.</p>
 
           <div class="decision">
             <h3>Why F2 and F3 come before the tabs</h3>

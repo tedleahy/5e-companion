@@ -401,6 +401,40 @@ describe('loaded sheet shell', () => {
         });
     });
 
+    it('opens the tab named in the route query and lets the user switch afterward', async () => {
+        await open('/characters/brenna?tab=spells');
+
+        expect(screen.getByTestId('sheet-tab-spells')).toHaveProp('accessibilityState', {
+            selected: true,
+        });
+
+        expect(screen.getByLabelText('Spells')).toHaveProp('role', 'tabpanel');
+
+        await fireEvent.press(screen.getByTestId('sheet-tab-gear'));
+
+        expect(screen.getByTestId('sheet-tab-gear')).toHaveProp('accessibilityState', {
+            selected: true,
+        });
+
+        expect(screen.getByLabelText('Gear')).toHaveProp('role', 'tabpanel');
+    });
+
+    it('falls back to Play for an unknown tab query or Spells on a non-spellcaster', async () => {
+        await open('/characters/brenna?tab=unknown');
+
+        expect(screen.getByTestId('sheet-tab-play')).toHaveProp('accessibilityState', {
+            selected: true,
+        });
+
+        await open('/characters/thorn?tab=spells');
+
+        expect(screen.getByTestId('sheet-tab-play')).toHaveProp('accessibilityState', {
+            selected: true,
+        });
+
+        expect(screen.getByLabelText('Play')).toHaveProp('role', 'tabpanel');
+    });
+
     it('shows five tabs for spellcasters and characters with spells, and four without spells', async () => {
         const { rerenderWith } = await renderScreen('brenna');
 

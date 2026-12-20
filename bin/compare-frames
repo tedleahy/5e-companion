@@ -2,8 +2,8 @@
 # Screenshot each frames.json pair and write one dark comparison page. An
 # entry with no route is a mockup frame the app doesn't have yet, and gets
 # only its mockup shot.
-# Starts Postgres and Rails when a pair needs the seeded API, and stops
-# whatever this run started, including when a later step fails.
+# Starts the shared Postgres service and a private Rails process for seeded frames.
+# Stops Rails even on failure. Other worktrees can still be using Postgres.
 set -euo pipefail
 
 repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -14,9 +14,7 @@ id=${1:-}
 frames_file=docs/sheet-build/frames.json
 out="docs/sheet-build/comparison/${id}"
 
-# Set before anything starts, so a failure mid-run still stops the server
-# and a Postgres this run started.
-started_postgres=0
+# Set before anything starts so a failure mid-run still stops Rails.
 server_pid=
 # Visible directory for screenshots. Snap Chromium cannot write into a
 # toplevel hidden directory, and this worktree lives under one.
@@ -24,22 +22,14 @@ shot_dir=
 
 cleanup() {
     local status=$?
-    local stop_status=0
     trap - EXIT
     cd "$repo_root"
     # This PID is Ruby: mise exec replaces itself.
     if [[ -n "$server_pid" ]]; then
         stop_server
     fi
-    if [[ "$started_postgres" -eq 1 ]]; then
-        # This run started the service, so a failed stop fails the run.
-        docker compose stop postgres || stop_status=$?
-    fi
     if [[ -n "$shot_dir" ]]; then
         rm -rf -- "$shot_dir"
-    fi
-    if [[ "$status" -eq 0 ]]; then
-        status=$stop_status
     fi
     exit "$status"
 }
@@ -104,12 +94,9 @@ wait_for_api() {
 }
 
 start_api() {
-    local running port
-    running=$(docker compose ps --status running --services)
-    if ! grep -qx postgres <<< "$running"; then
-        started_postgres=1
-        docker compose up -d --wait postgres
-    fi
+    local port
+    # Another worktree may have started the container before it was ready.
+    docker compose up -d --wait postgres
 
     # compose.yaml binds 127.0.0.1 and sets the user and password itself. An
     # exported POSTGRES_USER from another project must not change this URL.
@@ -387,12 +374,15 @@ fi
 
 trap cleanup EXIT
 
-rm -rf "$out"
-mkdir -p "$out"
-
 if [[ "$("$jq" --arg id "$id" '.[$id] | any(.[]; .data == "seeded")' "$frames_file")" == true ]]; then
+    mkdir -p "$HOME/.cache"
+    exec {lock}>"$HOME/.cache/5e-compare-frames.lock"
+    flock -w 900 "$lock" || { echo 'Timed out waiting for another frame comparison.' >&2; exit 1; }
     start_api
 fi
+
+rm -rf "$out"
+mkdir -p "$out"
 redirect_chromium_shots
 shoot_mockups
 shoot_apps
