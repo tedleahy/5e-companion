@@ -9,15 +9,19 @@ The builder wrote the brief, the tests and the code, so check them in this order
 2. **The tests against the brief.** Every line under "Must be true when it's done" that describes app behavior, on screen or in the API, needs a test that fails if that behavior breaks in a way that could plausibly happen. The exception is a line only using the app can check. Check the other lines yourself, such as ones about documents, mockups or fixtures. They don't need tests.
 3. **The code.** Run `bin/check-step <id>`, then look for what the tests miss. Try the work for real, with the seeded data, as the handoff's "Tried for real" section says the builder did. If the step changes what a screen or component looks like, take the Android screenshots that "Building" in docs/sheet-build/chain.md describes.
 
-Report a problem only if you can tie it to a concrete failure: the inputs or state, then what goes wrong. Reproduce it where you can, and say whether you did. Label each finding:
+For behavior and correctness findings, report a problem only if you can tie it to a concrete failure: the inputs or state, then what goes wrong. Reproduce it where you can, and say whether you did. Label each finding:
 
 - must-fix: wrong behavior or an accessibility failure someone could plausibly hit, a requirement of the plan or the brief that's missing, app behavior they require that has no test, or a failed check. A missing or weak test for anything else is a should-fix at most.
-- should-fix: works, but will cost later, such as duplication. Rarer failures go here, and so does code that could be deleted with the brief and tests still satisfied.
-- question: needs the plan owner to decide.
+- should-fix: works, but will cost later, such as duplication, or a concrete way the code or tests can be simplified or made noticeably smaller (repeated logic across branches, thin single-use wrappers, duplicated test setup or mapping boilerplate, or code that could be deleted with the brief and tests still satisfied). Name the lines and how they collapse; skip code golf or changes that hurt readability. Rarer failures go here too.
+- question: needs the plan owner to decide. Write it in full under `## Questions for you`, described below.
 
 Leave out style, including AGENTS.md's formatting preferences such as blank lines between assertions. They're preferences, and never a reason to hold up a step. Leave out anything the brief lists under "Not in this step".
 
-Also say whether the step stayed inside its allowed paths and whether the handoff matches the diff.
+Also say whether the step changed any file outside its allowed paths (and whether each extra edit is justified and avoids colliding with an active parallel sibling), and whether the handoff matches the diff.
+
+Start the review with a `## Questions for you` section, written as "Questions for the plan owner" in docs/sheet-build/chain.md describes. Include your own questions and every unanswered one from the handoff, or write `None.` `bin/step-next` puts it at the top of the pull request description and refuses a review without it.
+
+Follow it with a `## Review summary` section. `bin/step-next` copies it verbatim into the pull request description too, so keep it concise and use file paths in backticks instead of relative `../` links. Give a short overview of what was checked and the finding counts, then a brief bullet for every `must-fix` and `should-fix` finding (enough for the plan owner to decide without opening the review file), or `None`.
 
 If docs/sheet-build/comparison/<id>/ exists, check that its `commit` file matches the branch head. Then compare each `<frame>-app.png` with its `<frame>-mockup.png`, and list every difference under "Differences from the frames" with the frame number and no label. A frame with no app shot is one the step drew in a mockup, so there's nothing to compare it with. The plan owner decides which ones matter.
 

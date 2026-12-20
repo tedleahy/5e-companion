@@ -52,9 +52,12 @@ what comes next.
 `bin/check-step`, `bin/step-next`, and the review diff compare against the last-fetched
 `origin/<milestone>`, falling back to the local milestone branch if that ref is absent.
 
+**If it refuses a review with no `## Questions for you` section,** add the section as below and run it
+again. The review isn't committed until it has one.
+
 **If it prints `Next: you`,** start nothing. Give the plan owner the `Why:` line in your final message. If
 it also prints `Pull request:`, the step is ready for them: link it to this thread with
-`link_pull_request` and put its URL in your final message.
+`link_pull_request` and put its URL in your final message. Name any question waiting for them there too.
 
 **If the `Thread:` line is this thread's own title,** and you are the model on the `Model:` line, carry on
 here with the printed prompt. That happens when the check fails after a build.
@@ -85,6 +88,26 @@ The `Model:` line is who does this stage. It can also say where the model runs a
 - Anything else: find it in `orchestrator_capabilities`, under the named provider if there is one. If
   nothing matches, or several providers have it and the line doesn't say which, stop and ask the plan
   owner.
+
+## Questions for the plan owner
+
+Anything only the plan owner can decide goes in a `## Questions for you` section. The builder writes one in
+the handoff. The reviewer adds its own questions to the builder's unanswered ones, and writes the full list
+in the review. `bin/step-next` copies the latest review's section to the top of the pull request
+description, and refuses a review without one. Write `None.` when there are no questions.
+
+They answer from the description alone, so write for someone who hasn't read the code, the brief or the
+review. Give each question a `###` heading that asks it in plain words, then:
+
+- **Why it comes up.** What the app does here, and a real example with a character and what they'd see.
+- **What happens if nothing changes.** What the step does now, and who would notice.
+- **Options.** Two or three, labeled A, B and C. Say what the player would see with each and what it costs.
+  Mark the one you recommend and say why.
+- **What waits on it.** Whether the step can merge first, and which later steps need the answer.
+
+Explain any term or file name the question needs. Don't send them to another file or finding for the
+context. A question the plan or the code already answers isn't one to ask. Neither is a choice with an
+obvious default, which belongs under "Choices the plan left open".
 
 ## Building
 
@@ -129,9 +152,15 @@ They review the step on its pull request. The thread they ask in does this:
    `gh api repos/{owner}/{repo}/pulls/<number>/comments` for the ones on lines.
 2. Make the changes, commit them, and run `bin/check-step <id>`. If they change how a frame in
    `frames.json` looks, run `bin/compare-frames <id>` too, so the pull request gets new pictures.
-3. Add what changed to the handoff and commit it. If that settles a must-fix finding, say so in the last
-   review file and update its `Open must-fix findings:` line.
-4. Run `bin/step-next <id>`. It pushes the branch and refreshes the pull request's description.
+3. Add what changed to the handoff and commit it. If that settles a must-fix or should-fix finding,
+   say so in the last review file, update its `## Review summary`, and update its
+   `Open must-fix findings:` line when must-fix findings changed.
+4. If they answered a question, record the answer where the work that needs it will look: the brief when
+   it's this step, or the later step's section of `docs/character-sheet-build-plan.html`. Then take the
+   question out of the last review's `## Questions for you`, leaving `None.` if it was the only one. A
+   step can close with a question still open when nothing in it waits on the answer. Add that question to
+   the plan first, under the step that needs it, because nobody reads a merged pull request again.
+5. Run `bin/step-next <id>`. It pushes the branch and refreshes the pull request's description.
 
 ## Closing a step
 
