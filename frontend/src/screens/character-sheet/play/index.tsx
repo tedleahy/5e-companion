@@ -1,7 +1,7 @@
 import { Fragment } from 'react';
 
 import type { CharacterSheet, Resource, SheetAction } from '@/api/character-sheet';
-import { ACTION_TYPE_LABELS, resourceSummary } from '@/characters/display';
+import { ACTION_TYPE_LABELS, ordinal, resourceSummary } from '@/characters/display';
 import { ActionRow } from '@/components/sheet-blocks/action-row';
 import { AttackTable } from '@/components/sheet-blocks/attack-table';
 import { Block, GroupLabel } from '@/components/sheet-blocks/block';
@@ -33,17 +33,17 @@ function Resources({ resources }: { resources: Resource[] }) {
     return (
         <Block title="Resources" note={hasBoxes ? 'Tap a box to spend' : undefined}>
             {resources.map((resource, index) => {
-                if (resource === slots[0]) {
-                    return <SlotGrid key={resource.id} slots={slots} ruled={index > 0} />;
+                if (resource.kind === 'spell_slots' && slots.length > 1) {
+                    // The grid has every level, so only the first of them draws it.
+                    return resource === slots[0] ? (
+                        <SlotGrid key={resource.id} slots={slots} ruled={index > 0} />
+                    ) : null;
                 }
-                // The grid above already has the other levels.
-                if (resource.kind === 'spell_slots') return null;
 
                 return (
                     <ResourceRow
                         key={resource.id}
-                        name={resource.name}
-                        summary={resourceSummary(resource)}
+                        {...resourceText(resource)}
                         current={resource.current}
                         maximum={resource.maximum}
                         ruled={index > 0}
@@ -52,6 +52,18 @@ function Resources({ resources }: { resources: Resource[] }) {
             })}
         </Block>
     );
+}
+
+/** A resource's name and line. A lone level of spell slots reads as the grid would, in one row. */
+function resourceText(resource: Resource) {
+    const { kind, name, slot_level } = resource;
+    const summary = resourceSummary(resource);
+    if (kind !== 'spell_slots' || slot_level === null) return { name, summary };
+
+    return {
+        name: 'Spell slots',
+        summary: `${ordinal(slot_level)} level, ${summary.toLowerCase()}`,
+    };
 }
 
 function Actions({ actions }: { actions: SheetAction[] }) {

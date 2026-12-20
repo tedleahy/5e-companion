@@ -33,6 +33,7 @@ function sparseSheet(): CharacterSheet {
         resources: [
             {
                 ...sheet.resources[0],
+                id: 'lay-on-hands',
                 name: 'Lay on hands',
                 current: 12,
                 maximum: 15,
@@ -117,6 +118,27 @@ describe('PlayTab', () => {
             ...['Hit dice', 'd8, half recovered on a long rest'],
         ];
         expect(blocks().Resources).toEqual(expectedResources);
+    });
+
+    it('shows a single level of spell slots as an ordinary row', async () => {
+        const sheet = loadSheetFixture('alarra');
+        const resources = sheet.resources.filter(
+            ({ kind, slot_level }) => kind !== 'spell_slots' || slot_level === 1,
+        );
+        await render(<PlayTab sheet={{ ...sheet, resources }} />);
+
+        expect(blocks().Resources.slice(0, 5)).toEqual([
+            'Tap a box to spend',
+            ...['Spell slots', '1st level, long rest'],
+            ...['Channel divinity', 'Two uses, short rest'],
+        ]);
+
+        expect(screen.queryByTestId('slot-grid')).toBeNull();
+
+        expect(screen.getByRole('adjustable', { name: 'Spell slots' })).toHaveProp(
+            'aria-valuetext',
+            '3 of 4 left',
+        );
     });
 
     it('leaves Pact magic in its own row, and the grid where the first slots come', async () => {

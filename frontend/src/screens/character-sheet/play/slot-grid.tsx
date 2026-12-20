@@ -19,8 +19,9 @@ type SlotGridProps = {
  * Every level of spell slots as one entry in Resources: two columns read across, each level with
  * its own pips. Enlarged text gets one column, because four pips no longer fit in half the width.
  *
- * @param props.slots - The `spell_slots` resources, in the API's order. At least one. They all come
- *   back on the same rest, so the first one's line heads the grid.
+ * @param props.slots - The `spell_slots` resources, in the API's order. At least two, since a
+ *   single level is an ordinary row. They all come back on the same rest, so the first one's line
+ *   heads the grid.
  * @param props.ruled - Whether to draw a rule above it. Every entry in a block but its first.
  */
 export function SlotGrid({ slots, ruled = false }: SlotGridProps) {
