@@ -62,6 +62,16 @@ const sparseSheet = {
     warnings: [],
 };
 
+/** Kethra's Character tab: a level-up in progress, and no features, profile or notes. */
+const levelingUpSheet = {
+    ...sparseSheet,
+    alignment: null,
+    feature_groups: [],
+    profile: Object.fromEntries(Object.keys(thorn.profile).map((field) => [field, null])),
+    notes: null,
+    level_up_draft: { id: 'draft-1', to_level: 4, completed_choices: 3, total_choices: 5 },
+};
+
 /** One window width for each layout in `useBreakpoint()`, in points. */
 const WIDTHS = [390, 820, 1180, 1440];
 
@@ -239,6 +249,63 @@ const PAGES = [
         shows: 'Pact magic',
         reply: () => ({ status: 200, body: brenna }),
         type: { into: 'Find a spell', text: 'zzz', shows: 'No spells match “zzz”' },
+    },
+    ...[
+        ['alarra', alarra, "Healer's kit"],
+        ['thorn', thorn, "Smith's tools"],
+        ['vesper', vesper, 'Crossbow bolt'],
+    ].map(([id, body, shows]) => ({
+        name: `sheet gear ${id}`,
+        route: `/characters/${id}?tab=gear`,
+        shows,
+        reply: () => ({ status: 200, body }),
+    })),
+    {
+        name: 'sheet gear no results',
+        route: '/characters/brenna?tab=gear',
+        shows: 'Prayer book',
+        reply: () => ({ status: 200, body: brenna }),
+        type: { into: 'Find an item', text: 'zzz', shows: 'No items match “zzz”' },
+    },
+    {
+        name: 'sheet gear without items',
+        route: '/characters/brenna?tab=gear',
+        shows: 'Tap to change',
+        reply: () => ({ status: 200, body: { ...brenna, items: [] } }),
+    },
+    {
+        name: 'sheet character with the note open',
+        route: '/characters/brenna?tab=character',
+        shows: 'Show all',
+        reply: () => ({ status: 200, body: brenna }),
+        click: {
+            selector: '[role="tabpanel"] [aria-expanded="false"]',
+            waitFor: '[role="tabpanel"] [aria-expanded="true"]',
+        },
+    },
+    {
+        name: 'sheet character with a short note',
+        route: '/characters/alarra?tab=character',
+        shows: 'About Alarra',
+        reply: () => ({ status: 200, body: alarra }),
+    },
+    {
+        name: 'sheet character with two classes',
+        route: '/characters/vesper?tab=character',
+        shows: 'Wizard 5 / Rogue 2',
+        reply: () => ({ status: 200, body: vesper }),
+    },
+    {
+        name: 'sheet character without notes',
+        route: '/characters/thorn?tab=character',
+        shows: 'About Thorn',
+        reply: () => ({ status: 200, body: thorn }),
+    },
+    {
+        name: 'sheet character leveling up',
+        route: '/characters/kethra?tab=character',
+        shows: 'Level 3 to 4, three of five choices made.',
+        reply: () => ({ status: 200, body: levelingUpSheet }),
     },
     {
         name: 'sheet sparse',

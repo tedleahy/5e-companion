@@ -8,9 +8,9 @@ import {
     type TextInputInstance,
 } from 'react-native';
 
-import { ClearIcon } from '@/components/clear-icon';
-import { isFocusVisible } from '@/components/focus-visible';
-import { SearchIcon } from '@/components/search-icon';
+import { ClearIcon } from './clear-icon';
+import { isFocusVisible } from './focus-visible';
+import { SearchIcon } from './search-icon';
 import { colors, offsetShadow, typography } from '@/theme';
 
 type FindFieldProps = {
@@ -21,7 +21,7 @@ type FindFieldProps = {
 };
 
 /**
- * The paper find field on the Spells tab: card fill, 4-point accent shadow, no border, and a clear
+ * The paper find field on the Spells and Gear tabs: card fill, 4-point accent shadow, no border, and a clear
  * button whenever text is typed. The input fills the whole field so tapping anywhere focuses it.
  *
  * @param props.value - The current search text, as typed.
