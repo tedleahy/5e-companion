@@ -243,6 +243,46 @@ describe('GearTab', () => {
         expect(rows('Carried')).toHaveLength(6);
     });
 
+    it('keeps every container around a match in a container inside a container', async () => {
+        const sheet = loadSheetFixture('brenna');
+        const loose = { equipped: false, equipped_slot: null, attuned: false, quantity: 1 };
+        sheet.items.push(
+            {
+                ...loose,
+                id: 'pouch',
+                name: 'Pouch',
+                container_id: 'brenna-item-backpack',
+                is_container: true,
+                summary: '1 thing inside',
+            },
+            {
+                ...loose,
+                id: 'gem',
+                name: 'Garnet',
+                container_id: 'pouch',
+                is_container: false,
+                summary: null,
+            },
+        );
+        await render(<GearTab sheet={sheet} />);
+
+        await search('garnet');
+
+        expect(rows('Carried')).toEqual([
+            'Backpack · 5 things inside',
+            '  Pouch · 1 thing inside',
+            '    Garnet',
+        ]);
+
+        await search('pouch');
+
+        expect(rows('Carried')).toEqual([
+            'Backpack · 5 things inside',
+            '  Pouch · 1 thing inside',
+            '    Garnet',
+        ]);
+    });
+
     it("keeps Attuned's count at what the character has, whatever the search", async () => {
         await render(<GearTab sheet={brennaWithTwoAttuned()} />);
 
