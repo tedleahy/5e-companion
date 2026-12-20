@@ -1308,7 +1308,7 @@
                   each with a rule table test.</li>
                 <li><b>B6a Attacks and actions.</b> After both B5b and B5c. The attack table and action rows.
                   Each of B6a to B6c builds the handlers listed in <a href="#rules">rules</a> that it's the first to need.</li>
-                <li><b>B5d Required scores and manual action numbers.</b> After B6a, and before B6b. Settles
+                <li><b>B5d Required scores and manual action numbers.</b> After B6a, and before B6b and B6c. Settles
                   findings 9 and 10 of B6a's first review.
                   <ul>
                     <li><b>Scores.</b> Make the six score columns <code>NOT NULL</code> with no default, and
@@ -1323,11 +1323,15 @@
                       saved numbers, such as "+7 to hit, 1d6 slashing, 5 ft", followed by the player's text. The
                       sheet contract doesn't change for either kind.</li>
                   </ul></li>
-                <li><b>B6b Spell summaries.</b> The spell lines, with damage by level and the spellcasting
-                  modifier.</li>
-                <li><b>B6c Feature and item lines.</b> Those lines. No warning checks, because milestone 1
-                  sends no warnings once B5d is in.</li>
-                <li><b>B7 Endpoint.</b> The show action, the 404, the serializer, the golden test against all four fixtures,
+                <li><b>B6b Spell summaries.</b> After B5d. The spell lines, with damage by level and the
+                  spellcasting modifier.</li>
+                <li><b>B6c Feature and item lines.</b> After B5d. Those lines. No warning checks, because
+                  milestone 1 sends no warnings once B5d is in. Neither B6b nor B6c needs the other, so after
+                  B5d merges they can run in parallel. In <code>backend/config/srd/summaries.yml</code>, B6b
+                  adds to <code>spell</code>, and B6c to <code>feature</code>, <code>trait</code> and
+                  <code>equipment</code>. A new rule handler that both need belongs to B6b. If B6c needs it
+                  before B6b merges, B6c stops and asks.</li>
+                <li><b>B7 Endpoint.</b> After B6b and B6c. The show action, the 404, the serializer, the golden test against all four fixtures,
                   and a request test that Kethra's sparse sheet has her scores, null for what can't be worked
                   out, and no warnings. Delete
                   <code>contracts/character-sheet/contract.test.mjs</code>, which the golden test
