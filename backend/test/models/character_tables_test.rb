@@ -1,9 +1,16 @@
 require "test_helper"
 
 class CharacterTablesTest < ActiveSupport::TestCase
+  test "all six scores are required without defaults" do
+    %w[strength dexterity constitution intelligence wisdom charisma].each do |score|
+      assert_nil Character.columns_hash.fetch(score).default
+
+      assert_database_rejects(ActiveRecord::NotNullViolation) { characters(:one).update_column(score, nil) }
+    end
+  end
+
   test "characters store sheet facts and keep sparse defaults" do
     character = characters(:one)
-    assert_nil character.strength
 
     assert_nil character.experience_points
 
@@ -351,12 +358,20 @@ class CharacterTablesTest < ActiveSupport::TestCase
     end
   end
 
+  test "manual distances reject text, fractions, negative feet and orphan long ranges" do
+    action = characters(:one).character_actions.build(name: "Throw", action_type: "attack")
+    [ { range: "5 ft" }, { reach: 1.5 }, { range_normal: -1 }, { range_long: 60 } ].each do |state|
+      action.state = state
+      assert_not action.valid?, state.inspect
+    end
+  end
+
   test "manual actions and resource state validate their JSON payloads" do
     character = characters(:one)
     action = character.character_actions.create!(
       name: "Throw stones", action_type: "free_action", origin: { table: { entry: "house rule" } },
       state: {
-        attack_bonus: -1, damage: "1d4", damage_type: "bludgeoning", range: "20 ft",
+        attack_bonus: -1, damage: "1d4", damage_type: "bludgeoning", reach: 5, range_normal: 20, range_long: 60,
         save_dc: 12, display_text: "Throws three stones",
       }
     )

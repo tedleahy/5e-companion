@@ -314,12 +314,12 @@ manual values, or in-play state.
 - `alignment`: text, nullable, with a check constraint allowing `lawful_good`,
   `neutral_good`, `chaotic_good`, `lawful_neutral`, `neutral`,
   `chaotic_neutral`, `lawful_evil`, `neutral_evil`, or `chaotic_evil`
-- `strength`: integer, nullable
-- `dexterity`: integer, nullable
-- `constitution`: integer, nullable
-- `intelligence`: integer, nullable
-- `wisdom`: integer, nullable
-- `charisma`: integer, nullable
+- `strength`: integer, required with no default
+- `dexterity`: integer, required with no default
+- `constitution`: integer, required with no default
+- `intelligence`: integer, required with no default
+- `wisdom`: integer, required with no default
+- `charisma`: integer, required with no default
 - `maximum_hit_points`: integer, nullable
 - `current_hit_points`: integer, nullable
 - `temporary_hit_points`: integer, default 0
@@ -385,8 +385,8 @@ so it ends when the character is healed. Unconscious from another source, such
 as a sleep spell, does not list that trigger and stays until it ends by its own
 rules.
 
-Do not enforce D&D legality or sheet completeness with database constraints.
-Missing ability scores, total level above 20, invalid choice counts, or current
+All six ability scores are required on characters. Drafts can omit them.
+Total level above 20, invalid choice counts, or current
 resources exceeding their maximum produce overridable warnings. The database
 still enforces structural rules such as foreign keys, non-null names, and
 object-versus-array JSONB checks. Rails validates the detailed JSON payloads.
