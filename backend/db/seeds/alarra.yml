@@ -1,4 +1,21 @@
 name: Alarra Vane
+list:
+  strength: 14
+  dexterity: 10
+  constitution: 14
+  intelligence: 10
+  wisdom: 18
+  charisma: 12
+  token_ink: "#2560b0"
+  race_name: "Human"
+  subrace_name: null
+  maximum_hit_points: 52
+  current_hit_points: 38
+  overrides: {armor_class: 19}
+  classes:
+    - {name: "Cleric", level: 7, subclass_name: "Life domain"}
+  resources:
+    - {key: "channel_divinity", name: "Channel divinity", current: 1, maximum_override: null, reset_on: "short_rest", class_name: "Cleric"}
 facts:
   alignment: "lawful_good"
   background_name: "Acolyte"

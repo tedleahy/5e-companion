@@ -1,4 +1,24 @@
 name: Brenna Duskhollow
+list:
+  strength: 10
+  dexterity: 14
+  constitution: 14
+  intelligence: 12
+  wisdom: 12
+  charisma: 18
+  token_ink: "#2560b0"
+  race_name: "Half-elf"
+  subrace_name: null
+  maximum_hit_points: 44
+  current_hit_points: 31
+  temporary_hit_points: 5
+  overrides: {}
+  classes:
+    - {name: "Warlock", level: 6, subclass_name: "the Fiend"}
+  resources:
+    - {key: "pact_magic", name: "Pact magic", current: 1, maximum_override: null, reset_on: "short_rest", class_name: "Warlock"}
+  effects:
+    - {effect_key: "hex", name: "Hex", is_concentration: true}
 facts:
   alignment: "chaotic_neutral"
   background_name: "Acolyte"

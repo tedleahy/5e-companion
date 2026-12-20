@@ -1,0 +1,18 @@
+name: Kethra Ironsong
+list:
+  strength: 16
+  dexterity: 12
+  constitution: 14
+  intelligence: 8
+  wisdom: 10
+  charisma: 14
+  token_ink: "#5c3d88"
+  race_name: "Dwarf"
+  subrace_name: "Hill dwarf"
+  maximum_hit_points: 28
+  current_hit_points: 28
+  overrides: {armor_class: 18}
+  classes:
+    - {name: "Paladin", level: 3, subclass_name: "Oath of devotion"}
+  resources:
+    - {key: "lay_on_hands", name: "Lay on hands", current: 15, maximum_override: 15, reset_on: "long_rest", class_name: "Paladin"}

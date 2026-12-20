@@ -1,4 +1,23 @@
 name: Vesper Quill
+list:
+  strength: 8
+  dexterity: 16
+  constitution: 11
+  intelligence: 17
+  wisdom: 13
+  charisma: 12
+  token_ink: "#5c3d88"
+  race_name: "Gnome"
+  subrace_name: "Rock gnome"
+  maximum_hit_points: 26
+  current_hit_points: 12
+  overrides: {}
+  classes:
+    - {name: "Wizard", level: 5, subclass_name: "Divination"}
+    - {name: "Rogue", level: 2, subclass_name: null}
+  resources:
+    - {key: "spell_slot_1", name: "1st-level slots", current: 2, reset_on: "long_rest"}
+    - {key: "portent", name: "Portent", current: 1, maximum_override: 2, reset_on: "long_rest", class_name: "Wizard"}
 facts:
   alignment: "chaotic_good"
   inspiration: false

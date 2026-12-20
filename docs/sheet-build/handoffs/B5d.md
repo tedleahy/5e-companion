@@ -47,8 +47,30 @@ suggested that a sparse character could lack scores.
 ## Must-fix findings
 None before review.
 
+## Changes the plan owner asked for after review
+Each seed character now lives in one YAML file in `backend/db/seeds/`. The six scores had to
+move out of the four full sheets' YAML into `character_list.rb`, so each full sheet was split
+across two files. Now every file starts with a `list` block holding what the character list
+shows: scores, race, hit points, classes, resources, features and conditions. The four full
+sheets keep their other sections below it. Mudge, Kethra and Orik have new files with only the
+`list` block, and Orik's names the second account with `user: other`.
+
+`character_list.rb` keeps the two accounts, the demo token and Kethra's level-up draft, and
+reads the seven files in a fixed order so a fresh database gives the same IDs as before.
+`backend/db/seeds.rb` is unchanged.
+
+Reseeding the development database over its existing rows gave identical rows. Seeding two
+fresh databases, one with the old code and one with the new, also matched, apart from UUIDs
+the seeds generate at random on every run. Not reviewed by another model: the plan owner is
+reviewing it on the pull request.
+
 ## Checks
 `BUNDLE_FROZEN=true bin/check-step B5d` passed. Scope warning for the two notes above.
 114 lines added against 160 expected. Frontend passed (79 suites, 915 tests), accessibility
 passed (0 violations, 29 pages at 4 widths), backend CI passed (227 tests, 1,437 assertions).
 The separate contract run passed all 16 tests. Comparison page: docs/sheet-build/comparison/B5d/
+
+After the seed change, `BUNDLE_FROZEN=true bin/check-step B5d` passed again with the same two
+files outside the allowed paths. The size is 240 lines, up from 114, because it counts the YAML
+the seed characters moved into. Frontend 915 tests, accessibility 0 violations on 29 pages,
+backend 227 runs and 1,437 assertions, and the seed task passed.

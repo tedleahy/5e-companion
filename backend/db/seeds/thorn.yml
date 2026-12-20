@@ -1,4 +1,22 @@
 name: Thorn Grimsby
+list:
+  strength: 18
+  dexterity: 12
+  constitution: 16
+  intelligence: 10
+  wisdom: 13
+  charisma: 8
+  token_ink: "#e0689c"
+  race_name: "Dwarf"
+  subrace_name: "Mountain dwarf"
+  maximum_hit_points: 72
+  current_hit_points: 68
+  overrides: {}
+  classes:
+    - {name: "Fighter", level: 8, subclass_name: "Champion"}
+  resources:
+    - {key: "second_wind", name: "Second wind", current: 1, maximum_override: null, reset_on: "short_rest", class_name: "Fighter"}
+    - {key: "action_surge", name: "Action surge", current: 1, maximum_override: null, reset_on: "short_rest", class_name: "Fighter"}
 facts:
   alignment: "lawful_neutral"
   inspiration: false
