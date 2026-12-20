@@ -2,12 +2,6 @@ name: Thorn Grimsby
 facts:
   alignment: "lawful_neutral"
   inspiration: false
-  strength: 18
-  dexterity: 12
-  constitution: 16
-  intelligence: 10
-  wisdom: 13
-  charisma: 8
   copper_pieces: 18
   silver_pieces: 25
   electrum_pieces: 0

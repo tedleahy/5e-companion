@@ -34,7 +34,7 @@ class CharacterSeedsTest < ActiveSupport::TestCase
 
     mudge = demo.characters.find_by!(name: "Mudge Tealeaf")
 
-    assert_nil mudge.dexterity
+    assert_equal 16, mudge.dexterity
 
     assert_empty mudge.character_spells
 

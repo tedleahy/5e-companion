@@ -23,6 +23,7 @@ ActiveRecord::Base.transaction do
   characters = [
     {
       name: "Thorn Grimsby",
+      strength: 18, dexterity: 12, constitution: 16, intelligence: 10, wisdom: 13, charisma: 8,
       token_ink: "#e0689c",
       race_name: "Dwarf",
       subrace_name: "Mountain dwarf",
@@ -41,6 +42,7 @@ ActiveRecord::Base.transaction do
     },
     {
       name: "Alarra Vane",
+      strength: 14, dexterity: 10, constitution: 14, intelligence: 10, wisdom: 18, charisma: 12,
       token_ink: "#2560b0",
       race_name: "Human",
       subrace_name: nil,
@@ -57,6 +59,7 @@ ActiveRecord::Base.transaction do
     },
     {
       name: "Vesper Quill",
+      strength: 8, dexterity: 16, constitution: 11, intelligence: 17, wisdom: 13, charisma: 12,
       token_ink: "#5c3d88",
       race_name: "Gnome",
       subrace_name: "Rock gnome",
@@ -76,6 +79,7 @@ ActiveRecord::Base.transaction do
     },
     {
       name: "Brenna Duskhollow",
+      strength: 10, dexterity: 14, constitution: 14, intelligence: 12, wisdom: 12, charisma: 18,
       token_ink: "#2560b0",
       race_name: "Half-elf",
       subrace_name: nil,
@@ -96,6 +100,7 @@ ActiveRecord::Base.transaction do
     },
     {
       name: "Mudge Tealeaf",
+      strength: 8, dexterity: 16, constitution: 12, intelligence: 14, wisdom: 12, charisma: 10,
       token_ink: "#e0689c",
       race_name: "Halfling",
       subrace_name: "Lightfoot halfling",
@@ -119,6 +124,7 @@ ActiveRecord::Base.transaction do
     },
     {
       name: "Kethra Ironsong",
+      strength: 16, dexterity: 12, constitution: 14, intelligence: 8, wisdom: 10, charisma: 14,
       token_ink: "#5c3d88",
       race_name: "Dwarf",
       subrace_name: "Hill dwarf",
@@ -136,6 +142,7 @@ ActiveRecord::Base.transaction do
     {
       user: other,
       name: "Orik Stonehand",
+      strength: 16, dexterity: 14, constitution: 16, intelligence: 8, wisdom: 10, charisma: 10,
       token_ink: "#2560b0",
       race_name: "Human",
       subrace_name: nil,
