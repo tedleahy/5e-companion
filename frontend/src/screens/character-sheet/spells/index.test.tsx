@@ -227,6 +227,14 @@ describe('SpellsTab', () => {
             ...['3rd level', '1 of 2 left'],
         ]);
 
+        expect(blocks().Cantrips).toEqual([
+            'At will',
+            ...['Fire bolt', 'Action, 120 ft, 2d10 fire'],
+            ...['Mage hand', 'Action, 30 ft, 1 minute'],
+            ...['Message', 'Action, 120 ft, 1 round'],
+            ...['Minor illusion', 'Action, 30 ft, 1 minute'],
+        ]);
+
         expect(blocks()['1st level']).toEqual([
             '2 slots left',
             ...['Charm person', 'Action, 30 ft, Wis save 14'],
@@ -356,6 +364,17 @@ describe('SpellsTab', () => {
                 summary: '6th-level spell once, long rest',
             },
             {
+                id: 'card-named-plural',
+                kind: 'other',
+                name: 'Magic initiate',
+                current: 2,
+                maximum: 2,
+                unlimited: false,
+                reset_on: 'long_rest',
+                slot_level: null,
+                summary: 'Two castings, long rest',
+            },
+            {
                 id: 'card-named-unlimited',
                 kind: 'other',
                 name: 'Magic initiate',
@@ -372,7 +391,10 @@ describe('SpellsTab', () => {
                 ...sheet.spellcasting[0],
                 resource_ids: ['pact-one', 'pact-unknown', 'distinct-res'],
             },
-            { ...sheet.spellcasting[1], resource_ids: ['card-named-unlimited'] },
+            {
+                ...sheet.spellcasting[1],
+                resource_ids: ['card-named-plural', 'card-named-unlimited'],
+            },
         ];
         await render(<SpellsTab sheet={sheet} />);
 
@@ -395,6 +417,7 @@ describe('SpellsTab', () => {
         expect(texts(featCard)).toEqual([
             ...['Magic initiate', 'Feat'],
             ...['Wis', 'Ability', '12', 'Save DC', '+4', 'Attack'],
+            ...['Two castings', 'Two castings, long rest'],
             ...['Uses', 'Long rest', '∞'],
         ]);
     });
@@ -403,14 +426,14 @@ describe('SpellsTab', () => {
         const sheet = loadSheetFixture('alarra');
         const [first, second, third] = sheet.resources.filter(({ kind }) => kind === 'spell_slots');
         sheet.resources = [
-            { ...first, current: 2, maximum: null, unlimited: false },
-            { ...second, current: 0, maximum: null, unlimited: true },
-            { ...third, current: 0, maximum: 3, unlimited: false },
+            { ...first, current: 2, maximum: null, unlimited: false, reset_on: 'short_rest' },
+            { ...second, current: 0, maximum: null, unlimited: true, reset_on: 'long_rest' },
+            { ...third, current: 0, maximum: 3, unlimited: false, reset_on: 'long_rest' },
         ];
         await render(<SpellsTab sheet={sheet} />);
 
         expect(blocks()['Spell slots']).toEqual([
-            'Long rest',
+            'Short rest',
             ...['1st level', '2 left', '\u2212', '2', '/', '?', '+'],
             ...['2nd level', 'Unlimited', '∞'],
             ...['3rd level', '0 of 3 left'],
@@ -434,10 +457,27 @@ describe('SpellsTab', () => {
         expect(screen.getByTestId('preparation-row')).toHaveStyle({ flexDirection: 'column' });
     });
 
-    it('keeps a spell when at least one path is prepared, and groups null-level spells under Other spells', async () => {
-        const sheet = loadSheetFixture('brenna');
-        const cureWounds = sheet.spells.find(({ name }) => name === 'Cure wounds')!;
+    it('keeps a spell when at least one path is prepared, preserves API level order including high levels, and groups null levels', async () => {
+        const sheet = loadSheetFixture('alarra');
+        const cureWounds = loadSheetFixture('brenna').spells.find(
+            ({ name }) => name === 'Cure wounds',
+        )!;
         sheet.spells = [
+            {
+                name: 'True resurrection',
+                level: 9,
+                summary: '1 hour, touch',
+                marks: [],
+                paths: [
+                    {
+                        id: 'high-level-path',
+                        casting_source_id: sheet.spellcasting[0].id,
+                        prepared: true,
+                        cast_at_level: null,
+                        uses_resource_id: null,
+                    },
+                ],
+            },
             {
                 ...cureWounds,
                 paths: [
@@ -463,7 +503,14 @@ describe('SpellsTab', () => {
         ];
         await render(<SpellsTab sheet={sheet} />);
 
-        expect(Object.keys(blocks())).toEqual(['1st level', 'Other spells']);
+        expect(Object.keys(blocks())).toEqual([
+            'Spell slots',
+            '9th level',
+            '1st level',
+            'Other spells',
+        ]);
+
+        expect(blocks()['9th level']).toEqual(['True resurrection', '1 hour, touch']);
 
         expect(blocks()['1st level']).toContain('Cure wounds');
 
@@ -500,19 +547,29 @@ describe('SpellsTab', () => {
         expect(Object.keys(blocks())).toEqual(['Cantrips', '1st level', '2nd level', '3rd level']);
     });
 
-    it('filters spells live, hides empty level blocks, clears search and shows a no-matches message', async () => {
+    it('filters spells live case-insensitively, updates Pact notes, clears search and shows a no-matches message', async () => {
         await render(<SpellsTab sheet={loadSheetFixture('brenna')} />);
         const input = screen.getByLabelText('Find a spell');
 
         expect(screen.queryByRole('button', { name: 'Clear search' })).toBeNull();
 
-        await fireEvent.changeText(input, '  fire  ');
+        await fireEvent.changeText(input, '  BALL  ');
 
         expect(Object.keys(blocks())).toEqual(['3rd level']);
 
         expect(screen.getByText('Fireball')).toBeOnTheScreen();
 
         expect(screen.queryByText('Hex')).toBeNull();
+
+        await fireEvent.changeText(input, 'Cure wounds');
+
+        expect(Object.keys(blocks())).toEqual(['1st level']);
+
+        expect(blocks()['1st level']).toEqual([
+            'Cure wounds',
+            'Action, touch. Cast at 1st by the feat, at 2nd from the ring.',
+            '2 paths',
+        ]);
 
         await fireEvent.changeText(input, 'zzz');
 
@@ -525,12 +582,20 @@ describe('SpellsTab', () => {
         expect(input).toHaveProp('value', '');
 
         expect(Object.keys(blocks())).toEqual(['Cantrips', '1st level', '2nd level', '3rd level']);
+
+        expect(blocks()['1st level'][0]).toBe('Cast at 3rd');
     });
 
-    it('says No prepared spells match when a preparing caster searches with no results', async () => {
-        await render(<SpellsTab sheet={loadSheetFixture('alarra')} />);
+    it('uses prepared search copy even when the preparing casting source is not first', async () => {
+        const sheet = loadSheetFixture('brenna');
+        const [cleric] = loadSheetFixture('alarra').spellcasting;
+        sheet.spellcasting = [sheet.spellcasting[0], { ...cleric, resource_ids: [] }];
+        await render(<SpellsTab sheet={sheet} />);
 
-        await fireEvent.changeText(screen.getByLabelText('Find a prepared spell'), 'zzz');
+        const input = screen.getByLabelText('Find a prepared spell');
+        expect(input).toHaveProp('placeholder', 'Find a prepared spell');
+
+        await fireEvent.changeText(input, 'zzz');
 
         expect(screen.getByText('No prepared spells match “zzz”')).toBeOnTheScreen();
     });
