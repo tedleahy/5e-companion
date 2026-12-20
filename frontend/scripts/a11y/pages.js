@@ -238,6 +238,29 @@ const PAGES = [
         reply: () => ({ status: 200, body: brenna }),
         type: { into: 'Find a spell', text: 'zzz', shows: 'No spells match “zzz”' },
     },
+    ...[
+        ['alarra', alarra, "Healer's kit"],
+        ['thorn', thorn, "Smith's tools"],
+        ['vesper', vesper, 'Crossbow bolt'],
+    ].map(([id, body, shows]) => ({
+        name: `sheet gear ${id}`,
+        route: `/characters/${id}?tab=gear`,
+        shows,
+        reply: () => ({ status: 200, body }),
+    })),
+    {
+        name: 'sheet gear no results',
+        route: '/characters/brenna?tab=gear',
+        shows: 'Prayer book',
+        reply: () => ({ status: 200, body: brenna }),
+        type: { into: 'Find an item', text: 'zzz', shows: 'No items match “zzz”' },
+    },
+    {
+        name: 'sheet gear without items',
+        route: '/characters/brenna?tab=gear',
+        shows: 'Tap to change',
+        reply: () => ({ status: 200, body: { ...brenna, items: [] } }),
+    },
     {
         name: 'sheet sparse',
         route: '/characters/kethra',
