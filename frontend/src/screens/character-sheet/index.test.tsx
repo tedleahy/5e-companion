@@ -1012,4 +1012,13 @@ describe('loaded sheet shell', () => {
             (globalThis as Record<string, unknown>).document = originalDocument;
         }
     });
+
+    it('lets controls inside the scroll view handle taps while the soft keyboard is open', async () => {
+        await open('/characters/brenna?tab=spells');
+
+        expect(screen.getByTestId('sheet-scroll')).toHaveProp(
+            'keyboardShouldPersistTaps',
+            'handled',
+        );
+    });
 });
