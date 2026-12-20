@@ -133,7 +133,7 @@ Every seeded character gives the same resources as before the fixes, and Brenna,
 Vesper still match their fixtures.
 
 ## Checks
-`bin/check-step B5c` passed scope, frontend (73 suites, 857 tests, 0 spelling issues) and backend
-(196 tests, 1,168 assertions, RuboCop, Brakeman, bundler-audit and seed replant). 416 lines added
+`bin/check-step B5c` passed scope, frontend (73 suites, 862 tests, 0 spelling issues) and backend
+(197 tests, 1,169 assertions, RuboCop, Brakeman, bundler-audit and seed replant). 417 lines added
 against 240 expected. Accessibility skipped because no frontend files changed. Used
 `BUNDLE_FROZEN=true` so Bundler does not modify `Gemfile.lock`. No comparison page needed.
