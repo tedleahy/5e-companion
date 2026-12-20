@@ -117,4 +117,95 @@ class SheetActionsTest < ActiveSupport::TestCase
       assert_equal rows.size, rows.pluck(:id).compact.uniq.size
     end
   end
+
+  test "non-fighter Extra attack and Thirsting blade grant an Attack action" do
+    keys = %w[barbarian-extra-attack monk-extra-attack paladin-extra-attack ranger-extra-attack]
+    (keys + [ "eldritch-invocation-thirsting-blade" ]).each do |key|
+      feature = Feature.find_by!(external_key: key)
+      grant = @brenna.character_features.create!(name: feature.name, feature: feature)
+      row = SheetActions.new(@brenna.reload).actions.first
+
+      assert_equal "attack", row[:kind], key
+
+      assert_match(/Two attacks/, row[:summary])
+
+      grant.destroy!
+    end
+  end
+
+  test "a touch cantrip alone cannot make an opportunity attack" do
+    vesper = Character.find_by!(name: "Vesper Quill")
+    vesper.character_items.find_by!(name: "Dagger").destroy!
+    spell = Spell.find_by!(external_key: "shocking-grasp")
+    vesper.character_spells.create!(spell: spell, name: spell.name, access_key: "touch", prepared: true)
+
+    assert_not_includes SheetActions.new(vesper).actions.pluck(:kind), "opportunity_attack"
+  end
+
+  test "repeat actions use the active spell only and the repeat cost instead of the casting time" do
+    effect = @brenna.character_effects.find_by!(is_concentration: true)
+    costs = {
+      "action" => %w[detect-thoughts call-lightning vampiric-touch flame-blade levitate telekinesis eyebite sunbeam
+        alter-self animal-shapes arcane-eye clairvoyance control-water detect-magic dominate-beast dominate-monster
+        dominate-person major-image mislead project-image shapechange silent-image moonbeam],
+      "bonus_action" => %w[hunters-mark gust-of-wind animate-objects arcane-hand compulsion dancing-lights
+        expeditious-retreat heat-metal arcane-sword],
+    }
+    costs.each do |type, keys|
+      keys.each do |key|
+        spell = Spell.find_by!(external_key: key)
+        path = @brenna.character_spells.create!(spell: spell, name: spell.name, access_key: key)
+        effect.update!(source_character_spell: path)
+        active = SheetActions.new(@brenna.reload).actions.select { |row| row[:marks].pluck(:label).include?("Active") }
+
+        assert_equal [ spell.name ], active.pluck(:name), key
+
+        assert_equal type, active.first[:type], key
+
+        assert_predicate active.first[:summary], :present?
+      end
+    end
+  end
+
+  test "limited spells distinguish reactions, bonus actions and long casting times" do
+    path = @brenna.character_spells.find_by!(name: "Cure wounds", cast_at_level: 1)
+    { "healing-word" => "bonus_action", "hellish-rebuke" => "reaction", "find-familiar" => "action" }.each do |key, type|
+      spell = Spell.find_by!(external_key: key)
+      path.update!(spell: spell, name: spell.name)
+      row = SheetActions.new(@brenna.reload).actions.find { |action| action[:name] == spell.name }
+
+      assert_equal type, row[:type]
+
+      assert_includes row[:summary], "1 hour" if key == "find-familiar"
+    end
+  end
+
+  test "limited healing uses the dedicated grant even after an older class grant" do
+    spell = Spell.find_by!(external_key: "cure-wounds")
+    @brenna.character_spells.find_by!(name: "Fireball").update!(spell: spell, name: spell.name, level: 1)
+    row = SheetActions.new(@brenna).actions.find { |action| action[:name] == spell.name }
+
+    assert_equal "Touch, heals 1d8+1. Three ways to cast.", row[:summary]
+  end
+
+  test "feature order follows class, group and saved position before database id" do
+    vesper = Character.find_by!(name: "Vesper Quill")
+    vesper.character_features.find_by!(name: "Portent").update!(position: 0)
+    vesper.character_features.find_by!(name: "Sneak attack").update!(position: 99)
+    # Reverse class order relative to both creation order and saved feature positions.
+    vesper.character_classes.find_by!(name: "Wizard").update!(position: 3)
+    assert_equal [ "Sneak attack", "Portent" ], SheetActions.new(vesper).actions.last(2).pluck(:name)
+
+    @brenna.character_features.find_by!(name: "Dark One's blessing").update!(position: 0)
+    assert_equal [ "Devil's sight", "Dark One's blessing" ], SheetActions.new(@brenna).actions.last(2).pluck(:name)
+
+    # Both class grants become Turn undead. The later record is first by saved position.
+    channel = @alarra.character_features.find_by!(name: "Channel divinity")
+    turn = channel.dup
+    turn.update!(position: 0, feature: Feature.find_by!(external_key: "channel-divinity-turn-undead"))
+    assert_equal "feature-#{turn.id}", SheetActions.new(@alarra.reload).actions[1][:id]
+
+    @alarra.character_features.find_by!(name: "Preserve life").update!(position: 0)
+    assert_equal [ "Turn undead", "Preserve life" ], SheetActions.new(@alarra.reload).actions[1, 2].pluck(:name)
+  end
 end

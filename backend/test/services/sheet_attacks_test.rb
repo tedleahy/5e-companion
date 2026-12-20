@@ -61,20 +61,20 @@ class SheetAttacksTest < ActiveSupport::TestCase
     first = @brenna.character_spells.find_by!(name: "Eldritch blast")
     first.update!(prepared: false)
     first.dup.update!(access_key: "later", roles: [ "always_prepared" ], spell_attack_bonus_override: 10)
-    %w[moonbeam heat-metal flaming-sphere].each do |key|
+    %w[arcane-sword moonbeam heat-metal flaming-sphere].each do |key|
       spell = Spell.find_by!(external_key: key)
       @brenna.character_spells.create!(name: spell.name, spell: spell, character_class: warlock,
         access_key: key, prepared: key != "flaming-sphere", cast_at_level: key == "moonbeam" ? 4 : nil)
     end
     rows = SheetAttacks.new(@brenna.reload).attacks.drop(2)
 
-    assert_equal [ "Eldritch blast", "Chill touch", "Sacred flame", "Heat metal", "Moonbeam" ], rows.pluck(:name)
+    assert_equal [ "Eldritch blast", "Chill touch", "Sacred flame", "Heat metal", "Moonbeam", "Arcane sword" ], rows.pluck(:name)
 
     assert_equal 10, rows.first[:attack_bonus]
 
-    assert_equal [ "at 3rd", "at 4th" ], rows.last(2).pluck(:summary)
+    assert_equal [ "at 3rd", "at 4th" ], rows[3, 2].pluck(:summary)
 
-    assert_equal %w[3d8 4d10], rows.last(2).map { |row| row.dig(:damage, 0, :dice) }
+    assert_equal %w[3d8 4d10], rows[3, 2].map { |row| row.dig(:damage, 0, :dice) }
   end
 
   test "spell cantrip tiers and independent blast invocations" do
@@ -90,5 +90,44 @@ class SheetAttacksTest < ActiveSupport::TestCase
 
       assert_equal "#{i + 1}d8", chill.dig(:damage, 0, :dice)
     end
+  end
+
+  test "Dueling only counts weapons in hand and excludes ranged and two-handed attacks" do
+    thorn = Character.find_by!(name: "Thorn Grimsby")
+    hammer = thorn.character_items.find_by!(name: "Warhammer")
+    thorn.character_items.find_by!(name: "Handaxe").update!(equipped: true, equipped_slot: "belt")
+
+    assert_equal "1d8+6", SheetAttacks.new(thorn).attacks.first.dig(:damage, 0, :dice)
+
+    hammer.update!(equipped_slot: "belt")
+    assert_equal "1d8+4", SheetAttacks.new(thorn.reload).attacks.first.dig(:damage, 0, :dice)
+
+    { "sling" => "1d4+1", "greatsword" => "2d6+4", "dagger" => "1d4+6" }.each do |key, dice|
+      hammer.update!(equipment: Equipment.find_by!(external_key: "equipment/#{key}"), equipped_slot: "in_hand")
+      assert_equal dice, SheetAttacks.new(thorn.reload).attacks.first.dig(:damage, 0, :dice), key
+    end
+  end
+
+  test "ranged manual attacks retain single and long ranges and save DC alongside player text" do
+    @brenna.character_actions.create!(name: "Breath", action_type: "attack",
+      state: { range: "15 ft cone", save_dc: 14, display_text: "Half on success" })
+    @brenna.character_actions.create!(name: "Bolt", action_type: "attack", state: { range: "80/320 ft" })
+    breath, bolt = SheetAttacks.new(@brenna).attacks[1, 2]
+
+    assert_nil breath[:reach]
+
+    assert_equal({ normal: 15, long: nil }, breath[:range])
+
+    assert_equal({ normal: 80, long: 320 }, bolt[:range])
+
+    assert_equal "DC 14, Half on success", breath[:summary]
+  end
+
+  test "Produce flame uses its attack distance instead of Self" do
+    spell = Spell.find_by!(external_key: "produce-flame")
+    @brenna.character_spells.create!(name: spell.name, spell: spell, access_key: "flame", prepared: true)
+    row = SheetAttacks.new(@brenna).attacks.last
+
+    assert_equal({ normal: 30, long: nil }, row[:range])
   end
 end

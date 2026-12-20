@@ -10,7 +10,7 @@ class SheetActions
     @resources = SheetResources.new(character)
     @casting = SheetCasting.new(character, resources: @resources)
     @features = character.character_features
-    @keys = @features.filter_map { |row| srd_key(row.feature) }
+    @keys = Srd.feature_keys(character)
     @paths = character.character_spells.sort_by(&:id).group_by { |path| path.spell || path }
   end
 
@@ -22,10 +22,6 @@ class SheetActions
   end
 
   private
-
-  def srd_key(record)
-    record.external_key if record&.content_source&.reference_key == SrdImporter::SOURCE_KEY
-  end
 
   def action(kind, name, summary, type: "action", id: kind, marks: [])
     { id: id, type: type, kind: kind, name: name, summary: summary, marks: marks }
@@ -39,6 +35,9 @@ class SheetActions
       when /\A(barbarian|monk|paladin|ranger)-extra-attack\z/ then 2
       end
     end.max
+    if !count && @keys.include?("eldritch-invocation-thirsting-blade")
+      return action("attack", "Attack", "Two attacks with the pact weapon")
+    end
     return unless count
 
     action("attack", "Attack", "#{SheetResources::NUMBER_WORDS[count].capitalize} attacks, plus a special attack")
@@ -52,10 +51,10 @@ class SheetActions
     @paths.filter_map do |spell, paths|
       next unless spell.is_a?(Spell)
 
-      rule = SrdImporter::SUMMARIES.dig("spell", srd_key(spell)) || {}
+      rule = SrdImporter::SUMMARIES.dig("spell", Srd.key(spell)) || {}
       recurring = spell.external_key == HEX ? spell.summary : rule["recurring_summary"]
       if recurring && active && paths.any? { |path| path.id == active }
-        type = rule["attack_action"] || casting_time(spell)
+        type = rule["recurring_action"] || rule["attack_action"] || casting_time(spell)
         action("spell", spell.name, recurring, type: type, id: "spell-#{spell.id}", marks: [ { label: "Active", tone: "conc" } ])
       else
         path = paths.find { |grant| @casting.path_casting(grant)[:uses_resource_id] }
@@ -75,7 +74,9 @@ class SheetActions
   def limited_spell(path, count)
     spell = path.spell
     healing = SheetSpellRoll.new(path, @casting).healing
-    text = [ spell.data["range"], healing && "heals #{healing}" ].compact.join(", ")
+    time = spell.data["casting_time"]
+    duration = time if time&.match?(/minute|hour/)
+    text = [ duration, spell.data["range"], healing && "heals #{healing}" ].compact.join(", ")
     marks = []
     if count > 1
       ways = SheetResources::NUMBER_WORDS[count] || count.to_s
@@ -108,7 +109,7 @@ class SheetActions
   end
 
   def opportunity_attack
-    melee = @attacks.find { |attack| attack[:reach] }
+    melee = @attacks.find { |attack| attack[:reach] && !attack[:id].start_with?("spell-") }
     return unless melee
 
     text = melee[:name]
@@ -121,7 +122,7 @@ class SheetActions
     # A sheet may retain earlier grants when a class gains another use.
     seen = Set.new
     @features.sort_by { |row| rules.order(row) }.filter_map do |row|
-      key = srd_key(row.feature)
+      key = Srd.key(row.feature)
       key = "channel-divinity-turn-undead" if key&.match?(/\Achannel-divinity-[123]-rest\z/)
       key = "action-surge-1-use" if key == "action-surge-2-uses"
       action_type = SrdImporter::SUMMARIES.dig("feature", key, "action_type")

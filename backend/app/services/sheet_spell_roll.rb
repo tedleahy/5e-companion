@@ -10,8 +10,8 @@ class SheetSpellRoll
     @stats = casting.path_casting(path)
     @level = stats[:cast_at_level] || @spell.level
     @abilities = SheetAbilities.new(@character)
-    if @spell.external_key == "eldritch-blast" && @spell.content_source.reference_key == SrdImporter::SOURCE_KEY
-      @blast = EldritchBlast.new(@character.total_level, @abilities, feature_keys)
+    if SheetActions::Srd.key(@spell) == "eldritch-blast"
+      @blast = EldritchBlast.new(@character.total_level, @abilities, SheetActions::Srd.feature_keys(@character))
     end
   end
 
@@ -34,7 +34,7 @@ class SheetSpellRoll
     dice = scaled(@spell.data["heal_at_slot_level"], level)
     return unless dice
 
-    bonus = level.positive? && feature_keys.include?("disciple-of-life") ? 2 + level : 0
+    bonus = level.positive? && SheetActions::Srd.feature_keys(@character).include?("disciple-of-life") ? 2 + level : 0
     expression(dice, bonus)
   end
 
@@ -58,12 +58,6 @@ class SheetSpellRoll
   end
 
   private
-
-  def feature_keys
-    @character.character_features.filter_map do |row|
-      row.feature.external_key if row.feature&.content_source&.reference_key == SrdImporter::SOURCE_KEY
-    end
-  end
 
   # Some tables only include levels at which the dice change.
   def scaled(table, level)

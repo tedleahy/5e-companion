@@ -18,12 +18,14 @@ class SheetAttacks
       # Manual ranges are free text. Treat a short single distance like Pact blade's as reach.
       melee = distances.one? && distances.first <= 10
       range = { normal: distances.first, long: distances.second } unless melee || distances.empty?
+      # A manual save has no ability, so only its DC can be shown.
+      dc = "DC #{state["save_dc"]}" if state["save_dc"]
       damage = state["damage"] && { dice: state["damage"], type: state["damage_type"].to_s }
       {
         id: "manual-#{row.id}", name: row.name, action_type: "action",
         reach: melee ? distances.first : nil, range: range,
         attack_bonus: state["attack_bonus"], save: nil, damage: [ damage ].compact,
-        properties: Array(row.origin["properties"]), summary: state["display_text"],
+        properties: Array(row.origin["properties"]), summary: [ dc, state["display_text"] ].compact.join(", ").presence,
       }
     end
   end
@@ -41,13 +43,12 @@ class SheetAttacks
     KEYS = %w[fighter-fighting-style-dueling fighting-style-dueling ranger-fighting-style-dueling].freeze
 
     def initialize(character, weapons)
-      @active = weapons.one?(&:equipped) && character.character_features.any? do |row|
-        KEYS.include?(row.feature&.external_key) && row.feature.content_source.reference_key == SrdImporter::SOURCE_KEY
-      end
+      wielded = weapons.select { |item| item.equipped && item.equipped_slot == "in_hand" }
+      @weapon = wielded.first if wielded.one? && KEYS.intersect?(SheetActions::Srd.feature_keys(character))
     end
 
     def bonus(item, properties)
-      return 0 unless @active && item.equipped && item.equipment.data["weapon_range"] == "Melee"
+      return 0 unless item == @weapon && item.equipment.data["weapon_range"] == "Melee"
 
       properties.include?("Two-handed") ? 0 : 2
     end
@@ -68,7 +69,7 @@ class SheetAttacks
     training = trained?(item) ? @abilities.proficiency_bonus : 0
     bonus = dueling.bonus(item, properties)
     distance = data["throw_range"] || (data["range"] unless melee)
-    summary = SrdImporter::SUMMARIES.dig("equipment", equipment.external_key, "attack_summary") if equipment.content_source.reference_key == SrdImporter::SOURCE_KEY
+    summary = SrdImporter::SUMMARIES.dig("equipment", SheetActions::Srd.key(equipment), "attack_summary")
     damage = data["damage"]
     dice = damage&.dig("damage_dice")
     dice += format("%+d", modifier + bonus) if dice && modifier && (modifier + bonus).nonzero?
@@ -115,13 +116,13 @@ class SheetAttacks
     damage = roll.damage
     return unless damage && (ability || data["attack_type"] || spell.attacks_after_casting)
 
-    feet = data["range"].to_s[/\d+/]&.to_i
+    rule = SrdImporter::SUMMARIES.dig("spell", SheetActions::Srd.key(spell)) || {}
+    feet = rule["attack_range"] || data["range"].to_s[/\d+/]&.to_i
     notes = [ roll.blast&.summary, spell.summary ]
     notes << "from the feat" if path.origins.first&.dig("kind") == "feat"
     notes << "at #{roll.level.ordinalize}" if roll.level > spell.level
-    cost = SrdImporter::SUMMARIES.dig("spell", spell.external_key, "attack_action") if spell.content_source.reference_key == SrdImporter::SOURCE_KEY
     {
-      id: "spell-#{spell.id}", name: spell.name, action_type: cost || "action",
+      id: "spell-#{spell.id}", name: spell.name, action_type: rule["attack_action"] || "action",
       reach: data["range"] == "Touch" ? 5 : nil, range: feet && { normal: feet, long: nil },
       attack_bonus: data["attack_type"] && roll.stats.dig(:attack_bonus, :value),
       save: ability && { ability: ability, dc: roll.stats.dig(:save_dc, :value) },

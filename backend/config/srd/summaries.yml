@@ -58,6 +58,95 @@ trait:
   tinker:
     summary: Build tiny clockwork devices
 spell:
+  produce-flame:
+    attack_range: 30
+  alter-self:
+    recurring_action: action
+    recurring_summary: Change form or appearance
+  animal-shapes:
+    recurring_action: action
+    recurring_summary: Give affected creatures new forms
+  animate-objects:
+    recurring_action: bonus_action
+    recurring_summary: Command the animated objects
+  arcane-eye:
+    recurring_action: action
+    recurring_summary: Move the eye up to 30 ft
+  arcane-hand:
+    recurring_action: bonus_action
+    recurring_summary: Move the hand and use one of its effects
+  call-lightning:
+    recurring_action: action
+    recurring_summary: Call down another lightning bolt
+  clairvoyance:
+    recurring_action: action
+    recurring_summary: Switch between seeing and hearing
+  compulsion:
+    recurring_action: bonus_action
+    recurring_summary: Choose a direction for the targets to move
+  control-water:
+    recurring_action: action
+    recurring_summary: Repeat the effect or choose another
+  dancing-lights:
+    recurring_action: bonus_action
+    recurring_summary: Move the lights up to 60 ft
+  detect-magic:
+    recurring_action: action
+    recurring_summary: See magical auras
+  detect-thoughts:
+    recurring_action: action
+    recurring_summary: Shift focus, probe deeper or search for thoughts
+  dominate-beast:
+    recurring_action: action
+    recurring_summary: Take direct control of the beast
+  dominate-monster:
+    recurring_action: action
+    recurring_summary: Take direct control of the creature
+  dominate-person:
+    recurring_action: action
+    recurring_summary: Take direct control of the humanoid
+  expeditious-retreat:
+    recurring_action: bonus_action
+    recurring_summary: Dash
+  eyebite:
+    recurring_action: action
+    recurring_summary: Target another creature
+  flame-blade:
+    recurring_action: action
+    recurring_summary: Attack with the blade, or summon it again as a bonus action
+  gust-of-wind:
+    recurring_action: bonus_action
+    recurring_summary: Change the direction of the wind
+  hunters-mark:
+    recurring_action: bonus_action
+    recurring_summary: Move the mark after the target drops to 0 hit points
+  levitate:
+    recurring_action: action
+    recurring_summary: Move another target up or down up to 20 ft
+  major-image:
+    recurring_action: action
+    recurring_summary: Move the illusion within range
+  mislead:
+    recurring_action: action
+    recurring_summary: Move the double, or switch senses as a bonus action
+  project-image:
+    recurring_action: action
+    recurring_summary: Move the image, or switch senses as a bonus action
+  shapechange:
+    recurring_action: action
+    recurring_summary: Assume a different form
+  silent-image:
+    recurring_action: action
+    recurring_summary: Move the image within range
+  sunbeam:
+    recurring_action: action
+    recurring_summary: Create another line of radiance
+  telekinesis:
+    recurring_action: action
+    recurring_summary: Move or hold a creature or object
+  vampiric-touch:
+    recurring_action: action
+    recurring_summary: Repeat the melee spell attack
   sacred-flame:
     summary: ignores cover
   chill-touch:
