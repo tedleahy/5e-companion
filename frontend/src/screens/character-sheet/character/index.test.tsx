@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react-native
 import { Platform } from 'react-native';
 
 import type { CharacterSheet } from '@/api/character-sheet';
+import * as Buttons from '@/components/buttons';
 import { loadSheetFixture, type SheetFixtureName } from '@/test-utils/sheet-fixtures';
 import { setFontScale } from '@/test-utils/window';
 import { colors, offsetShadow } from '@/theme';
@@ -188,6 +189,20 @@ describe('CharacterTab', () => {
             ]);
 
             expect(screen.getByRole('button', { name: 'Level up to 7' })).toBeOnTheScreen();
+        });
+
+        it('leaves the level-up button without an action', async () => {
+            const button = jest.spyOn(Buttons, 'SecondaryButton');
+
+            await renderTab('brenna');
+
+            const props = button.mock.calls
+                .map(([props]) => props)
+                .find(({ label }) => label === 'Level up to 7');
+
+            expect(props).toBeDefined();
+
+            expect(props?.onPress).toBeUndefined();
         });
 
         it('has an outlined button that sinks, takes a focus outline, and does nothing yet', async () => {
