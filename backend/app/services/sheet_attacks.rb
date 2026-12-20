@@ -1,0 +1,81 @@
+# Play attack rows in display order. IDs distinguish the three source tables.
+class SheetAttacks
+  def initialize(character)
+    @character = character
+    @abilities = SheetAbilities.new(character)
+  end
+
+  def attacks
+    manual_attacks + weapon_attacks
+  end
+
+  private
+
+  def manual_attacks
+    @character.character_actions.select { |row| row.action_type == "attack" }.sort_by(&:id).map do |row|
+      state = row.state
+      distances = state["range"].to_s.scan(/\d+/).map(&:to_i)
+      melee = distances.one? && distances.first <= 10
+      damage = state["damage"] && { dice: state["damage"], type: state["damage_type"].to_s }
+      {
+        id: "manual-#{row.id}", name: row.name, action_type: "action",
+        reach: melee ? distances.first : nil,
+        range: (unless melee || distances.empty?
+          { normal: distances.first, long: distances.second }
+        end),
+        attack_bonus: state["attack_bonus"], save: nil, damage: [ damage ].compact,
+        properties: Array(row.origin["properties"]), summary: state["display_text"],
+      }
+    end
+  end
+
+  def weapon_attacks
+    weapons = @character.character_items.select { |item| !item.container_item_id && item.equipment&.data&.key?("weapon_range") }
+    wielded = weapons.select(&:equipped)
+    dueling = wielded.one? && @character.character_features.any? do |row|
+      feature = row.feature
+      feature&.external_key == "fighter-fighting-style-dueling" && feature.content_source.reference_key == SrdImporter::SOURCE_KEY
+    end
+    weapons.sort_by { |item| [ item.equipped ? 0 : 1, item.position, item.id ] }.map do |item|
+      weapon_row(item, dueling && item.equipped)
+    end
+  end
+
+  def weapon_row(item, dueling)
+    equipment = item.equipment
+    data = equipment.data
+    melee = data["weapon_range"] == "Melee"
+    properties = data.fetch("properties", []).map do |property|
+      property["key"] == "versatile" ? "Versatile (#{data.dig("two_handed_damage", "damage_dice")})" : property["name"]
+    end
+    modifier = @abilities.modifier(melee ? "str" : "dex")
+    if properties.include?("Finesse")
+      modifiers = [ @abilities.modifier("str"), @abilities.modifier("dex") ]
+      modifier = modifiers.max if modifiers.none?(&:nil?)
+    end
+    training = trained?(item) ? @abilities.proficiency_bonus : 0
+    bonus = dueling && melee && !properties.include?("Two-handed") ? 2 : 0
+    distance = data["throw_range"] || (data["range"] unless melee)
+    damage = data["damage"]
+    dice = damage&.dig("damage_dice")
+    dice += format("%+d", modifier + bonus) if dice && modifier && (modifier + bonus).nonzero?
+    {
+      id: "item-#{item.id}", name: item.name, action_type: "action",
+      reach: melee ? (properties.include?("Reach") ? 10 : 5) : nil,
+      range: distance && { normal: distance["normal"], long: distance["long"] },
+      attack_bonus: modifier && training && modifier + training, save: nil,
+      damage: dice ? [ { dice: dice, type: damage.dig("damage_type", "external_key") } ] : [],
+      properties: properties, summary: SrdImporter::SUMMARIES.dig("equipment", equipment.external_key, "attack_summary"),
+    }
+  end
+
+  def trained?(item)
+    category = item.equipment.data["weapon_category"]
+    # Catalog names reverse qualifiers ("Crossbow, light") while proficiency names are plural.
+    weapon = item.equipment.name.split(", ").reverse.join(" ")
+    names = [ "#{category} weapons", weapon, weapon.pluralize ]
+    @character.character_proficiencies.any? do |row|
+      row.category == "weapon" && names.any? { |name| name.casecmp?(row.proficiency&.name || row.name) }
+    end
+  end
+end

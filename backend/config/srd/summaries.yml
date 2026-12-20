@@ -73,6 +73,8 @@ spell:
   arcane-sword:
     attacks_after_casting: true
 equipment:
+  equipment/lance:
+    attack_summary: disadvantage within 5 ft
   equipment/crystal:
     summary: Arcane focus
   equipment/amulet:
