@@ -8,7 +8,7 @@ None.
 
 ## Review summary
 
-Checked the brief against the plan, the tests against the brief (20 deliberate code changes, of which 15 went unnoticed), and the code against all seven seeded characters plus edge cases in rolled-back transactions. All four fixtures match. Scope, frontend and backend checks pass. **8 must-fix, 4 should-fix, no questions.**
+Checked the brief against the plan, the tests against the brief (20 deliberate code changes, of which 16 went unnoticed), and the code against all seven seeded characters plus edge cases in rolled-back transactions. All four fixtures match. Scope, frontend and backend checks pass. **8 must-fix, 4 should-fix, no questions.**
 
 Must-fix:
 
@@ -26,7 +26,7 @@ Should-fix:
 - Limited spell rows say `60 feet` where the sheet says `60 ft`, and say False life heals.
 - A finesse weapon still shows a bonus when Dexterity is missing.
 - Manual range text with both a reach and a thrown range gives the wrong distances, and other manual actions lose their saved numbers.
-- The "is this an SRD record" check is written out seven times in the new code.
+- The "is this an SRD record" check is written out six times in the new code.
 
 ## Brief against the plan
 
@@ -55,7 +55,7 @@ I reproduced every finding in this section against the seeded development data, 
 
 ## Tests against the brief
 
-I made 20 deliberate changes, one at a time, in a scratch copy with its own test database, and ran both service test files against each. Fifteen passed. The scratch copy and its databases are removed.
+I made 20 deliberate changes, one at a time, in a scratch copy with its own test database, and ran both service test files against each. Sixteen passed. The scratch copy and its databases are removed.
 
 12. **must-fix. Behavior the brief requires has no test that would catch it breaking.** Each change below left all 13 tests passing:
     - **Item 1, Dueling:** adding the two damage to a ranged weapon, or to a two-handed one.
@@ -65,11 +65,11 @@ I made 20 deliberate changes, one at a time, in a scratch copy with its own test
     - **Item 3, Extra attack:** removing the Barbarian, Monk, Paladin and Ranger features.
     - **Item 4, dedicated uses:** rolling from the oldest path, instead of the one with its own uses.
     - **Item 4, action cost and concentration:** listing every limited spell as an action, or marking a recurring spell Active while the character concentrates on a different one.
-    - **Item 5, feature order:** sorting by row id instead of class, group and position.
+    - **Item 5, feature order:** sorting by row id instead of class, group and position, or leaving the group out.
 
-    Three more survived but matter less: the minimum of 1 on Dark One's blessing, a homebrew feature that shares a Dueling key, and a character with a weapon but no class levels.
+    Four more survived but matter less: the minimum of 1 on Dark One's blessing, a homebrew feature that shares a Dueling key, a character with a weapon but no class levels, and a finesse weapon with one score missing (finding 9).
 
-The other five changes were caught. The fixture tests cover names, order, summaries, marks and IDs for all four characters, and Kethra's sparse sheet is covered.
+The other four changes were caught. The fixture tests cover names, order, summaries, marks and IDs for all four characters, and Kethra's sparse sheet is covered.
 
 ### Tried for real
 
