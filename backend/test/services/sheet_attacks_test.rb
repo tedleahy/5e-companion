@@ -6,6 +6,17 @@ class SheetAttacksTest < ActiveSupport::TestCase
     @brenna = Character.find_by!(name: "Brenna Duskhollow")
   end
 
+  test "Dueling applies to the same weapon for all three SRD fighting styles" do
+    thorn = Character.find_by!(name: "Thorn Grimsby")
+    style = thorn.character_features.find_by!(name: "Fighting style: Dueling")
+    %w[fighting-style-dueling ranger-fighting-style-dueling fighter-fighting-style-dueling].each do |key|
+      style.update!(feature: Feature.find_by!(external_key: key))
+      rows = SheetAttacks.new(thorn.reload).attacks
+
+      assert_equal %w[1d8+6 1d6+4], rows.map { |row| row.dig(:damage, 0, :dice) }, key
+    end
+  end
+
   test "weapon order, reach, training, missing scores and Dueling with a second weapon" do
     thorn = Character.find_by!(name: "Thorn Grimsby")
     axe = thorn.character_items.find_by!(name: "Handaxe")

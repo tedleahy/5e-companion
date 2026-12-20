@@ -30,12 +30,26 @@ class SheetAttacks
 
   def weapon_attacks
     weapons = @character.character_items.select { |item| !item.container_item_id && item.equipment&.data&.key?("weapon_range") }
-    dueling = weapons.one?(&:equipped) && @character.character_features.any? do |row|
-      feature = row.feature
-      feature&.external_key == "fighter-fighting-style-dueling" && feature.content_source.reference_key == SrdImporter::SOURCE_KEY
-    end
+    dueling = Dueling.new(@character, weapons)
     weapons.sort_by { |item| [ item.equipped ? 0 : 1, item.position, item.id ] }.map do |item|
-      weapon_row(item, dueling && item.equipped)
+      weapon_row(item, dueling)
+    end
+  end
+
+  # A shield leaves the style active. A second wielded weapon cancels it.
+  class Dueling
+    KEYS = %w[fighter-fighting-style-dueling fighting-style-dueling ranger-fighting-style-dueling].freeze
+
+    def initialize(character, weapons)
+      @active = weapons.one?(&:equipped) && character.character_features.any? do |row|
+        KEYS.include?(row.feature&.external_key) && row.feature.content_source.reference_key == SrdImporter::SOURCE_KEY
+      end
+    end
+
+    def bonus(item, properties)
+      return 0 unless @active && item.equipped && item.equipment.data["weapon_range"] == "Melee"
+
+      properties.include?("Two-handed") ? 0 : 2
     end
   end
 
@@ -52,7 +66,7 @@ class SheetAttacks
       modifier = modifiers.max if modifiers.none?(&:nil?)
     end
     training = trained?(item) ? @abilities.proficiency_bonus : 0
-    bonus = dueling && melee && !properties.include?("Two-handed") ? 2 : 0
+    bonus = dueling.bonus(item, properties)
     distance = data["throw_range"] || (data["range"] unless melee)
     summary = SrdImporter::SUMMARIES.dig("equipment", equipment.external_key, "attack_summary") if equipment.content_source.reference_key == SrdImporter::SOURCE_KEY
     damage = data["damage"]
