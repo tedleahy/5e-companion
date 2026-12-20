@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import type { CastingSource, Resource, SheetClass, Spell } from '@/api/character-sheet';
-import { castingTiles, ordinal, resourceSummary } from '@/characters/display';
+import { castingTiles, ordinal, resourceSummary, restLabel } from '@/characters/display';
 import { SecondaryButton } from '@/components/buttons';
 import { Heading } from '@/components/heading';
 import { NumberTiles } from '@/components/sheet-blocks/number-tiles';
@@ -9,8 +9,6 @@ import { ResourceRow } from '@/components/sheet-blocks/resource-row';
 import { RowText } from '@/components/sheet-blocks/row-text';
 import { useStackedRows } from '@/hooks/use-text-scale';
 import { colors, offsetShadow, typography } from '@/theme';
-
-import { restLabel } from './copy';
 
 type CastingCardProps = {
     source: CastingSource;

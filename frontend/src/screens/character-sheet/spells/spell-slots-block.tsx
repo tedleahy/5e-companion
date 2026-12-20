@@ -1,14 +1,12 @@
 import { StyleSheet, View } from 'react-native';
 
 import type { Resource } from '@/api/character-sheet';
-import { ordinal } from '@/characters/display';
+import { ordinal, restLabel } from '@/characters/display';
 import { Block } from '@/components/sheet-blocks/block';
 import { ResourceUses } from '@/components/sheet-blocks/resource-uses';
 import { RowText } from '@/components/sheet-blocks/row-text';
 import { useStackedRows } from '@/hooks/use-text-scale';
 import { colors } from '@/theme';
-
-import { restLabel } from './copy';
 
 type SpellSlotsBlockProps = {
     slots: Resource[];
