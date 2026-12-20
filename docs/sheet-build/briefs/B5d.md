@@ -37,7 +37,7 @@ backend/app/models/character_action.rb
 backend/app/services/sheet*.rb
 backend/app/services/sheet_actions/**
 backend/db/migrate/**
-backend/db/schema.rb
+backend/db/structure.sql
 backend/db/seeds/**
 backend/test/fixtures/characters.yml
 backend/test/models/**
