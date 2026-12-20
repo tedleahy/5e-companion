@@ -79,6 +79,8 @@ equipment:
     summary: Holy symbol
   magic-items/potion-of-healing-common:
     summary: Action, heals 2d4+2
+  magic-items/ring-of-spell-storing:
+    resource_summary: Stored levels
   equipment/healers-kit:
     summary: 10 uses. Stabilize without a check.
   equipment/bedroll:
