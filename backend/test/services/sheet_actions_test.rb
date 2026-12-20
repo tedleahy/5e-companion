@@ -1,0 +1,250 @@
+require "test_helper"
+
+class SheetActionsTest < ActiveSupport::TestCase
+  setup do
+    capture_io { load Rails.root.join("db/seeds.rb") }
+    @brenna = Character.find_by!(name: "Brenna Duskhollow")
+    @alarra = Character.find_by!(name: "Alarra Vane")
+  end
+
+  test "sparse sheets include common actions and preserve manual actions in their groups" do
+    character = Character.find_by!(name: "Kethra Ironsong")
+    character.character_actions.create!(name: "Signal", action_type: "other", state: { display_text: "Wave" })
+    character.character_actions.create!(name: "Parry", action_type: "reaction")
+    rows = SheetActions.new(character).actions
+
+    assert_equal [ "Common actions", "Parry", "Signal" ], rows.pluck(:name)
+
+    assert_equal %w[action reaction no_action], rows.pluck(:type)
+
+    assert_equal "Wave", rows.last[:summary]
+  end
+
+  test "standard actions use highest Extra attack, first melee and distinct ready spells" do
+    thorn = Character.find_by!(name: "Thorn Grimsby")
+    { 1 => "Two", 2 => "Three", 3 => "Four" }.each do |tier, count|
+      feature = Feature.find_by!(external_key: "extra-attack-#{tier}")
+      thorn.character_features.create!(name: feature.name, feature: feature) if tier > 1
+      rows = SheetActions.new(thorn.reload).actions
+
+      assert_equal "#{count} attacks, plus a special attack", rows.first[:summary]
+    end
+
+    @brenna.character_spells.find_by!(name: "Fireball").update!(prepared: false)
+    rows = SheetActions.new(@brenna).actions.index_by { |row| row[:kind] }
+
+    assert_equal "Seven known, one slot left", rows["cast_a_spell"][:summary]
+
+    assert_equal "Pact blade, +5 to hit", rows["opportunity_attack"][:summary]
+  end
+
+  test "spell actions require own uses or a recurring concentration action and scale healing" do
+    @brenna.character_effects.where(is_concentration: true).destroy_all
+    @brenna.character_features.create!(name: "Disciple of life", feature: Feature.find_by!(external_key: "disciple-of-life"))
+    @brenna.character_spells.find_by!(name: "Cure wounds", cast_at_level: 1).update!(cast_at_level: 3)
+    spells = SheetActions.new(@brenna.reload).actions.select { |row| row[:kind] == "spell" }
+
+    assert_equal [ "Cure wounds" ], spells.pluck(:name)
+
+    assert_equal "Touch, heals 3d8+6. Two ways to cast.", spells.first[:summary]
+
+    @brenna.character_resources.where(key: %w[magic_initiate ring_of_spell_storing]).destroy_all
+    assert_not_includes SheetActions.new(@brenna.reload).actions.pluck(:kind), "spell"
+  end
+
+  test "recurring spell actions follow the active path and its repeat cost" do
+    vesper = Character.find_by!(name: "Vesper Quill")
+    sphere = vesper.character_spells.find_by!(name: "Flaming sphere")
+    vesper.character_effects.create!(effect_key: "sphere", name: sphere.name, is_concentration: true,
+      source_instance_key: SecureRandom.uuid, source_kind: "character_spell", source_character: vesper, source_character_spell: sphere)
+    row = SheetActions.new(vesper).actions.find { |action| action[:name] == sphere.name }
+
+    assert_equal "bonus_action", row&.dig(:type)
+
+    assert_equal "Active", row.dig(:marks, 0, :label)
+  end
+
+  test "older feature tiers do not duplicate Turn undead or overshadow CR 1" do
+    %w[channel-divinity-turn-undead destroy-undead-cr-1-or-below].each do |key|
+      feature = Feature.find_by!(external_key: key)
+      @alarra.character_features.create!(feature: feature, name: feature.name)
+    end
+    turns = SheetActions.new(@alarra).actions.select { |row| row[:name] == "Turn undead" }
+
+    assert_equal [ "Wis save 15, destroys CR 1 and below" ], turns.pluck(:summary)
+  end
+
+  test "feature values follow cleric level, effective save and Destroy undead tier" do
+    klass = @alarra.character_classes.first
+    @alarra.character_features.find_by!(name: "Destroy undead").update!(
+      feature: Feature.find_by!(external_key: "destroy-undead-cr-2-or-below"))
+    klass.update!(level: 11, spell_save_dc_override: 19)
+    rows = SheetActions.new(@alarra.reload).actions.index_by { |row| row[:name] }
+
+    assert_equal "Wis save 19, destroys CR 2 and below", rows["Turn undead"][:summary]
+
+    assert_equal "Heal 55 hit points, split within 30 ft", rows["Preserve life"][:summary]
+  end
+
+  test "feature actions scale with the relevant class and resources" do
+    @brenna.character_classes.first.update!(level: 9)
+    rows = SheetActions.new(@brenna.reload).actions
+
+    assert_equal "13 temporary hit points after dropping a foe", rows.last[:summary]
+
+    thorn = Character.find_by!(name: "Thorn Grimsby")
+    thorn.character_classes.first.update!(level: 17)
+    thorn.character_resources.find_by!(key: "second_wind").update!(current: 0)
+    rows = SheetActions.new(thorn.reload).actions.index_by { |row| row[:name] }
+
+    assert_equal "Heal 1d10+17, 0 of 1 left", rows["Second wind"][:summary]
+
+    assert_equal "One extra action, 1 of 2 left", rows["Action surge"][:summary]
+
+    vesper = Character.find_by!(name: "Vesper Quill")
+    vesper.character_classes.find_by!(name: "Rogue").update!(level: 3)
+
+    assert_equal "2d6 extra, once a turn", SheetActions.new(vesper.reload).actions.last[:summary]
+  end
+
+  test "all action groups, summaries and marks match the four fixtures in order" do
+    %w[brenna alarra thorn vesper].each do |name|
+      sheet = JSON.parse(Rails.root.join("../contracts/character-sheet/#{name}.json").read, symbolize_names: true)
+      rows = SheetActions.new(Character.find_by!(name: sheet[:name])).actions
+
+      assert_equal sheet[:actions].map { |row| row.except(:id) }, rows.map { |row| row.except(:id) }
+
+      assert_equal rows.size, rows.pluck(:id).compact.uniq.size
+    end
+  end
+
+  test "non-fighter Extra attack and Thirsting blade grant an Attack action" do
+    keys = %w[barbarian-extra-attack monk-extra-attack paladin-extra-attack ranger-extra-attack]
+    (keys + [ "eldritch-invocation-thirsting-blade" ]).each do |key|
+      feature = Feature.find_by!(external_key: key)
+      grant = @brenna.character_features.create!(name: feature.name, feature: feature)
+      row = SheetActions.new(@brenna.reload).actions.first
+
+      assert_equal "attack", row[:kind], key
+
+      assert_match(/Two attacks/, row[:summary])
+
+      grant.destroy!
+    end
+  end
+
+  test "a touch cantrip alone cannot make an opportunity attack" do
+    vesper = Character.find_by!(name: "Vesper Quill")
+    vesper.character_items.find_by!(name: "Dagger").destroy!
+    spell = Spell.find_by!(external_key: "shocking-grasp")
+    vesper.character_spells.create!(spell: spell, name: spell.name, access_key: "touch", prepared: true)
+
+    assert_not_includes SheetActions.new(vesper).actions.pluck(:kind), "opportunity_attack"
+  end
+
+  test "repeat actions use the active spell only and the repeat cost instead of the casting time" do
+    effect = @brenna.character_effects.find_by!(is_concentration: true)
+    costs = {
+      "action" => %w[detect-thoughts call-lightning vampiric-touch flame-blade levitate telekinesis eyebite sunbeam
+        alter-self animal-shapes arcane-eye clairvoyance control-water detect-magic dominate-beast dominate-monster
+        dominate-person major-image mislead project-image shapechange silent-image moonbeam],
+      "bonus_action" => %w[hunters-mark gust-of-wind animate-objects arcane-hand compulsion dancing-lights
+        expeditious-retreat heat-metal arcane-sword],
+    }
+    costs.each do |type, keys|
+      keys.each do |key|
+        spell = Spell.find_by!(external_key: key)
+        path = @brenna.character_spells.create!(spell: spell, name: spell.name, access_key: key)
+        effect.update!(source_character_spell: path)
+        active = SheetActions.new(@brenna.reload).actions.select { |row| row[:marks].pluck(:label).include?("Active") }
+
+        assert_equal [ spell.name ], active.pluck(:name), key
+
+        assert_equal type, active.first[:type], key
+
+        assert_predicate active.first[:summary], :present?
+      end
+    end
+  end
+
+  test "limited spells distinguish reactions, bonus actions and long casting times" do
+    path = @brenna.character_spells.find_by!(name: "Cure wounds", cast_at_level: 1)
+    { "healing-word" => "bonus_action", "hellish-rebuke" => "reaction", "find-familiar" => "action" }.each do |key, type|
+      spell = Spell.find_by!(external_key: key)
+      path.update!(spell: spell, name: spell.name)
+      row = SheetActions.new(@brenna.reload).actions.find { |action| action[:name] == spell.name }
+
+      assert_equal type, row[:type]
+
+      assert_includes row[:summary], "1 hour" if key == "find-familiar"
+    end
+  end
+
+  test "limited spell ranges abbreviate feet and preserve other units" do
+    assert_equal "1 mile", limited_summary("meteor-swarm")
+
+    assert_equal "60 ft", limited_summary("hellish-rebuke")
+
+    assert_equal "60 ft, heals 1d4+1", limited_summary("healing-word")
+  end
+
+  test "False life grants temporary hit points" do
+    assert_equal "Self, gives 1d4+4 temporary hit points", limited_summary("false-life")
+  end
+
+  test "Disciple of life increases healing but not temporary hit points" do
+    @brenna.character_features.create!(name: "Disciple of life", feature: Feature.find_by!(external_key: "disciple-of-life"))
+
+    assert_equal "Self, gives 1d4+4 temporary hit points", limited_summary("false-life")
+
+    assert_equal "60 ft, heals 1d4+4", limited_summary("healing-word")
+  end
+
+  test "Disciple of life adds to a spell's flat healing" do
+    assert_equal "60 ft, heals 70", limited_summary("heal")
+
+    assert_equal "1 minute, Touch, heals 4d8+15", limited_summary("regenerate")
+
+    @brenna.character_features.create!(name: "Disciple of life", feature: Feature.find_by!(external_key: "disciple-of-life"))
+
+    assert_equal "60 ft, heals 78", limited_summary("heal")
+
+    assert_equal "1 minute, Touch, heals 4d8+24", limited_summary("regenerate")
+  end
+
+  def limited_summary(key)
+    spell = Spell.find_by!(external_key: key)
+    @limited_path ||= @brenna.character_spells.find_by!(name: "Cure wounds", cast_at_level: 1)
+    @limited_path.update!(spell: spell, name: spell.name, level: spell.level, cast_at_level: spell.level)
+    SheetActions.new(@brenna.reload).actions.find { |row| row[:name] == spell.name }.fetch(:summary)
+  end
+
+  test "limited healing uses the dedicated grant even after an older class grant" do
+    spell = Spell.find_by!(external_key: "cure-wounds")
+    @brenna.character_spells.find_by!(name: "Fireball").update!(spell: spell, name: spell.name, level: 1)
+    row = SheetActions.new(@brenna).actions.find { |action| action[:name] == spell.name }
+
+    assert_equal "Touch, heals 1d8+1. Three ways to cast.", row[:summary]
+  end
+
+  test "feature order follows class, group and saved position before database id" do
+    vesper = Character.find_by!(name: "Vesper Quill")
+    vesper.character_features.find_by!(name: "Portent").update!(position: 0)
+    vesper.character_features.find_by!(name: "Sneak attack").update!(position: 99)
+    # Reverse class order relative to both creation order and saved feature positions.
+    vesper.character_classes.find_by!(name: "Wizard").update!(position: 3)
+    assert_equal [ "Sneak attack", "Portent" ], SheetActions.new(vesper).actions.last(2).pluck(:name)
+
+    @brenna.character_features.find_by!(name: "Dark One's blessing").update!(position: 0)
+    assert_equal [ "Devil's sight", "Dark One's blessing" ], SheetActions.new(@brenna).actions.last(2).pluck(:name)
+
+    # Both class grants become Turn undead. The later record is first by saved position.
+    channel = @alarra.character_features.find_by!(name: "Channel divinity")
+    turn = channel.dup
+    turn.update!(position: 0, feature: Feature.find_by!(external_key: "channel-divinity-turn-undead"))
+    assert_equal "feature-#{turn.id}", SheetActions.new(@alarra.reload).actions[1][:id]
+
+    @alarra.character_features.find_by!(name: "Preserve life").update!(position: 0)
+    assert_equal [ "Turn undead", "Preserve life" ], SheetActions.new(@alarra.reload).actions[1, 2].pluck(:name)
+  end
+end

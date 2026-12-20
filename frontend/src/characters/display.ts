@@ -7,6 +7,9 @@ import type {
     CastingSource,
     CharacterSheet,
     Item,
+    Language,
+    Proficiency,
+    Rank,
     Resource,
     ResetOn,
     SavingThrow,
@@ -155,12 +158,18 @@ const REST_LABELS: Record<ResetOn, string> = {
     manual: 'By hand',
 };
 
-/** The line under a resource's name: the API's summary, or when the uses come back. */
-export function resourceSummary({ summary, reset_on }: Resource): string {
-    return summary ?? REST_LABELS[reset_on];
+/** Formats when a resource recovers, such as `Long rest` or `Short rest`. */
+export function restLabel(resetOn: ResetOn): string {
+    return REST_LABELS[resetOn];
 }
 
-const ABILITY_NAMES: Record<Ability, string> = {
+/** The line under a resource's name: the API's summary, or when the uses come back. */
+export function resourceSummary({ summary, reset_on }: Resource): string {
+    return summary ?? restLabel(reset_on);
+}
+
+/** Full ability names in sentence case, for ability tiles and saving throws. */
+export const ABILITY_NAMES: Record<Ability, string> = {
     str: 'Strength',
     dex: 'Dexterity',
     con: 'Constitution',
@@ -197,6 +206,60 @@ export function passiveTiles({
         { label: 'Investigation', value: investigation?.toString() ?? null },
         { label: 'Insight', value: insight?.toString() ?? null },
     ];
+}
+
+const PROFICIENCY_RANK_SUFFIX: Partial<Record<Rank, string>> = {
+    half: ' (half proficient)',
+    expertise: ' (expertise)',
+};
+
+/**
+ * Formats proficiencies and languages as labeled rows for the Stats tab: Armor, Weapons, Tools,
+ * optional Other when present, and Languages. Preserves API order and shows "None" when empty.
+ *
+ * @param proficiencies - Equipment, tool and other proficiencies, in the API's order.
+ * @param languages - Known languages, in the API's order.
+ */
+export function proficiencyValues(
+    proficiencies: Proficiency[],
+    languages: Language[],
+): { label: string; value: string }[] {
+    const byCategory = (category: Proficiency['category']) =>
+        proficiencies.filter((entry) => entry.category === category);
+    const other = byCategory('other');
+
+    const rows = [
+        { label: 'Armor', value: formatProficiencyList(byCategory('armor')) },
+        { label: 'Weapons', value: formatProficiencyList(byCategory('weapon')) },
+        { label: 'Tools', value: formatProficiencyList(byCategory('tool')) },
+    ];
+    if (other.length > 0) {
+        rows.push({ label: 'Other', value: formatProficiencyList(other) });
+    }
+    rows.push({
+        label: 'Languages',
+        value: languages.length > 0 ? languages.map(({ name }) => name).join(', ') : 'None',
+    });
+
+    return rows;
+}
+
+function formatProficiencyList(entries: Proficiency[]): string {
+    if (entries.length === 0) return 'None';
+
+    return entries
+        .map(({ name, rank }, index) => {
+            const label = index === 0 ? name : lowercaseStart(name);
+            const suffix = rank ? (PROFICIENCY_RANK_SUFFIX[rank] ?? '') : '';
+            return `${label}${suffix}`;
+        })
+        .join(', ');
+}
+
+/** Lowercases the first grapheme cluster without changing the rest of the text. */
+function lowercaseStart(text: string): string {
+    const firstGrapheme = splitGraphemes(text).next().value ?? '';
+    return firstGrapheme.toLowerCase() + text.slice(firstGrapheme.length);
 }
 
 /** A casting card's ability, save DC and spell attack as number tiles, such as `Cha`, `15`, `+7`. */

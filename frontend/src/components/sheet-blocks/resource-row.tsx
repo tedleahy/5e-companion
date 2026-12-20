@@ -8,6 +8,7 @@ import { RowText } from './row-text';
 
 type ResourceRowProps = {
     name: string;
+    controlLabel?: string;
     summary: string;
     current: number;
     maximum: number | null;
@@ -18,8 +19,9 @@ type ResourceRowProps = {
 /**
  * Something with uses to spend: its name, a line about it, and its uses, as `ResourceUses` draws them.
  *
- * @param props.name - The resource's name, which also names its control.
- * @param props.summary - The line under the name, from `resourceSummary`.
+ * @param props.name - The visible name of the resource.
+ * @param props.controlLabel - Accessible name for the uses control. Defaults to the visible name.
+ * @param props.summary - The line under the name.
  * @param props.current - The uses left.
  * @param props.maximum - The uses there are after resting, or null when that's unknown or unlimited.
  * @param props.unlimited - Whether the uses never run out.
@@ -27,6 +29,7 @@ type ResourceRowProps = {
  */
 export function ResourceRow({
     name,
+    controlLabel = name,
     summary,
     current,
     maximum,
@@ -41,7 +44,12 @@ export function ResourceRow({
             style={[styles.row, ruled && styles.ruled, stacked && styles.rowStacked]}
         >
             <RowText name={name} summary={summary} stacked={stacked} />
-            <ResourceUses name={name} current={current} maximum={maximum} unlimited={unlimited} />
+            <ResourceUses
+                name={controlLabel}
+                current={current}
+                maximum={maximum}
+                unlimited={unlimited}
+            />
         </View>
     );
 }
