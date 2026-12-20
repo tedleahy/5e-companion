@@ -1,0 +1,79 @@
+# Play actions, in the order each group appears on the sheet.
+class SheetActions
+  TYPES = %w[action bonus_action reaction no_action].freeze
+
+  # @param character [Character] - Character whose actions to list.
+  # @param attacks [Array<Hash>] - The same attack rows shown on Play, for Opportunity attack.
+  def initialize(character, attacks: SheetAttacks.new(character).attacks)
+    @character = character
+    @attacks = attacks
+    @resources = SheetResources.new(character)
+    @casting = SheetCasting.new(character, resources: @resources)
+    @features = character.character_features.sort_by { |row| [ row.position, row.id ] }
+    @keys = @features.filter_map { |row| srd_key(row.feature) }
+    @paths = character.character_spells.sort_by(&:id).group_by { |path| path.spell || path }
+  end
+
+  def actions
+    rows = [ attack_action, cast_action, *manual_actions, common_actions, opportunity_attack ].compact
+    groups = rows.group_by { |row| row[:type] }
+    TYPES.flat_map { |type| groups.fetch(type, []) }
+  end
+
+  private
+
+  def srd_key(record)
+    record.external_key if record&.content_source&.reference_key == SrdImporter::SOURCE_KEY
+  end
+
+  def action(kind, name, summary, type: "action", id: kind, marks: [])
+    { id: id, type: type, kind: kind, name: name, summary: summary, marks: marks }
+  end
+
+  def attack_action
+    # Extra attack features do not stack across classes.
+    count = @keys.filter_map do |key|
+      case key
+      when /\Aextra-attack-([123])\z/ then 1 + $1.to_i
+      when /\A(barbarian|monk|paladin|ranger)-extra-attack\z/ then 2
+      end
+    end.max
+    return unless count
+
+    action("attack", "Attack", "#{SheetResources::NUMBER_WORDS[count].capitalize} attacks, plus a special attack")
+  end
+
+  def cast_action
+    leveled = @paths.select { |spell, _| spell.level.to_i.positive? }
+    return if leveled.empty?
+
+    count = leveled.count { |_, paths| paths.any? { |path| path.prepared || path.roles.include?("always_prepared") } }
+    label = @casting.spellcasting.any? { |card| card[:preparation] } ? "prepared" : "known"
+    slots = @resources.resources.select { |row| %w[pact_magic spell_slots].include?(row[:kind]) }.sum { |row| row[:current] }
+    known = SheetResources::NUMBER_WORDS[count] || count.to_s
+    left = SheetResources::NUMBER_WORDS[slots] || slots.to_s
+    action("cast_a_spell", "Cast a spell", "#{known.capitalize} #{label}, #{left} #{"slot".pluralize(slots)} left")
+  end
+
+  def manual_actions
+    @character.character_actions.sort_by(&:id).filter_map do |row|
+      next if row.action_type == "attack"
+
+      type = TYPES.include?(row.action_type) ? row.action_type : "no_action"
+      action("manual", row.name, row.state["display_text"], type: type, id: "manual-#{row.id}")
+    end
+  end
+
+  def common_actions
+    action("common_actions", "Common actions", "Dash, Disengage, Dodge, Help, Hide, Ready, Search")
+  end
+
+  def opportunity_attack
+    melee = @attacks.find { |attack| attack[:reach] }
+    return unless melee
+
+    text = melee[:name]
+    text += format(", %+d to hit", melee[:attack_bonus]) if melee[:attack_bonus]
+    action("opportunity_attack", "Opportunity attack", text, type: "reaction")
+  end
+end
