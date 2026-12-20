@@ -272,7 +272,7 @@ describe('SpellsTab', () => {
         const [slotsBlock, cantripsBlock] = screen.getAllByTestId('block');
         const ruled = { borderTopWidth: 1.5 };
 
-        const [firstSlot, ...otherSlots] = within(slotsBlock).getAllByTestId('slot-row');
+        const [firstSlot, ...otherSlots] = within(slotsBlock).getAllByTestId('resource-row');
         expect(firstSlot).not.toHaveStyle(ruled);
 
         expect(otherSlots).toHaveLength(3);
@@ -439,20 +439,28 @@ describe('SpellsTab', () => {
             ...['3rd level', '0 of 3 left'],
         ]);
 
+        expect(
+            screen.getByRole('button', { name: 'Spend 1 from 1st-level slots' }),
+        ).toBeOnTheScreen();
+
+        expect(
+            screen.getByRole('button', { name: 'Restore 1 to 1st-level slots' }),
+        ).toBeOnTheScreen();
+
         expect(blocks()['1st level'][0]).toBe('2 slots left');
 
         expect(blocks()['2nd level'][0]).toBe('Unlimited');
 
         expect(blocks()['3rd level'][0]).toBe('0 slots left');
 
-        const [slotRow] = screen.getAllByTestId('slot-row');
-        expect(slotRow).toHaveStyle({ flexDirection: 'row' });
+        const slots = within(screen.getAllByTestId('block')[0]);
+        expect(slots.getAllByTestId('resource-row')[0]).toHaveStyle({ flexDirection: 'row' });
 
         expect(screen.getByTestId('preparation-row')).toHaveStyle({ flexDirection: 'row' });
 
         await setFontScale(1.5);
 
-        expect(screen.getAllByTestId('slot-row')[0]).toHaveStyle({ flexDirection: 'column' });
+        expect(slots.getAllByTestId('resource-row')[0]).toHaveStyle({ flexDirection: 'column' });
 
         expect(screen.getByTestId('preparation-row')).toHaveStyle({ flexDirection: 'column' });
     });
