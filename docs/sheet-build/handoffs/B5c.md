@@ -16,8 +16,8 @@ statistics, `cast_at_level`, and `uses_resource_id` for B6a, B6b and B7.
   leaking the SRD `9999` sentinel. `unlimited` tells them apart, as the plan owner decided on
   20 December 2026 (review finding 3). It's false when the player set their own maximum.
 - Match class feature resources to `CharacterFeatures` for ordering and manual description fallback
-  (such as Portent) by SRD catalog feature key prefix or case-insensitive saved name. The prefix is
-  the resource key with dashes. Class and subclass features win over manual ones with the same name,
+  (such as Portent) by SRD catalog feature key or case-insensitive saved name. The feature key is the
+  resource key with dashes, and can end in a level, count, die or challenge rating. Class and subclass features win over manual ones with the same name,
   then the earliest match by `[position, id]`, so results do not depend on database load order.
 - Group non-class ability-casting spell paths and link their origin resources by full grant origin
   identity `(kind, content_type, source_key, external_key)`, mapping `feat` to `feature`/`Feat`,
@@ -120,6 +120,17 @@ change to the contract type, the fixtures and the sheet.
 The branch then merged `feature/sheet-m1` again for the "Questions for you" rule, with no conflicts.
 GPT-6.2 Sol did review rounds 1 and 2. The plan owner asked for GPT-6.3 Astra for round 3, so the
 brief's `Reviewer:` line changed.
+
+## After round 3
+Round 3 found two must-fix bugs, both from the simplification. Each has a test that failed before its fix.
+- **Feature order:** A resource matched any SRD feature whose key started with its own, so Ki could take
+  the position of Ki empowered strikes, and Indomitable that of Indomitable might. The rest of the key
+  now has to be a level, count, die or challenge rating. Across the SRD, the features that no longer
+  match are those two and four Channel divinity options, such as Turn undead.
+- **Unlimited:** Any derived maximum of 9,999 counted as unlimited. Now only Rage's does.
+
+Every seeded character gives the same resources as before the fixes, and Brenna, Alarra, Thorn and
+Vesper still match their fixtures.
 
 ## Checks
 `bin/check-step B5c` passed scope, frontend (73 suites, 857 tests, 0 spelling issues) and backend
