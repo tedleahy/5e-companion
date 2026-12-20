@@ -11,20 +11,22 @@ type InsetPressableProps = {
     hitSlop?: HitSlop;
     'aria-label'?: string;
     'aria-expanded'?: boolean;
+    onPress?: () => void;
     style?: StyleProp<ViewStyle>;
     children?: ReactNode;
 };
 
 /**
  * A flat button inside a block: a row, a tile or a text button. Pressing it draws a ring just
- * inside its edges, and focusing it from the keyboard draws an outline around it. Nothing on the
- * sheet acts on a press yet, so it takes no handler.
+ * inside its edges, and focusing it from the keyboard draws an outline around it.
  *
  * @param props.ink - The pressed ring's color token. Defaults to structural.
  * @param props.hitSlop - How far past each edge presses count, on web and native.
  * @param props['aria-label'] - The name for screen readers, when the visible text isn't enough.
  * @param props['aria-expanded'] - Whether what the button opens in place is open. Leave it out for
  *   a button that opens nothing in place.
+ * @param props.onPress - Runs the action when pressed. Leave unset until the action exists; the
+ *   button still looks and responds as enabled.
  * @param props.style - Styles for the button. The pressed ring replaces any `boxShadow` in it.
  * @param props.children - The button's content.
  */
