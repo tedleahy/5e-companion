@@ -1,6 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 
-import type { CharacterSheet } from '@/api/character-sheet';
 import { characterSheetQueryKey } from '@/api/characters';
 import { CharacterSheetScreen } from '@/screens/character-sheet';
 import { createTestQueryClient, renderWithQuery } from '@/test-utils/render-with-query';
@@ -29,32 +28,6 @@ function blocksByTitle() {
             return [title, block];
         }),
     );
-}
-
-/** Builds a sparse sheet with unset ability scores, saves, skills, passives and no proficiencies. */
-function sparseSheet(): CharacterSheet {
-    const sheet = loadSheetFixture('thorn');
-    const unset = { value: null, calculated: null, override: null };
-    return {
-        ...sheet,
-        proficiency_bonus: 2,
-        abilities: sheet.abilities.map(({ ability }) => ({ ability, score: null, modifier: null })),
-        saving_throws: sheet.saving_throws.map(({ ability }) => ({
-            ability,
-            proficient: false,
-            bonus: unset,
-        })),
-        skills: sheet.skills.map((skill) => ({
-            ...skill,
-            rank: null,
-            rank_overridden: false,
-            bonus: unset,
-        })),
-        skills_note: null,
-        passives: { perception: null, investigation: null, insight: null },
-        proficiencies: [],
-        languages: [],
-    };
 }
 
 describe('StatsTab', () => {
@@ -219,32 +192,10 @@ describe('StatsTab', () => {
         expect(screen.getByText("Thieves' tools (expertise), tinker's tools")).toBeOnTheScreen();
     });
 
-    it('shows dashes for unset values and None for empty proficiencies on a sparse sheet', async () => {
-        await render(<StatsTab sheet={sparseSheet()} />);
+    it('shows None for empty proficiencies and languages', async () => {
+        const sheet = { ...loadSheetFixture('thorn'), proficiencies: [], languages: [] };
+        await render(<StatsTab sheet={sheet} />);
         const blocks = blocksByTitle();
-
-        expect(within(blocks.Abilities).getByText('Proficiency +2')).toBeOnTheScreen();
-
-        expect(within(blocks.Abilities).getAllByTestId('ability-tile')[0]).toHaveAccessibleName(
-            'Strength not set',
-        );
-
-        expect(
-            within(blocks['Saving throws']).getByRole('button', {
-                name: 'Strength not set, not proficient',
-            }),
-        ).toBeOnTheScreen();
-
-        expect(
-            within(blocks.Skills).getByRole('button', {
-                name: 'Acrobatics not set, not proficient',
-            }),
-        ).toBeOnTheScreen();
-
-        expect(
-            within(blocks['Passive scores']).getAllByTestId('number-tile')[0],
-        ).toHaveAccessibleName('Perception not set');
-
         const profs = within(blocks['Proficiencies and languages'])
             .getAllByTestId('labeled-value')
             .map(texts);

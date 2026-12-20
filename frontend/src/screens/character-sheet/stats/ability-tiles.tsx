@@ -28,11 +28,7 @@ export function AbilityTiles({ abilities }: { abilities: AbilityScore[] }) {
 function AbilityTile({ entry, twoColumns }: { entry: AbilityScore; twoColumns: boolean }) {
     const label = ABILITY_NAMES[entry.ability];
     const modifier = formatSigned(entry.modifier);
-    const score = entry.score === null ? null : String(entry.score);
-    const accessibleName =
-        modifier === null && score === null
-            ? `${label} not set`
-            : `${label} ${modifier ?? 'not set'}, score ${score ?? 'not set'}`;
+    const accessibleName = `${label} ${modifier}, score ${entry.score}`;
     // Native screen readers read the tile's label in place of its text. The web ignores a label on
     // an element with no role, so there the visible text is hidden and a hidden line says it instead.
     const isWeb = Platform.OS === 'web';
@@ -47,11 +43,11 @@ function AbilityTile({ entry, twoColumns }: { entry: AbilityScore; twoColumns: b
             <Text aria-hidden={isWeb} style={styles.name}>
                 {label}
             </Text>
-            <Text aria-hidden={isWeb} style={[styles.modifier, modifier === null && styles.unset]}>
-                {modifier ?? '–'}
+            <Text aria-hidden={isWeb} style={styles.modifier}>
+                {modifier}
             </Text>
             <Text aria-hidden={isWeb} style={styles.score}>
-                {score ?? '–'}
+                {String(entry.score)}
             </Text>
             {isWeb && (
                 <VisuallyHidden>
@@ -97,9 +93,6 @@ const styles = StyleSheet.create({
         lineHeight: 24.2,
         color: colors.structural,
         textAlign: 'center',
-    },
-    unset: {
-        color: colors.dim,
     },
     score: {
         marginTop: 1,
