@@ -29,15 +29,17 @@ flowchart TD
 - **Changing models partway through:** once the brief exists, the flags are refused. When the plan owner
   asks for a different model, edit the brief's `Implementer:` or `Reviewer:` line, commit it, and run
   `bin/step-next <id>` again.
-- **Streams:** one backend step and one frontend step can be open at once, each in its own worktree.
-  The plan owner's 18 December 2026 exception for B5b and B5c is under "Starting a step" below.
+- **Parallel steps.** Independent steps can run in separate worktrees and pull requests once their
+  plan prerequisites have merged. Start with two active frontend builds on this PC. Queue full
+  frontend checks when Android capture or parallel Rails CI is running, and close one PR at a time.
 - **One round of fixes:** whatever is still open after the fix check goes to the plan owner.
 
 ## Every stage
 
 - Read AGENTS.md first. Commit to the step branch without asking.
-- Run tools through `env mise exec --`. If `frontend/node_modules` is missing, run
-  `env mise exec -- bin/setup` once.
+- Run tools through `env mise exec --`. If `frontend/node_modules` is missing in a frontend step
+  that uses fixtures, run `env mise exec -- bin/setup --frontend-only`. For steps that need the API,
+  run `env mise exec -- bin/setup`. Each worktree has its own dependencies and Metro cache.
 - Stage files by name, never with `git add -A` or `git add .`.
 - Leave alone any uncommitted change you didn't make. Don't stage it.
 - If you're stuck, don't move to the next stage. Say what happened in your final message.
@@ -108,8 +110,12 @@ and carry on.
 `docs/sheet-build/comparison/<id>/`. Taking one needs Docker and Chromium.
 
 So a step that changes what a screen or a mockup frame looks like lists those frames there. An entry with a
-`route` pairs the app with its mockup frame. One with only `frame` and `mockup` is a mockup frame the app
-doesn't have yet.
+`route` pairs the app with its mockup frame. To capture a specific character sheet tab, add
+`?tab=<name>` (`play`, `stats`, `spells`, `gear` or `character`) to the route, which also works with
+`bin/android-shot`. One with only `frame` and `mockup` is a mockup frame the app doesn't have yet.
+Fixture comparisons can run side by side across worktrees because capture servers use ephemeral ports
+and each worktree has its own Metro cache. Seeded comparisons take turns because they share port 3933
+and the seeded comparison database, and leave the shared Postgres service running for other worktrees.
 
 When `bin/step-next` opens or refreshes the pull request, it puts the same pictures in the description. It
 pushes them to the `screenshots` branch, which is never merged. The repository is public, so the pictures
@@ -123,24 +129,27 @@ They review the step on its pull request. The thread they ask in does this:
    `gh api repos/{owner}/{repo}/pulls/<number>/comments` for the ones on lines.
 2. Make the changes, commit them, and run `bin/check-step <id>`. If they change how a frame in
    `frames.json` looks, run `bin/compare-frames <id>` too, so the pull request gets new pictures.
-3. Add what changed to the handoff and commit it. If that settles a must-fix finding, say so in the last
-   review file and update its `Open must-fix findings:` line.
+3. Add what changed to the handoff and commit it. If that settles a must-fix or should-fix finding,
+   say so in the last review file, update its `## Review summary`, and update its
+   `Open must-fix findings:` line when must-fix findings changed.
 4. Run `bin/step-next <id>`. It pushes the branch and refreshes the pull request's description.
 
 ## Closing a step
 
 When the plan owner approves the step, the thread they approve it in does this:
 
-1. Run `git fetch origin <milestone>`. If `origin/<milestone>` has moved since the step started, merge it into
-   the step branch and run `bin/check-step <id>`. If that takes more than a trivial conflict to settle, tell
-   the plan owner first.
+1. Run `git fetch origin <milestone>`. If the step doesn't contain the fetched milestone tip, merge it
+   in and run `bin/check-step <id>`. Return changes to reviewed behavior, including conflict resolutions,
+   to the reviewer before closing. Retake comparisons if the update changes the captured screens.
 2. Write `docs/sheet-build/log/<id>.md` from the log entry template, all but the three usage lines. Use
    the brief's implementer and reviewer, and their review time if they gave it. The usage lines
    cover Claude, Codex and Antigravity, but Antigravity's limits aren't recorded, only its tokens. Add
    what the plan owner tells you of those. If a model ran on another provider, say in the entry that its
    usage isn't recorded.
 3. Run `bin/step-next <id> --close`. It fills in the usage lines, commits the log entry, pushes the
-   branch, merges the pull request, and deletes the branch on GitHub. This step's worktree stays, so the
+   branch, merges the pull request, and deletes the branch on GitHub. The script serializes closes
+   across this repository's worktrees and verifies the fetched milestone tip before committing the log
+   and merging. This step's worktree stays, so the
    plan owner can still reply in its threads. The worktrees and local branches of steps that closed
    earlier are removed once every top-level T3 thread in them is settled, archived or deleted. Once a
    worktree is removed, the script drops its default test database and Rails worker databases. If it
@@ -149,20 +158,19 @@ When the plan owner approves the step, the thread they approve it in does this:
    names and carry on. If it prints `Could not update the local <milestone>`, the pull
    request is still merged. Bring the local branch up to `origin/<milestone>` before the next step starts.
    If you can't, stop and tell the plan owner.
-4. Start the next step, as below. If this was the milestone's last step, stop and tell the plan owner it's
-   ready for their decisions.
+4. Check for newly eligible steps as below. If this was the milestone's last step, tell the plan owner
+   it's ready for their decisions.
 
 ## Starting a step
 
-The next step is the one after this in the plan, in the same stream. When a step opens both streams, start
-the first step of each. When the next step needs both streams, start it only once the other has finished.
+Follow the prerequisites in the build plan. Steps run in plan order within a stream except where the
+plan marks a parallel group. At a join, every listed prerequisite must have merged. When two sibling
+steps can finish in either order, whoever closes the last prerequisite handles the handoff. Fetch the
+milestone and check its log entries, then check for an existing step thread or branch before launching.
 
-**B5b and B5c exception (18 December 2026).** B5a runs alone in the backend stream first, because
-both steps use its ability modifiers and proficiency bonus. When B5a closes, start B5b and B5c in
-separate worktrees with separate pull requests if the per-worktree test database fix has merged. If
-the fix is still open, start B5b, then start B5c when the fix merges. The second of B5b and B5c to
-close takes in the first and reruns its checks as under "Closing a step". Start B6a only after both
-have closed. The usual stream rule applies to every other step.
+For a parallel group, give each step its own files where possible. Assign shared shell, contract and
+fixture changes to a prerequisite or to one sibling. Coordinate edits to the route registration,
+accessibility cases and frame manifest as the branches close.
 
 B1 and F1 are the trial of this chain. When either closes, stop instead of starting B2 or F2. Give the plan
 owner its usage and what its review caught, and start the next step when they say to.

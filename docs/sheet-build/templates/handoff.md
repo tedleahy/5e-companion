@@ -1,7 +1,7 @@
 # Handoff: step <id>
 
-<!-- The first three sections become the pull request's description, with the comparison page's
-     screenshots under them. -->
+<!-- The first three sections become the pull request's description, followed by the latest
+     review's summary and the comparison page's screenshots. -->
 
 ## What changed
 <A few lines. Not a file list.>
@@ -18,7 +18,8 @@ it helps. Say what you couldn't try and why.>
 <Each with a frame number and a reason, or "None".>
 
 ## Least confident about
-<Where to look hardest. If the step is more than 50% over the brief's expected size, say why here too.>
+<Where to look hardest. If the step is more than 50% over the brief's expected size, or changed any file
+outside the brief's allowed paths, say why here too.>
 
 ## Must-fix findings
 <After a review: each one, and what you did about it.>

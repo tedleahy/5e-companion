@@ -149,7 +149,7 @@ describe('step scope', () => {
     });
 
     it.each(['committed', 'staged', 'unstaged', 'untracked', 'deleted', 'renamed'])(
-        'rejects and names an outside path when %s',
+        'warns and names an outside path without failing when %s',
         (state) => {
             if (state === 'untracked') write('untracked.txt', 'new\n');
             else if (state === 'deleted') rmSync(path.join(directory, 'outside.txt'));
@@ -160,22 +160,24 @@ describe('step scope', () => {
                 if (state === 'committed') commit('Outside change');
             }
             const result = check();
-            expect(result.status).not.toBe(0);
+            expect(result.status).toBe(0);
 
             expect(result.output).toContain(
                 state === 'untracked' ? 'untracked.txt' : 'outside.txt',
             );
 
-            expect(result.output).toMatch(/scope[^\n]*failed/i);
+            expect(result.output).toMatch(/scope[^\n]*warning/i);
         },
     );
 
     it('checks the destination of a rename too', () => {
         git('mv', 'frontend/src/existing.js', 'moved.js');
         const result = check();
-        expect(result.status).not.toBe(0);
+        expect(result.status).toBe(0);
 
         expect(result.output).toContain('moved.js');
+
+        expect(result.output).toMatch(/scope[^\n]*warning/i);
     });
 
     it('reports every outside path while ignoring git-ignored files', () => {
@@ -185,25 +187,29 @@ describe('step scope', () => {
         write('rogue.txt', 'untracked\n');
         write('ignored.txt', 'ignored\n');
         const result = check();
-        expect(result.status).not.toBe(0);
+        expect(result.status).toBe(0);
 
         expect(result.output).toContain('outside.txt');
 
         expect(result.output).toContain('rogue.txt');
 
         expect(result.output).not.toContain('ignored.txt');
+
+        expect(result.output).toMatch(/scope[^\n]*warning/i);
     });
 
     it.each([
-        ['frontend/src/*', 1],
-        ['frontend/src/**', 0],
-    ])('uses git glob semantics for %s', (allowed, status) => {
+        ['frontend/src/*', 'warning'],
+        ['frontend/src/**', 'passed'],
+    ])('uses git glob semantics for %s', (allowed, scope) => {
         // Allow the brief's own edit, so only the nested file decides the result.
         writeBrief([allowed, 'docs/sheet-build/briefs/0.2a.md']);
         commit('Set fixture scope');
         write('frontend/src/nested/file.js', 'new\n');
         const result = check();
-        expect(result.status === 0).toBe(status === 0);
+        expect(result.status).toBe(0);
+
+        expect(result.output).toMatch(new RegExp(`^Scope: ${scope}$`, 'm'));
     });
 
     it('uses the local milestone as the diff base in a repo without a remote', () => {
@@ -366,7 +372,7 @@ describe('check execution', () => {
 
         expect(result.calls).toContain(`backend ${directory}/backend`);
 
-        expect(result.output).toMatch(/scope[^\n]*failed/i);
+        expect(result.output).toMatch(/scope[^\n]*warning/i);
 
         expect(result.output).toMatch(/frontend[^\n]*failed/i);
 

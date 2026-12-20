@@ -61,8 +61,20 @@ const TAB_LABELS: Record<SheetTab, string> = {
 
 type CharacterSheetScreenProps = {
     id: string;
+    initialTab?: SheetTab;
     renderTab?: (tab: SheetTab, sheet: CharacterSheet) => ReactNode;
 };
+
+/**
+ * Returns a sheet tab name from a URL parameter, falling back to `play`.
+ *
+ * @param value - The raw `tab` search parameter from the route.
+ */
+export function parseSheetTab(value: string | string[] | undefined): SheetTab {
+    const candidate = Array.isArray(value) ? value[0] : value;
+    if (candidate && Object.hasOwn(TAB_LABELS, candidate)) return candidate as SheetTab;
+    return 'play';
+}
 
 /** Default tab renderer until steps F5 to F9 fill in each tab's blocks. */
 function emptyTab(): ReactNode {
@@ -75,25 +87,37 @@ function emptyTab(): ReactNode {
  * on screen when refreshing it fails, so a player doesn't lose it in the middle of a session.
  *
  * @param props.id - The character's id from the URL, which may not be a real one.
+ * @param props.initialTab - The tab to show when the sheet opens. Defaults to `play`.
  * @param props.renderTab - Renders the active tab's content. Defaults to empty until F5 to F9 fill
  *   each tab in.
  */
-export function CharacterSheetScreen({ id, renderTab = emptyTab }: CharacterSheetScreenProps) {
+export function CharacterSheetScreen({
+    id,
+    initialTab = 'play',
+    renderTab = emptyTab,
+}: CharacterSheetScreenProps) {
     const { data, error, refetch } = useCharacterSheet(id);
     const wide = useBreakpoint() !== 'phone';
     const [shellState, setShellState] = useState<{
         id: string;
+        initialTab: SheetTab;
         tab: SheetTab;
         compact: boolean;
-    }>({ id, tab: 'play', compact: false });
+    }>({ id, initialTab, tab: initialTab, compact: false });
 
-    if (shellState.id !== id) {
-        setShellState({ id, tab: 'play', compact: false });
+    if (shellState.id !== id || shellState.initialTab !== initialTab) {
+        setShellState({ id, initialTab, tab: initialTab, compact: false });
     }
 
     const includeSpells = data ? hasSpellsTab(data) : false;
-    if (data && !includeSpells && shellState.id === id && shellState.tab === 'spells') {
-        setShellState({ id, tab: 'play', compact: shellState.compact });
+    if (
+        data &&
+        !includeSpells &&
+        shellState.id === id &&
+        shellState.initialTab === initialTab &&
+        shellState.tab === 'spells'
+    ) {
+        setShellState({ id, initialTab, tab: 'play', compact: shellState.compact });
     }
 
     const scrollRef = useRef<ScrollViewInstance>(null);
@@ -112,8 +136,10 @@ export function CharacterSheetScreen({ id, renderTab = emptyTab }: CharacterShee
     const scrollMetrics = useRef({ layoutHeight: 0, contentHeight: 0 });
 
     const hasData = Boolean(data);
-    const tabForId = shellState.id === id ? shellState.tab : 'play';
-    const compact = shellState.id === id ? shellState.compact : false;
+    const tabForId =
+        shellState.id === id && shellState.initialTab === initialTab ? shellState.tab : initialTab;
+    const compact =
+        shellState.id === id && shellState.initialTab === initialTab ? shellState.compact : false;
     const effectiveTab: SheetTab = !includeSpells && tabForId === 'spells' ? 'play' : tabForId;
 
     useEffect(() => {
@@ -202,7 +228,7 @@ export function CharacterSheetScreen({ id, renderTab = emptyTab }: CharacterShee
     };
 
     const selectTab = (tab: SheetTab) => {
-        setShellState({ id, tab, compact: false });
+        setShellState({ id, initialTab, tab, compact: false });
         scrollRef.current?.scrollTo({ y: 0, animated: false });
     };
 
@@ -216,7 +242,7 @@ export function CharacterSheetScreen({ id, renderTab = emptyTab }: CharacterShee
                 );
             }
         }
-        setShellState({ id, tab: effectiveTab, compact: next });
+        setShellState({ id, initialTab, tab: effectiveTab, compact: next });
     };
 
     const handlePlateLayout = ({ nativeEvent: { layout } }: LayoutChangeEvent) => {

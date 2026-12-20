@@ -139,6 +139,7 @@ case "$1 $2" in
         cp "$2" "$FIXTURE_ROOT/pr-body"
         echo '${pullRequest}' ;;
     "pr merge")
+        [[ -z "\${PR_MERGE_FAILS:-}" ]] || exit 1
         git --git-dir="$FIXTURE_ROOT/origin.git" update-ref "refs/heads/${milestone}" "refs/heads/${branch}"
         # Deleting the remote branch makes the fetch that follows the merge fail.
         if [[ -n "\${MILESTONE_GONE:-}" ]]; then
@@ -645,6 +646,72 @@ describe('finished reviews', () => {
         expect(calls().filter((call) => call.startsWith('gh pr create '))).toHaveLength(1);
     });
 
+    it('copies the latest review summary into the pull request description', () => {
+        writeBrief();
+        recordBuild();
+        write(
+            reviewPath(1),
+            [
+                '# Review round 1',
+                '',
+                '## Review summary',
+                '',
+                'Checked the rules. 1 must-fix, 1 should-fix.',
+                '- should-fix (round 1): collapse duplicate shield helper.',
+                '',
+                '## Details',
+                '',
+                'Long round-1 detail.',
+                '',
+                'Open must-fix findings: 0',
+                '',
+            ].join('\n'),
+        );
+
+        expectStage(next(), 'you');
+
+        expect(pullRequestBody()).toContain(
+            '## Review summary\n\nChecked the rules. 1 must-fix, 1 should-fix.\n- should-fix (round 1): collapse duplicate shield helper.\n',
+        );
+
+        expect(pullRequestBody()).not.toContain('Long round-1 detail.');
+
+        expect(pullRequestBody()).not.toContain('Open must-fix findings:');
+
+        recordBuild(2);
+        write(
+            reviewPath(2),
+            [
+                '# Review round 2',
+                '',
+                '## Details',
+                '',
+                'Closed the must-fix finding.',
+                '',
+                '## Review summary',
+                '',
+                'Round 1 must-fix closed; no regressions.',
+                '- should-fix (round 1): collapse duplicate shield helper.',
+                '- should-fix (round 2): drop unused test fixture.',
+                '',
+                'Open must-fix findings: 0',
+                '',
+            ].join('\n'),
+        );
+
+        expectStage(next(), 'you');
+
+        expect(pullRequestBody()).toContain(
+            '## Review summary\n\nRound 1 must-fix closed; no regressions.\n- should-fix (round 1): collapse duplicate shield helper.\n- should-fix (round 2): drop unused test fixture.\n',
+        );
+
+        expect(pullRequestBody()).not.toContain('Checked the rules.');
+
+        expect(pullRequestBody()).not.toContain('Closed the must-fix finding.');
+
+        expect(pullRequestBody()).not.toContain('Open must-fix findings:');
+    });
+
     it('sends must-fix findings to the builder, then the fixes to the reviewer', () => {
         writeBrief();
         recordBuild();
@@ -1009,6 +1076,55 @@ describe('closing an approved step', () => {
         expect(git('rev-parse', 'HEAD')).toBe(pushedHead);
 
         expect(mainGit('ls-remote', '--heads', 'origin', branch)).toBe('');
+    });
+
+    it('requires the current remote milestone before closing even if the fetched ref is stale', () => {
+        writeBrief();
+        recordBuild();
+        recordReview(1, 0);
+        writeLog();
+        const head = git('rev-parse', 'HEAD');
+        const base = git('rev-parse', `origin/${milestone}`);
+        const advanced = git(
+            'commit-tree',
+            `${base}^{tree}`,
+            '-p',
+            base,
+            '-m',
+            'Another step merged',
+        );
+        git('push', 'origin', `${advanced}:refs/heads/another-step`);
+        git('--git-dir', fixture.origin, 'update-ref', `refs/heads/${milestone}`, advanced);
+        expect(git('rev-parse', `origin/${milestone}`)).toBe(base);
+
+        const result = next([id, '--close']);
+
+        expect(result.status).not.toBe(0);
+
+        expect(result.output).toContain(`origin/${milestone} has moved`);
+
+        expect(git('rev-parse', 'HEAD')).toBe(head);
+
+        expect(calls().some((call) => call.startsWith('gh pr merge '))).toBe(false);
+    });
+
+    it('can retry closing after a failed merge without duplicating the log commit', () => {
+        writeBrief();
+        recordBuild();
+        recordReview(1, 0);
+        writeLog();
+
+        const first = next([id, '--close'], { PR_MERGE_FAILS: '1' });
+
+        expect(first.status).not.toBe(0);
+
+        const committedLog = git('rev-parse', 'HEAD');
+
+        expect(next([id, '--close']).status).toBe(0);
+
+        expect(git('rev-parse', 'HEAD')).toBe(committedLog);
+
+        expect(calls().filter((call) => call.startsWith('gh pr merge '))).toHaveLength(2);
     });
 
     it('merges the pull request that is already open, with the log entry in it', () => {
