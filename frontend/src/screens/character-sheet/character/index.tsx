@@ -41,7 +41,7 @@ export function CharacterTab({ sheet }: { sheet: CharacterSheet }) {
             )}
             {feature_groups.length > 0 && <Features groups={feature_groups} />}
             <About sheet={sheet} />
-            {notes !== null && <Notes notes={notes} />}
+            {!!notes && <Notes notes={notes} />}
         </>
     );
 }

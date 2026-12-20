@@ -47,9 +47,9 @@ export function About({ sheet: { name, alignment, profile } }: { sheet: Characte
     );
 }
 
-/** Keeps the fields that have a value, in order. */
+/** Keeps the fields that have a value, in order. The API can send empty text as well as null. */
 function written(fields: [label: string, value: string | null][]) {
-    return fields.flatMap(([label, value]) => (value === null ? [] : [{ label, value }]));
+    return fields.flatMap(([label, value]) => (value ? [{ label, value }] : []));
 }
 
 const styles = StyleSheet.create({
