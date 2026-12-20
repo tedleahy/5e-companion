@@ -16,6 +16,12 @@ function texts(element: Element): string[] {
     return element.children.flatMap((child) => (typeof child === 'string' ? child : texts(child)));
 }
 
+/** Each outermost piece of text inside `element`, with any text nested in it joined on. */
+function lines(element: Element): string[] {
+    if (element.type === 'Text') return [texts(element).join('')];
+    return element.children.flatMap((child) => (typeof child === 'string' ? child : lines(child)));
+}
+
 /** How many containers `element` is nested inside. */
 function depth(element: Element): number {
     let count = 0;
@@ -39,7 +45,7 @@ function block(title: string): Element {
 function rows(title: string): string[] {
     return within(block(title))
         .getAllByRole('button')
-        .map((row) => '  '.repeat(depth(row)) + texts(row).join(' · '));
+        .map((row) => '  '.repeat(depth(row)) + lines(row).join(' · '));
 }
 
 /** Whether each item row in a block has a rule above it, in order. */
