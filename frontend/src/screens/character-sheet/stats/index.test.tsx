@@ -99,6 +99,8 @@ describe('StatsTab', () => {
         const [noneItem, halfItem, proficientItem, expertiseItem, overrideItem] =
             legend.children as Element[];
 
+        expect(within(noneItem).getByTestId('rank-shape', hidden)).toBeOnTheScreen();
+
         expect(within(noneItem).queryByTestId('rank-fill', hidden)).toBeNull();
 
         expect(within(halfItem).getByTestId('rank-fill', hidden)).toHaveStyle({
