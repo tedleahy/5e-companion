@@ -33,8 +33,12 @@ import {
     SignedOutNotice,
 } from '@/screens/characters/list-messages';
 
+import { CharacterTab } from './character';
+import { GearTab } from './gear';
 import { Plate } from './plate';
 import { PlayTab } from './play';
+import { SpellsTab } from './spells';
+import { StatsTab } from './stats';
 
 /** Width of the centered phone column on screens wider than a phone, until milestone 2. */
 const PHONE_COLUMN_WIDTH = 390;
@@ -77,18 +81,18 @@ export function parseSheetTab(value: string | string[] | undefined): SheetTab {
     return 'play';
 }
 
-/** What each tab shows, or null for one that steps F6 to F9 haven't filled in yet. */
-const TAB_CONTENT: Record<SheetTab, ComponentType<{ sheet: CharacterSheet }> | null> = {
+/** What each tab shows. */
+const TAB_CONTENT: Record<SheetTab, ComponentType<{ sheet: CharacterSheet }>> = {
     play: PlayTab,
-    stats: null,
-    spells: null,
-    gear: null,
-    character: null,
+    stats: StatsTab,
+    spells: SpellsTab,
+    gear: GearTab,
+    character: CharacterTab,
 };
 
 function renderTabContent(tab: SheetTab, sheet: CharacterSheet): ReactNode {
     const Content = TAB_CONTENT[tab];
-    return Content && <Content sheet={sheet} />;
+    return <Content sheet={sheet} />;
 }
 
 /**

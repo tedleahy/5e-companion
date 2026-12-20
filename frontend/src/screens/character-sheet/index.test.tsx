@@ -571,7 +571,7 @@ describe('loaded sheet shell', () => {
         expect(screen.getByLabelText('Play')).toHaveProp('role', 'tabpanel');
     });
 
-    it('opens on the Play tab filled from the sheet, and keeps it out of the other tabs', async () => {
+    it('opens on the Play tab filled from the sheet, and goes back to it', async () => {
         await open('/characters/brenna');
         const panel = () => screen.getByTestId('sheet-body');
 
@@ -580,13 +580,26 @@ describe('loaded sheet shell', () => {
         expect(within(panel()).getByText('Pact magic')).toBeOnTheScreen();
 
         await fireEvent.press(screen.getByTestId('sheet-tab-stats'));
-
-        expect(within(panel()).queryByRole('heading', { name: 'Resources' })).toBeNull();
-
         await fireEvent.press(screen.getByTestId('sheet-tab-play'));
 
         expect(within(panel()).getByRole('heading', { name: 'Resources' })).toBeOnTheScreen();
     });
+
+    it.each(['stats', 'spells', 'gear', 'character'])(
+        "keeps Play's blocks out of the %s tab",
+        async (tab) => {
+            await open('/characters/brenna');
+            await fireEvent.press(screen.getByTestId(`sheet-tab-${tab}`));
+
+            expect(screen.getByTestId(`sheet-tab-${tab}`)).toHaveProp('accessibilityState', {
+                selected: true,
+            });
+
+            for (const name of ['Resources', 'Attacks', 'Actions']) {
+                expect(screen.queryByRole('heading', { name })).toBeNull();
+            }
+        },
+    );
 
     it('keeps content out from behind the sticky header and the system navigation bar', async () => {
         jest.replaceProperty(Platform, 'OS', 'web');
