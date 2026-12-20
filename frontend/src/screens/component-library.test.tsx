@@ -221,12 +221,10 @@ describe('ComponentLibrary', () => {
 
         expect(screen.getByText(brenna.profile.appearance as string)).toBeOnTheScreen();
 
-        // Frame 6's strips have buttons, and frame 62's doesn't.
+        // Frame 6's two actionable warnings.
         const strips = screen.getAllByTestId('warning-strip');
 
-        expect(strips).toHaveLength(3);
-
-        expect(strips[2]).toHaveTextContent(/shows a dash until they\u2019re entered\.$/);
+        expect(strips).toHaveLength(2);
 
         expect(
             strips.map((strip) =>
@@ -234,7 +232,7 @@ describe('ComponentLibrary', () => {
                     .queryAllByRole('button')
                     .map((button) => within(button).getByText(/./).props.children),
             ),
-        ).toEqual([['Fix'], ['Open'], []]);
+        ).toEqual([['Fix'], ['Open']]);
 
         expect(strips[0]).toHaveTextContent(/^Three slots marked spent/);
 

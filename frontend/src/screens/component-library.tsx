@@ -82,8 +82,7 @@ function loadDemoSheets(): DemoSheets | null {
             conditions: [{ key: 'poisoned', name: 'Poisoned', instances: 1 }],
             exhaustion_level: 2,
         };
-        // Frame 62: a sparse character with missing ability scores who still has saved HP, an AC
-        // override, and a proficiency bonus.
+        // Frame 62 keeps the AC override and lacks a catalog race for speed.
         const kethraSparse: CharacterSheet = {
             ...loadSheetFixture('thorn'),
             id: 'kethra-sparse',
@@ -94,8 +93,8 @@ function loadDemoSheets(): DemoSheets | null {
             total_level: 3,
             proficiency_bonus: 2,
             hit_points: { current: 28, maximum: 28, temporary: 0 },
-            armor_class: { value: 18, calculated: null, override: 18 },
-            initiative: { value: null, calculated: null, override: null },
+            armor_class: { value: 18, calculated: 11, override: 18 },
+            initiative: { value: 1, calculated: 1, override: null },
             speed: { value: null, calculated: null, override: null },
             spellcasting: [],
             concentration: null,
@@ -627,7 +626,7 @@ const ENTRIES: Entry[] = [
                             attached={false}
                         />
                     </PlateStory>
-                    <PlateStory label="Kethra Ironsong (saved HP and AC override, missing scores)">
+                    <PlateStory label="Kethra Ironsong (saved HP and AC override, unknown speed)">
                         <AttachedPlateDemo sheet={DEMO_SHEETS.kethraSparse} includeSpells={false} />
                     </PlateStory>
                     <PlateStory label="Nyra Ashfall (level 0, unset HP and stats)">
@@ -996,10 +995,6 @@ const ENTRIES: Entry[] = [
                     lead="Hunger of Hadar is no longer in your sources."
                     detail="The saved spell stays on the sheet. Open it to enter the details by hand."
                     action="Open"
-                />
-                <WarningStrip
-                    lead="No ability scores yet."
-                    detail={'Anything that needs them shows a dash until they\u2019re entered.'}
                 />
             </Paper>
         ),
