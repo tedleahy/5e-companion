@@ -163,6 +163,18 @@
     { "frame": "62", "mockup": "character-sheet" },
     { "frame": "d41", "mockup": "character-sheet" }
   ],
+  "F6": [
+    {
+      "frame": "10",
+      "mockup": "character-sheet",
+      "route": "/characters/alarra?tab=stats",
+      "viewport": "390x812",
+      "env": { "EXPO_PUBLIC_FIXTURES": "true" }
+    },
+    { "frame": "d1", "mockup": "character-sheet" },
+    { "frame": "d8", "mockup": "character-sheet" },
+    { "frame": "d41", "mockup": "character-sheet" }
+  ],
   "F7": [
     {
       "frame": "3",
