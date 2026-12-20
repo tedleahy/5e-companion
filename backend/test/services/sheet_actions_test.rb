@@ -7,15 +7,6 @@ class SheetActionsTest < ActiveSupport::TestCase
     @alarra = Character.find_by!(name: "Alarra Vane")
   end
 
-  test "Kethra has initiative and overridden AC but no catalog speed" do
-    stats = SheetCombatStats.new(Character.find_by!(name: "Kethra Ironsong"))
-    assert_equal 1, stats.initiative[:value]
-
-    assert_equal({ value: 18, calculated: 11, override: 18 }, stats.armor_class)
-
-    assert_nil stats.speed[:value]
-  end
-
   test "manual actions show saved numbers before player text" do
     character = Character.find_by!(name: "Kethra Ironsong")
     character.character_actions.create!(name: "Slash", action_type: "bonus_action",

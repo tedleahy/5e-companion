@@ -200,6 +200,15 @@ class CharacterSheetSeedsTest < ActiveSupport::TestCase
     assert_equal expected, [ ring.spell_save_dc, ring.spell_attack_bonus ]
   end
 
+  test "Kethra has initiative and overridden AC but no catalog speed" do
+    stats = SheetCombatStats.new(@demo.characters.find_by!(name: "Kethra Ironsong"))
+    assert_equal 1, stats.initiative[:value]
+
+    assert_equal({ value: 18, calculated: 11, override: 18 }, stats.armor_class)
+
+    assert_nil stats.speed[:value]
+  end
+
   test "sparse resources use sentence case" do
     assert_equal "Lay on hands", @demo.characters.find_by!(name: "Kethra Ironsong").character_resources.sole.name
 
