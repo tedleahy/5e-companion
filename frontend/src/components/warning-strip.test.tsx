@@ -6,12 +6,12 @@ import { WarningStrip } from './warning-strip';
 
 describe('WarningStrip', () => {
     it('is a note with a bold lead, the detail and an icon, and no button by default', async () => {
-        await render(<WarningStrip lead="No ability scores yet." detail="Dashes until then." />);
+        await render(<WarningStrip lead="Level above 20." detail="Check your classes." />);
         const strip = screen.getByTestId('warning-strip');
 
         expect(strip).toHaveProp('role', 'note');
 
-        expect(strip).toHaveTextContent('No ability scores yet. Dashes until then.');
+        expect(strip).toHaveTextContent('Level above 20. Check your classes.');
 
         expect(strip).toHaveStyle({
             backgroundColor: colors.card,
@@ -19,7 +19,7 @@ describe('WarningStrip', () => {
             borderLeftColor: colors.accentText,
         });
 
-        expect(screen.getByText('No ability scores yet.')).toHaveStyle({ fontFamily: fonts.bold });
+        expect(screen.getByText('Level above 20.')).toHaveStyle({ fontFamily: fonts.bold });
 
         expect(screen.getByTestId('warning-icon', { includeHiddenElements: true })).toHaveProp(
             'width',

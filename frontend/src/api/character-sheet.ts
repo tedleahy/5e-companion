@@ -69,7 +69,7 @@ export type SkillKey =
 export type DerivedValue = {
     /** What the sheet shows: the override when there is one, otherwise the calculated value. */
     value: number | null;
-    /** What the rules give, or null when the API can't work it out, such as with no scores. */
+    /** What the rules give, or null when the API can't work it out. */
     calculated: number | null;
     /** The player's replacement, or null when the calculated value applies. */
     override: number | null;
@@ -92,7 +92,7 @@ export type DamageRoll = {
 /** A saving throw an attack or spell forces. */
 export type SaveRequirement = {
     ability: Ability;
-    /** Null when the API can't work it out, such as with no Wisdom score. */
+    /** Null when the API can't work it out. */
     dc: number | null;
 };
 
@@ -182,9 +182,8 @@ export type SheetClass = {
 
 export type AbilityScore = {
     ability: Ability;
-    /** Null when the player hasn't entered the score yet. */
-    score: number | null;
-    modifier: number | null;
+    score: number;
+    modifier: number;
 };
 
 /** Saving throws are proficient or not. Half and expertise only apply to skills and tools. */
@@ -307,7 +306,7 @@ export type CastingSource = {
     /** For classes that prepare spells. Null for known casters and for non-class sources. */
     preparation: {
         prepared: number;
-        /** Null when the API can't work out the limit, such as with no Wisdom score. */
+        /** Null when the API can't work out the limit. */
         limit: number | null;
         /** Always-prepared spells, which don't count against the limit. */
         always_prepared: number;
@@ -430,13 +429,12 @@ export type LevelUpDraftSummary = {
 /**
  * A rules warning. It shows as a strip under the header and never blocks anything. The API works
  * warnings out on every read and stores none, so fixing the cause clears the strip. The app picks the
- * strip's button from `code`. Milestone 1 sends only `missing_ability_scores`, with no button.
+ * strip's button from `code`. Milestone 1 sends no warnings.
  */
 export type SheetWarning = {
     code:
         | 'resource_over_maximum'
         | 'unresolved_reference'
-        | 'missing_ability_scores'
         | 'total_level_above_20'
         | 'preparation_over_limit';
     /** The strip's bold first sentence, such as `Hunger of Hadar is no longer in your sources.` */

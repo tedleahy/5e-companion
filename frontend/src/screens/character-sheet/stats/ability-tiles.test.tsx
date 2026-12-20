@@ -98,26 +98,6 @@ describe('AbilityTiles', () => {
         expect(screen.getByText('Wisdom', { includeHiddenElements: true })).toBeOnTheScreen();
     });
 
-    it('shows dim dashes read out as not set when an ability score is missing', async () => {
-        const abilities = loadSheetFixture('brenna').abilities.map((entry) => ({
-            ...entry,
-            score: null,
-            modifier: null,
-        }));
-        await render(<AbilityTiles abilities={abilities} />);
-        const [strength] = screen.getAllByTestId('ability-tile');
-
-        expect(strength).toHaveAccessibleName('Strength not set');
-
-        const dashes = within(strength).getAllByText('–');
-
-        expect(dashes).toHaveLength(2);
-
-        for (const dash of dashes) {
-            expect(dash).toHaveStyle({ color: colors.dim });
-        }
-    });
-
     it('wraps to two equal columns when text is enlarged', async () => {
         await setFontScale(1.2);
         await render(<AbilityTiles abilities={loadSheetFixture('brenna').abilities} />);

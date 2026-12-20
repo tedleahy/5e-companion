@@ -180,7 +180,8 @@ class CharacterSheetSeedsTest < ActiveSupport::TestCase
 
     assert_equal "Hex", @brenna.character_effects.sole.source_character_spell.spell.name
 
-    assert_equal "1d6+2", @brenna.character_actions.find_by!(name: "Pact blade").state["damage"]
+    blade = @brenna.character_actions.find_by!(name: "Pact blade")
+    assert_equal [ "1d6+2", 5 ], blade.state.values_at("damage", "reach")
   end
 
   test "each fixed Cure wounds path shares a source with its own resource" do
@@ -197,6 +198,15 @@ class CharacterSheetSeedsTest < ActiveSupport::TestCase
     expected = alarra["spellcasting"].sole.values_at("save_dc", "attack_bonus").pluck("value")
     ring = @brenna.character_spells.find_by!(name: "Cure wounds", cast_at_level: 2)
     assert_equal expected, [ ring.spell_save_dc, ring.spell_attack_bonus ]
+  end
+
+  test "Kethra has initiative and overridden AC but no catalog speed" do
+    stats = SheetCombatStats.new(@demo.characters.find_by!(name: "Kethra Ironsong"))
+    assert_equal 1, stats.initiative[:value]
+
+    assert_equal({ value: 18, calculated: 11, override: 18 }, stats.armor_class)
+
+    assert_nil stats.speed[:value]
   end
 
   test "sparse resources use sentence case" do
@@ -218,7 +228,7 @@ class CharacterSheetSeedsTest < ActiveSupport::TestCase
     assert_equal [ [ original.id, "Sneak attack" ] ], features.reload.pluck(:id, :name)
   end
 
-  test "reseed upgrades old list rows in place and leaves sparse characters alone" do
+  test "reseed upgrades old list rows in place and supplies all seven sets of scores" do
     @brenna.update!(overrides: { armor_class: 13 })
     # Rows the player added, which the ID comparison below expects to survive.
     @brenna.character_items.create!(name: "Lucky coin", container_item: @brenna.character_items.find_by!(name: "Backpack"))
@@ -232,7 +242,10 @@ class CharacterSheetSeedsTest < ActiveSupport::TestCase
 
     assert_equal ids, models.map { |m| m.order(:id).ids }
 
-    assert_equal [ "Kethra Ironsong", "Mudge Tealeaf" ], @demo.characters.where(strength: nil).order(:name).pluck(:name)
+    scores = %w[strength dexterity constitution intelligence wisdom charisma]
+    Character.where(user: [ @demo, User.find_by!(email: "other@example.test") ]).each do |character|
+      assert_not_includes character.attributes.values_at(*scores), nil, character.name
+    end
 
     assert_equal "other@example.test", Character.find_by!(name: "Orik Stonehand").user.email
   end

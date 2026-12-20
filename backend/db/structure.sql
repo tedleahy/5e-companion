@@ -539,12 +539,12 @@ CREATE TABLE public.characters (
     background_name text,
     experience_points integer,
     alignment text,
-    strength integer,
-    dexterity integer,
-    constitution integer,
-    intelligence integer,
-    wisdom integer,
-    charisma integer,
+    strength integer NOT NULL,
+    dexterity integer NOT NULL,
+    constitution integer NOT NULL,
+    intelligence integer NOT NULL,
+    wisdom integer NOT NULL,
+    charisma integer NOT NULL,
     death_save_successes integer DEFAULT 0 NOT NULL,
     death_save_failures integer DEFAULT 0 NOT NULL,
     inspiration boolean DEFAULT false NOT NULL,
@@ -2467,6 +2467,7 @@ ALTER TABLE ONLY public.character_spells
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261220090000'),
 ('20261217090400'),
 ('20261217090300'),
 ('20261217090200'),

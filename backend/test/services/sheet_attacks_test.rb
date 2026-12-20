@@ -17,7 +17,7 @@ class SheetAttacksTest < ActiveSupport::TestCase
     end
   end
 
-  test "weapon order, reach, training, missing scores and Dueling with a second weapon" do
+  test "weapon order, reach, training and Dueling with a second weapon" do
     thorn = Character.find_by!(name: "Thorn Grimsby")
     axe = thorn.character_items.find_by!(name: "Handaxe")
     axe.update!(equipped: true, equipped_slot: "in_hand")
@@ -40,9 +40,6 @@ class SheetAttacksTest < ActiveSupport::TestCase
     assert_equal %w[Warhammer Lance], rows.pluck(:name)
 
     assert_equal 4, rows.last[:attack_bonus]
-
-    thorn.strength = nil
-    assert_nil SheetAttacks.new(thorn).attacks.last[:attack_bonus]
   end
 
   test "manual, weapon and spell attacks match each complete contract table" do
@@ -110,15 +107,18 @@ class SheetAttacksTest < ActiveSupport::TestCase
 
   test "ranged manual attacks retain single and long ranges and save DC alongside player text" do
     @brenna.character_actions.create!(name: "Breath", action_type: "attack",
-      state: { range: "15 ft cone", save_dc: 14, display_text: "Half on success" })
-    @brenna.character_actions.create!(name: "Bolt", action_type: "attack", state: { range: "80/320 ft" })
+      state: { range_normal: 5, save_dc: 14, display_text: "Half on success" })
+    @brenna.character_actions.create!(name: "Bolt", action_type: "attack",
+      state: { reach: 15, range_normal: 20, range_long: 60 })
     breath, bolt = SheetAttacks.new(@brenna).attacks[1, 2]
 
     assert_nil breath[:reach]
 
-    assert_equal({ normal: 15, long: nil }, breath[:range])
+    assert_equal({ normal: 5, long: nil }, breath[:range])
 
-    assert_equal({ normal: 80, long: 320 }, bolt[:range])
+    assert_equal 15, bolt[:reach]
+
+    assert_equal({ normal: 20, long: 60 }, bolt[:range])
 
     assert_equal "DC 14, Half on success", breath[:summary]
   end

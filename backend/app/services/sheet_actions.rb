@@ -104,8 +104,21 @@ class SheetActions
       next if row.action_type == "attack"
 
       type = TYPES.include?(row.action_type) ? row.action_type : "no_action"
-      action("manual", row.name, row.state["display_text"], type: type, id: "manual-#{row.id}")
+      action("manual", row.name, manual_summary(row.state), type: type, id: "manual-#{row.id}")
     end
+  end
+
+  def manual_summary(state)
+    parts = []
+    parts << format("%+d to hit", state["attack_bonus"]) if state["attack_bonus"]
+    parts << "DC #{state["save_dc"]}" if state["save_dc"]
+    parts << state.values_at("damage", "damage_type").compact.join(" ") if state["damage"]
+    parts << "#{state["reach"]} ft" if state["reach"]
+    if state["range_normal"]
+      parts << "#{state.values_at("range_normal", "range_long").compact.join("/")} ft"
+    end
+    parts << state["display_text"] if state["display_text"].present?
+    parts.join(", ").presence
   end
 
   def opportunity_attack

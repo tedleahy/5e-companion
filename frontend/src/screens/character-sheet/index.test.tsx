@@ -726,12 +726,6 @@ describe('loaded sheet shell', () => {
             id: 'warned',
             warnings: [
                 {
-                    code: 'missing_ability_scores',
-                    lead: 'No ability scores yet.',
-                    detail: "Anything that needs them shows a dash until they're entered.",
-                    target_id: null,
-                },
-                {
                     code: 'resource_over_maximum',
                     lead: 'Channel divinity is above its maximum.',
                     detail: 'Set it to the maximum of 2.',
@@ -748,27 +742,19 @@ describe('loaded sheet shell', () => {
         await renderScreen('warned', (tab) => <Text>{`tab-${tab}`}</Text>);
 
         const strips = screen.getAllByTestId('warning-strip');
-        expect(strips).toHaveLength(3);
+        expect(strips).toHaveLength(2);
 
         expect(strips[0]).toHaveTextContent(
-            /No ability scores yet\..*Anything that needs them shows a dash until they're entered\./,
-        );
-
-        expect(strips[0]).not.toHaveTextContent(/Fix/);
-
-        expect(strips[0]).not.toHaveTextContent(/Open/);
-
-        expect(strips[1]).toHaveTextContent(
             /Channel divinity is above its maximum\..*Set it to the maximum of 2\./,
         );
 
-        expect(strips[1]).toHaveTextContent(/Fix/);
+        expect(strips[0]).toHaveTextContent(/Fix/);
 
-        expect(strips[2]).toHaveTextContent(
+        expect(strips[1]).toHaveTextContent(
             /Hunger of Hadar is no longer in your sources\..*The saved spell stays on the sheet\./,
         );
 
-        expect(strips[2]).toHaveTextContent(/Open/);
+        expect(strips[1]).toHaveTextContent(/Open/);
 
         // Warning strips sit before the tabpanel inside the scrollable body.
         const bodyChildren = screen.getByTestId('sheet-body').children;

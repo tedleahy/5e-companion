@@ -1,0 +1,18 @@
+name: Orik Stonehand
+# Belongs to the second account, so the demo user's list must never show him.
+user: other
+list:
+  strength: 16
+  dexterity: 14
+  constitution: 16
+  intelligence: 8
+  wisdom: 10
+  charisma: 10
+  token_ink: "#2560b0"
+  race_name: "Human"
+  subrace_name: null
+  maximum_hit_points: 24
+  current_hit_points: 20
+  overrides: {armor_class: 14}
+  classes:
+    - {name: "Barbarian", level: 2, subclass_name: null}

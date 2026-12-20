@@ -411,32 +411,24 @@ test('the state frames have Back, no tabs, and only their own message', () => {
     );
 });
 
-test("the sparse sheet shows Kethra's seed, dashes and the strip", () => {
+test("the sparse sheet shows Kethra's seed with initiative and unknown speed", () => {
     const html = template('sheet-sparse');
     assert.equal(
         words(html),
         [
             'K 3 Kethra Ironsong Hill dwarf paladin 3, Oath of devotion',
             '28 /28 hit points. Tap to heal or damage.',
-            '18 AC – Initiative – Speed +2 Proficiency Condition Rest',
+            '18 AC +1 Initiative – Speed +2 Proficiency Condition Rest',
             'Play Stats Gear Character',
-            "No ability scores yet. Anything that needs them shows a dash until they're entered.",
             'Resources Lay on hands Long rest − 15 /15 +',
             'Actions Action Common actions Dash, Disengage, Dodge, Help, Hide, Ready, Search',
         ].join(' '),
     );
     assert.match(html, /aria-selected="true"(?:(?!<\/button>).)*<span>Play<\/span>/);
 
-    const strip = html.match(/<div class="warn"[\s\S]*?<\/div>\s*<\/div>/)[0];
-    assert.match(strip, /<b>No ability scores yet\.<\/b>/);
-    assert.doesNotMatch(strip, /<button/);
+    assert.doesNotMatch(html, /class="warn"/);
 
-    for (const name of ['Initiative', 'Speed']) {
-        assert.match(
-            html,
-            new RegExp(`aria-label="${name} not set"><b data-unset>&ndash;</b><em>${name}</em>`),
-        );
-    }
+    assert.match(html, /aria-label="Speed not set"><b data-unset>&ndash;<\/b><em>Speed<\/em>/);
 });
 
 test("each control's name in the new frames includes the words it shows", () => {

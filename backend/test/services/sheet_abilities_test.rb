@@ -2,19 +2,19 @@ require "test_helper"
 
 class SheetAbilitiesTest < ActiveSupport::TestCase
   setup do
-    @character = Character.new(strength: 9, dexterity: 12, constitution: 10, intelligence: 18, wisdom: 7)
+    @character = Character.new(strength: 9, dexterity: 12, constitution: 10, intelligence: 18, wisdom: 7, charisma: 14)
     @character.character_classes.build(level: 5)
     @sheet = SheetAbilities.new(@character)
   end
 
-  test "modifiers round down and preserve missing scores in sheet order" do
+  test "modifiers round down in sheet order" do
     expected_abilities = [
       [ "str", 9, -1 ],
       [ "dex", 12, 1 ],
       [ "con", 10, 0 ],
       [ "int", 18, 4 ],
       [ "wis", 7, -2 ],
-      [ "cha", nil, nil ],
+      [ "cha", 14, 2 ],
     ]
 
     assert_equal expected_abilities, @sheet.abilities.map(&:values)
@@ -56,7 +56,7 @@ class SheetAbilitiesTest < ActiveSupport::TestCase
       [ "con", false, 0 ],
       [ "int", false, 4 ],
       [ "wis", false, -2 ],
-      [ "cha", false, nil ],
+      [ "cha", false, 2 ],
     ]
     saves = @sheet.saving_throws.map { |save| [ save[:ability], save[:proficient], save.dig(:bonus, :value) ] }
 
@@ -107,7 +107,7 @@ class SheetAbilitiesTest < ActiveSupport::TestCase
       "animal_handling" => [ "proficient", 7 ],
       "athletics" => [ "half", 0 ],
       "deception" => [ "expertise", 2 ],
-      "performance" => [ nil, nil ],
+      "performance" => [ nil, 2 ],
     }
     ranks_and_bonuses = skills.slice(*expected_ranks_and_bonuses.keys)
       .transform_values { |skill| [ skill[:rank], skill.dig(:bonus, :value) ] }
@@ -230,12 +230,10 @@ class SheetAbilitiesTest < ActiveSupport::TestCase
     assert_match(/Remarkable athlete.*Jack of all trades/, both.skills_note)
   end
 
-  test "passives add ten to effective bonuses and leave unknown values nil" do
+  test "passives add ten to effective bonuses" do
     SrdImporter.new.call
     train("Perception", "wis", "expertise")
     train("Investigation", "int", "proficient", 0)
     assert_equal({ perception: 14, investigation: 10, insight: 8 }, @sheet.passives)
-
-    assert_equal({ perception: nil, investigation: nil, insight: nil }, SheetAbilities.new(Character.new).passives)
   end
 end

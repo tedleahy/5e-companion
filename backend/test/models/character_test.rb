@@ -64,8 +64,6 @@ class CharacterTest < ActiveSupport::TestCase
   test "effective_armor_class reads the armor_class override or falls back to calculated" do
     character = characters(:one)
 
-    assert_nil character.effective_armor_class
-
     character.dexterity = 14
 
     assert_equal 12, character.effective_armor_class

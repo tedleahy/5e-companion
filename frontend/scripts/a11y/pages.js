@@ -3,10 +3,15 @@ const brenna = require('../../../contracts/character-sheet/brenna.json');
 const thorn = require('../../../contracts/character-sheet/thorn.json');
 const vesper = require('../../../contracts/character-sheet/vesper.json');
 
-/** Unset bonus payload for a sparse sheet without ability scores. */
-const unsetBonus = { value: null, calculated: null, override: null };
+/** Frame 62. Kethra has no training, so saves and skills use the ability modifiers. */
+const scores = { str: 16, dex: 12, con: 14, int: 8, wis: 10, cha: 14 };
+const modifiers = { str: 3, dex: 1, con: 2, int: -1, wis: 0, cha: 2 };
+const bonus = (ability) => ({
+    value: modifiers[ability],
+    calculated: modifiers[ability],
+    override: null,
+});
 
-/** Frame 62's sparse sheet shape, with unset ability-derived values and the missing-scores warning. */
 const sparseSheet = {
     ...thorn,
     id: 'kethra',
@@ -16,23 +21,27 @@ const sparseSheet = {
     total_level: 3,
     proficiency_bonus: 2,
     hit_points: { current: 28, maximum: 28, temporary: 0 },
-    armor_class: { value: 18, calculated: null, override: 18 },
-    initiative: { value: null, calculated: null, override: null },
+    armor_class: { value: 18, calculated: 11, override: 18 },
+    initiative: bonus('dex'),
     speed: { value: null, calculated: null, override: null },
-    abilities: thorn.abilities.map(({ ability }) => ({ ability, score: null, modifier: null })),
+    abilities: thorn.abilities.map(({ ability }) => ({
+        ability,
+        score: scores[ability],
+        modifier: modifiers[ability],
+    })),
     saving_throws: thorn.saving_throws.map(({ ability }) => ({
         ability,
         proficient: false,
-        bonus: unsetBonus,
+        bonus: bonus(ability),
     })),
     skills: thorn.skills.map((skill) => ({
         ...skill,
         rank: null,
         rank_overridden: false,
-        bonus: unsetBonus,
+        bonus: bonus(skill.ability),
     })),
     skills_note: null,
-    passives: { perception: null, investigation: null, insight: null },
+    passives: { perception: 10, investigation: 9, insight: 10 },
     proficiencies: [],
     languages: [],
     resources: [
@@ -50,14 +59,7 @@ const sparseSheet = {
     ],
     attacks: [],
     actions: thorn.actions.filter(({ kind }) => kind === 'common_actions'),
-    warnings: [
-        {
-            code: 'missing_ability_scores',
-            lead: 'No ability scores yet.',
-            detail: "Anything that needs them shows a dash until they're entered.",
-            target_id: null,
-        },
-    ],
+    warnings: [],
 };
 
 /** Kethra's Character tab: a level-up in progress, and no features, profile or notes. */

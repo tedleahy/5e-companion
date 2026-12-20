@@ -137,7 +137,6 @@ class SheetResourcesTest < ActiveSupport::TestCase
       # Scales with the Charisma score in the last column.
       [ "bard", 5, "bardic_inspiration", "short_rest", 16 ] => [ 3, nil ],
       [ "bard", 5, "bardic_inspiration", "short_rest", 8 ] => [ 1, nil ],
-      [ "bard", 5, "bardic_inspiration", "short_rest" ] => [ nil, nil ],
       [ "warlock", 10, "mystic_arcanum_6", "long_rest" ] => [ 0, nil ],
       [ "warlock", 11, "mystic_arcanum_6", "long_rest" ] => [ 1, nil ],
       [ "warlock", 12, "mystic_arcanum_7", "long_rest" ] => [ 0, nil ],
@@ -270,7 +269,7 @@ class SheetResourcesTest < ActiveSupport::TestCase
 
     expected = cases.transform_values { |_, _, name, _| [ name, "Zeal" ] }
     actual = cases.to_h do |class_key, (level, key, name, feature_key)|
-      character = Character.new
+      character = Character.new(charisma: 14)
       klass = build_class(character, class_key, level)
       feature = Feature.find_by!(content_source: @source, external_key: feature_key)
       character.character_features.build(feature: feature, name: feature.name, position: 0)

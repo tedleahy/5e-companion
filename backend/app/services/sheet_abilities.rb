@@ -16,7 +16,7 @@ class SheetAbilities
   # @param ability [String] - Three-letter ability key, such as dex.
   def modifier(ability)
     score = @character[SCORES.fetch(ability)]
-    (score - 10).div(2) if score
+    (score - 10).div(2)
   end
 
   def proficiency_bonus
@@ -123,8 +123,7 @@ class SheetAbilities
   end
 
   def bonus(ability, increase, override)
-    base = modifier(ability)
-    calculated = base + increase if base && increase
+    calculated = modifier(ability) + increase if increase
     { value: override || calculated, calculated: calculated, override: override }
   end
 

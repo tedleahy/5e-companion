@@ -261,7 +261,8 @@ class Api::V1::CharactersControllerTest < ActionDispatch::IntegrationTest
   #   total level is their sum.
   # @return [Character]
   def create_character(name, class_levels = [])
-    character = @user.characters.create!(name: name, token_ink: "#123456", rules_version: "2014")
+    character = @user.characters.create!(name: name, token_ink: "#123456", rules_version: "2014",
+      strength: 12, dexterity: 14, constitution: 10, intelligence: 8, wisdom: 10, charisma: 10)
     class_levels.each_with_index do |level, position|
       character.character_classes.create!(name: "Fighter", level: level, position: position)
     end

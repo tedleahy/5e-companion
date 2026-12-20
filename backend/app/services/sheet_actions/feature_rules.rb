@@ -33,7 +33,7 @@ class SheetActions
       when "dark-ones-blessing"
         level = @classes["warlock"]&.level
         modifier = SheetAbilities.new(@character).modifier("cha")
-        "#{[ 1, level + modifier ].max} temporary hit points after dropping a foe" if level && modifier
+        "#{[ 1, level + modifier ].max} temporary hit points after dropping a foe" if level
       when "sneak-attack"
         level = @classes["rogue"]&.level
         "#{(level + 1).div(2)}d6 extra, once a turn" if level

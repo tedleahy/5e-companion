@@ -174,7 +174,7 @@ class SheetResources
     when [ "warlock", "dark_ones_own_luck" ] then klass.level >= 6 ? 1 : 0
     when [ "druid", "wild_shape" ] then klass.level >= 2 ? 2 : 0
     when [ "paladin", "lay_on_hands" ] then klass.level * 5
-    when [ "bard", "bardic_inspiration" ] then @abilities.modifier("cha")&.clamp(1..)
+    when [ "bard", "bardic_inspiration" ] then @abilities.modifier("cha").clamp(1..)
     end
   end
 

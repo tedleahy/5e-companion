@@ -1,0 +1,22 @@
+name: Mudge Tealeaf
+list:
+  strength: 8
+  dexterity: 16
+  constitution: 12
+  intelligence: 14
+  wisdom: 12
+  charisma: 10
+  token_ink: "#e0689c"
+  race_name: "Halfling"
+  subrace_name: "Lightfoot halfling"
+  maximum_hit_points: 27
+  current_hit_points: 9
+  overrides: {armor_class: 15}
+  classes:
+    - {name: "Rogue", level: 4, subclass_name: "Arcane trickster"}
+  resources:
+    - {key: "hit_dice", name: "Hit dice", current: 1, reset_on: "long_rest", class_name: "Rogue"}
+  features:
+    - {name: "Sneak attack", description: "Once per turn, deal extra damage to one creature you hit with an attack."}
+  effects:
+    - {effect_key: "poisoned", name: "Poisoned", is_concentration: false}

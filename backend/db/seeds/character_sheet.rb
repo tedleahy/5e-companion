@@ -66,7 +66,7 @@ class CharacterSheetSeed
   def pact_and_feat
     @character.character_actions.find_or_initialize_by(name: "Pact blade").update!(
       action_type: "attack", origin: { properties: [ "Finesse" ] },
-      state: { range: "5 ft", attack_bonus: 5, damage: "1d6+2", damage_type: "slashing" }
+      state: { reach: 5, attack_bonus: 5, damage: "1d6+2", damage_type: "slashing" }
     )
 
     %w[guidance sacred-flame cure-wounds].each do |key|

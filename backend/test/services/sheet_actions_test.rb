@@ -7,6 +7,19 @@ class SheetActionsTest < ActiveSupport::TestCase
     @alarra = Character.find_by!(name: "Alarra Vane")
   end
 
+  test "manual actions show saved numbers before player text" do
+    character = Character.find_by!(name: "Kethra Ironsong")
+    character.character_actions.create!(name: "Slash", action_type: "bonus_action",
+      state: { attack_bonus: 7, damage: "1d6", damage_type: "slashing", reach: 5, display_text: "Once per turn" })
+    character.character_actions.create!(name: "Throw", action_type: "reaction",
+      state: { range_normal: 20, range_long: 60, save_dc: 14 })
+    rows = SheetActions.new(character).actions.index_by { |row| row[:name] }
+
+    assert_equal "+7 to hit, 1d6 slashing, 5 ft, Once per turn", rows["Slash"][:summary]
+
+    assert_equal "DC 14, 20/60 ft", rows["Throw"][:summary]
+  end
+
   test "sparse sheets include common actions and preserve manual actions in their groups" do
     character = Character.find_by!(name: "Kethra Ironsong")
     character.character_actions.create!(name: "Signal", action_type: "other", state: { display_text: "Wave" })
