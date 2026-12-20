@@ -1,7 +1,8 @@
 # Handoff: step <id>
 
-<!-- The first three sections become the pull request's description, followed by the latest
-     review's summary and the comparison page's screenshots. -->
+<!-- The pull request's description starts with the latest review's questions. "What changed", "Choices
+     the plan left open" and "Tried for real" come next, then the review's summary and the comparison
+     page's screenshots. -->
 
 ## What changed
 <A few lines. Not a file list.>
@@ -13,6 +14,11 @@ before you built them, so the plan owner reads them first.>
 ## Tried for real
 <What you ran or opened, with which data, and what you saw. Include the output or the sheet's URL where
 it helps. Say what you couldn't try and why.>
+
+## Questions for you
+<Anything only the plan owner can decide that came up after the brief, or "None.". Write each one as
+"Questions for the plan owner" in docs/sheet-build/chain.md describes. The reviewer carries unanswered ones
+into the review, which is how they reach the pull request.>
 
 ## Departures from the mockup or the plan
 <Each with a frame number and a reason, or "None".>
