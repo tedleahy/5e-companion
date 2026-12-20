@@ -140,21 +140,51 @@ describe('GearTab', () => {
         expect(rules('Carried')).toEqual([false, true, false, true, true, true, true, true]);
     });
 
-    it.each([
-        ['alarra', 4, 8],
-        ['thorn', 3, 3],
-    ] as const)(
-        'leaves out Attuned for %s, who has nothing attuned, as d16 and d41 do',
-        async (name, equipped, carried) => {
-            await render(<GearTab sheet={loadSheetFixture(name)} />);
+    it("shows Alarra's items as d16 does, with no Attuned", async () => {
+        await render(<GearTab sheet={loadSheetFixture('alarra')} />);
 
-            expect(headings().map(([title]) => title)).toEqual(['Money', 'Equipped', 'Carried']);
+        expect(headings().map(([title]) => title)).toEqual(['Money', 'Equipped', 'Carried']);
 
-            expect(rows('Equipped')).toHaveLength(equipped);
+        const expectedEquipped = [
+            'Chain mail · Heavy armor, AC 16, Strength 13 · Worn',
+            'Shield · +2 AC · In hand',
+            'Mace · 1d6 bludgeoning · Belt',
+            'Amulet · Holy symbol · Worn',
+        ];
+        expect(rows('Equipped')).toEqual(expectedEquipped);
 
-            expect(rows('Carried')).toHaveLength(carried);
-        },
-    );
+        const expectedCarried = [
+            'Potion of healing · Action, heals 2d4+2',
+            "Healer's kit · 10 uses. Stabilize without a check.",
+            'Backpack · 4 things inside',
+            '  Blanket · Sleeps one',
+            '  Rations ×4 · Days of food',
+            '  Waterskin · Full',
+            '  Tinderbox · Lights a torch as an action',
+            '300 gp diamond · Material for Revivify',
+        ];
+        expect(rows('Carried')).toEqual(expectedCarried);
+    });
+
+    it("shows Thorn's items as d41 does, with the handaxes' quantity after the name", async () => {
+        await render(<GearTab sheet={loadSheetFixture('thorn')} />);
+
+        expect(headings().map(([title]) => title)).toEqual(['Money', 'Equipped', 'Carried']);
+
+        const expectedEquipped = [
+            'Chain mail · Heavy armor, AC 16, Strength 13 · Worn',
+            'Shield · +2 AC · In hand',
+            'Warhammer · 1d8 bludgeoning, versatile 1d10 · In hand',
+        ];
+        expect(rows('Equipped')).toEqual(expectedEquipped);
+
+        const expectedCarried = [
+            'Handaxe ×2 · 1d6 slashing, light, thrown 20/60 ft',
+            "Explorer's pack · Bedroll, rations, rope and the rest",
+            "Smith's tools · Mend and make metal",
+        ];
+        expect(rows('Carried')).toEqual(expectedCarried);
+    });
 
     it('shows an attuned item only under Attuned, even when it is in a container', async () => {
         await render(<GearTab sheet={brennaWithTwoAttuned()} />);
@@ -205,6 +235,19 @@ describe('GearTab', () => {
         expect(texts(equipped)[0]).toBe('Equipped');
     });
 
+    it('offers the find field to a character with a single item', async () => {
+        const sheet = loadSheetFixture('thorn');
+        await render(<GearTab sheet={{ ...sheet, items: sheet.items.slice(0, 1) }} />);
+
+        await search('chain');
+
+        expect(rows('Equipped')).toEqual(['Chain mail · Heavy armor, AC 16, Strength 13 · Worn']);
+
+        await search('shield');
+
+        expect(screen.getByText('No items match “shield”')).toBeOnTheScreen();
+    });
+
     it('keeps only the items whose name has the text, ignoring case and spaces around it', async () => {
         await render(<GearTab sheet={loadSheetFixture('brenna')} />);
 
@@ -215,6 +258,11 @@ describe('GearTab', () => {
         expect(rows('Carried')).toEqual(['Potion of healing ×2 · Action, heals 2d4+2']);
 
         expect(rules('Carried')).toEqual([false]);
+
+        // Only Tinderbox's line mentions a torch, and the search reads names alone.
+        await search('torch');
+
+        expect(screen.getByText('No items match “torch”')).toBeOnTheScreen();
 
         await search('a');
 
