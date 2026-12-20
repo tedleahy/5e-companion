@@ -53,3 +53,6 @@ sdkmanager
 waterskin
 warhammer
 handaxe
+Darkvision
+Tamsin
+Metamagic
