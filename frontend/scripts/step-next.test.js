@@ -646,6 +646,72 @@ describe('finished reviews', () => {
         expect(calls().filter((call) => call.startsWith('gh pr create '))).toHaveLength(1);
     });
 
+    it('copies the latest review summary into the pull request description', () => {
+        writeBrief();
+        recordBuild();
+        write(
+            reviewPath(1),
+            [
+                '# Review round 1',
+                '',
+                '## Review summary',
+                '',
+                'Checked the rules. 1 must-fix, 1 should-fix.',
+                '- should-fix (round 1): collapse duplicate shield helper.',
+                '',
+                '## Details',
+                '',
+                'Long round-1 detail.',
+                '',
+                'Open must-fix findings: 0',
+                '',
+            ].join('\n'),
+        );
+
+        expectStage(next(), 'you');
+
+        expect(pullRequestBody()).toContain(
+            '## Review summary\n\nChecked the rules. 1 must-fix, 1 should-fix.\n- should-fix (round 1): collapse duplicate shield helper.\n',
+        );
+
+        expect(pullRequestBody()).not.toContain('Long round-1 detail.');
+
+        expect(pullRequestBody()).not.toContain('Open must-fix findings:');
+
+        recordBuild(2);
+        write(
+            reviewPath(2),
+            [
+                '# Review round 2',
+                '',
+                '## Details',
+                '',
+                'Closed the must-fix finding.',
+                '',
+                '## Review summary',
+                '',
+                'Round 1 must-fix closed; no regressions.',
+                '- should-fix (round 1): collapse duplicate shield helper.',
+                '- should-fix (round 2): drop unused test fixture.',
+                '',
+                'Open must-fix findings: 0',
+                '',
+            ].join('\n'),
+        );
+
+        expectStage(next(), 'you');
+
+        expect(pullRequestBody()).toContain(
+            '## Review summary\n\nRound 1 must-fix closed; no regressions.\n- should-fix (round 1): collapse duplicate shield helper.\n- should-fix (round 2): drop unused test fixture.\n',
+        );
+
+        expect(pullRequestBody()).not.toContain('Checked the rules.');
+
+        expect(pullRequestBody()).not.toContain('Closed the must-fix finding.');
+
+        expect(pullRequestBody()).not.toContain('Open must-fix findings:');
+    });
+
     it('sends must-fix findings to the builder, then the fixes to the reviewer', () => {
         writeBrief();
         recordBuild();
