@@ -56,6 +56,7 @@ backend/test/services/sheet_attacks_test.rb
 backend/test/services/sheet_actions_test.rb
 backend/test/services/sheet_spell_roll_test.rb
 docs/sheet-build/**
+docs/character-sheet-build-plan.html
 ```
 
 ## Not in this step

@@ -8,11 +8,11 @@ None.
 
 ## Review summary
 
-Finding 8 is fixed and the fix broke nothing. Limited spell rows now say `60 ft`, and False life gives temporary hit points without the Disciple of life bonus. All 8 must-fix findings from round 1 stay fixed. Three should-fix findings are open for you to decide on:
+Finding 8 is fixed and the fix broke nothing. Limited spell rows now say `60 ft`, and False life gives temporary hit points without the Disciple of life bonus. All 8 must-fix findings from round 1 stay fixed. You have since decided the three should-fix findings that were open:
 
-- **should-fix, round 1 (finding 9):** a finesse weapon still shows a bonus from Strength alone when Dexterity is missing.
-- **should-fix, round 1 (finding 10):** manual range text such as "5 ft, thrown 20/60 ft" gives the wrong distances, and manual actions other than attacks lose their saved to-hit, damage and range.
-- **should-fix, new (finding 13):** with Disciple of life, a limited spell that heals a flat amount shows an unfinished sum. Heal reads "heals 70+8" instead of "heals 78". No seeded character has this.
+- **Fixed after this review (finding 13):** with Disciple of life, a limited Heal now reads "heals 78" instead of "heals 70+8". You asked me, the reviewer, to make this change, so **no other model has reviewed it**. It's in `SheetSpellRoll#expression`.
+- **Moved to a new step, B5d (finding 9):** a finesse weapon shows a bonus from Strength alone when Dexterity is missing. Every character will have all six scores.
+- **Moved to B5d (finding 10):** manual range text such as "5 ft, thrown 20/60 ft" gives the wrong distances, and manual actions other than attacks lose their saved to-hit, damage and range. Distances will be stored as numbers.
 
 ## Finding 8
 
@@ -33,7 +33,11 @@ Finding 8 is fixed and the fix broke nothing. Limited spell rows now say `60 ft`
 
 13. **should-fix. Flat healing and its bonus aren't added together.** With Disciple of life, Heal reads "heals 70+8", Mass heal "heals 700+11" and Regenerate "heals 4d8+15+9". The amounts are right, but the sum is left to the player. This was there before the fix, and I missed it in the earlier rounds. It needs a cleric of the Life domain with one of these spells as a limited grant. The Spells tab would show the same text if it uses `hit_point_summary`. `backend/app/services/sheet_spell_roll.rb:82`
 
+**Fixed after this review**, at the plan owner's request. I ran every SRD spell again as for finding 8. Five of the 1,206 rows changed, all Heal, Mass heal or Regenerate with Disciple of life. No damage dice changed, and neither did any seeded character. A new test covers Heal and Regenerate with and without the feature.
+
 ## Checks
+
+The results below are from before the fix for finding 13.
 
 `bin/check-step B6a` passed scope, frontend and backend (222 Rails tests, 1,403 assertions). Accessibility was skipped because the diff has no frontend changes. The step adds 535 lines against about 520 expected.
 

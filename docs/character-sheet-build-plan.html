@@ -419,7 +419,7 @@
         <!-- ============================================================ DECISIONS -->
         <section id="decisions">
           <h2>Decisions</h2>
-          <p class="outcome">Settled in conversation on 19, 20, 24, 25, 29 and 30 October, 1, 5 and 8 November and 14, 15, 16 and 18 December 2026.</p>
+          <p class="outcome">Settled in conversation on 19, 20, 24, 25, 29 and 30 October, 1, 5 and 8 November and 14, 15, 16, 18 and 20 December 2026.</p>
 
           <table class="compact">
             <tr><th>Topic</th><th>Decision</th></tr>
@@ -457,10 +457,19 @@
             <tr><td>Fixture characters</td><td>Brenna, Alarra, Thorn and Vesper. Vesper is the only way to
               cover the two-class plate, and step 1.0 writes her fixture. The development seeds gain the
               same four full sheets. Mudge joins with death saves in milestone 5.</td></tr>
-            <tr><td>Sparse sheets</td><td>Mudge and Kethra keep their list seeds, with no ability scores,
-              spells or items, and open as a sparse sheet: what's stored, and a dash for every value that
-              can't be worked out. A character made in a hurry looks the same, so the frame is needed
-              anyway. Orik belongs to the other user and stays the 404 case.</td></tr>
+            <tr><td>Sparse sheets</td><td>Mudge and Kethra keep their list seeds, with no spells or items, and open as
+              a sparse sheet: what's stored, and a dash for every value that can't be worked out. A
+              character made in a hurry looks the same, so the frame is needed anyway. Orik belongs to the
+              other user and stays the 404 case. B5d gives all three ability scores.</td></tr>
+            <tr><td>Ability scores</td><td>Every character has all six, so nothing that depends on them can
+              be missing. The columns are <code>NOT NULL</code> with no database default, so code that forgets a
+              score fails instead of saving a 10 nobody chose. The creation form starts each score at 10,
+              where the player sees it and can change it. Unfinished characters stay in drafts, which can
+              still lack scores. Decided on 20 December.</td></tr>
+            <tr><td>Manual action numbers</td><td>A manual action stores its distances as numbers,
+              <code>reach</code>, <code>range_normal</code> and <code>range_long</code>, instead of free text
+              the API has to guess from. Shapes such as a 15 ft cone go in its description. Decided on
+              20 December.</td></tr>
             <tr><td>Display lines</td><td>The API sends facts plus the short lines that need rules
               knowledge to write: every <code>summary</code>, <code>label</code>, <code>detail</code> and
               <code>marks</code> field. The app formats everything else. Without this, the app would need
@@ -515,9 +524,8 @@
               code, and stores none, so fixing the cause clears the strip. Each has a <code>lead</code> and
               a <code>detail</code>, and <code>target_id</code> lets the app mark the affected row. The app
               picks the button from the code: Fix for <code>resource_over_maximum</code>, Open for
-              <code>unresolved_reference</code>, none for the rest. Milestone 1 sends only
-              <code>missing_ability_scores</code>, which Mudge's and Kethra's seeds produce, and shows no
-              buttons. Each other code arrives with the milestone that can cause it. Dismissing arrives
+              <code>unresolved_reference</code>, none for the rest. Milestone 1 sends none, now that
+              every character has ability scores. Each code arrives with the milestone that can cause it. Dismissing arrives
               with writes, stored on the character under the code, the target and the facts behind it, so
               the strip comes back if the facts change.</td></tr>
           </table>
@@ -855,8 +863,7 @@
               rank shapes, passives, proficiencies and languages, money, items grouped with containers
               expanded in place, feature groups, the profile, notes with Show all, and the level-up
               card.</li>
-            <li>Override badges and marks, displayed, and the missing ability scores strip with no
-              button.</li>
+            <li>Override badges and marks, displayed.</li>
             <li>Every pressable renders its press and focus states with no handler, as the list did, ready for
               later milestones.</li>
             <li>On screens wider than a phone, the phone layout in a centred column until milestone 2.</li>
@@ -892,7 +899,7 @@
               does it.</li>
             <li><b>Seeds.</b> Brenna, Alarra, Thorn and Vesper as full sheets matching the fixtures, with Hex
               and Armor of Agathys in the demo user's homebrew source. Mudge, Kethra and Orik stay as they
-              are, and the list's tests keep passing.</li>
+              are until B5d adds their ability scores, and the list's tests keep passing.</li>
           </ul>
         </section>
 
@@ -1301,12 +1308,28 @@
                   each with a rule table test.</li>
                 <li><b>B6a Attacks and actions.</b> After both B5b and B5c. The attack table and action rows.
                   Each of B6a to B6c builds the handlers listed in <a href="#rules">rules</a> that it's the first to need.</li>
+                <li><b>B5d Required scores and manual action numbers.</b> After B6a, and before B6b. Settles
+                  findings 9 and 10 of B6a's first review.
+                  <ul>
+                    <li><b>Scores.</b> Make the six score columns <code>NOT NULL</code> with no default, and
+                      give Mudge, Kethra and Orik scores in the seeds. Update data-model.md, which now says
+                      not to enforce missing scores in the database. Drop the null-score cases from B5a to
+                      B6a, and <code>missing_ability_scores</code> with its strip from the API types, the sparse
+                      frame, the contract test, the shell's tests and the accessibility pages.</li>
+                    <li><b>Manual actions.</b> Replace the <code>range</code> text in
+                      <code>CharacterActions.state</code> with the whole numbers <code>reach</code>,
+                      <code>range_normal</code> and <code>range_long</code>, in the validation, data-model.md,
+                      Pact blade's seed and the attack table. Other manual actions build their line from the
+                      saved numbers, such as "+7 to hit, 1d6 slashing, 5 ft", followed by the player's text. The
+                      sheet contract doesn't change for either kind.</li>
+                  </ul></li>
                 <li><b>B6b Spell summaries.</b> The spell lines, with damage by level and the spellcasting
                   modifier.</li>
-                <li><b>B6c Feature and item lines.</b> Those lines and the warning checks, with only
-                  <code>missing_ability_scores</code> for now.</li>
+                <li><b>B6c Feature and item lines.</b> Those lines. No warning checks, because milestone 1
+                  sends no warnings once B5d is in.</li>
                 <li><b>B7 Endpoint.</b> The show action, the 404, the serializer, the golden test against all four fixtures,
-                  and a request test that Kethra's sheet has null scores and the one warning. Delete
+                  and a request test that Kethra's sparse sheet has her scores, null for what can't be worked
+                  out, and no warnings. Delete
                   <code>contracts/character-sheet/contract.test.mjs</code>, which the golden test
                   replaces.</li>
               </ul>
@@ -1361,7 +1384,7 @@
             <li>Every tab renders each fixture as the mockup frames draw it at 390 wide. The comparison page shows every pair.</li>
             <li>The compact plate replaces the tall one past the threshold and back again.</li>
             <li>Thorn's sheet has four tabs and a proficiency tile.</li>
-            <li>Loading, couldn't load, not found and Kethra's sparse sheet, with its strip, match their
+            <li>Loading, couldn't load, not found and Kethra's sparse sheet match their
               frames.</li>
             <li>The accessibility and hit-area checks pass on every tab of every fixture.</li>
             <li>The app calculates nothing the API sends. The screens contain no character data of their
@@ -1383,7 +1406,7 @@
       </main>
     </div>
 
-    <footer>5e Companion. Character sheet build plan, draft of 18 December 2026.</footer>
+    <footer>5e Companion. Character sheet build plan, draft of 20 December 2026.</footer>
   </div>
 </body>
 </html>

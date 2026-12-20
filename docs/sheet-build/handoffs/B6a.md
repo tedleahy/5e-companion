@@ -67,8 +67,8 @@ Round 1 findings, by review number
     switching concentration, and class, group and saved feature order.
 
 Applied simplification 11 by sharing SRD identity and feature key lookup across the three
-services. Kept the demo Hex UUID separate because Hex is homebrew. Findings 9 and 10 remain
-for the plan owner, covering incomplete finesse scores and free-text manual details.
+services. Kept the demo Hex UUID separate because Hex is homebrew. The plan owner moved findings
+9 and 10, on incomplete finesse scores and free-text manual details, to a new step, B5d.
 
 ## Follow-up at the plan owner's request
 Finding 8 is settled. Limited spell rows abbreviate feet to ft and preserve other ranges.
@@ -80,6 +80,14 @@ In a rolled-back development transaction on Brenna, False life gave 1d4+4 tempor
 points with or without Disciple of life. Healing word changed from 1d4+1 to 1d4+4 with the
 feature. Hellish rebuke showed 60 ft and Meteor swarm kept 1 mile. The four action fixture
 comparisons passed unchanged.
+
+Finding 13 is settled. `SheetSpellRoll#expression` adds a bonus to the flat amount a spell's dice
+already end in. With Disciple of life, Heal reads "heals 78" instead of "heals 70+8", and
+Regenerate "heals 4d8+24". The plan owner asked the reviewer, Opus 5.5, to make this change and
+reviews it themselves.
+
+The plan has the new step and the two decisions behind it. The brief's allowed paths gained the
+plan for that.
 
 ## Checks after round 1
 `bin/check-step B6a` passed scope, frontend and backend. 862 Jest tests and 219 Rails
