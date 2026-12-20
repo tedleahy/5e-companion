@@ -42,7 +42,7 @@ class SheetResources
       kind = resource_kind(resource)
       level = slot_level(resource)
       maximum = resource.maximum_override || derived_maximum(resource)
-      unlimited = resource.maximum_override.nil? && maximum == UNLIMITED
+      unlimited = resource.key == "rage" && resource.maximum_override.nil? && maximum == UNLIMITED
       maximum = nil if unlimited
       { id: resource.id.to_s, kind: kind, name: resource.name, current: resource.current, maximum: maximum,
         unlimited: unlimited, reset_on: kind == "hit_dice" ? "long_rest" : resource.reset_on, slot_level: level,
@@ -233,10 +233,11 @@ class SheetResources
   end
 
   def matching_feature(resource)
-    # Resource keys match the start of their SRD feature key, such as action_surge and action-surge-1-use.
-    prefix = resource.key.dasherize
+    # SRD feature keys can add a level, count, die or challenge rating to the resource key, such as
+    # action-surge-1-use. Any other ending is a different feature, such as ki-empowered-strikes for ki.
+    srd_key = /\A#{Regexp.escape(resource.key.dasherize)}(th-level|-(\d|d\d|cr-).*)?\z/
     @character.character_features.select do |row|
-      row.name.casecmp?(resource.name) || (row.feature&.external_key&.start_with?(prefix) &&
+      row.name.casecmp?(resource.name) || (row.feature&.external_key&.match?(srd_key) &&
         row.feature.content_source.reference_key == SrdImporter::SOURCE_KEY)
       # Only class resources get here, so a class or subclass feature beats a manual one with the same name.
     end.min_by { |row| [ %w[class subclass].include?(row.origins.first&.dig("kind")) ? 0 : 1, row.position, row.id ] }

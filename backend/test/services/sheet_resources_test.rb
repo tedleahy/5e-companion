@@ -246,6 +246,8 @@ class SheetResourcesTest < ActiveSupport::TestCase
       [ "barbarian", 20, "rage", 8 ] => [ 8, false ],
       # An unknown maximum isn't an unlimited one.
       [ "barbarian", 20, "custom_pool", nil ] => [ nil, false ],
+      # Levels have no upper limit, so a real count can equal the SRD's number for unlimited.
+      [ "rogue", 9999, "hit_dice", nil ] => [ 9999, false ],
     }
 
     actual = expected.keys.index_with do |class_key, level, key, override|
@@ -276,6 +278,32 @@ class SheetResourcesTest < ActiveSupport::TestCase
       character.character_resources.build(id: 1, key: "zeal", name: "Zeal", current: 1,
         reset_on: "long_rest", character_class: klass)
       character.character_resources.build(id: 2, key: key, name: name, current: 1,
+        reset_on: "long_rest", character_class: klass)
+      [ class_key, SheetResources.new(character).resources.map { |row| row[:name] } ]
+    end
+
+    assert_equal expected, actual
+  end
+
+  test "a class resource ignores an earlier SRD feature whose key only starts the same" do
+    cases = {
+      "monk" => [ 6, "ki", "Ki", %w[ki-empowered-strikes ki] ],
+      "fighter" => [ 9, "indomitable", "Indomitable", %w[indomitable-might indomitable-1-use] ],
+    }
+
+    expected = cases.transform_values { |_, _, name, _| [ "Zeal", name ] }
+    actual = cases.to_h do |class_key, (level, key, name, (unrelated_key, feature_key))|
+      character = Character.new
+      klass = build_class(character, class_key, level)
+      unrelated, feature = [ unrelated_key, feature_key ].map do |external_key|
+        Feature.find_by!(content_source: @source, external_key: external_key)
+      end
+      character.character_features.build(feature: unrelated, name: unrelated.name, position: 0)
+      character.character_features.build(name: "Zeal", position: 1)
+      character.character_features.build(feature: feature, name: feature.name, position: 2)
+      character.character_resources.build(id: 1, key: key, name: name, current: 1,
+        reset_on: "long_rest", character_class: klass)
+      character.character_resources.build(id: 2, key: "zeal", name: "Zeal", current: 1,
         reset_on: "long_rest", character_class: klass)
       [ class_key, SheetResources.new(character).resources.map { |row| row[:name] } ]
     end
