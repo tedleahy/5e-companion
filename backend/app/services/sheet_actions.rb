@@ -92,7 +92,8 @@ class SheetActions
     label = @casting.spellcasting.any? { |card| card[:preparation] } ? "prepared" : "known"
     slots = @resources.resources.select { |row| %w[pact_magic spell_slots].include?(row[:kind]) }.sum { |row| row[:current] }
     known = SheetResources::NUMBER_WORDS[count] || count.to_s
-    left = SheetResources::NUMBER_WORDS[slots] || slots.to_s
+    # When the first count needs digits, keep both counts numeric (Alarra).
+    left = count > 10 ? slots.to_s : (SheetResources::NUMBER_WORDS[slots] || slots.to_s)
     action("cast_a_spell", "Cast a spell", "#{known.capitalize} #{label}, #{left} #{"slot".pluralize(slots)} left")
   end
 
