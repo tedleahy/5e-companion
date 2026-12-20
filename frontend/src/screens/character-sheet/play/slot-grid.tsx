@@ -2,7 +2,7 @@ import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import type { Resource } from '@/api/character-sheet';
 import { ordinal, resourceSummary } from '@/characters/display';
-import { PipRow } from '@/components/sheet-blocks/pip-row';
+import { hasPips, ResourceUses } from '@/components/sheet-blocks/resource-uses';
 import { RowText } from '@/components/sheet-blocks/row-text';
 import { useStackedRows } from '@/hooks/use-text-scale';
 import { colors, fonts } from '@/theme';
@@ -17,7 +17,8 @@ type SlotGridProps = {
 
 /**
  * Every level of spell slots as one entry in Resources: two columns read across, each level with
- * its own pips. Enlarged text gets one column, because four pips no longer fit in half the width.
+ * its own pips. Enlarged text gets one column, because four pips no longer fit in half the width, and
+ * so does a level that needs a count between minus and plus.
  *
  * @param props.slots - The `spell_slots` resources, in the API's order. At least two, since a
  *   single level is an ordinary row. They all come back on the same rest, so the first one's line
@@ -27,22 +28,28 @@ type SlotGridProps = {
 export function SlotGrid({ slots, ruled = false }: SlotGridProps) {
     const { fontScale } = useWindowDimensions();
     const stacked = useStackedRows();
+    const oneColumn = stacked || !slots.every(({ maximum }) => hasPips(maximum));
 
     return (
         <View testID="slot-grid" style={[styles.entry, ruled && styles.ruled]}>
             <RowText name="Spell slots" summary={resourceSummary(slots[0])} stacked />
             <View style={styles.grid}>
-                {slots.map(({ id, name, slot_level, current, maximum }) => (
+                {slots.map(({ id, name, slot_level, current, maximum, unlimited }) => (
                     <View
                         key={id}
                         testID="slot-level"
-                        style={[styles.level, stacked && styles.fullWidth]}
+                        style={[styles.level, oneColumn && styles.fullWidth]}
                     >
                         {/* Grows with the text, so the pips still line up down the column. */}
                         <Text style={[styles.label, { width: LABEL_WIDTH * fontScale }]}>
                             {slot_level !== null && ordinal(slot_level)}
                         </Text>
-                        <PipRow label={name} current={current} maximum={maximum} />
+                        <ResourceUses
+                            name={name}
+                            current={current}
+                            maximum={maximum}
+                            unlimited={unlimited}
+                        />
                     </View>
                 ))}
             </View>

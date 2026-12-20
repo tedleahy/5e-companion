@@ -5,8 +5,8 @@ import { ACTION_TYPE_LABELS, ordinal, resourceSummary } from '@/characters/displ
 import { ActionRow } from '@/components/sheet-blocks/action-row';
 import { AttackTable } from '@/components/sheet-blocks/attack-table';
 import { Block, GroupLabel } from '@/components/sheet-blocks/block';
-import { MAX_PIPS } from '@/components/sheet-blocks/pip-row';
 import { ResourceRow } from '@/components/sheet-blocks/resource-row';
+import { hasPips } from '@/components/sheet-blocks/resource-uses';
 
 import { SlotGrid } from './slot-grid';
 
@@ -27,8 +27,7 @@ export function PlayTab({ sheet: { resources, attacks, actions } }: { sheet: Cha
 
 function Resources({ resources }: { resources: Resource[] }) {
     const slots = resources.filter(({ kind }) => kind === 'spell_slots');
-    // A bigger pool shows a count between two buttons, so it has no box to tap.
-    const hasBoxes = resources.some(({ maximum }) => maximum <= MAX_PIPS);
+    const hasBoxes = resources.some(({ maximum }) => hasPips(maximum));
 
     return (
         <Block title="Resources" note={hasBoxes ? 'Tap a box to spend' : undefined}>
@@ -46,6 +45,7 @@ function Resources({ resources }: { resources: Resource[] }) {
                         {...resourceText(resource)}
                         current={resource.current}
                         maximum={resource.maximum}
+                        unlimited={resource.unlimited}
                         ruled={index > 0}
                     />
                 );

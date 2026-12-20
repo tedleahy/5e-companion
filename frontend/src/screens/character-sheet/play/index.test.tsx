@@ -203,6 +203,19 @@ describe('PlayTab', () => {
         expect(screen.getByText('Tap a box to spend')).toBeOnTheScreen();
     });
 
+    it.each([
+        ['unknown', false, '2/?'],
+        ['unlimited', true, '∞'],
+    ])('leaves out the hint when the only maximum is %s', async (_, unlimited, shown) => {
+        const [resource] = loadSheetFixture('thorn').resources;
+        const resources = [{ ...resource, current: 2, maximum: null, unlimited }];
+        await render(<PlayTab sheet={{ ...loadSheetFixture('thorn'), resources }} />);
+
+        expect(screen.getByText(shown)).toBeOnTheScreen();
+
+        expect(screen.queryByText('Tap a box to spend')).toBeNull();
+    });
+
     it('leaves out Resources and Actions when a character has none', async () => {
         const sheet = loadSheetFixture('thorn');
         await render(<PlayTab sheet={{ ...sheet, resources: [], actions: [] }} />);

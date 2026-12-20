@@ -23,6 +23,7 @@ const sparseSheet = {
             name: 'Lay on hands',
             current: 15,
             maximum: 15,
+            unlimited: false,
             reset_on: 'long_rest',
             slot_level: null,
             summary: null,
