@@ -200,6 +200,18 @@ class SheetActionsTest < ActiveSupport::TestCase
     assert_equal "60 ft, heals 1d4+4", limited_summary("healing-word")
   end
 
+  test "Disciple of life adds to a spell's flat healing" do
+    assert_equal "60 ft, heals 70", limited_summary("heal")
+
+    assert_equal "1 minute, Touch, heals 4d8+15", limited_summary("regenerate")
+
+    @brenna.character_features.create!(name: "Disciple of life", feature: Feature.find_by!(external_key: "disciple-of-life"))
+
+    assert_equal "60 ft, heals 78", limited_summary("heal")
+
+    assert_equal "1 minute, Touch, heals 4d8+24", limited_summary("regenerate")
+  end
+
   def limited_summary(key)
     spell = Spell.find_by!(external_key: key)
     @limited_path ||= @brenna.character_spells.find_by!(name: "Cure wounds", cast_at_level: 1)

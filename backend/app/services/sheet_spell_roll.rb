@@ -79,6 +79,12 @@ class SheetSpellRoll
       base = base.delete_suffix("+MOD")
       bonus += modifier
     end
-    bonus&.nonzero? ? base + format("%+d", bonus) : base
+    # Some dice already end in a flat amount, such as 70 or 4d8+15. Show one total instead of two.
+    flat = base[/(\A|[+-])\d+\z/].to_s
+    total = flat.to_i + bonus.to_i
+    base = base.delete_suffix(flat)
+    return total.to_s if base.empty?
+
+    total.zero? ? base : base + format("%+d", total)
   end
 end
