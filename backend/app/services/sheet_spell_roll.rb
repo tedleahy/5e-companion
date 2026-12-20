@@ -1,6 +1,6 @@
 # Resolve one casting path's dice for Play and spell summaries.
 class SheetSpellRoll
-  attr_reader :level, :stats
+  attr_reader :level, :stats, :blast
 
   # @param path [CharacterSpell] - The selected path, linked to a catalog spell.
   # @param casting [SheetCasting] - Casting statistics for the same character.
@@ -10,6 +10,9 @@ class SheetSpellRoll
     @stats = casting.path_casting(path)
     @level = stats[:cast_at_level] || @spell.level
     @abilities = SheetAbilities.new(@character)
+    if @spell.external_key == "eldritch-blast" && @spell.content_source.reference_key == SrdImporter::SOURCE_KEY
+      @blast = EldritchBlast.new(@character.total_level, @abilities, feature_keys)
+    end
   end
 
   def damage
@@ -23,7 +26,7 @@ class SheetSpellRoll
     end
     return unless dice
 
-    bonus = blast? && feature?("eldritch-invocation-agonizing-blast") ? @abilities.modifier("cha") : 0
+    bonus = blast ? blast.damage_bonus : 0
     { dice: expression(dice, bonus), type: data.dig("damage_type", "external_key") }
   end
 
@@ -31,28 +34,34 @@ class SheetSpellRoll
     dice = scaled(@spell.data["heal_at_slot_level"], level)
     return unless dice
 
-    bonus = level.positive? && feature?("disciple-of-life") ? 2 + level : 0
+    bonus = level.positive? && feature_keys.include?("disciple-of-life") ? 2 + level : 0
     expression(dice, bonus)
   end
 
-  def blast_summary
-    return unless blast?
+  # Each beam deals the same damage. The Spells tab can use the beam count on its own.
+  class EldritchBlast
+    attr_reader :damage_bonus, :beams
 
-    count = 1 + [ 5, 11, 17 ].count { |threshold| @character.total_level >= threshold }
-    text = "#{SheetResources::NUMBER_WORDS[count]} #{"beam".pluralize(count)}"
-    text += ", pushes 10 ft" if feature?("eldritch-invocation-repelling-blast")
-    text
+    # @param level [Integer] - Total character level across all classes.
+    # @param abilities [SheetAbilities] - The caster's modifiers, independent of path overrides.
+    # @param features [Array<String>] - SRD feature keys on this sheet.
+    def initialize(level, abilities, features)
+      count = 1 + [ 5, 11, 17 ].count { |threshold| level >= threshold }
+      @beams = "#{SheetResources::NUMBER_WORDS[count]} #{"beam".pluralize(count)}"
+      @damage_bonus = abilities.modifier("cha") if features.include?("eldritch-invocation-agonizing-blast")
+      @repelling = features.include?("eldritch-invocation-repelling-blast")
+    end
+
+    def summary
+      @repelling ? "#{beams}, pushes 10 ft" : beams
+    end
   end
 
   private
 
-  def blast?
-    @spell.external_key == "eldritch-blast" && @spell.content_source.reference_key == SrdImporter::SOURCE_KEY
-  end
-
-  def feature?(key)
-    @character.character_features.any? do |row|
-      row.feature&.external_key == key && row.feature.content_source.reference_key == SrdImporter::SOURCE_KEY
+  def feature_keys
+    @character.character_features.filter_map do |row|
+      row.feature.external_key if row.feature&.content_source&.reference_key == SrdImporter::SOURCE_KEY
     end
   end
 

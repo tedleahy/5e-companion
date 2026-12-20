@@ -116,7 +116,7 @@ class SheetAttacks
     return unless damage && (ability || data["attack_type"] || spell.attacks_after_casting)
 
     feet = data["range"].to_s[/\d+/]&.to_i
-    notes = [ roll.blast_summary, spell.summary ]
+    notes = [ roll.blast&.summary, spell.summary ]
     notes << "from the feat" if path.origins.first&.dig("kind") == "feat"
     notes << "at #{roll.level.ordinalize}" if roll.level > spell.level
     cost = SrdImporter::SUMMARIES.dig("spell", spell.external_key, "attack_action") if spell.content_source.reference_key == SrdImporter::SOURCE_KEY
