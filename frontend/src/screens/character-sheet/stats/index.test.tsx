@@ -92,11 +92,31 @@ describe('StatsTab', () => {
 
         const legend = within(blocks.Skills).getByTestId('skill-legend');
 
+        expect(legend).toHaveStyle({ flexDirection: 'row', flexWrap: 'wrap' });
+
         expect(texts(legend)).toEqual(['None', 'Half', 'Proficient', 'Expertise', 'Set by you']);
 
-        expect(within(legend).getAllByTestId('rank-shape', hidden)).toHaveLength(4);
+        const [noneItem, halfItem, proficientItem, expertiseItem, overrideItem] =
+            legend.children as Element[];
 
-        expect(within(legend).getByTestId('override-badge', hidden)).toBeOnTheScreen();
+        expect(within(noneItem).queryByTestId('rank-fill', hidden)).toBeNull();
+
+        expect(within(halfItem).getByTestId('rank-fill', hidden)).toHaveStyle({
+            width: '50%',
+            height: '100%',
+        });
+
+        expect(within(proficientItem).getByTestId('rank-fill', hidden)).toHaveStyle({
+            width: '100%',
+            height: '100%',
+        });
+
+        expect(within(expertiseItem).getByTestId('rank-fill', hidden)).toHaveStyle({
+            width: 6,
+            height: 6,
+        });
+
+        expect(within(overrideItem).getByTestId('override-badge', hidden)).toBeOnTheScreen();
 
         const skills = within(blocks.Skills).getAllByRole('button');
 
@@ -154,6 +174,12 @@ describe('StatsTab', () => {
             ),
         };
         await render(<StatsTab sheet={overriddenSave} />);
+
+        const strengthSave = within(blocksByTitle()['Saving throws']).getByRole('button', {
+            name: 'Strength +5, not proficient, set by you',
+        });
+
+        expect(within(strengthSave).getByTestId('override-badge', hidden)).toBeOnTheScreen();
 
         expect(texts(screen.getByTestId('skill-legend'))).toEqual([
             'None',
