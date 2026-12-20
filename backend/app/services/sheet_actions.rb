@@ -15,7 +15,7 @@ class SheetActions
   end
 
   def actions
-    rows = [ attack_action, *spell_actions, cast_action, *manual_actions, common_actions, opportunity_attack ].compact
+    rows = [ attack_action, *spell_actions, cast_action, *feature_actions, *manual_actions, common_actions, opportunity_attack ].compact
     groups = rows.group_by { |row| row[:type] }
     TYPES.flat_map { |type| groups.fetch(type, []) }
   end
@@ -116,5 +116,23 @@ class SheetActions
     text = melee[:name]
     text += format(", %+d to hit", melee[:attack_bonus]) if melee[:attack_bonus]
     action("opportunity_attack", "Opportunity attack", text, type: "reaction")
+  end
+
+  def feature_actions
+    rules = FeatureRules.new(@character, @resources, @casting, @keys)
+    @features.sort_by { |row| rules.order(row) }.filter_map do |row|
+      key = srd_key(row.feature)
+      key = "channel-divinity-turn-undead" if key&.match?(/\Achannel-divinity-[123]-rest\z/)
+      action_type = SrdImporter::SUMMARIES.dig("feature", key, "action_type")
+      if !row.feature && row.name == "Portent" && row.origins.first&.dig("kind") == "subclass" && rules.pool("portent")
+        key = "portent"
+        action_type = "no_action"
+      end
+      next unless action_type
+
+      name = key == "channel-divinity-turn-undead" ? "Turn undead" : row.name
+      marks = key.start_with?("channel-divinity-") ? [ { label: "Channel", tone: "ok" } ] : []
+      action("feature", name, rules.summary(key, row), type: action_type, id: "feature-#{row.id}", marks: marks)
+    end
   end
 end
