@@ -166,7 +166,7 @@ describe('GearTab', () => {
         expect(rows('Carried')).toEqual(expectedCarried);
     });
 
-    it("shows Thorn's items as d41 does, with the handaxes' quantity after the name", async () => {
+    it("shows Thorn's items as d41 does, with the quantity after Handaxe", async () => {
         await render(<GearTab sheet={loadSheetFixture('thorn')} />);
 
         expect(headings().map(([title]) => title)).toEqual(['Money', 'Equipped', 'Carried']);
