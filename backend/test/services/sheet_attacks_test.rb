@@ -110,15 +110,18 @@ class SheetAttacksTest < ActiveSupport::TestCase
 
   test "ranged manual attacks retain single and long ranges and save DC alongside player text" do
     @brenna.character_actions.create!(name: "Breath", action_type: "attack",
-      state: { range: "15 ft cone", save_dc: 14, display_text: "Half on success" })
-    @brenna.character_actions.create!(name: "Bolt", action_type: "attack", state: { range: "80/320 ft" })
+      state: { range_normal: 5, save_dc: 14, display_text: "Half on success" })
+    @brenna.character_actions.create!(name: "Bolt", action_type: "attack",
+      state: { reach: 15, range_normal: 20, range_long: 60 })
     breath, bolt = SheetAttacks.new(@brenna).attacks[1, 2]
 
     assert_nil breath[:reach]
 
-    assert_equal({ normal: 15, long: nil }, breath[:range])
+    assert_equal({ normal: 5, long: nil }, breath[:range])
 
-    assert_equal({ normal: 80, long: 320 }, bolt[:range])
+    assert_equal 15, bolt[:reach]
+
+    assert_equal({ normal: 20, long: 60 }, bolt[:range])
 
     assert_equal "DC 14, Half on success", breath[:summary]
   end

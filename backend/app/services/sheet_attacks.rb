@@ -14,16 +14,13 @@ class SheetAttacks
   def manual_attacks
     @character.character_actions.select { |row| row.action_type == "attack" }.sort_by(&:id).map do |row|
       state = row.state
-      distances = state["range"].to_s.scan(/\d+/).map(&:to_i)
-      # Manual ranges are free text. Treat a short single distance like Pact blade's as reach.
-      melee = distances.one? && distances.first <= 10
-      range = { normal: distances.first, long: distances.second } unless melee || distances.empty?
+      range = { normal: state["range_normal"], long: state["range_long"] } if state["range_normal"]
       # A manual save has no ability, so only its DC can be shown.
       dc = "DC #{state["save_dc"]}" if state["save_dc"]
       damage = state["damage"] && { dice: state["damage"], type: state["damage_type"].to_s }
       {
         id: "manual-#{row.id}", name: row.name, action_type: "action",
-        reach: melee ? distances.first : nil, range: range,
+        reach: state["reach"], range: range,
         attack_bonus: state["attack_bonus"], save: nil, damage: [ damage ].compact,
         properties: Array(row.origin["properties"]), summary: [ dc, state["display_text"] ].compact.join(", ").presence,
       }
