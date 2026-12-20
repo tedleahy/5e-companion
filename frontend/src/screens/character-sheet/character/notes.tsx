@@ -1,5 +1,12 @@
-import { useState } from 'react';
-import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import {
+    Platform,
+    StyleSheet,
+    Text,
+    useWindowDimensions,
+    View,
+    type ViewInstance,
+} from 'react-native';
 
 import { InsetPressable } from '@/components/inset-pressable';
 import { Block } from '@/components/sheet-blocks/block';
@@ -24,6 +31,12 @@ export function Notes({ notes }: { notes: string }) {
     const { fontScale } = useWindowDimensions();
     const [textHeight, setTextHeight] = useState(0);
     const [open, setOpen] = useState(false);
+    const toggleRef = useRef<ViewInstance>(null);
+
+    // Opening the note pushes the button down, so follow it when the keyboard is on it.
+    useEffect(() => {
+        if (Platform.OS === 'web') keepFocusInView(toggleRef.current as unknown as Element | null);
+    }, [open]);
 
     const text = scaleText(TEXT_SIZE, fontScale);
     // Android rounds line heights up to whole pixels, so the text comes out a little over a whole
@@ -51,19 +64,32 @@ export function Notes({ notes }: { notes: string }) {
                 </Text>
             </View>
             {long && (
-                <InsetPressable
-                    aria-expanded={open}
-                    // Reaches 44 points with the button's own 20.
-                    hitSlop={{ top: 12, bottom: 12 }}
-                    onPress={() => setOpen(!open)}
-                    style={styles.toggle}
-                >
-                    <Text style={styles.toggleText}>{open ? 'Show less' : 'Show all'}</Text>
-                </InsetPressable>
+                <View ref={toggleRef} style={styles.toggleSpace}>
+                    <InsetPressable
+                        aria-expanded={open}
+                        // Reaches 44 points with the button's own 20.
+                        hitSlop={{ top: 12, bottom: 12 }}
+                        onPress={() => setOpen(!open)}
+                        style={styles.toggle}
+                    >
+                        <Text style={styles.toggleText}>{open ? 'Show less' : 'Show all'}</Text>
+                    </InsetPressable>
+                </View>
             )}
         </Block>
     );
 }
+
+/**
+ * Scrolls an element just into view if something in it shows keyboard focus. A mouse press focuses
+ * the button too, but then the player is reading the note and shouldn't be moved.
+ */
+function keepFocusInView(element: Element | null) {
+    if (element?.querySelector(':focus-visible')) element.scrollIntoView({ block: 'nearest' });
+}
+
+/** How far the button's focus outline reaches past its edges, in points. */
+const FOCUS_OUTLINE = 5;
 
 const styles = StyleSheet.create({
     note: {
@@ -80,11 +106,16 @@ const styles = StyleSheet.create({
         fontFamily: fonts.regular,
         color: colors.text,
     },
-    toggle: {
+    // Holds the focus outline, so scrolling this into view brings all of it.
+    toggleSpace: {
         alignSelf: 'flex-end',
+        marginTop: 6 - FOCUS_OUTLINE,
+        marginBottom: -FOCUS_OUTLINE,
+        paddingVertical: FOCUS_OUTLINE,
+    },
+    toggle: {
         justifyContent: 'center',
         minHeight: 20,
-        marginTop: 6,
         // Keeps the pressed ring off the text, which still lines up with the box's edge.
         paddingHorizontal: 6,
         marginRight: -6,
