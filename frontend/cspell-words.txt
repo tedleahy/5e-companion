@@ -56,3 +56,5 @@ handaxe
 Darkvision
 Tamsin
 Metamagic
+Dwarvish
+Dwarven
