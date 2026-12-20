@@ -7,6 +7,8 @@ Check only two things: whether each must-fix finding is fixed, and whether the f
 
 If docs/sheet-build/comparison/<id>/ exists, list the differences from the frames again, because the plan owner reads the latest list.
 
+Include a `## Review summary` section near the top of the review covering both rounds. `bin/step-next` copies it verbatim into the pull request description, so keep it concise and use file paths in backticks instead of relative `../` links. Summarize the round-1 and round-2 outcome in a sentence or two, then list every still-open `must-fix`, `should-fix` and `question` finding from either round—each with its round number and a brief summary rather than a bare number—or `None`.
+
 Write the result to docs/sheet-build/reviews/<id>-round-2.md and don't commit it. The script does that. Use the same labels as before, and make its last line `Open must-fix findings: <n>`, counting the ones from your first review that are still open. The step goes to the plan owner next, whatever the count.
 
 Then follow "Moving to the next stage" in docs/sheet-build/chain.md.

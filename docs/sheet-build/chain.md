@@ -129,8 +129,9 @@ They review the step on its pull request. The thread they ask in does this:
    `gh api repos/{owner}/{repo}/pulls/<number>/comments` for the ones on lines.
 2. Make the changes, commit them, and run `bin/check-step <id>`. If they change how a frame in
    `frames.json` looks, run `bin/compare-frames <id>` too, so the pull request gets new pictures.
-3. Add what changed to the handoff and commit it. If that settles a must-fix finding, say so in the last
-   review file and update its `Open must-fix findings:` line.
+3. Add what changed to the handoff and commit it. If that settles a must-fix or should-fix finding,
+   say so in the last review file, update its `## Review summary`, and update its
+   `Open must-fix findings:` line when must-fix findings changed.
 4. Run `bin/step-next <id>`. It pushes the branch and refreshes the pull request's description.
 
 ## Closing a step
