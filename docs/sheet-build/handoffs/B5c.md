@@ -111,8 +111,11 @@ The plan owner asked for a simplification pass and for should-fix 10 to be fixed
 The old and new services gave equal results for 3,000 random characters, with feature matching held
 to the old rules, and for every seeded character. The three new tests fail on the old services.
 
+The branch then merged `feature/sheet-m1`, including B5b and the review summary workflow, with no
+conflicts. Question 3 is written out in full in the round 2 review's summary.
+
 ## Checks
-`bin/check-step B5c` passed scope, frontend (73 suites, 849 tests, 0 spelling issues) and backend
-(189 tests, 1,146 assertions, RuboCop, Brakeman, bundler-audit and seed replant). 411 lines added
+`bin/check-step B5c` passed scope, frontend (73 suites, 857 tests, 0 spelling issues) and backend
+(195 tests, 1,167 assertions, RuboCop, Brakeman, bundler-audit and seed replant). 411 lines added
 against 240 expected. Accessibility skipped because no frontend files changed. Used
 `BUNDLE_FROZEN=true` so Bundler does not modify `Gemfile.lock`. No comparison page needed.
