@@ -2,7 +2,7 @@
 
 Milestone branch: feature/sheet-m1     Step branch: sheet-m1/B5c-casting-and-resources
 Implementer: Gemini 4 Neon on Antigravity, high effort
-Reviewer: GPT-6.2 Sol, high effort
+Reviewer: GPT-6.3 Astra on Codex, medium effort
 Depends on: 1.1, B1 through B4, B5a
 Expected size: about 240 lines of code, not counting tests
 
