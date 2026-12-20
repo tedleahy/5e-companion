@@ -26,6 +26,14 @@ had 3 and 6 with Turn undead before Preserve life. Thorn had 2 and 5 including W
 at +7 to hit. Vesper had 4 and 6 with Dagger for Opportunity attack. Kethra, Mudge and Orik
 each had no attacks and only Common actions. B7 adds the endpoint. No screen changed.
 
+After review, repeated the Rails runner check in a rolled-back development transaction.
+With an axe on his belt Thorn still did 1d8+6 with Warhammer. His manual breath attack
+showed DC 14. With Thirsting blade and Find familiar, Brenna got two pact weapon attacks
+and a 1 hour casting time. With Shocking grasp in place of her dagger Vesper had no
+Opportunity attack. Produce flame showed 30 ft. Switching concentration moved the Active
+mark from Detect thoughts to Hunter's mark, Call lightning and Flame blade, with the
+correct repeat costs.
+
 ## Questions for you
 None.
 
@@ -39,9 +47,31 @@ supply a structured save. Hex uses its stable homebrew UUID. The SRD recurring a
 manifest entries. Additional homebrew actions would need corresponding rules.
 
 ## Must-fix findings
-None before review.
+Round 1 findings, by review number
+
+1. Dueling counts only equipped weapons in hand. A belt weapon neither earns nor cancels
+   the bonus.
+2. Thirsting blade grants two attacks with the pact weapon. It does not stack with Extra
+   attack.
+3. Added repeat costs and summaries for 29 more SRD concentration spells. Where one spell
+   offers two costs, the row shows the primary action and mentions the bonus action in
+   its summary.
+4. Opportunity attack skips spells even when a touch attack has reach.
+5. A manual save DC appears alongside the player's text without guessing a save ability.
+6. Limited spells taking minutes or hours show their casting time under Action, the
+   contract's group for starting the cast.
+7. Produce flame uses the 30 ft attack distance while its casting range remains Self.
+12. Added regression tests and cases for ranged and two-handed Dueling exclusions,
+    Strength-based finesse, both manual range forms, level before name, all four other
+    Extra attack classes, an older non-dedicated casting path, reaction and bonus costs,
+    switching concentration, and class, group and saved feature order.
+
+Applied simplification 11 by sharing SRD identity and feature key lookup across the three
+services. Kept the demo Hex UUID separate because Hex is homebrew. Findings 8–10 remain
+for the plan owner. Changing limited spell units and False life, incomplete finesse scores,
+or free-text manual details would change behavior beyond the requested fixes.
 
 ## Checks
-`bin/check-step B6a` passed scope, frontend and backend. 862 Jest tests and 210 Rails
-tests passed. Accessibility skipped for no frontend changes. 432 production lines added.
+`bin/check-step B6a` passed scope, frontend and backend. 862 Jest tests and 219 Rails
+tests passed. Accessibility skipped for no frontend changes. 529 production lines added.
 No comparison page or Android screenshots apply.
