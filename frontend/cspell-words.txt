@@ -58,3 +58,7 @@ quarterstaffs
 Agathys
 Counterspell
 spellbook
+Darkvision
+Tamsin
+Metamagic
+Dwarven

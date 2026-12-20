@@ -30,6 +30,19 @@ describe('InsetPressable', () => {
         expect(button).not.toHaveStyle(ring);
     });
 
+    it('runs its action when pressed', async () => {
+        const onPress = jest.fn();
+        await render(
+            <InsetPressable onPress={onPress}>
+                <Text>Show all</Text>
+            </InsetPressable>,
+        );
+
+        await fireEvent.press(screen.getByRole('button'));
+
+        expect(onPress).toHaveBeenCalledTimes(1);
+    });
+
     it('outlines itself on keyboard focus on web', async () => {
         jest.replaceProperty(Platform, 'OS', 'web');
         await render(
