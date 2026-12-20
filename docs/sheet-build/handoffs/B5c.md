@@ -12,9 +12,9 @@ statistics, `cast_at_level`, and `uses_resource_id` for B6a, B6b and B7.
 ## Choices the plan left open
 - Cap class and multiclass spell slot progression lookups at level 20 when a class or combined
   caster level exceeds 20, since the SRD tables end at 20 and levels above 20 produce a warning.
-- Return `nil` for unknown maximums and level-20 unlimited Barbarian Rage (instead of leaking the
-  SRD `9999` sentinel) until the plan owner decides how the contract should represent unknown or
-  unlimited maximums (review finding 3).
+- Return a `nil` maximum for unknown maximums and level-20 unlimited Barbarian Rage, instead of
+  leaking the SRD `9999` sentinel. `unlimited` tells them apart, as the plan owner decided on
+  20 December 2026 (review finding 3). It's false when the player set their own maximum.
 - Match class feature resources to `CharacterFeatures` for ordering and manual description fallback
   (such as Portent) by SRD catalog feature key prefix or case-insensitive saved name. The prefix is
   the resource key with dashes. Class and subclass features win over manual ones with the same name,
@@ -61,8 +61,8 @@ None.
 
 ## Least confident about
 The step is still over the brief's 240-line estimate after the simplification below, because the
-brief combined `SheetResources` and `SheetCasting`. Question 3 (how `Resource.maximum` should
-represent unknown or unlimited pools) remains open for the plan owner.
+brief combined `SheetResources` and `SheetCasting`. The `unlimited` flag isn't in
+the contract type or fixtures until F5 merges, so B7 needs both steps.
 
 ## Must-fix findings
 Updated `docs/sheet-build/briefs/B5c.md` in its own commit (`3877ab3`) for findings 1, 2, 7, 8 and 9
@@ -92,7 +92,7 @@ origin identity), then fixed all eight must-fix findings in `8a0871b`:
    grant origins by `[kind, content_type, source_key, external_key]`; added a feat-vs-item collision
    test sharing `source_key` and `external_key` in `SheetCastingTest`.
 
-Left question 3 untouched for the plan owner.
+Left question 3 for the plan owner, who answered it after round 2.
 
 ## After round 2
 The plan owner asked for a simplification pass and for should-fix 10 to be fixed.
@@ -112,10 +112,13 @@ The old and new services gave equal results for 3,000 random characters, with fe
 to the old rules, and for every seeded character. The three new tests fail on the old services.
 
 The branch then merged `feature/sheet-m1`, including B5b and the review summary workflow, with no
-conflicts. Question 3 is written out in full in the round 2 review's summary.
+conflicts.
+
+The plan owner then answered question 3, so each resource now has `unlimited`. F5 makes the matching
+change to the contract type, the fixtures and the sheet.
 
 ## Checks
 `bin/check-step B5c` passed scope, frontend (73 suites, 857 tests, 0 spelling issues) and backend
-(195 tests, 1,167 assertions, RuboCop, Brakeman, bundler-audit and seed replant). 411 lines added
+(196 tests, 1,168 assertions, RuboCop, Brakeman, bundler-audit and seed replant). 416 lines added
 against 240 expected. Accessibility skipped because no frontend files changed. Used
 `BUNDLE_FROZEN=true` so Bundler does not modify `Gemfile.lock`. No comparison page needed.

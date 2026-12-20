@@ -41,7 +41,8 @@ fixtures plus sparse sheets, along with per-path casting resolution for B6a, B6b
    (`channel_divinity`, `action_surge`, `second_wind`, `dark_ones_own_luck`, `arcane_recovery`,
    `lay_on_hands`, `indomitable`, `ki`, `rage`, `sorcery_points`, `wild_shape`,
    `bardic_inspiration`, `mystic_arcanum_6`–`9`). Unknown maximums and level-20 unlimited Rage (SRD
-   sentinel `9999`) return nil.
+   sentinel `9999`) return a nil maximum. Each resource also has `unlimited`, which is true only for
+   that Rage when the player hasn't set their own maximum.
 6. Resources appear in the plan's resource order: spell slots (by `slot_level`) or Pact magic, then
    class and subclass feature resources in feature order, then hit dice in class order, then
    remaining resources in creation order. Hit dice always emit `reset_on: "long_rest"`, even for
@@ -71,7 +72,11 @@ on a long rest"` rather than nil so the UI does not fall back to plain `"Long re
 Spell out counts 1 to 10 as words (`one`–`ten`) in resource summaries and use digits above 10.
 
 ## Needs the plan owner
-None
+Decided on 20 December 2026, after the review:
+
+- An unknown maximum is null. An unlimited one is null too, with `unlimited: true` to tell them apart.
+- The sheet shows an unknown maximum as "2/?" between minus and plus, and an unlimited resource as "∞"
+  with no buttons. F5 makes that change, with the contract type and fixtures.
 
 ## Allowed paths
 ```allowed
