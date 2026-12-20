@@ -37,7 +37,7 @@ class SheetActions
       when "sneak-attack"
         level = @classes["rogue"]&.level
         "#{(level + 1).div(2)}d6 extra, once a turn" if level
-      when "action-surge-1-use", "action-surge-2-uses" then remaining("action_surge", "One extra action")
+      when "action-surge-1-use" then remaining("action_surge", "One extra action")
       when "second-wind"
         level = @classes["fighter"]&.level
         remaining("second_wind", "Heal 1d10+#{level}") if level
@@ -61,8 +61,8 @@ class SheetActions
       card = @casting.spellcasting.find { |source| source[:id] == "class-#{cleric.id}" } if cleric
       dc = card&.dig(:save_dc, :value)
       text = dc ? "Wis save #{dc}" : "Wis save"
-      cr = @keys.filter_map { |key| key[/\Adestroy-undead-cr-(.+)-or-below\z/, 1] }.max
-      cr ? "#{text}, destroys CR #{cr.tr("-", "/")} and below" : text
+      cr = @keys.filter_map { |key| key[/\Adestroy-undead-cr-(.+)-or-below\z/, 1]&.tr("-", "/") }.max_by(&:to_r)
+      cr ? "#{text}, destroys CR #{cr} and below" : text
     end
   end
 end

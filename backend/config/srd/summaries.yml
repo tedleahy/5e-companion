@@ -24,8 +24,6 @@ feature:
     summary: +2 damage with a one-handed weapon
   second-wind:
     action_type: bonus_action
-  action-surge-2-uses:
-    action_type: action
   action-surge-1-use:
     summary: One extra action, short rest
     action_type: action

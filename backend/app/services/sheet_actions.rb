@@ -121,15 +121,18 @@ class SheetActions
 
   def feature_actions
     rules = FeatureRules.new(@character, @resources, @casting, @keys)
+    # A sheet may retain earlier grants when a class gains another use.
+    seen = Set.new
     @features.sort_by { |row| rules.order(row) }.filter_map do |row|
       key = srd_key(row.feature)
       key = "channel-divinity-turn-undead" if key&.match?(/\Achannel-divinity-[123]-rest\z/)
+      key = "action-surge-1-use" if key == "action-surge-2-uses"
       action_type = SrdImporter::SUMMARIES.dig("feature", key, "action_type")
       if !row.feature && row.name == "Portent" && row.origins.first&.dig("kind") == "subclass" && rules.pool("portent")
         key = "portent"
         action_type = "no_action"
       end
-      next unless action_type
+      next unless action_type && seen.add?(key)
 
       name = key == "channel-divinity-turn-undead" ? "Turn undead" : row.name
       marks = key.start_with?("channel-divinity-") ? [ { label: "Channel", tone: "ok" } ] : []

@@ -64,6 +64,16 @@ class SheetActionsTest < ActiveSupport::TestCase
     assert_equal "Active", row.dig(:marks, 0, :label)
   end
 
+  test "older feature tiers do not duplicate Turn undead or overshadow CR 1" do
+    %w[channel-divinity-turn-undead destroy-undead-cr-1-or-below].each do |key|
+      feature = Feature.find_by!(external_key: key)
+      @alarra.character_features.create!(feature: feature, name: feature.name)
+    end
+    turns = SheetActions.new(@alarra).actions.select { |row| row[:name] == "Turn undead" }
+
+    assert_equal [ "Wis save 15, destroys CR 1 and below" ], turns.pluck(:summary)
+  end
+
   test "feature values follow cleric level, effective save and Destroy undead tier" do
     klass = @alarra.character_classes.first
     @alarra.character_features.find_by!(name: "Destroy undead").update!(
