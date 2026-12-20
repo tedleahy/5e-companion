@@ -117,6 +117,10 @@ conflicts.
 The plan owner then answered question 3, so each resource now has `unlimited`. F5 makes the matching
 change to the contract type, the fixtures and the sheet.
 
+The branch then merged `feature/sheet-m1` again for the "Questions for you" rule, with no conflicts.
+GPT-6.2 Sol did review rounds 1 and 2. The plan owner asked for GPT-6.3 Astra for round 3, so the
+brief's `Reviewer:` line changed.
+
 ## Checks
 `bin/check-step B5c` passed scope, frontend (73 suites, 857 tests, 0 spelling issues) and backend
 (196 tests, 1,168 assertions, RuboCop, Brakeman, bundler-audit and seed replant). 416 lines added
