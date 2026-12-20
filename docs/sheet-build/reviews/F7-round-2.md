@@ -1,20 +1,12 @@
 ## Questions for you
 
-### Should Spells and Gear share the Find field?
-
-**Why it comes up.** Brenna searches for spells and items in the same paper field in both mockups. The build plan asks tab builders to stop and ask before adding a new reusable control. F7 made the entire control local to Spells, including its clear button and keyboard focus behavior.
-
-**What happens if nothing changes.** Players can search spells. Gear's builder will need to copy the field or import it from Spells, which makes it easy for keyboard and accessibility fixes to reach only one tab.
-
-**Options.** A. I recommend moving the field and its tests to the shared sheet components in F7 and allowing F8 to reuse it. Players get consistent controls and the change needs a small expansion of F7's allowed paths. B. Leave the field here and move it when Gear starts. Players see the same field, but F8 needs permission to move F7's files and update its imports.
-
-**What waits on it.** F7 can merge first under B. Decide before F8 builds item search.
+None.
 
 ## Review summary
 
-Round 1 found five must-fix issues and two should-fix issues. Round 2 confirmed all five fixes and the shared recovery labels, with no new regressions.
+Round 2 confirmed all five must-fix issues from round 1 were resolved, along with the duplicate recovery labels. The follow-up requested by the plan owner closed the remaining should-fix by reusing `ResourceRow` for spell slots. Find stays in Spells until F8.
 
-- **Round 1 should-fix #7** — `frontend/src/screens/character-sheet/spells/spell-slots-block.tsx` still duplicates the resource row layout. When shared component changes are allowed, let `ResourceRow` accept a separate control label so the visible “1st level” can keep the accessible name “1st-level slots”.
+Open findings: None.
 
 ## Fix verification
 
@@ -28,6 +20,10 @@ I checked the changes from `99e1869` to `73ae9bc`. I repeated the regression che
 6. **should-fix closed.** Both tabs now use the same recovery labels in `frontend/src/characters/display.ts`. Explicit resource summaries still take precedence.
 
 Formatting, lint and type checking passed. After the first test process stopped, the serial rerun passed all 904 tests in 77 suites. No existing behavior assertion was lost or weakened. The changed inputs exercise the same cases with stricter expectations.
+
+## Plan owner follow-up
+
+7. **should-fix closed.** Commit `9a1095e` removed the duplicate slot layout. The shared row defaults to the visible name for existing callers. Spells passes the API name for the adjustable control and the spend and restore buttons. The tests still check row dividers, horizontal and stacked layouts, visible text and adjustable labels, and now also check both button names.
 
 ## Differences from the frames
 
