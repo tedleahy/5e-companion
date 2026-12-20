@@ -412,6 +412,7 @@
       "name": "Second wind",
       "current": 1,
       "maximum": 1,
+      "unlimited": false,
       "reset_on": "short_rest",
       "slot_level": null,
       "summary": "Heal 1d10+8, short rest"
@@ -422,6 +423,7 @@
       "name": "Action surge",
       "current": 1,
       "maximum": 1,
+      "unlimited": false,
       "reset_on": "short_rest",
       "slot_level": null,
       "summary": "One extra action, short rest"
@@ -432,6 +434,7 @@
       "name": "Hit dice",
       "current": 8,
       "maximum": 8,
+      "unlimited": false,
       "reset_on": "long_rest",
       "slot_level": null,
       "summary": "d10, half recovered on a long rest"

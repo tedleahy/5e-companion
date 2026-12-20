@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react-native';
+import { Platform } from 'react-native';
 
 import { setFontScale } from '@/test-utils/window';
 import { colors } from '@/theme';
@@ -6,6 +7,10 @@ import { colors } from '@/theme';
 import { ResourceRow } from './resource-row';
 
 beforeEach(() => setFontScale(1));
+
+afterEach(() => {
+    jest.restoreAllMocks();
+});
 
 const pips = () => screen.getAllByTestId('pip', { includeHiddenElements: true });
 
@@ -43,6 +48,57 @@ describe('ResourceRow', () => {
 
         // In this order, so the count is between them.
         expect(screen.getByTestId('pool')).toHaveTextContent('\u221212/15+');
+    });
+
+    it('keeps the uses left spendable when the maximum is unknown', async () => {
+        await render(
+            <ResourceRow name="Lucky coin" summary="By hand" current={2} maximum={null} />,
+        );
+
+        expect(screen.queryByTestId('pip', { includeHiddenElements: true })).toBeNull();
+
+        expect(screen.getByTestId('pool')).toHaveTextContent('\u22122/?+');
+
+        expect(screen.getByLabelText('2 left, maximum unknown')).toBeOnTheScreen();
+
+        expect(screen.getAllByRole('button')).toHaveLength(2);
+    });
+
+    it('shows an infinity sign and nothing to spend when unlimited', async () => {
+        await render(
+            <ResourceRow name="Rage" summary="Long rest" current={6} maximum={null} unlimited />,
+        );
+
+        expect(screen.getByTestId('resource-row')).toHaveTextContent('RageLong rest∞');
+
+        expect(screen.getByLabelText('Unlimited')).toBeOnTheScreen();
+
+        expect(screen.queryByTestId('pip', { includeHiddenElements: true })).toBeNull();
+
+        expect(screen.queryByRole('button')).toBeNull();
+    });
+
+    // The web ignores a label on an element with no role, so there the words are hidden text.
+    it.each([
+        ['2 left, maximum unknown', '2/?', false],
+        ['Unlimited', '∞', true],
+    ])('says "%s" instead of the symbol on web', async (spoken, shown, unlimited) => {
+        jest.replaceProperty(Platform, 'OS', 'web');
+        await render(
+            <ResourceRow
+                name="Rage"
+                summary="Long rest"
+                current={2}
+                maximum={null}
+                unlimited={unlimited}
+            />,
+        );
+
+        expect(screen.getByText(spoken)).toBeOnTheScreen();
+
+        expect(screen.queryByText(shown)).toBeNull();
+
+        expect(screen.getByText(shown, { includeHiddenElements: true })).toBeOnTheScreen();
     });
 
     it('draws a rule above it only when asked', async () => {

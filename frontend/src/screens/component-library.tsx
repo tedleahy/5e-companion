@@ -733,7 +733,7 @@ const ENTRIES: Entry[] = [
         name: 'ResourceRow',
         path: 'src/components/sheet-blocks/resource-row.tsx',
         description:
-            'A resource with its pips, or a count between minus and plus for more than eight.',
+            'A resource with its pips, or a count between minus and plus for more than eight or an unknown maximum. Unlimited uses show an infinity sign.',
         demo: () => (
             <View style={styles.stack}>
                 <SheetBlocks title="No summary" names={['brenna']}>
@@ -750,6 +750,24 @@ const ENTRIES: Entry[] = [
                         ))
                     }
                 </SheetBlocks>
+                <View style={styles.blocks}>
+                    <Block title="No known maximum" headingLevel={3}>
+                        <ResourceRow
+                            name="Spell slots"
+                            summary="1st level, long rest"
+                            current={2}
+                            maximum={null}
+                        />
+                        <ResourceRow
+                            name="Rage"
+                            summary="At level 20, long rest"
+                            current={6}
+                            maximum={null}
+                            unlimited
+                            ruled
+                        />
+                    </Block>
+                </View>
                 <SheetBlocks title="Resources" names={['brenna', 'thorn']}>
                     {({ resources }) =>
                         resources.map((resource, index) => (
@@ -759,6 +777,7 @@ const ENTRIES: Entry[] = [
                                 summary={resourceSummary(resource)}
                                 current={resource.current}
                                 maximum={resource.maximum}
+                                unlimited={resource.unlimited}
                                 ruled={index > 0}
                             />
                         ))

@@ -141,6 +141,10 @@ describe('ComponentLibrary', () => {
         // Frame 62's pool is too big for pips.
         expect(screen.getByRole('button', { name: 'Spend 1 from Lay on hands' })).toBeOnTheScreen();
 
+        expect(screen.getByLabelText('2 left, maximum unknown')).toBeOnTheScreen();
+
+        expect(screen.getByLabelText('Unlimited')).toBeOnTheScreen();
+
         expect(
             screen.getByRole('button', { name: 'Medicine +9, proficient, set by you' }),
         ).toBeOnTheScreen();

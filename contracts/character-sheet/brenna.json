@@ -396,6 +396,7 @@
       "name": "Pact magic",
       "current": 1,
       "maximum": 2,
+      "unlimited": false,
       "reset_on": "short_rest",
       "slot_level": 3,
       "summary": "Two 3rd-level slots, short rest"
@@ -406,6 +407,7 @@
       "name": "Dark One's own luck",
       "current": 1,
       "maximum": 1,
+      "unlimited": false,
       "reset_on": "short_rest",
       "slot_level": null,
       "summary": "Add 1d10, short rest"
@@ -416,6 +418,7 @@
       "name": "Hit dice",
       "current": 4,
       "maximum": 6,
+      "unlimited": false,
       "reset_on": "long_rest",
       "slot_level": null,
       "summary": "d8, half recovered on a long rest"
@@ -426,6 +429,7 @@
       "name": "Magic initiate",
       "current": 1,
       "maximum": 1,
+      "unlimited": false,
       "reset_on": "long_rest",
       "slot_level": null,
       "summary": "Cure wounds once, long rest"
@@ -436,6 +440,7 @@
       "name": "Ring of spell storing",
       "current": 3,
       "maximum": 5,
+      "unlimited": false,
       "reset_on": "manual",
       "slot_level": null,
       "summary": "Stored levels, refilled by hand"

@@ -1,5 +1,7 @@
+const alarra = require('../../../contracts/character-sheet/alarra.json');
 const brenna = require('../../../contracts/character-sheet/brenna.json');
 const thorn = require('../../../contracts/character-sheet/thorn.json');
+const vesper = require('../../../contracts/character-sheet/vesper.json');
 
 /** Frame 62's sparse sheet shape, with unset ability-derived values and the missing-scores warning. */
 const sparseSheet = {
@@ -14,6 +16,21 @@ const sparseSheet = {
     armor_class: { value: 18, calculated: null, override: 18 },
     initiative: { value: null, calculated: null, override: null },
     speed: { value: null, calculated: null, override: null },
+    resources: [
+        {
+            id: 'res-1',
+            kind: 'other',
+            name: 'Lay on hands',
+            current: 15,
+            maximum: 15,
+            unlimited: false,
+            reset_on: 'long_rest',
+            slot_level: null,
+            summary: null,
+        },
+    ],
+    attacks: [],
+    actions: thorn.actions.filter(({ kind }) => kind === 'common_actions'),
     warnings: [
         {
             code: 'missing_ability_scores',
@@ -103,7 +120,9 @@ function errorReply(status) {
  * - `type`: types `text` into the input whose `aria-label` is `into`, then waits for `shows`.
  * - `click`: clicks `selector`, then waits for `waitFor` (a CSS selector) or `shows` (text).
  * - `scroll`: scrolls `selector` to `y` (optionally appending a `fillHeight`-tall hidden spacer in
- *   `fillSelector` when a tab has no blocks yet), waits for `waitFor`, and skips `growToFit`.
+ *   `fillSelector` when the page is too short to scroll), waits for `waitFor`, and skips
+ *   `growToFit`. Use a page with no controls in what scrolls. One that's scrolled out of view fails,
+ *   although a person could scroll to it.
  */
 const PAGES = [
     { name: 'list', route: '/', shows: 'Corwin Pell', reply: listReply },
@@ -131,7 +150,7 @@ const PAGES = [
     {
         name: 'sheet',
         route: '/characters/brenna',
-        shows: 'Brenna Duskhollow',
+        shows: 'Pact magic',
         reply: () => ({ status: 200, body: brenna }),
     },
     ...['stats', 'spells', 'gear', 'character'].map((tab) => {
@@ -151,7 +170,10 @@ const PAGES = [
         name: 'sheet compact',
         route: '/characters/brenna',
         shows: 'Brenna Duskhollow',
-        reply: () => ({ status: 200, body: brenna }),
+        reply: () => ({
+            status: 200,
+            body: { ...brenna, resources: [], attacks: [], actions: [] },
+        }),
         scroll: {
             selector: '[data-testid="sheet-scroll"]',
             y: 120,
@@ -161,15 +183,27 @@ const PAGES = [
         },
     },
     {
+        name: 'sheet with spell slots',
+        route: '/characters/alarra',
+        shows: 'Spell slots',
+        reply: () => ({ status: 200, body: alarra }),
+    },
+    {
+        name: 'sheet with two classes',
+        route: '/characters/vesper',
+        shows: 'Rogue hit dice',
+        reply: () => ({ status: 200, body: vesper }),
+    },
+    {
         name: 'sheet without spells',
         route: '/characters/thorn',
-        shows: 'Thorn Grimsby',
+        shows: 'Warhammer',
         reply: () => ({ status: 200, body: thorn }),
     },
     {
         name: 'sheet sparse',
         route: '/characters/kethra',
-        shows: 'No ability scores yet.',
+        shows: 'Lay on hands',
         reply: () => ({ status: 200, body: sparseSheet }),
     },
     {

@@ -418,6 +418,10 @@ All dated 12 September 2026.
   points of Lay on hands. A resource with no summary shows its rest, as the slot
   grid does. "Tap a box to spend" shows only when the block has
   pips. 15 December 2026.
+- A resource whose maximum nobody knows shows minus, "2/?" and plus, read out as
+  "2 left, maximum unknown". Uses that never run out, such as a level 20
+  barbarian's Rage, show "∞" with no buttons, read out as "Unlimited".
+  20 December 2026.
 - With two classes, each class's features come first, then its own subclass's,
   in class order. Each class has its own hit dice pool, named "Wizard hit dice"
   and "Rogue hit dice". A casting card shows the class level, not the total.

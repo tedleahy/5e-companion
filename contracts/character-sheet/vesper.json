@@ -434,6 +434,7 @@
       "name": "1st-level slots",
       "current": 2,
       "maximum": 4,
+      "unlimited": false,
       "reset_on": "long_rest",
       "slot_level": 1,
       "summary": null
@@ -444,6 +445,7 @@
       "name": "2nd-level slots",
       "current": 1,
       "maximum": 3,
+      "unlimited": false,
       "reset_on": "long_rest",
       "slot_level": 2,
       "summary": null
@@ -454,6 +456,7 @@
       "name": "3rd-level slots",
       "current": 1,
       "maximum": 2,
+      "unlimited": false,
       "reset_on": "long_rest",
       "slot_level": 3,
       "summary": null
@@ -464,6 +467,7 @@
       "name": "Arcane recovery",
       "current": 1,
       "maximum": 1,
+      "unlimited": false,
       "reset_on": "long_rest",
       "slot_level": null,
       "summary": "Up to three slot levels after a short rest, once per long rest"
@@ -474,6 +478,7 @@
       "name": "Portent",
       "current": 1,
       "maximum": 2,
+      "unlimited": false,
       "reset_on": "long_rest",
       "slot_level": null,
       "summary": "Swap a roll for a foretold d20, long rest"
@@ -484,6 +489,7 @@
       "name": "Wizard hit dice",
       "current": 3,
       "maximum": 5,
+      "unlimited": false,
       "reset_on": "long_rest",
       "slot_level": null,
       "summary": "d6, half recovered on a long rest"
@@ -494,6 +500,7 @@
       "name": "Rogue hit dice",
       "current": 2,
       "maximum": 2,
+      "unlimited": false,
       "reset_on": "long_rest",
       "slot_level": null,
       "summary": "d8, half recovered on a long rest"

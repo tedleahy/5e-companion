@@ -1,5 +1,5 @@
 import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { router, Stack } from 'expo-router';
 import { AccessibilityInfo, Platform, ScrollView, Text, View } from 'react-native';
 
@@ -569,6 +569,58 @@ describe('loaded sheet shell', () => {
         });
 
         expect(screen.getByLabelText('Play')).toHaveProp('role', 'tabpanel');
+    });
+
+    it('opens on the Play tab filled from the sheet, and goes back to it', async () => {
+        await open('/characters/brenna');
+        const panel = () => screen.getByTestId('sheet-body');
+
+        expect(within(panel()).getByRole('heading', { name: 'Resources' })).toBeOnTheScreen();
+
+        expect(within(panel()).getByText('Pact magic')).toBeOnTheScreen();
+
+        await fireEvent.press(screen.getByTestId('sheet-tab-stats'));
+        await fireEvent.press(screen.getByTestId('sheet-tab-play'));
+
+        expect(within(panel()).getByRole('heading', { name: 'Resources' })).toBeOnTheScreen();
+    });
+
+    it.each(['stats', 'spells', 'gear', 'character'])(
+        "keeps Play's blocks out of the %s tab",
+        async (tab) => {
+            await open('/characters/brenna');
+            await fireEvent.press(screen.getByTestId(`sheet-tab-${tab}`));
+
+            expect(screen.getByTestId(`sheet-tab-${tab}`)).toHaveProp('accessibilityState', {
+                selected: true,
+            });
+
+            for (const name of ['Resources', 'Attacks', 'Actions']) {
+                expect(screen.queryByRole('heading', { name })).toBeNull();
+            }
+        },
+    );
+
+    it('keeps content out from behind the sticky header and the system navigation bar', async () => {
+        jest.replaceProperty(Platform, 'OS', 'web');
+        await renderScreen('brenna');
+
+        await fireEvent(screen.getByTestId('sheet-header'), 'layout', {
+            nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 112 } },
+        });
+
+        // The browser scrolls a control that takes focus to below this, which leaves room for the
+        // header's shadow and the control's focus outline.
+        expect(screen.getByTestId('sheet-scroll')).toHaveStyle({
+            scrollPaddingTop: 124,
+        } as object);
+
+        const { children } = screen.getByTestId('sheet-body').parent!;
+        expect(children.at(-1)).toBe(screen.getByTestId('sheet-bottom-inset'));
+
+        expect(screen.getByTestId('sheet-bottom-inset').props.edges).toMatchObject({
+            bottom: 'additive',
+        });
     });
 
     it('snaps to CompactSheetPlate past 56 points and restores SheetPlate at 16 or less', async () => {
