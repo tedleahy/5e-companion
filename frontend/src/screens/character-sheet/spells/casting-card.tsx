@@ -57,7 +57,10 @@ export function CastingCard({ source, classes, resources, spells }: CastingCardP
                             testID="preparation-row"
                             style={[styles.prepRow, stacked && styles.prepRowStacked]}
                         >
-                            <RowText {...preparationCopy(source, classes)} stacked={stacked} />
+                            <RowText
+                                {...preparationCopy(source.name, source.preparation, classes)}
+                                stacked={stacked}
+                            />
                             <SecondaryButton
                                 label="Change"
                                 aria-label={`Change prepared ${source.name} spells`}
@@ -84,15 +87,20 @@ export function CastingCard({ source, classes, resources, spells }: CastingCardP
 /**
  * Formats the preparation count and any always-prepared subclass note for a preparing caster.
  *
- * @param source - A casting source whose `preparation` is non-null.
- * @param classes - The character's classes, matched by name to pick up the subclass label.
+ * @param sourceName - The casting card's name, matched against `classes` to pick up the subclass.
+ * @param preparation - The preparation counts from the casting source.
+ * @param classes - The character's classes.
  */
-function preparationCopy(source: CastingSource, classes: SheetClass[]) {
-    const { prepared, limit, always_prepared } = source.preparation!;
+function preparationCopy(
+    sourceName: string,
+    preparation: NonNullable<CastingSource['preparation']>,
+    classes: SheetClass[],
+) {
+    const { prepared, limit, always_prepared } = preparation;
     const name = limit === null ? `${prepared} prepared` : `${prepared} of ${limit} prepared`;
     if (always_prepared <= 0) return { name, summary: null };
 
-    const subclass = classes.find((cls) => cls.name === source.name)?.subclass_name;
+    const subclass = classes.find((cls) => cls.name === sourceName)?.subclass_name;
     const label = subclass ?? 'always-prepared';
     const summary =
         always_prepared === 1
