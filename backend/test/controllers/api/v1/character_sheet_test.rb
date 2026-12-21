@@ -6,10 +6,15 @@ class Api::V1::CharacterSheetTest < ActionDispatch::IntegrationTest
 
   HEADERS = { "Authorization" => "Bearer dev-character-list-token" }.freeze
 
+  setup do
+    capture_io { load Rails.root.join("db/seeds.rb") }
+    @kethra = Character.find_by!(name: "Kethra Ironsong")
+  end
+
   teardown { Current.reset }
 
   test "requires bearer authentication" do
-    get "/api/v1/characters/#{characters(:one).id}"
+    get "/api/v1/characters/#{@kethra.id}"
 
     assert_response :unauthorized
 
@@ -17,11 +22,9 @@ class Api::V1::CharacterSheetTest < ActionDispatch::IntegrationTest
   end
 
   test "missing and other users' characters have the same not_found response" do
-    capture_io { load Rails.root.join("db/seeds.rb") }
     orik = Character.find_by!(name: "Orik Stonehand")
-    kethra = Character.find_by!(name: "Kethra Ironsong")
 
-    [ 0, orik.id, "#{kethra.id}oops" ].each do |id|
+    [ 0, orik.id, "#{@kethra.id}oops" ].each do |id|
       get "/api/v1/characters/#{id}", headers: HEADERS
 
       assert_response :not_found
@@ -31,8 +34,6 @@ class Api::V1::CharacterSheetTest < ActionDispatch::IntegrationTest
   end
 
   test "each full seeded sheet matches the shared fixture including order and references" do
-    capture_io { load Rails.root.join("db/seeds.rb") }
-
     %w[brenna alarra thorn vesper].each do |name|
       fixture = JSON.parse(Rails.root.join("../contracts/character-sheet/#{name}.json").read)
       character = Character.find_by!(name: fixture.fetch("name"))
@@ -45,9 +46,7 @@ class Api::V1::CharacterSheetTest < ActionDispatch::IntegrationTest
   end
 
   test "Kethra keeps saved scores and progress with unknown speed and no warnings" do
-    capture_io { load Rails.root.join("db/seeds.rb") }
-    kethra = Character.find_by!(name: "Kethra Ironsong")
-    sheet = get_sheet(kethra)
+    sheet = get_sheet(@kethra)
 
     assert_equal [ 16, 12, 14, 8, 10, 14 ], sheet.fetch("abilities").pluck("score")
 
@@ -58,7 +57,7 @@ class Api::V1::CharacterSheetTest < ActionDispatch::IntegrationTest
     assert_equal [ "Lay on hands", 15, 15 ], sheet.fetch("resources").sole.values_at("name", "current", "maximum")
 
     assert_equal({
-      "id" => kethra.character_draft.id.to_s,
+      "id" => @kethra.character_draft.id.to_s,
       "to_level" => 4,
       "completed_choices" => 3,
       "total_choices" => 5,
@@ -70,7 +69,6 @@ class Api::V1::CharacterSheetTest < ActionDispatch::IntegrationTest
   end
 
   test "Mudge has one mark per condition and a separate exhaustion level" do
-    capture_io { load Rails.root.join("db/seeds.rb") }
     mudge = Character.find_by!(name: "Mudge Tealeaf")
     mudge.character_effects.create!(effect_key: "second", name: "poisoned")
     mudge.character_effects.create!(effect_key: "tired", name: "Exhaustion", state: { level: 2 })
