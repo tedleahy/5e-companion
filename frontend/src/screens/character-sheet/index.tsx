@@ -279,77 +279,86 @@ export function CharacterSheetScreen({
         if (next !== compact) setCompact(next);
     };
 
-    const handleScrollLayout = ({ nativeEvent: { layout } }: LayoutChangeEvent) => {
-        scrollMetrics.current.layoutHeight = layout.height;
+    // After a snap or resize, use the actual space left to scroll. The measured plate
+    // height can differ from the estimate used before the first collapse.
+    const checkCompactLayout = () => {
+        const { contentHeight, layoutHeight } = scrollMetrics.current;
         if (
             compact &&
-            scrollMetrics.current.contentHeight > 0 &&
-            scrollMetrics.current.contentHeight <= layout.height
+            contentHeight > 0 &&
+            layoutHeight > 0 &&
+            contentHeight - layoutHeight <= EXPAND_SCROLL_Y
         ) {
             setCompact(false);
         }
+    };
+
+    const handleScrollLayout = ({ nativeEvent: { layout } }: LayoutChangeEvent) => {
+        scrollMetrics.current.layoutHeight = layout.height;
+        checkCompactLayout();
     };
 
     const handleContentSizeChange = (_width: number, height: number) => {
         scrollMetrics.current.contentHeight = height;
-        if (
-            compact &&
-            scrollMetrics.current.layoutHeight > 0 &&
-            height <= scrollMetrics.current.layoutHeight
-        ) {
-            setCompact(false);
-        }
+        checkCompactLayout();
     };
+
+    // On Android a sticky header can keep its old touch bounds after scrollTo(0), so a
+    // finger moving even slightly cancels the next tab press. Keep it out of that transform.
+    const separateHeader = Platform.OS === 'android';
+    const header = (
+        <View
+            testID="sheet-header"
+            onLayout={({ nativeEvent }) => setHeaderHeight(nativeEvent.layout.height)}
+            style={[styles.header, separateHeader && styles.overlay, wide && styles.centeredColumn]}
+        >
+            {data ? (
+                <>
+                    <View ref={plateRef} testID="sheet-plate-slot" onLayout={handlePlateLayout}>
+                        {compact ? (
+                            <CompactSheetPlate sheet={data} testID="sheet-plate-compact" />
+                        ) : (
+                            <SheetPlate sheet={data} testID="sheet-plate-tall" />
+                        )}
+                    </View>
+                    <View ref={tabsRef} testID="sheet-tabs-slot">
+                        <SheetTabs
+                            activeTab={effectiveTab}
+                            onSelect={selectTab}
+                            includeSpells={includeSpells}
+                        />
+                    </View>
+                </>
+            ) : (
+                <Plate title="Character" />
+            )}
+        </View>
+    );
 
     return (
         <Paper>
-            <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
+            <SafeAreaView
+                edges={['top', 'left', 'right']}
+                mode={separateHeader ? 'margin' : 'padding'}
+                style={styles.safeArea}
+            >
+                {separateHeader && header}
                 <ScrollView
                     ref={scrollRef}
                     testID="sheet-scroll"
                     style={[styles.scroll, Platform.OS === 'web' && webScrollStyle(headerHeight)]}
-                    contentContainerStyle={styles.grow}
+                    contentContainerStyle={[
+                        styles.grow,
+                        separateHeader && { paddingTop: headerHeight },
+                    ]}
                     keyboardShouldPersistTaps="handled"
-                    stickyHeaderIndices={[0]}
+                    stickyHeaderIndices={separateHeader ? undefined : [0]}
                     onScroll={data ? handleScroll : undefined}
                     scrollEventThrottle={16}
                     onLayout={handleScrollLayout}
                     onContentSizeChange={handleContentSizeChange}
                 >
-                    <View
-                        testID="sheet-header"
-                        onLayout={({ nativeEvent }) => setHeaderHeight(nativeEvent.layout.height)}
-                        style={[styles.header, wide && styles.centeredColumn]}
-                    >
-                        {data ? (
-                            <>
-                                <View
-                                    ref={plateRef}
-                                    testID="sheet-plate-slot"
-                                    onLayout={handlePlateLayout}
-                                >
-                                    {compact ? (
-                                        <CompactSheetPlate
-                                            sheet={data}
-                                            testID="sheet-plate-compact"
-                                        />
-                                    ) : (
-                                        <SheetPlate sheet={data} testID="sheet-plate-tall" />
-                                    )}
-                                </View>
-                                <View ref={tabsRef} testID="sheet-tabs-slot">
-                                    <SheetTabs
-                                        activeTab={effectiveTab}
-                                        onSelect={selectTab}
-                                        includeSpells={includeSpells}
-                                    />
-                                </View>
-                            </>
-                        ) : (
-                            <Plate title="Character" />
-                        )}
-                    </View>
-
+                    {!separateHeader && header}
                     <View
                         ref={bodyRef}
                         testID="sheet-body"
@@ -490,7 +499,7 @@ function nextCompactState({
 
     if (contentHeight > 0 && layoutHeight > 0) {
         const headerShrink = Math.max(0, tallHeight - compactHeight);
-        const maxScrollWhenCompact = contentHeight - (layoutHeight + headerShrink);
+        const maxScrollWhenCompact = contentHeight - headerShrink - layoutHeight;
         if (maxScrollWhenCompact <= EXPAND_SCROLL_Y) return false;
     }
 
@@ -572,6 +581,11 @@ const styles = StyleSheet.create({
         width: '100%',
         // Keeps the plate or tab bar's 5-point drop shadow over the top of the scrollable body.
         zIndex: 1,
+    },
+    // Moving the ScrollView under a dragging finger reverses the drag when the plate
+    // shrinks. Overlay it instead and reserve the same height in the scroll content.
+    overlay: {
+        position: 'absolute',
     },
     scroll: {
         flex: 1,
