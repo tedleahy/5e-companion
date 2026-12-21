@@ -20,8 +20,17 @@ module Api
       end
 
       def show
-        character = Current.user.characters.find_by(id: params[:id])
+        character = Current.user.characters.preload(
+          character_proficiencies: :proficiency,
+          character_classes: [ :subclass, catalog_class: :content_source ],
+          character_resources: { character_class: { catalog_class: :content_source } },
+          character_features: { feature: [ :content_source, :subclass ], trait: :content_source },
+          character_items: { equipment: :content_source },
+          character_spells: { spell: :content_source, character_class: { catalog_class: :content_source } },
+        ).find_by(id: params[:id])
         return render json: { error: { code: "not_found" } }, status: :not_found unless character
+
+        render json: CharacterSheet.new(character).to_h
       end
 
       private
