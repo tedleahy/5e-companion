@@ -42,13 +42,11 @@ class SheetItems
   def summary(item, container, contained)
     return contained.positive? ? "#{contained} #{"thing".pluralize(contained)} inside" : "Empty" if container
 
-    equipment = item.equipment
-    if equipment
+    if (equipment = item.equipment)
       data = equipment.data
       return armor_summary(data) if data["armor_category"] && data.dig("armor_class", "base").is_a?(Integer)
       return weapon_summary(data) if data["weapon_range"]
       return ring_of_spell_storing_summary(equipment) if SheetActions::Srd.key(equipment) == RING_OF_SPELL_STORING
-
       return equipment.summary if equipment.summary.present?
     end
 
@@ -56,16 +54,11 @@ class SheetItems
   end
 
   def armor_summary(data)
-    category = data["armor_category"]
     ac = data["armor_class"]
-    return "+#{ac["base"]} AC" if category.casecmp?("shield")
+    return "+#{ac["base"]} AC" if data["armor_category"].casecmp?("shield")
 
-    ac_text = if ac["dex_bonus"]
-      ac["max_bonus"] ? "AC #{ac["base"]} + Dex (max #{ac["max_bonus"]})" : "AC #{ac["base"]} + Dex"
-    else
-      "AC #{ac["base"]}"
-    end
-    parts = [ "#{category.upcase_first} armor", ac_text ]
+    dex = ac["dex_bonus"] ? (ac["max_bonus"] ? " + Dex (max #{ac["max_bonus"]})" : " + Dex") : ""
+    parts = [ "#{data["armor_category"].upcase_first} armor", "AC #{ac["base"]}#{dex}" ]
     parts << "Strength #{data["str_minimum"]}" if data["str_minimum"].to_i.positive?
     parts.join(", ")
   end
@@ -73,15 +66,11 @@ class SheetItems
   def weapon_summary(data)
     damage = data["damage"]
     has_damage = damage&.dig("damage_dice").present?
-    parts = []
-    parts << "#{damage["damage_dice"]} #{damage.dig("damage_type", "external_key")}" if has_damage
+    parts = has_damage ? [ "#{damage["damage_dice"]} #{damage.dig("damage_type", "external_key")}" ] : []
 
     properties = data.fetch("properties", [])
-    property_keys = properties.pluck("key")
-    properties.each do |property|
-      parts << weapon_property(property, data)
-    end
-    if data["weapon_range"] == "Ranged" && data["range"] && !property_keys.intersect?(%w[ammunition thrown])
+    properties.each { |property| parts << weapon_property(property, data) }
+    if data["weapon_range"] == "Ranged" && data["range"] && !properties.pluck("key").intersect?(%w[ammunition thrown])
       parts << format_range(data["range"])
     end
 
@@ -91,17 +80,10 @@ class SheetItems
 
   def weapon_property(property, data)
     case property["key"]
-    when "thrown"
-      range = format_range(data["throw_range"])
-      range ? "thrown #{range}" : "thrown"
-    when "ammunition"
-      range = format_range(data["range"])
-      range ? "ammunition #{range}" : "ammunition"
-    when "versatile"
-      dice = data.dig("two_handed_damage", "damage_dice")
-      dice ? "versatile #{dice}" : "versatile"
-    else
-      property["name"].downcase
+    when "thrown" then [ "thrown", format_range(data["throw_range"]) ].compact.join(" ")
+    when "ammunition" then [ "ammunition", format_range(data["range"]) ].compact.join(" ")
+    when "versatile" then [ "versatile", data.dig("two_handed_damage", "damage_dice") ].compact.join(" ")
+    else property["name"].downcase
     end
   end
 
@@ -139,12 +121,9 @@ class SheetItems
     return nil unless name
 
     case origin["kind"]
-    when "background"
-      name.match?(/background\z/i) ? "From the #{name}" : "From the #{name} background"
-    when "feat"
-      "From the #{name} feat"
-    when "class", "subclass", "race", "subrace"
-      "From #{name}"
+    when "background" then name.match?(/background\z/i) ? "From the #{name}" : "From the #{name} background"
+    when "feat" then "From the #{name} feat"
+    when "class", "subclass", "race", "subrace" then "From #{name}"
     end
   end
 end
