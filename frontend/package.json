@@ -51,6 +51,7 @@
     "spell": "cspell lint --no-progress --no-cache",
     "check:routes": "node scripts/check-routes.js",
     "check:a11y": "node scripts/check-a11y.js",
+    "check:smoke": "node scripts/check-smoke.js",
     "check": "npm run format:check && npm run lint && npm run typecheck && npm run test && npm run spell && npm run check:routes",
     "check:quick": "npm run format:check && npm run lint && npm run typecheck && npm run spell && npm run check:routes"
   },

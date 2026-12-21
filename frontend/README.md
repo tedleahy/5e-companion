@@ -89,8 +89,19 @@ npm run lint
 npm run typecheck
 npm test
 npm run check:a11y
+npm run check:smoke
 ```
 
 `npm run format` fixes anything `format:check` reports.
 
 `check:a11y` builds the app and checks its accessibility and hit areas in a browser, so it needs `chromium` on your `PATH`. It answers the API itself, so Rails can be off. Add a page to `scripts/a11y/pages.js` for every new route, tab and state.
+
+`check:smoke` builds the app and runs the whole-sheet smoke test in Chromium. It opens Brenna
+from the list. After scrolling Play, it presses Right Arrow and checks the Stats tab's focus, the
+tall header and the scroll position. Then it scrolls Stats, clicks Gear and checks the header and
+scroll again before going back to the list. Like `check:a11y`, it answers the API itself, so Rails
+can be off. `bin/check-step` runs both.
+
+From the repository root, `bin/compare-frames 1.9` runs the same smoke test against the seeded
+API. It resets the comparison database, starts Rails and opens Brenna from the seeded list. The phone comparisons are in
+`docs/sheet-build/comparison/1.9/index.html`. Only loading and network failure interrupt requests.

@@ -389,10 +389,6 @@ describe('loaded sheet shell', () => {
 
         expect(screen.getByTestId('sheet-header')).toHaveStyle({ zIndex: 1 });
 
-        // Header is pinned as the ScrollView's sticky first child, so header and body share the
-        // exact same inner width even when a desktop scrollbar is present.
-        expect(screen.getByTestId('sheet-scroll')).toHaveProp('stickyHeaderIndices', [0]);
-
         expect(screen.getByTestId('sheet-body')).toHaveStyle({
             paddingTop: 17,
             paddingHorizontal: 12,
@@ -605,6 +601,10 @@ describe('loaded sheet shell', () => {
         jest.replaceProperty(Platform, 'OS', 'web');
         await renderScreen('brenna');
 
+        // Header is pinned as the ScrollView's sticky first child, so header and body share the
+        // exact same inner width even when a desktop scrollbar is present.
+        expect(screen.getByTestId('sheet-scroll')).toHaveProp('stickyHeaderIndices', [0]);
+
         await fireEvent(screen.getByTestId('sheet-header'), 'layout', {
             nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 112 } },
         });
@@ -682,6 +682,49 @@ describe('loaded sheet shell', () => {
         await scrollSheet(60, 1021, 812);
 
         expect(screen.getByTestId('sheet-plate-compact')).toBeOnTheScreen();
+    });
+
+    it('keeps Android tabs outside the scroller so a scroll reset cannot leave stale touch bounds', async () => {
+        jest.replaceProperty(Platform, 'OS', 'android');
+        await renderScreen('thorn');
+
+        const scroll = screen.getByTestId('sheet-scroll');
+        expect(within(scroll).queryByTestId('sheet-header')).toBeNull();
+
+        expect(screen.getByTestId('sheet-header').parent).toBe(scroll.parent);
+
+        expect(within(scroll).getByTestId('sheet-body')).toBeOnTheScreen();
+    });
+
+    it('keeps the Android scroller still during a drag and reserves the measured header height inside it', async () => {
+        jest.replaceProperty(Platform, 'OS', 'android');
+        await renderScreen('thorn');
+        const header = screen.getByTestId('sheet-header');
+        const scroll = screen.getByTestId('sheet-scroll');
+        expect(header).toHaveStyle({ position: 'absolute' });
+
+        // Padding alone leaves an absolute header underneath the Android status bar.
+        expect(header.parent).toHaveProp('mode', 'margin');
+
+        for (const height of [304, 112]) {
+            await fireEvent(header, 'layout', { nativeEvent: { layout: { height } } });
+            expect(scroll.props.contentContainerStyle).toContainEqual({ paddingTop: height });
+        }
+    });
+
+    it('expands when the measured compact header leaves at most 16 points to scroll', async () => {
+        jest.replaceProperty(Platform, 'OS', 'android');
+        await renderScreen('thorn');
+        const scroll = screen.getByTestId('sheet-scroll');
+        await fireEvent(scroll, 'layout', { nativeEvent: { layout: { height: 812 } } });
+        await scrollSheet(60, 1021, 812);
+
+        // The estimated 192-point shrink leaves 17 points. One more point would force expansion.
+        await fireEvent(scroll, 'contentSizeChange', 390, 829);
+        expect(screen.getByTestId('sheet-plate-compact')).toBeOnTheScreen();
+
+        await fireEvent(scroll, 'contentSizeChange', 390, 828);
+        expect(screen.getByTestId('sheet-plate-tall')).toBeOnTheScreen();
     });
 
     it('resets scroll and restores the tall plate on tab switch without losing tab focus', async () => {

@@ -24,6 +24,22 @@ const START_HEIGHT = 900;
  * @param options.widths - The window widths to open each page at, in points.
  */
 async function checkPages({ origin, pages, widths }) {
+    return withBrowser(async (tab) => {
+        const violations = [];
+        for (const page of pages) {
+            for (const width of widths) {
+                const found = await checkPage(tab, origin, page, width).catch((error) => {
+                    throw new Error(`${page.name} at ${width}: ${error.message}`, { cause: error });
+                });
+                violations.push(...found.map((one) => ({ page: page.name, width, ...one })));
+            }
+        }
+        return violations;
+    });
+}
+
+/** Runs a browser check in a fresh Chromium profile and cleans it up even on failure. */
+async function withBrowser(check) {
     // Chromium is a snap, which can't write to a hidden folder and has its own /tmp.
     const profile = mkdtempSync(path.join(homedir(), 'a11y-chromium-'));
     const chromium = spawn(
@@ -39,16 +55,7 @@ async function checkPages({ origin, pages, widths }) {
     try {
         browser = await connect(await devToolsAddress(chromium));
         const tab = await openTab(browser);
-        const violations = [];
-        for (const page of pages) {
-            for (const width of widths) {
-                const found = await checkPage(tab, origin, page, width).catch((error) => {
-                    throw new Error(`${page.name} at ${width}: ${error.message}`, { cause: error });
-                });
-                violations.push(...found.map((one) => ({ page: page.name, width, ...one })));
-            }
-        }
-        return violations;
+        return await check(tab);
     } finally {
         // Closing drops the connection, so this command's reply may never come.
         if (browser) browser.send('Browser.close').catch(() => {});
@@ -261,4 +268,4 @@ async function growToFit(tab, width) {
     throw new Error('something still scrolls however tall the window is');
 }
 
-module.exports = { checkPages };
+module.exports = { checkPages, withBrowser, waitForSelector, waitForText };

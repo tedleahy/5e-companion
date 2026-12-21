@@ -112,8 +112,9 @@ obvious default, which belongs under "Choices the plan left open".
 ## Building
 
 A step that adds a route, tab or state lists `frontend/scripts/a11y/pages.js` in its allowed paths, so it
-can add a page for each. `bin/check-step` runs `npm run check:a11y` when a step changes `frontend/`, and
-that needs Chromium.
+can add a page for each. `bin/check-step` runs `npm run check:a11y` and the whole-sheet smoke test,
+`npm run check:smoke`, when a step changes `frontend/`, and both need Chromium. A step that changes how
+the list, tabs, header or sheet scroll behave may need to update `frontend/scripts/sheet-smoke.js`.
 
 A step that changes what a screen or component looks like also gets Android screenshots, at normal and
 double text size, from both the builder and the reviewer:

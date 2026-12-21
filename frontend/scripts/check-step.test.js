@@ -26,6 +26,7 @@ beforeEach(() => {
                 check: 'node check.cjs full',
                 'check:quick': 'node check.cjs quick',
                 'check:a11y': 'node check.cjs accessibility',
+                'check:smoke': 'node check.cjs smoke',
             },
         }),
     );
@@ -36,7 +37,8 @@ const { appendFileSync } = require('node:fs');
 const check = process.argv[2];
 appendFileSync(process.env.CALLS, 'frontend ' + check + ' ' + process.cwd() + '\\n');
 console.log('Frontend fixture ran');
-const status = check === 'accessibility' ? process.env.ACCESSIBILITY_STATUS : process.env.FRONTEND_STATUS;
+const statuses = { accessibility: 'ACCESSIBILITY_STATUS', smoke: 'SMOKE_STATUS' };
+const status = process.env[statuses[check] ?? 'FRONTEND_STATUS'];
 process.exit(Number(status || 0));
 `,
     );
@@ -269,12 +271,38 @@ describe('check execution', () => {
         expect(result.status).not.toBe(0);
     });
 
+    it('runs the sheet smoke test from frontend after the accessibility check', () => {
+        write('frontend/src/existing.js', 'changed\n');
+        const result = check();
+        const accessibility = `frontend accessibility ${directory}/frontend`;
+        const smoke = `frontend smoke ${directory}/frontend`;
+
+        expect(result.calls.indexOf(smoke)).toBeGreaterThan(result.calls.indexOf(accessibility));
+
+        expect(result.output).toMatch(/^Accessibility: passed\nSmoke test: passed$/m);
+
+        expect(result.status).toBe(0);
+    });
+
+    it('fails the step when the smoke test fails, after running the accessibility check', () => {
+        write('frontend/src/existing.js', 'changed\n');
+        const result = check(['0.2a'], { SMOKE_STATUS: '1' });
+
+        expect(result.output).toMatch(/^Accessibility: passed\nSmoke test: failed$/m);
+
+        expect(result.status).not.toBe(0);
+    });
+
     it('skips the accessibility check without frontend changes', () => {
         const result = check();
 
-        expect(result.output).toMatch(/^Accessibility: skipped, no frontend changes$/m);
+        expect(result.output).toMatch(
+            /^Accessibility: skipped, no frontend changes\nSmoke test: skipped, no frontend changes$/m,
+        );
 
         expect(result.calls).not.toContain('frontend accessibility');
+
+        expect(result.calls).not.toContain('frontend smoke');
 
         expect(result.status).toBe(0);
     });
@@ -283,9 +311,13 @@ describe('check execution', () => {
         write('frontend/src/existing.js', 'changed\n');
         const result = check(['0.2a', '--quick']);
 
-        expect(result.output).toMatch(/^Accessibility: skipped, quick mode$/m);
+        expect(result.output).toMatch(
+            /^Accessibility: skipped, quick mode\nSmoke test: skipped, quick mode$/m,
+        );
 
         expect(result.calls).not.toContain('frontend accessibility');
+
+        expect(result.calls).not.toContain('frontend smoke');
 
         expect(result.status).toBe(0);
     });

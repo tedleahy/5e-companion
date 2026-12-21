@@ -108,6 +108,7 @@ function installStubs() {
     stub(
         'mockups/shoot.sh',
         `printf 'mockup\\t%s\\n' "$*" >> "$CALLS"
+if [[ -n "\${QUERY:-}" ]]; then echo "$QUERY $*" >> "$CALLS"; fi
 shots="$FIXTURE_ROOT/mockups/shots"
 mkdir -p "$shots"
 mockup=$1
@@ -145,7 +146,7 @@ esac`,
         `printf 'mise\\t%s\\t%s\\n' "$PWD" "$*" >> "$CALLS"
 # compare-frames also runs the app shoot through mise. Reject anything else.
 case "$1 $2 $3" in
-    'exec -- bin/rails'|'exec -- ./scripts/shoot.sh') ;;
+    'exec -- bin/rails'|'exec -- node'|'exec -- ./scripts/shoot.sh') ;;
     *) exit 98 ;;
 esac
 shift 2
@@ -209,14 +210,14 @@ function writeFrames(entries, stepId = id) {
 }
 
 /** Runs the real comparison from a subdirectory with its service and screenshot commands stubbed. */
-function compare(environment = {}) {
+function compare(environment = {}, stepId = id) {
     const script = path.join(fixture.root, 'bin/compare-frames');
     mkdirSync(path.dirname(script), { recursive: true });
     // A missing CLI must fail even when the test expects a nonzero exit status.
     copyFileSync(path.join(repository, 'bin/compare-frames'), script);
     const pidFile = path.join(fixture.root, `server-${fixture.pidFiles.length}.pid`);
     fixture.pidFiles.push(pidFile);
-    const result = spawnSync('bash', [script, id], {
+    const result = spawnSync('bash', [script, stepId], {
         cwd: path.join(fixture.root, 'frontend'),
         env: { ...fixture.env, SERVER_PID_FILE: pidFile, ...environment },
         encoding: 'utf8',
@@ -494,3 +495,32 @@ it('fails when the API never answers, stops Rails and leaves Postgres running', 
 
     await expectServerStopped(result.pidFile);
 }, 75000);
+
+it('runs the browser smoke test and uses distinct captures for seeded sheets on the same route', () => {
+    const play = { ...phone, mockup: 'character-sheet', route: '/characters/4' };
+    writeFrames([play, { ...play, frame: '2', state: 'compact' }], '1.9');
+    stub(
+        'stubs/node',
+        `[[ "$1" == scripts/compare-sheets.js ]]
+[[ "$EXPO_PUBLIC_API_URL" == '${apiUrl}' && "$EXPO_PUBLIC_API_TOKEN" == '${apiToken}' ]]
+[[ "$EXPO_PUBLIC_FIXTURES" == false ]]
+cp "$FIXTURE_ROOT/images/seeded.png" "$2/1-app.png"
+cp "$FIXTURE_ROOT/images/signedOut.png" "$2/2-app.png"`,
+    );
+    const result = compare({ EXPO_PUBLIC_FIXTURES: 'true' }, '1.9');
+    expect(result.status).toBe(0);
+
+    expect(readFileSync(path.join(fixture.root, sheet, 'comparison/1.9/2-app.png'), 'base64')).toBe(
+        images.signedOut,
+    );
+});
+
+it('scrolls just the variants mockup to the two-class plate', () => {
+    const mockup = 'character-sheet';
+    writeFrames([
+        { frame: '1', mockup },
+        { frame: '6', mockup, mockupScroll: 690 },
+    ]);
+    const result = compare();
+    expect(result.calls).toContain('scroll=690 character-sheet 6');
+});
