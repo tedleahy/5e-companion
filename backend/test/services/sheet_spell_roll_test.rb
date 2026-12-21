@@ -138,5 +138,23 @@ class SheetSpellRollTest < ActiveSupport::TestCase
       character_class: @brenna.character_classes.first, access_key: "test:hb-ray", prepared: true)
 
     assert_equal "2d6 fire", SheetSpellRoll.new(fake_path, casting).damage_summary
+
+    fake_blast = Spell.create!(content_source: homebrew, external_key: "eldritch-blast", name: "Eldritch blast",
+      level: 0, school: "evocation",
+      data: { "casting_time" => "1 action", "range" => "120 feet", "duration" => "Instantaneous",
+        "damage" => { "damage_type" => { "external_key" => "force" }, "damage_at_character_level" => { "1" => "1d10" } }, })
+    fake_blast_path = @brenna.character_spells.create!(name: fake_blast.name, spell: fake_blast,
+      character_class: @brenna.character_classes.first, access_key: "test:hb-blast", prepared: true)
+
+    assert_equal "1d10 force", SheetSpellRoll.new(fake_blast_path, casting).damage_summary
+
+    fake_guardians = Spell.create!(content_source: homebrew, external_key: "spirit-guardians", name: "Spirit guardians",
+      level: 3, school: "conjuration",
+      data: { "casting_time" => "1 action", "range" => "Self", "duration" => "Up to 10 minutes",
+        "damage" => { "damage_at_slot_level" => { "3" => "3d8" } }, })
+    fake_guardians_path = @brenna.character_spells.create!(name: fake_guardians.name, spell: fake_guardians,
+      character_class: @brenna.character_classes.first, access_key: "test:hb-guardians", prepared: true)
+
+    assert_nil SheetSpellRoll.new(fake_guardians_path, casting).damage
   end
 end

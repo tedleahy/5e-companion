@@ -150,14 +150,10 @@ class SheetSpells
     when "feat" then "by the feat"
     when "feature" then "by the feature"
     when "race", "subrace" then "by the trait"
-    when "item" then "from the #{item_noun(origin.dig("source", "name"))}"
+    when "item"
+      name = origin.dig("source", "name")
+      "from the #{name.present? ? name.split(/\s+of\s+/i, 2).first.downcase : "item"}"
     else "by a manual path"
     end
-  end
-
-  def item_noun(name)
-    return "item" unless name.present?
-
-    name.split(/\s+of\s+/i, 2).first.downcase
   end
 end

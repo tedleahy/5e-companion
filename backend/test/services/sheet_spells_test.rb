@@ -96,6 +96,28 @@ class SheetSpellsTest < ActiveSupport::TestCase
 
     assert_equal expected_bless_marks, bless_row[:marks]
 
+    # Concentrating on a second path of a multi-path spell adds Active before the path count.
+    ring_cure = @brenna.character_spells.find_by!(name: "Cure wounds", cast_at_level: 2)
+    @brenna.character_effects.find_by!(is_concentration: true).update!(source_character_spell: ring_cure)
+    cure_marks = SheetSpells.new(@brenna.reload).spells.find { |row| row[:name] == "Cure wounds" }[:marks]
+    expected_cure_marks = [
+      { label: "Active", tone: "conc" },
+      { label: "2 paths", tone: "ok" },
+    ]
+
+    assert_equal expected_cure_marks, cure_marks
+
+    # Always-prepared non-class grants keep their origin mark when present and fall back to Always prepared.
+    kethra = Character.find_by!(name: "Kethra Ironsong")
+    barkskin = Spell.find_by!(external_key: "barkskin")
+    bare_always = kethra.character_spells.create!(name: barkskin.name, spell: barkskin,
+      access_key: "test:bare-always", roles: [ "always_prepared" ])
+
+    assert_equal [ { label: "Always prepared", tone: "ok" } ],
+      SheetSpells.new(kethra.reload).spells.find { |row| row[:name] == barkskin.name }[:marks]
+
+    bare_always.destroy!
+
     # Always-prepared class grants pick Circle for druid, Oath for paladin, and Always prepared otherwise.
     character = Character.find_by!(name: "Kethra Ironsong")
     spell = Spell.find_by!(external_key: "barkskin")
@@ -224,24 +246,44 @@ class SheetSpellsTest < ActiveSupport::TestCase
 
     assert_equal "Action, touch", ready_only[:summary]
 
-    # Class, trait, feature and manual multi-path labels format cleanly too.
-    cleric = @alarra.character_classes.first
+    # When no path is ready, differing levels still fall back across all paths.
+    cure_ring.update!(prepared: false)
+    all_unprepared = SheetSpells.new(@brenna.reload).spells.find { |entry| entry[:name] == "Cure wounds" }
+
+    assert_equal "Action, touch. Cast at 1st by the feat, at 2nd from the ring.", all_unprepared[:summary]
+
+    # Class, trait, feature, item without "of" and manual multi-path labels format cleanly too.
     wand_cure = @alarra.character_spells.create!(name: "Cure wounds", spell: Spell.find_by!(external_key: "cure-wounds"),
       access_key: "test:wand:cure", prepared: true, cast_at_level: 3, spell_save_dc: 15,
       origins: [ { "kind" => "item", "grant_key" => "test:wand:cure",
         "source" => { "content_type" => "equipment", "source_key" => SrdImporter::SOURCE_KEY,
           "external_key" => "magic-items/wand-of-magic-missiles", "name" => "Wand of healing", }, } ])
+    scroll_cure = @alarra.character_spells.create!(name: "Cure wounds", spell: wand_cure.spell,
+      access_key: "test:scroll:cure", prepared: true, cast_at_level: 4, spell_save_dc: 15,
+      origins: [ { "kind" => "item", "grant_key" => "test:scroll:cure",
+        "source" => { "content_type" => "equipment", "source_key" => SrdImporter::SOURCE_KEY,
+          "external_key" => "magic-items/spell-scroll", "name" => "Spell scroll", }, } ])
+    trait_cure = @alarra.character_spells.create!(name: "Cure wounds", spell: wand_cure.spell,
+      access_key: "test:trait:cure", prepared: true, cast_at_level: 5, spellcasting_ability: "wis",
+      origins: [ { "kind" => "race", "grant_key" => "test:trait:cure",
+        "source" => { "content_type" => "race", "source_key" => SrdImporter::SOURCE_KEY,
+          "external_key" => "human", "name" => "Human", }, } ])
+    feature_cure = @alarra.character_spells.create!(name: "Cure wounds", spell: wand_cure.spell,
+      access_key: "test:feature:cure", prepared: true, cast_at_level: 6, spellcasting_ability: "wis",
+      origins: [ { "kind" => "feature", "grant_key" => "test:feature:cure",
+        "source" => { "content_type" => "feature", "source_key" => SrdImporter::SOURCE_KEY,
+          "external_key" => "disciple-of-life", "name" => "Disciple of life", }, } ])
     manual_cure = @alarra.character_spells.create!(name: "Cure wounds", spell: wand_cure.spell,
-      access_key: "test:manual:cure", prepared: true, cast_at_level: 4)
+      access_key: "test:manual:cure", prepared: true, cast_at_level: 7)
     alarra_cure = SheetSpells.new(@alarra.reload).spells.find { |entry| entry[:name] == "Cure wounds" }
+    expected_multi = "Action, touch. Cast at 1st by Cleric, at 3rd from the wand, at 4th from the spell scroll, " \
+      "at 5th by the trait, at 6th by the feature, at 7th by a manual path."
 
-    assert_equal "Action, touch. Cast at 1st by Cleric, at 3rd from the wand, at 4th by a manual path.",
-      alarra_cure[:summary]
+    assert_equal expected_multi, alarra_cure[:summary]
 
-    assert_equal [ { label: "3 paths", tone: "ok" } ], alarra_cure[:marks]
+    assert_equal [ { label: "6 paths", tone: "ok" } ], alarra_cure[:marks]
 
-    wand_cure.destroy!
-    manual_cure.destroy!
+    [ wand_cure, scroll_cure, trait_cure, feature_cure, manual_cure ].each(&:destroy!)
 
     # Adding a ready newer path on a cantrip after an unprepared older path uses the ready path's DC.
     sacred = @brenna.character_spells.find_by!(name: "Sacred flame")
