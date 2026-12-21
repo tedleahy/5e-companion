@@ -19,6 +19,10 @@ module Api
         }
       end
 
+      def show
+        Current.user.characters.find(params[:id])
+      end
+
       private
 
       # Checks whether the character-list query parameters are supported.
