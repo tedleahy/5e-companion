@@ -12,15 +12,17 @@ rule handlers) and the four fixtures. Then I checked the tests against each "Mus
 seven characters, plus some edge cases inside rolled-back transactions. Every line under "Must be true"
 has a test that would catch a plausible regression, and the seeded output matches the handoff.
 
-Findings: 0 must-fix, 2 should-fix, 0 questions.
+Findings: 0 must-fix, 2 should-fix, 0 questions. Both should-fix findings were fixed on 21 December at
+the plan owner's request. The same change removed the duplication with B6b and `SheetResources`: number
+words, manifest lookups, level tables and class feature lines. See the handoff.
 
-- **should-fix:** `SheetFeatures` rebuilds four rule handlers that `SheetActions::FeatureRules` already
+- **should-fix (fixed):** `SheetFeatures` rebuilds four rule handlers that `SheetActions::FeatureRules` already
   has: Preserve life, Dark One's blessing, Sneak attack and Second wind's healing. It also copies that
   class's lookup that finds a subclass owner by resource name. The plan says each step builds only the
   handlers it's the first to need, and the brief didn't point the builder at the existing ones. The
   copies have already drifted apart: a level 1 warlock with Charisma 6 sees "1 temporary hit point" on
   the Character tab and "1 temporary hit points" in Actions (reproduced). Share one handler per feature.
-- **should-fix:** Some code can never run. The range clause in `SheetItems#weapon_summary` is for a ranged
+- **should-fix (fixed):** Some code can never run. The range clause in `SheetItems#weapon_summary` is for a ranged
   weapon with neither ammunition nor thrown, and no SRD weapon is like that. The level formulas behind
   Arcane recovery and Sneak attack can't run either, because an SRD class row always has its level table.
   None of these lines are tested, and deleting them leaves the brief and tests satisfied.
@@ -100,6 +102,9 @@ No step-made screen or component changed, so there are no Android screenshots or
 
 ### should-fix 1: Rule handlers duplicated from `SheetActions::FeatureRules`
 
+Fixed: `FeatureRules` now calls `SheetFeatures#rule_summary` and orders by
+`SheetFeatures#display_positions`. A test checks that both tabs say "1 temporary hit point".
+
 `backend/app/services/sheet_features.rb:123-145` and `:159-162` reimplement Dark One's blessing,
 Preserve life, Second wind and Sneak attack. `backend/app/services/sheet_actions/feature_rules.rb:30-43`
 already does them. Preserve life is copied character for character. Line 85 copies the resource-name
@@ -116,6 +121,9 @@ Collapse it into one class-scaled handler per feature key, called by both servic
 subclass-owner lookup could also be shared. That should remove most of the extra hundred lines.
 
 ### should-fix 2: Code that can never run
+
+Fixed: the range clause and the Sneak attack fallback are gone. Arcane recovery uses
+`SheetResources#arcane_recovery_levels`, where the fallback does run, for manual classes.
 
 - `backend/app/services/sheet_items.rb:73-75` adds a range for a ranged weapon that has neither
   ammunition nor thrown. No SRD weapon or magic item matches: I checked the SRD JSON. No test covers it,

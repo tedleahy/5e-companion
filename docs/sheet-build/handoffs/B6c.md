@@ -69,10 +69,40 @@ None.
   Resources would not see that override reflected in the Character tab's static feature description.
 
 ## Must-fix findings
-None yet.
+Round 1 had none. On 21 December the plan owner asked for both should-fix findings to be fixed, and,
+once B6b had merged, for the duplication between this step, B6b and the existing services to go too:
+
+1. **Duplicated rule handlers (should-fix 1).** `SheetFeatures#rule_summary` is now the only place
+   that writes the class-scaled feature lines. `SheetActions::FeatureRules` calls it for Preserve life,
+   Dark One's blessing, Sneak attack and Second wind, which drops the Second wind's `, short rest` and
+   adds what's left. Actions now says "1 temporary hit point" like the Character tab. A new
+   `SheetActionsTest` case pins the two lines together. `FeatureRules#order` now uses
+   `SheetFeatures#display_positions`, the Character tab's order, as the plan's Actions rule says. That
+   removes its copy of the lookup that finds a subclass owner by resource name. The Actions golden
+   tests pass unchanged.
+2. **Code that never runs (should-fix 2).** I removed the range clause for a ranged weapon with neither
+   ammunition nor thrown from `SheetItems#weapon_summary`, and the level formula behind Sneak attack.
+   Arcane recovery now calls the shared `SheetResources#arcane_recovery_levels`. Its formula fallback
+   stays because it does run there, for a manual Wizard class with an Arcane recovery resource.
+3. **Number words.** A new `SheetText` module holds `NUMBER_WORDS`, `count_word`, `quantity` and
+   `uses_line`. `SheetResources`, `SheetActions`, `SheetSpellRoll` (projectiles and Eldritch blast's
+   beams) and `SheetFeatures` all use it, and `SheetResources::NUMBER_WORDS` is gone.
+4. **Summary manifest lookups.** `SheetActions::Srd.manifest(type, key)` returns a row's
+   `summaries.yml` entry, or `{}`. It replaces the seven `SrdImporter::SUMMARIES.dig` calls in
+   `SheetActions`, `SheetAttacks`, `SheetSpellRoll`, `SheetResources` and `SheetItems`.
+5. **SheetResources duplication.** `SheetResources` now exposes `srd_class`, `level_row`,
+   `class_specific`, `class_maximum`, `arcane_recovery_levels` and `class_feature_line`. The last one
+   writes the Pact magic, Channel divinity, Action surge and Second wind lines for both Resources and the
+   Character tab. Resources passes the pool's maximum and rest. The Character tab passes the class
+   table's maximum, falling back to the feature key, and `short rest`. `SheetFeatures` no longer has its
+   own level table, class index or count helpers.
+
+The brief's allowed paths now list the files outside B6c that this touched, with a note saying why.
+Seeded output for all seven characters is unchanged.
 
 ## Checks
-`bin/check-step B6c` passed scope, frontend (959 Jest tests, lint, typecheck, format, spell,
-routes) and backend (243 Rails tests, RuboCop, Brakeman, Bundler Audit, seeds). Accessibility
-skipped for no frontend changes. 359 production lines added (brief expects about 260).
-Comparison page: not applicable (no frontend or mockup changes).
+`bin/check-step B6c` passed after the plan owner's changes: scope, frontend, backend (257 Rails
+tests, RuboCop, Brakeman, Bundler Audit, seeds). Accessibility was skipped because nothing in the
+frontend changed. Size is 475 production lines added and 64 removed against the milestone (411 net, up
+from 359). The logic got smaller, but the newly public `SheetResources` methods and `SheetText` carry
+YARD docs, and rewritten lines in existing files count as added. Comparison page: not applicable.
