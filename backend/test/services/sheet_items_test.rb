@@ -123,6 +123,24 @@ class SheetItemsTest < ActiveSupport::TestCase
     assert_equal weapon_table.values, summaries
   end
 
+  test "a homebrew ranged weapon without ammunition or thrown still shows its range" do
+    kethra = Character.find_by!(name: "Kethra Ironsong")
+    launcher = Equipment.create!(
+      content_source: kethra.user.homebrew_source,
+      external_key: "force-launcher",
+      name: "Force launcher",
+      data: {
+        weapon_range: "Ranged",
+        damage: { damage_dice: "1d8", damage_type: { external_key: "force" } },
+        range: { normal: 30, long: 90 },
+        properties: [],
+      }
+    )
+    kethra.character_items.create!(name: "Force launcher", equipment: launcher, position: 0)
+
+    assert_equal "1d8 force, 30/90 ft", summary_for(kethra.reload, "Force launcher")
+  end
+
   test "Ring of spell storing reports rarity and linked resource levels" do
     ring_resource = @brenna.character_resources.find_by!(key: "ring_of_spell_storing")
 

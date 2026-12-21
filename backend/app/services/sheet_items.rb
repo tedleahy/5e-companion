@@ -67,7 +67,12 @@ class SheetItems
     has_damage = damage&.dig("damage_dice").present?
     parts = has_damage ? [ "#{damage["damage_dice"]} #{damage.dig("damage_type", "external_key")}" ] : []
 
-    data.fetch("properties", []).each { |property| parts << weapon_property(property, data) }
+    properties = data.fetch("properties", [])
+    properties.each { |property| parts << weapon_property(property, data) }
+    # No SRD weapon needs this, but a homebrew ranged weapon can lack both properties that carry a range.
+    if data["weapon_range"] == "Ranged" && !properties.pluck("key").intersect?(%w[ammunition thrown])
+      parts << format_range(data["range"])
+    end
 
     line = parts.compact.join(", ").presence
     has_damage ? line : line&.upcase_first

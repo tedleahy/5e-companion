@@ -118,7 +118,20 @@ class SheetResources
   # @param klass [CharacterClass, nil] - The class row that owns the resource.
   # @return [Integer, nil] - Uses per rest from the class table alone, ignoring any maximum override.
   def class_maximum(key, klass)
-    key == "pact_magic" ? pact_magic_entry(klass)&.last : class_feature_maximum(key, klass)
+    return nil unless klass
+    return pact_magic_entry(klass)&.last if key == "pact_magic"
+
+    value = class_specific(klass)&.dig(CLASS_SPECIFIC_MAXIMUMS[key])
+    return value if value
+
+    case [ srd_class_key(klass), key ]
+    when [ "fighter", "second_wind" ], [ "wizard", "arcane_recovery" ] then 1
+    when [ "paladin", "channel_divinity" ] then klass.level >= 3 ? 1 : 0
+    when [ "warlock", "dark_ones_own_luck" ] then klass.level >= 6 ? 1 : 0
+    when [ "druid", "wild_shape" ] then klass.level >= 2 ? 2 : 0
+    when [ "paladin", "lay_on_hands" ] then klass.level * 5
+    when [ "bard", "bardic_inspiration" ] then @abilities.modifier("cha").clamp(1..)
+    end
   end
 
   # @param klass [CharacterClass, nil] - The Wizard row, or a manual class carrying Arcane recovery.
@@ -210,22 +223,6 @@ class SheetResources
   def pact_magic_entry(character_class)
     slots = level_row(character_class)&.dig("spellcasting") || {}
     (1..5).map { |level| [ level, slots["spell_slots_level_#{level}"] ] }.find { |_, count| count&.positive? }
-  end
-
-  def class_feature_maximum(key, klass)
-    return nil unless klass
-
-    value = class_specific(klass)&.dig(CLASS_SPECIFIC_MAXIMUMS[key])
-    return value if value
-
-    case [ srd_class_key(klass), key ]
-    when [ "fighter", "second_wind" ], [ "wizard", "arcane_recovery" ] then 1
-    when [ "paladin", "channel_divinity" ] then klass.level >= 3 ? 1 : 0
-    when [ "warlock", "dark_ones_own_luck" ] then klass.level >= 6 ? 1 : 0
-    when [ "druid", "wild_shape" ] then klass.level >= 2 ? 2 : 0
-    when [ "paladin", "lay_on_hands" ] then klass.level * 5
-    when [ "bard", "bardic_inspiration" ] then @abilities.modifier("cha").clamp(1..)
-    end
   end
 
   def summary(resource, kind, maximum, level)
