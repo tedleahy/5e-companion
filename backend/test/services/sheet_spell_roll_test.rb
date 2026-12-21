@@ -156,5 +156,81 @@ class SheetSpellRollTest < ActiveSupport::TestCase
       character_class: @brenna.character_classes.first, access_key: "test:hb-guardians", prepared: true)
 
     assert_nil SheetSpellRoll.new(fake_guardians_path, casting).damage
+
+    fake_flame = Spell.create!(content_source: homebrew, external_key: "flame-strike", name: "Flame strike",
+      level: 5, school: "evocation",
+      data: { "casting_time" => "1 action", "range" => "60 feet", "duration" => "Instantaneous",
+        "damage" => { "damage_type" => { "external_key" => "fire" }, "damage_at_slot_level" => { "5" => "4d6 + 4d6" } }, })
+    fake_flame_path = @brenna.character_spells.create!(name: fake_flame.name, spell: fake_flame,
+      character_class: @brenna.character_classes.first, access_key: "test:hb-flame-strike", prepared: true)
+
+    assert_equal "4d6+4d6 fire", SheetSpellRoll.new(fake_flame_path, casting).damage_summary
+  end
+
+  test "Ice storm, Flame strike and Meteor swarm split both damage types at base and upcast levels" do
+    cleric = @alarra.character_classes.first
+    casting = SheetCasting.new(@alarra)
+    cases = {
+      [ "ice-storm", 4 ] => "2d8 bludgeoning + 4d6 cold",
+      [ "ice-storm", 5 ] => "3d8 bludgeoning + 4d6 cold",
+      [ "ice-storm", 9 ] => "7d8 bludgeoning + 4d6 cold",
+      [ "flame-strike", 5 ] => "4d6 fire + 4d6 radiant",
+      [ "flame-strike", 6 ] => "4d6 fire + 4d6 radiant + 1d6 fire or radiant",
+      [ "flame-strike", 9 ] => "4d6 fire + 4d6 radiant + 4d6 fire or radiant",
+      [ "meteor-swarm", 9 ] => "20d6 fire + 20d6 bludgeoning",
+    }
+    actual = cases.keys.index_with do |key, level|
+      spell = Spell.find_by!(external_key: key)
+      path = @alarra.character_spells.create!(name: spell.name, spell: spell, character_class: cleric,
+        access_key: "test:split:#{key}:#{level}", prepared: true, cast_at_level: level)
+      SheetSpellRoll.new(path, casting).damage_summary
+    end
+
+    assert_equal cases, actual
+  end
+
+  test "additive MOD terms resolve anywhere in damage and healing expressions and return nil without ability" do
+    homebrew = @alarra.user.homebrew_source
+    cleric = @alarra.character_classes.first
+    casting = SheetCasting.new(@alarra)
+    damage_cases = {
+      "1d8 + MOD + 2" => "1d8+6 fire",
+      "MOD" => "4 fire",
+      "MOD + 1d8" => "1d8+4 fire",
+      "1d8 + MOD - 1" => "1d8+3 fire",
+    }
+    damage_cases.each_with_index do |(expr, expected), index|
+      spell = Spell.create!(content_source: homebrew, external_key: "test-mod-dmg-#{index}", name: "Mod dmg #{index}",
+        level: 1, school: "evocation",
+        data: { "casting_time" => "1 action", "range" => "60 feet", "duration" => "Instantaneous",
+          "damage" => { "damage_type" => { "external_key" => "fire" }, "damage_at_slot_level" => { "1" => expr } }, })
+      with_ability = @alarra.character_spells.create!(name: spell.name, spell: spell, character_class: cleric,
+        access_key: "test:mod-dmg-able:#{index}", prepared: true)
+      without_ability = @alarra.character_spells.create!(name: spell.name, spell: spell,
+        access_key: "test:mod-dmg-fixed:#{index}", prepared: true, spell_save_dc: 15)
+
+      assert_equal expected, SheetSpellRoll.new(with_ability, casting).damage_summary, expr
+
+      assert_nil SheetSpellRoll.new(without_ability, casting).damage, expr
+    end
+
+    heal_cases = {
+      "1d8 + MOD + 2" => "heals 1d8+9",
+      "MOD" => "heals 7",
+    }
+    heal_cases.each_with_index do |(expr, expected), index|
+      spell = Spell.create!(content_source: homebrew, external_key: "test-mod-heal-#{index}", name: "Mod heal #{index}",
+        level: 1, school: "evocation",
+        data: { "casting_time" => "1 action", "range" => "Touch", "duration" => "Instantaneous",
+          "heal_at_slot_level" => { "1" => expr }, })
+      with_ability = @alarra.character_spells.create!(name: spell.name, spell: spell, character_class: cleric,
+        access_key: "test:mod-heal-able:#{index}", prepared: true)
+      without_ability = @alarra.character_spells.create!(name: spell.name, spell: spell,
+        access_key: "test:mod-heal-fixed:#{index}", prepared: true, spell_save_dc: 15)
+
+      assert_equal expected, SheetSpellRoll.new(with_ability, casting).hit_point_summary, expr
+
+      assert_nil SheetSpellRoll.new(without_ability, casting).hit_point_summary, expr
+    end
   end
 end

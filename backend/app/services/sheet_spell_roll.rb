@@ -6,6 +6,13 @@ class SheetSpellRoll
     "magic-missile" => [ 2, "dart" ],
   }.freeze
 
+  # SRD spells whose structured damage string combines two damage types.
+  SPLIT_DAMAGE_TYPES = {
+    "ice-storm" => %w[bludgeoning cold],
+    "flame-strike" => %w[fire radiant],
+    "meteor-swarm" => %w[fire bludgeoning],
+  }.freeze
+
   attr_reader :level, :stats, :blast
 
   # @param path [CharacterSpell] - The selected path, linked to a catalog spell.
@@ -51,6 +58,10 @@ class SheetSpellRoll
 
     phrase = "#{roll[:dice]} #{roll[:type]}"
     return blast.damage_summary(phrase) if blast
+
+    if (split = split_damage_summary(roll[:dice]))
+      return split
+    end
 
     if (offset, noun = PROJECTILES[@srd_key])
       count = level + offset
@@ -112,26 +123,47 @@ class SheetSpellRoll
     @character.alignment&.end_with?("_evil") ? "necrotic" : "radiant" if @srd_key == "spirit-guardians"
   end
 
+  def split_damage_summary(dice)
+    types = SPLIT_DAMAGE_TYPES[@srd_key]
+    return unless types
+
+    first, second = dice.split("+", 2)
+    return unless second
+
+    if @srd_key == "flame-strike" && level > @spell.level
+      return "#{first} #{types[0]} + #{first} #{types[1]} + #{level - @spell.level}d6 #{types.join(" or ")}"
+    end
+
+    "#{first} #{types[0]} + #{second} #{types[1]}"
+  end
+
   # Some tables only include levels at which the dice change.
   def scaled(table, level)
     table&.select { |key, _| key.to_i <= level }&.max_by { |key, _| key.to_i }&.last
   end
 
   def expression(dice, bonus)
-    base = dice.delete(" ")
-    if base.end_with?("+MOD")
-      modifier = stats[:ability] && @abilities.modifier(stats[:ability])
-      return nil unless modifier
+    terms = dice.delete(" ").scan(/[+-]?[^+-]+/)
+    return nil if terms.empty?
 
-      base = base.delete_suffix("+MOD")
-      bonus += modifier
+    flat = bonus.to_i
+    rolls = []
+    terms.each do |term|
+      case term
+      when /\A([+-]?)MOD\z/
+        modifier = stats[:ability] && @abilities.modifier(stats[:ability])
+        return nil unless modifier
+
+        flat += $1 == "-" ? -modifier : modifier
+      when /\A[+-]?\d+\z/
+        flat += term.to_i
+      else
+        rolls << term
+      end
     end
-    # Some dice already end in a flat amount, such as 70 or 4d8+15. Show one total instead of two.
-    flat = base[/(\A|[+-])\d+\z/].to_s
-    total = flat.to_i + bonus.to_i
-    base = base.delete_suffix(flat)
-    return total.to_s if base.empty?
+    return flat.to_s if rolls.empty?
 
-    total.zero? ? base : base + format("%+d", total)
+    head = rolls.join.delete_prefix("+")
+    flat.zero? ? head : head + format("%+d", flat)
   end
 end

@@ -176,7 +176,8 @@ class SheetSpellsTest < ActiveSupport::TestCase
     assert_equal "Action, 30 ft, Wis save", charm_row[:summary]
 
     # False life shows temporary hit points; Regenerate shows healing over duration; Until dispelled and Special lowercase.
-    extra_keys = %w[false-life regenerate continual-flame wish branding-smite divine-favor dimension-door sleep prismatic-spray]
+    extra_keys = %w[false-life regenerate continual-flame wish branding-smite divine-favor dimension-door sleep
+      prismatic-spray ice-storm flame-strike meteor-swarm]
     extra_keys.each do |key|
       spell = Spell.find_by!(external_key: key)
       @vesper.character_spells.create!(name: spell.name, spell: spell, character_class: wizard,
@@ -193,6 +194,9 @@ class SheetSpellsTest < ActiveSupport::TestCase
       "Dimension door" => "Action, 500 ft",
       "Sleep" => "Action, 90 ft, 1 minute",
       "Prismatic spray" => "Action, self, Dex save 14",
+      "Ice storm" => "Action, 300 ft, Dex save 14, 2d8 bludgeoning + 4d6 cold",
+      "Flame strike" => "Action, 60 ft, Dex save 14, 4d6 fire + 4d6 radiant",
+      "Meteor swarm" => "Action, 1 mile, Dex save 14, 20d6 fire + 20d6 bludgeoning",
     }
 
     assert_equal expected_summaries, expected_summaries.keys.index_with { |name| rows.fetch(name)[:summary] }
@@ -253,28 +257,25 @@ class SheetSpellsTest < ActiveSupport::TestCase
     assert_equal "Action, touch. Cast at 1st by the feat, at 2nd from the ring.", all_unprepared[:summary]
 
     # Class, trait, feature, item without "of" and manual multi-path labels format cleanly too.
-    wand_cure = @alarra.character_spells.create!(name: "Cure wounds", spell: Spell.find_by!(external_key: "cure-wounds"),
-      access_key: "test:wand:cure", prepared: true, cast_at_level: 3, spell_save_dc: 15,
-      origins: [ { "kind" => "item", "grant_key" => "test:wand:cure",
-        "source" => { "content_type" => "equipment", "source_key" => SrdImporter::SOURCE_KEY,
-          "external_key" => "magic-items/wand-of-magic-missiles", "name" => "Wand of healing", }, } ])
-    scroll_cure = @alarra.character_spells.create!(name: "Cure wounds", spell: wand_cure.spell,
-      access_key: "test:scroll:cure", prepared: true, cast_at_level: 4, spell_save_dc: 15,
-      origins: [ { "kind" => "item", "grant_key" => "test:scroll:cure",
-        "source" => { "content_type" => "equipment", "source_key" => SrdImporter::SOURCE_KEY,
-          "external_key" => "magic-items/spell-scroll", "name" => "Spell scroll", }, } ])
-    trait_cure = @alarra.character_spells.create!(name: "Cure wounds", spell: wand_cure.spell,
-      access_key: "test:trait:cure", prepared: true, cast_at_level: 5, spellcasting_ability: "wis",
-      origins: [ { "kind" => "race", "grant_key" => "test:trait:cure",
-        "source" => { "content_type" => "race", "source_key" => SrdImporter::SOURCE_KEY,
-          "external_key" => "human", "name" => "Human", }, } ])
-    feature_cure = @alarra.character_spells.create!(name: "Cure wounds", spell: wand_cure.spell,
-      access_key: "test:feature:cure", prepared: true, cast_at_level: 6, spellcasting_ability: "wis",
-      origins: [ { "kind" => "feature", "grant_key" => "test:feature:cure",
-        "source" => { "content_type" => "feature", "source_key" => SrdImporter::SOURCE_KEY,
-          "external_key" => "disciple-of-life", "name" => "Disciple of life", }, } ])
-    manual_cure = @alarra.character_spells.create!(name: "Cure wounds", spell: wand_cure.spell,
-      access_key: "test:manual:cure", prepared: true, cast_at_level: 7)
+    cure_spell = Spell.find_by!(external_key: "cure-wounds")
+    extra_paths = [
+      [ 3, "item", "equipment", "magic-items/wand-of-magic-missiles", "Wand of healing", { spell_save_dc: 15 } ],
+      [ 4, "item", "equipment", "magic-items/spell-scroll", "Spell scroll", { spell_save_dc: 15 } ],
+      [ 5, "race", "race", "human", "Human", { spellcasting_ability: "wis" } ],
+      [ 6, "feature", "feature", "disciple-of-life", "Disciple of life", { spellcasting_ability: "wis" } ],
+      [ 7, nil, nil, nil, nil, {} ],
+    ]
+    extra_paths.each do |level, kind, content_type, external_key, name, attrs|
+      origins = if kind
+        [ { "kind" => kind, "grant_key" => "test:cure:#{level}",
+          "source" => { "content_type" => content_type, "source_key" => SrdImporter::SOURCE_KEY,
+            "external_key" => external_key, "name" => name, }, } ]
+      else
+        []
+      end
+      @alarra.character_spells.create!(name: cure_spell.name, spell: cure_spell,
+        access_key: "test:cure:#{level}", prepared: true, cast_at_level: level, origins: origins, **attrs)
+    end
     alarra_cure = SheetSpells.new(@alarra.reload).spells.find { |entry| entry[:name] == "Cure wounds" }
     expected_multi = "Action, touch. Cast at 1st by Cleric, at 3rd from the wand, at 4th from the spell scroll, " \
       "at 5th by the trait, at 6th by the feature, at 7th by a manual path."
@@ -282,8 +283,6 @@ class SheetSpellsTest < ActiveSupport::TestCase
     assert_equal expected_multi, alarra_cure[:summary]
 
     assert_equal [ { label: "6 paths", tone: "ok" } ], alarra_cure[:marks]
-
-    [ wand_cure, scroll_cure, trait_cure, feature_cure, manual_cure ].each(&:destroy!)
 
     # Adding a ready newer path on a cantrip after an unprepared older path uses the ready path's DC.
     sacred = @brenna.character_spells.find_by!(name: "Sacred flame")
