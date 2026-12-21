@@ -20,7 +20,8 @@ module Api
       end
 
       def show
-        Current.user.characters.find(params[:id])
+        character = Current.user.characters.find_by(id: params[:id])
+        return render json: { error: { code: "not_found" } }, status: :not_found unless character
       end
 
       private
