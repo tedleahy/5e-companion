@@ -214,3 +214,33 @@ equipment:
     summary: Pick locks, disarm traps
   equipment/tinkers-tools:
     summary: Mend and make small devices
+  equipment/backpack:
+    is_container: true
+  equipment/barrel:
+    is_container: true
+  equipment/basket:
+    is_container: true
+  equipment/bucket:
+    is_container: true
+  equipment/case-crossbow-bolt:
+    is_container: true
+  equipment/case-map-or-scroll:
+    is_container: true
+  equipment/chest:
+    is_container: true
+  equipment/pouch:
+    is_container: true
+  equipment/quiver:
+    is_container: true
+  equipment/sack:
+    is_container: true
+  equipment/saddlebags:
+    is_container: true
+  magic-items/bag-of-holding:
+    is_container: true
+  magic-items/handy-haversack:
+    is_container: true
+  magic-items/portable-hole:
+    is_container: true
+  magic-items/efficient-quiver:
+    is_container: true

@@ -22,7 +22,6 @@ class SheetResources
   # The bundled SRD's count for level-20 Rage, which has no limit.
   UNLIMITED = 9999
 
-  NUMBER_WORDS = %w[zero one two three four five six seven eight nine ten].freeze
   REST_PHRASES = {
     "short_rest" => "short rest", "long_rest" => "long rest",
     "dawn" => "at dawn", "manual" => "refilled by hand",
@@ -95,6 +94,71 @@ class SheetResources
     catalog.external_key if catalog&.content_source&.reference_key == SrdImporter::SOURCE_KEY
   end
 
+  # @param srd_key [String] - SRD class key such as fighter.
+  # @return [CharacterClass, nil] - The character's class row for that SRD class, or nil without one.
+  def srd_class(srd_key)
+    @srd_classes ||= @character.character_classes.index_by { |klass| srd_class_key(klass) }
+    @srd_classes[srd_key]
+  end
+
+  # @param character_class [CharacterClass, nil] - Class row to inspect.
+  # @return [Hash, nil] - The catalog level-table row for the class's current level, capped at 20.
+  def level_row(character_class)
+    levels = character_class&.catalog_class&.data&.dig("levels")
+    levels&.find { |row| row["level"] == [ character_class.level, 20 ].min }
+  end
+
+  # @param character_class [CharacterClass, nil] - Class row to inspect.
+  # @return [Hash, nil] - Class-specific counts at the current level, such as `action_surges`.
+  def class_specific(character_class)
+    level_row(character_class)&.dig("class_specific")
+  end
+
+  # @param key [String] - Resource key, such as pact_magic or channel_divinity.
+  # @param klass [CharacterClass, nil] - The class row that owns the resource.
+  # @return [Integer, nil] - Uses per rest from the class table alone, ignoring any maximum override.
+  def class_maximum(key, klass)
+    return nil unless klass
+    return pact_magic_entry(klass)&.last if key == "pact_magic"
+
+    value = class_specific(klass)&.dig(CLASS_SPECIFIC_MAXIMUMS[key])
+    return value if value
+
+    case [ srd_class_key(klass), key ]
+    when [ "fighter", "second_wind" ], [ "wizard", "arcane_recovery" ] then 1
+    when [ "paladin", "channel_divinity" ] then klass.level >= 3 ? 1 : 0
+    when [ "warlock", "dark_ones_own_luck" ] then klass.level >= 6 ? 1 : 0
+    when [ "druid", "wild_shape" ] then klass.level >= 2 ? 2 : 0
+    when [ "paladin", "lay_on_hands" ] then klass.level * 5
+    when [ "bard", "bardic_inspiration" ] then @abilities.modifier("cha").clamp(1..)
+    end
+  end
+
+  # @param klass [CharacterClass, nil] - The Wizard row, or a manual class carrying Arcane recovery.
+  # @return [Integer, nil] - Slot levels Arcane recovery restores: half the level, rounded up.
+  def arcane_recovery_levels(klass)
+    class_specific(klass)&.dig("arcane_recovery_levels") || (klass && (klass.level + 1).div(2))
+  end
+
+  # Resources pass a pool's own maximum and rest. The Character tab passes the class table's, so a
+  # maximum override on Resources doesn't change the rule text.
+  #
+  # @param key [String] - pact_magic, channel_divinity, action_surge or second_wind.
+  # @param klass [CharacterClass, nil] - The class row that owns the feature.
+  # @param maximum [Integer, nil] - Uses per rest. Nil or zero means unknown.
+  # @param rest [String] - Rest phrase that ends the line, such as `short rest`.
+  # @param level [Integer, nil] - Pact magic slot level. Other keys ignore it.
+  # @return [String, nil] - Such as `Two 3rd-level slots, short rest`, or nil when the numbers are unknown.
+  def class_feature_line(key, klass, maximum:, rest:, level: nil)
+    uses = maximum if maximum&.positive?
+    case key
+    when "pact_magic" then SheetText.uses_line(uses, "#{level.ordinalize}-level slot", rest) if uses && level
+    when "channel_divinity" then SheetText.uses_line(uses, "use", rest) if uses
+    when "action_surge" then SheetText.uses_line(uses, "extra action", rest) if uses
+    when "second_wind" then "Heal 1d10+#{klass.level}, #{rest}" if klass
+    end
+  end
+
   private
 
   def ordered_resources
@@ -128,9 +192,8 @@ class SheetResources
     klass = resource.character_class
     case resource_kind(resource)
     when "hit_dice" then klass&.level
-    when "pact_magic" then pact_magic_entry(klass)&.last
     when "spell_slots" then spell_slot_maximum(slot_level(resource))
-    else class_feature_maximum(resource.key, klass)
+    else class_maximum(resource.key, klass)
     end
   end
 
@@ -162,48 +225,22 @@ class SheetResources
     (1..5).map { |level| [ level, slots["spell_slots_level_#{level}"] ] }.find { |_, count| count&.positive? }
   end
 
-  def class_feature_maximum(key, klass)
-    return nil unless klass
-
-    value = class_specific(klass)&.dig(CLASS_SPECIFIC_MAXIMUMS[key])
-    return value if value
-
-    case [ srd_class_key(klass), key ]
-    when [ "fighter", "second_wind" ], [ "wizard", "arcane_recovery" ] then 1
-    when [ "paladin", "channel_divinity" ] then klass.level >= 3 ? 1 : 0
-    when [ "warlock", "dark_ones_own_luck" ] then klass.level >= 6 ? 1 : 0
-    when [ "druid", "wild_shape" ] then klass.level >= 2 ? 2 : 0
-    when [ "paladin", "lay_on_hands" ] then klass.level * 5
-    when [ "bard", "bardic_inspiration" ] then @abilities.modifier("cha").clamp(1..)
-    end
-  end
-
-  def level_row(character_class)
-    levels = character_class&.catalog_class&.data&.dig("levels")
-    levels&.find { |row| row["level"] == [ character_class.level, 20 ].min }
-  end
-
-  def class_specific(character_class)
-    level_row(character_class)&.dig("class_specific")
-  end
-
   def summary(resource, kind, maximum, level)
     rest = REST_PHRASES.fetch(resource.reset_on)
     klass = resource.character_class
     uses = maximum if maximum&.positive?
-    case kind == "other" ? resource.key : kind
+    key = kind == "other" ? resource.key : kind
+    case key
     when "spell_slots" then nil
+    when "pact_magic", "channel_divinity", "action_surge", "second_wind"
+      class_feature_line(key, klass, maximum: maximum, rest: rest, level: level)
     when "hit_dice"
       die = resource.state["hit_die"] || klass&.catalog_class&.hit_die
       die ? "d#{die}, half recovered on a long rest" : "Half recovered on a long rest"
-    when "pact_magic" then "#{quantity(uses, "#{level.ordinalize}-level slot").upcase_first}, #{rest}" if uses && level
-    when "channel_divinity" then "#{quantity(uses, "use").upcase_first}, #{rest}" if uses
-    when "action_surge" then "#{quantity(uses, "extra action").upcase_first}, #{rest}" if uses
-    when "second_wind" then "Heal 1d10+#{klass.level}, #{rest}" if klass
     when "dark_ones_own_luck" then "Add 1d10, #{rest}"
     when "arcane_recovery"
-      budget = class_specific(klass)&.dig("arcane_recovery_levels") || (klass && (klass.level + 1).div(2))
-      "Up to #{quantity(budget, "slot level")} after a short rest, once per #{rest}" if budget&.positive?
+      budget = arcane_recovery_levels(klass)
+      "Up to #{SheetText.quantity(budget, "slot level")} after a short rest, once per #{rest}" if budget&.positive?
     else
       manifest_summary(resource, rest) || linked_spell_summary(resource, uses, rest) || manual_feature_description(resource)
     end
@@ -212,7 +249,7 @@ class SheetResources
   def manifest_summary(resource, rest)
     line = resource.origins.filter_map do |origin|
       _, type, source_key, key = origin_identity(origin)
-      SrdImporter::SUMMARIES.dig(type, key, "resource_summary") if source_key == SrdImporter::SOURCE_KEY
+      SheetActions::Srd.manifest(type, key)["resource_summary"] if source_key == SrdImporter::SOURCE_KEY
     end.first
     "#{line}, #{rest}" if line
   end
@@ -224,7 +261,7 @@ class SheetResources
     spells = @character.character_spells.select do |spell|
       spell.character_class.nil? && (spell.spell&.level || spell.level).to_i.positive? && origin_matches?(spell, identity)
     end
-    "#{spells.first.name} #{uses == 1 ? "once" : "#{count_word(uses)} times"}, #{rest}" if spells.one?
+    "#{spells.first.name} #{uses == 1 ? "once" : "#{SheetText.count_word(uses)} times"}, #{rest}" if spells.one?
   end
 
   def manual_feature_description(resource)
@@ -245,13 +282,5 @@ class SheetResources
 
   def origin_matches?(row, identity)
     row.origins.any? { |origin| origin_identity(origin) == identity }
-  end
-
-  def count_word(count)
-    NUMBER_WORDS[count] || count.to_s
-  end
-
-  def quantity(count, noun)
-    "#{count_word(count)} #{noun.pluralize(count)}"
   end
 end

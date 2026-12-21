@@ -66,7 +66,7 @@ class SheetAttacks
     training = trained?(item) ? @abilities.proficiency_bonus : 0
     bonus = dueling.bonus(item, properties)
     distance = data["throw_range"] || (data["range"] unless melee)
-    summary = SrdImporter::SUMMARIES.dig("equipment", SheetActions::Srd.key(equipment), "attack_summary")
+    summary = SheetActions::Srd.manifest("equipment", SheetActions::Srd.key(equipment))["attack_summary"]
     damage = data["damage"]
     dice = damage&.dig("damage_dice")
     dice += format("%+d", modifier + bonus) if dice && (modifier + bonus).nonzero?
@@ -113,7 +113,7 @@ class SheetAttacks
     damage = roll.damage
     return unless damage && (ability || data["attack_type"] || spell.attacks_after_casting)
 
-    rule = SrdImporter::SUMMARIES.dig("spell", SheetActions::Srd.key(spell)) || {}
+    rule = SheetActions::Srd.manifest("spell", SheetActions::Srd.key(spell))
     feet = rule["attack_range"] || data["range"].to_s[/\d+/]&.to_i
     notes = [ roll.blast&.summary, spell.summary ]
     notes << "from the feat" if path.origins.first&.dig("kind") == "feat"
