@@ -19,6 +19,25 @@ module Api
         }
       end
 
+      def show
+        class_rules = { catalog_class: :content_source }
+        character = Current.user.characters.preload(
+          character_proficiencies: :proficiency,
+          character_classes: [ :subclass, class_rules ],
+          character_resources: { character_class: class_rules },
+          character_features: { feature: [ :content_source, :subclass ], trait: :content_source },
+          character_items: { equipment: :content_source },
+          character_spells: { spell: :content_source, character_class: class_rules },
+        ).find_by(id: params[:id])
+
+        # Active Record casts ids such as "1oops" to 1. Only accept the id the list sends.
+        unless character && character.id.to_s == params[:id]
+          return render json: { error: { code: "not_found" } }, status: :not_found
+        end
+
+        render json: CharacterSheet.new(character).to_h
+      end
+
       private
 
       # Checks whether the character-list query parameters are supported.
