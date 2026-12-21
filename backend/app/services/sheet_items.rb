@@ -35,8 +35,7 @@ class SheetItems
   def container?(item, contained)
     return true if contained.positive?
 
-    key = SheetActions::Srd.key(item.equipment)
-    key ? SrdImporter::SUMMARIES.dig("equipment", key, "is_container") == true : false
+    SheetActions::Srd.manifest("equipment", SheetActions::Srd.key(item.equipment))["is_container"] == true
   end
 
   def summary(item, container, contained)
@@ -68,11 +67,7 @@ class SheetItems
     has_damage = damage&.dig("damage_dice").present?
     parts = has_damage ? [ "#{damage["damage_dice"]} #{damage.dig("damage_type", "external_key")}" ] : []
 
-    properties = data.fetch("properties", [])
-    properties.each { |property| parts << weapon_property(property, data) }
-    if data["weapon_range"] == "Ranged" && data["range"] && !properties.pluck("key").intersect?(%w[ammunition thrown])
-      parts << format_range(data["range"])
-    end
+    data.fetch("properties", []).each { |property| parts << weapon_property(property, data) }
 
     line = parts.compact.join(", ").presence
     has_damage ? line : line&.upcase_first

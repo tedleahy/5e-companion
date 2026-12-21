@@ -40,7 +40,7 @@ class SheetActions
     end
     return unless count
 
-    action("attack", "Attack", "#{SheetResources::NUMBER_WORDS[count].capitalize} attacks, plus a special attack")
+    action("attack", "Attack", "#{SheetText.count_word(count).capitalize} attacks, plus a special attack")
   end
 
   # Hex lives in the demo homebrew catalog, where the grant has a stable UUID.
@@ -51,7 +51,7 @@ class SheetActions
     @paths.filter_map do |spell, paths|
       next unless spell.is_a?(Spell)
 
-      rule = SrdImporter::SUMMARIES.dig("spell", Srd.key(spell)) || {}
+      rule = Srd.manifest("spell", Srd.key(spell))
       recurring = spell.external_key == HEX ? spell.summary : rule["recurring_summary"]
       if recurring && active && paths.any? { |path| path.id == active }
         type = rule["recurring_action"] || rule["attack_action"] || casting_time(spell)
@@ -79,7 +79,7 @@ class SheetActions
     text = [ duration, range, SheetSpellRoll.new(path, @casting).hit_point_summary ].compact.join(", ")
     marks = []
     if count > 1
-      ways = SheetResources::NUMBER_WORDS[count] || count.to_s
+      ways = SheetText.count_word(count)
       text += ". #{ways.capitalize} ways to cast."
       marks << { label: "#{count} paths", tone: "ok" }
     end
@@ -93,9 +93,9 @@ class SheetActions
     count = leveled.count { |_, paths| paths.any? { |path| path.prepared || path.roles.include?("always_prepared") } }
     label = @casting.spellcasting.any? { |card| card[:preparation] } ? "prepared" : "known"
     slots = @resources.resources.select { |row| %w[pact_magic spell_slots].include?(row[:kind]) }.sum { |row| row[:current] }
-    known = SheetResources::NUMBER_WORDS[count] || count.to_s
+    known = SheetText.count_word(count)
     # When the first count needs digits, keep both counts numeric (Alarra).
-    left = count > 10 ? slots.to_s : (SheetResources::NUMBER_WORDS[slots] || slots.to_s)
+    left = count > 10 ? slots.to_s : SheetText.count_word(slots)
     action("cast_a_spell", "Cast a spell", "#{known.capitalize} #{label}, #{left} #{"slot".pluralize(slots)} left")
   end
 
@@ -138,7 +138,7 @@ class SheetActions
       key = Srd.key(row.feature)
       key = "channel-divinity-turn-undead" if key&.match?(/\Achannel-divinity-[123]-rest\z/)
       key = "action-surge-1-use" if key == "action-surge-2-uses"
-      action_type = SrdImporter::SUMMARIES.dig("feature", key, "action_type")
+      action_type = Srd.manifest("feature", key)["action_type"]
       if !row.feature && row.name == "Portent" && row.origins.first&.dig("kind") == "subclass" && rules.pool("portent")
         key = "portent"
         action_type = "no_action"

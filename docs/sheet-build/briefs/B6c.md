@@ -68,8 +68,20 @@ backend/app/services/sheet_items/**
 backend/config/srd/summaries.yml
 backend/test/services/sheet_features_test.rb
 backend/test/services/sheet_items_test.rb
+backend/app/services/sheet_text.rb
+backend/app/services/sheet_resources.rb
+backend/app/services/sheet_actions.rb
+backend/app/services/sheet_actions/**
+backend/app/services/sheet_attacks.rb
+backend/app/services/sheet_spell_roll.rb
+backend/test/services/sheet_actions_test.rb
 docs/sheet-build/**
 ```
+
+On 21 December the plan owner asked for review round 1's two should-fix findings to be fixed, along with
+the duplication between this step, B6b and the existing services: number words, summary manifest
+lookups, class level tables and class-scaled feature lines. The paths after
+`sheet_items_test.rb` cover that work.
 
 ## Not in this step
 Spell tab summaries and `spell` entries in `summaries.yml` (B6b), warning checks (none in

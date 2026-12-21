@@ -51,7 +51,7 @@ class SheetSpellRoll
 
   # @return [String, nil] - Complete damage phrase for Spells tab summaries, including beam/ray counts.
   def damage_summary
-    return if SrdImporter::SUMMARIES.dig("spell", @srd_key, "omit_summary_damage")
+    return if SheetActions::Srd.manifest("spell", @srd_key)["omit_summary_damage"]
 
     roll = damage
     return unless roll
@@ -64,10 +64,8 @@ class SheetSpellRoll
     end
 
     if (offset, noun = PROJECTILES[@srd_key])
-      count = level + offset
-      word = SheetResources::NUMBER_WORDS[count] || count.to_s
       upcast = level > @spell.level ? " at #{level.ordinalize}" : ""
-      return "#{word} #{noun.pluralize(count)}#{upcast}, #{phrase} each"
+      return "#{SheetText.quantity(level + offset, noun)}#{upcast}, #{phrase} each"
     end
 
     phrase
@@ -98,7 +96,7 @@ class SheetSpellRoll
     # @param features [Array<String>] - SRD feature keys on this sheet.
     def initialize(level, abilities, features)
       @count = 1 + [ 5, 11, 17 ].count { |threshold| level >= threshold }
-      @beams = "#{SheetResources::NUMBER_WORDS[@count]} #{"beam".pluralize(@count)}"
+      @beams = SheetText.quantity(@count, "beam")
       @damage_bonus = abilities.modifier("cha") if features.include?("eldritch-invocation-agonizing-blast")
       @repelling = features.include?("eldritch-invocation-repelling-blast")
     end

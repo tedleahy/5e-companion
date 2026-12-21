@@ -120,6 +120,18 @@ class SheetActionsTest < ActiveSupport::TestCase
     assert_equal "2d6 extra, once a turn", SheetActions.new(vesper.reload).actions.last[:summary]
   end
 
+  test "feature actions share the Character tab's line, including a single temporary hit point" do
+    @brenna.character_classes.first.update!(level: 1)
+    @brenna.update!(charisma: 6)
+    action = SheetActions.new(@brenna.reload).actions.find { |row| row[:name] == "Dark One's blessing" }
+    feature = SheetFeatures.new(@brenna).feature_groups.flat_map { |group| group[:features] }
+      .find { |row| row[:name] == "Dark One's blessing" }
+
+    assert_equal "1 temporary hit point after dropping a foe", action[:summary]
+
+    assert_equal feature[:summary], action[:summary]
+  end
+
   test "all action groups, summaries and marks match the four fixtures in order" do
     %w[brenna alarra thorn vesper].each do |name|
       sheet = JSON.parse(Rails.root.join("../contracts/character-sheet/#{name}.json").read, symbolize_names: true)
