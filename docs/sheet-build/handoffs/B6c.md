@@ -103,12 +103,20 @@ GPT-6.3 Astra, at medium effort, reviewed these fixes. It found the range regres
 should-fix: `class_maximum` only wrapped `class_feature_maximum`. Both are fixed, and
 `class_feature_maximum` is folded into `class_maximum`.
 
+The plan owner then asked for the dense parts of `SheetFeatures` to be made easier to read. Feature
+groups are now a `Group` value object (`key`, `kind`, `label`, `sort`), with one helper per group kind
+and per label in place of the hashes, zero-padded sort arrays and nested ternaries. `rule_summary`
+sends each rule to its own private method, uses a `SHARED_LINES` table for the lines Resources shows
+too, and reads named regex captures in place of `$1`. The expertise tools list and
+`FeatureRules#turn_undead` are split into named helpers. Behavior is unchanged: the golden tests pass,
+and the seeded Character tab output is identical.
+
 The brief's allowed paths now list the files outside B6c that this touched, with a note saying why.
 Seeded output for all seven characters is unchanged.
 
 ## Checks
 `bin/check-step B6c` passed after the plan owner's changes and the follow-up review: scope, frontend,
 backend (258 Rails tests, RuboCop, Brakeman, Bundler Audit, seeds). Accessibility was skipped because
-nothing in the frontend changed. Size is 493 production lines added against the milestone, up from
-359. The logic got smaller, but the newly public `SheetResources` methods and `SheetText` carry
+nothing in the frontend changed. Size is 577 production lines added against the milestone, up from
+359. The readability refactor added most of the latest growth, in helper method headers and comments. The logic got smaller, but the newly public `SheetResources` methods and `SheetText` carry
 YARD docs, and rewritten lines in existing files count as added. Comparison page: not applicable.
