@@ -17,8 +17,7 @@ async function smokeTest(tab, origin) {
 
     // Focus first. Chromium can scroll the sticky tabs back to the top when they gain focus.
     await tab.evaluate(`document.querySelector('[data-testid="sheet-tab-play"]').focus()`);
-    await tab.evaluate(`document.querySelector('[data-testid="sheet-scroll"]').scrollTop = 120`);
-    await waitForSelector(tab, '[data-testid="sheet-plate-compact"]');
+    await collapsePlate(tab);
     assert.ok(
         await tab.evaluate(`document.querySelector('[data-testid="sheet-scroll"]').scrollTop > 0`),
     );
@@ -47,4 +46,10 @@ async function smokeTest(tab, origin) {
     assert.equal(await tab.evaluate('location.pathname'), '/');
 }
 
-module.exports = { smokeTest };
+/** Scrolls real tab content past the snap point, failing if the plate stays tall. */
+async function collapsePlate(tab) {
+    await tab.evaluate(`document.querySelector('[data-testid="sheet-scroll"]').scrollTop = 120`);
+    await waitForSelector(tab, '[data-testid="sheet-plate-compact"]');
+}
+
+module.exports = { smokeTest, collapsePlate };

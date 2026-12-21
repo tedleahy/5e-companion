@@ -221,8 +221,6 @@ shoot_one_group() {
     # The subshell's status is shoot.sh's, the last command in it.
     if ! (
         cd frontend
-        export EXPO_PUBLIC_API_URL=http://127.0.0.1:3933
-        export EXPO_PUBLIC_API_TOKEN=dev-character-list-token
         while IFS= read -r assignment; do
             [[ -n "$assignment" ]] || continue
             export "$assignment"
@@ -248,18 +246,15 @@ shoot_one_group() {
     check_shoot "$shoot_status" "$missing" frontend/scripts/shoot.sh
 }
 
-shoot_apps() {
+shoot_apps() (
     local entry key seen=$'\n'
-    # Seeded sheets need an interactive browser for compact Play and request states.
-    if "$jq" -e --arg id "$id" '.[$id] | any(.mockup == "character-sheet" and .data == "seeded")' "$frames_file" >/dev/null; then
-        (
-            cd frontend
-            export EXPO_PUBLIC_API_URL=http://127.0.0.1:3933
-            export EXPO_PUBLIC_API_TOKEN=dev-character-list-token
-            export EXPO_PUBLIC_FIXTURES=false
-            env mise exec -- node scripts/compare-sheets.js "$repo_root/$out" "$id"
-        )
-        return
+    export EXPO_PUBLIC_API_URL=http://127.0.0.1:3933
+    export EXPO_PUBLIC_API_TOKEN=dev-character-list-token
+    # The integration comparison drives all phone states and the keyboard check in one browser.
+    if [[ "$id" == 1.9 ]]; then
+        cd frontend
+        export EXPO_PUBLIC_FIXTURES=false
+        exec env mise exec -- node scripts/compare-sheets.js "$repo_root/$out" "$id"
     fi
     while IFS= read -r entry; do
         key=$(group_key "$entry")
@@ -267,7 +262,7 @@ shoot_apps() {
         seen+="${key}"$'\n'
         shoot_one_group "$entry"
     done < <("$jq" -c --arg id "$id" '.[$id][] | select(.route)' "$frames_file")
-}
+)
 
 mockup_shot() {
     printf '<div class="shot mockup"><p>Mockup</p><img src="data:image/png;base64,%s" alt="Mockup" title="%s"></div>' \

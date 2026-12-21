@@ -2,8 +2,8 @@ const { writeFileSync } = require('node:fs');
 const path = require('node:path');
 
 const frames = require('../../docs/sheet-build/frames.json');
-const { withBrowser, waitForSelector, waitForText } = require('./a11y/check-pages');
-const { smokeTest } = require('./sheet-smoke');
+const { withBrowser, waitForText } = require('./a11y/check-pages');
+const { smokeTest, collapsePlate } = require('./sheet-smoke');
 const { withWebBuild } = require('./web-build');
 
 const [output, step] = process.argv.slice(2);
@@ -20,7 +20,6 @@ withWebBuild({ dev: false }, (origin) =>
         });
         await tab.send('Emulation.setScrollbarsHidden', { hidden: true });
         await smokeTest(tab, origin);
-        await tab.send('Network.enable');
         console.log('Seeded sheet smoke test passed');
         for (const entry of frames[step]) {
             console.log('Capturing sheet frame', entry.frame);
@@ -40,16 +39,17 @@ withWebBuild({ dev: false }, (origin) =>
 async function capture(tab, origin, { frame, route, shows, state }) {
     const api = process.env.EXPO_PUBLIC_API_URL;
     if (state === 'loading') await tab.answerApi(api, () => null);
-    if (state === 'failed') await tab.send('Network.setBlockedURLs', { urls: [api + '/api/*'] });
+    if (state === 'failed') {
+        // Chromium ignores blocked URLs until the Network domain is enabled.
+        await tab.send('Network.enable');
+        await tab.send('Network.setBlockedURLs', { urls: [api + '/api/*'] });
+    }
 
     await tab.send('Page.navigate', { url: origin + route });
     await waitForText(tab, shows);
     if (state === 'compact') {
-        // Collapse at 56, then scroll back to just above the 16-point expansion threshold.
-        await tab.evaluate(
-            `document.querySelector('[data-testid="sheet-scroll"]').scrollTop = 120`,
-        );
-        await waitForSelector(tab, '[data-testid="sheet-plate-compact"]');
+        await collapsePlate(tab);
+        // Bring the first row back into view without reaching the 16-point expansion threshold.
         await tab.evaluate(`document.querySelector('[data-testid="sheet-scroll"]').scrollTop = 17`);
     }
     await tab.evaluate(

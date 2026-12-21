@@ -210,14 +210,14 @@ function writeFrames(entries, stepId = id) {
 }
 
 /** Runs the real comparison from a subdirectory with its service and screenshot commands stubbed. */
-function compare(environment = {}) {
+function compare(environment = {}, stepId = id) {
     const script = path.join(fixture.root, 'bin/compare-frames');
     mkdirSync(path.dirname(script), { recursive: true });
     // A missing CLI must fail even when the test expects a nonzero exit status.
     copyFileSync(path.join(repository, 'bin/compare-frames'), script);
     const pidFile = path.join(fixture.root, `server-${fixture.pidFiles.length}.pid`);
     fixture.pidFiles.push(pidFile);
-    const result = spawnSync('bash', [script, id], {
+    const result = spawnSync('bash', [script, stepId], {
         cwd: path.join(fixture.root, 'frontend'),
         env: { ...fixture.env, SERVER_PID_FILE: pidFile, ...environment },
         encoding: 'utf8',
@@ -539,7 +539,7 @@ it('pairs the milestone phone frames with seeded sheets, including compact and r
 
 it('runs the browser smoke test and uses distinct captures for seeded sheets on the same route', () => {
     const play = { ...phone, mockup: 'character-sheet', route: '/characters/4' };
-    writeFrames([play, { ...play, frame: '2', state: 'compact' }]);
+    writeFrames([play, { ...play, frame: '2', state: 'compact' }], '1.9');
     stub(
         'stubs/node',
         `[[ "$1" == scripts/compare-sheets.js ]]
@@ -548,10 +548,12 @@ it('runs the browser smoke test and uses distinct captures for seeded sheets on 
 cp "$FIXTURE_ROOT/images/seeded.png" "$2/1-app.png"
 cp "$FIXTURE_ROOT/images/signedOut.png" "$2/2-app.png"`,
     );
-    const result = compare({ EXPO_PUBLIC_FIXTURES: 'true' });
+    const result = compare({ EXPO_PUBLIC_FIXTURES: 'true' }, '1.9');
     expect(result.status).toBe(0);
 
-    expect(readFileSync(comparisonFile('2-app.png'), 'base64')).toBe(images.signedOut);
+    expect(readFileSync(path.join(fixture.root, sheet, 'comparison/1.9/2-app.png'), 'base64')).toBe(
+        images.signedOut,
+    );
 });
 
 it('scrolls just the variants mockup to the two-class plate', () => {

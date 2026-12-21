@@ -94,3 +94,9 @@ npm run check:a11y
 `npm run format` fixes anything `format:check` reports.
 
 `check:a11y` builds the app and checks its accessibility and hit areas in a browser, so it needs `chromium` on your `PATH`. It answers the API itself, so Rails can be off. Add a page to `scripts/a11y/pages.js` for every new route, tab and state.
+
+From the repository root, run `bin/compare-frames 1.9` for the whole-sheet smoke test. It resets
+the comparison database, starts Rails and opens Brenna from the seeded list in Chromium. After
+scrolling Play, it presses Right Arrow and checks the Stats tab's focus, the tall header and the
+scroll position, then goes back to the list. The phone comparisons are in
+`docs/sheet-build/comparison/1.9/index.html`. Only loading and network failure interrupt requests.
