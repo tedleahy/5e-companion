@@ -20,6 +20,7 @@ withWebBuild({ dev: false }, (origin) =>
         });
         await tab.send('Emulation.setScrollbarsHidden', { hidden: true });
         await smokeTest(tab, origin);
+        await tab.send('Network.enable');
         console.log('Seeded sheet smoke test passed');
         for (const entry of frames[step]) {
             console.log('Capturing sheet frame', entry.frame);
