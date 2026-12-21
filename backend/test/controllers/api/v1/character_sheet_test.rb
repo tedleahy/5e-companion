@@ -17,10 +17,11 @@ class Api::V1::CharacterSheetTest < ActionDispatch::IntegrationTest
   end
 
   test "missing and other users' characters have the same not_found response" do
-    capture_io { load Rails.root.join("db/seeds/character_list.rb") }
+    capture_io { load Rails.root.join("db/seeds.rb") }
     orik = Character.find_by!(name: "Orik Stonehand")
+    kethra = Character.find_by!(name: "Kethra Ironsong")
 
-    [ 0, orik.id ].each do |id|
+    [ 0, orik.id, "#{kethra.id}oops" ].each do |id|
       get "/api/v1/characters/#{id}", headers: HEADERS
 
       assert_response :not_found

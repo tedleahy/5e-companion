@@ -28,7 +28,10 @@ module Api
           character_items: { equipment: :content_source },
           character_spells: { spell: :content_source, character_class: { catalog_class: :content_source } },
         ).find_by(id: params[:id])
-        return render json: { error: { code: "not_found" } }, status: :not_found unless character
+        # Active Record casts ids such as "1oops" to 1. Only accept the id the list sends.
+        unless character && character.id.to_s == params[:id]
+          return render json: { error: { code: "not_found" } }, status: :not_found
+        end
 
         render json: CharacterSheet.new(character).to_h
       end
