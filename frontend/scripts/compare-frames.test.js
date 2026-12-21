@@ -494,3 +494,35 @@ it('fails when the API never answers, stops Rails and leaves Postgres running', 
 
     await expectServerStopped(result.pidFile);
 }, 75000);
+
+it('pairs the milestone phone frames with seeded sheets, including compact and request states', () => {
+    const frames = JSON.parse(readFileSync(path.join(repository, sheet, 'frames.json')))['1.9'];
+    const routes = {
+        1: '/characters/4',
+        2: '/characters/4',
+        3: '/characters/4?tab=spells',
+        6: '/characters/3',
+        7: '/characters/2',
+        8: '/characters/2?tab=spells',
+        10: '/characters/2?tab=stats',
+        14: '/characters/4?tab=gear',
+        15: '/characters/4?tab=character',
+        44: '/characters/1',
+        59: '/characters/4',
+        60: '/characters/4',
+        61: '/characters/0',
+        62: '/characters/6',
+    };
+    const states = { 2: 'compact', 59: 'loading', 60: 'failed' };
+    expect(frames).toEqual(
+        Object.entries(routes).map(([frame, route]) => ({
+            frame,
+            route,
+            mockup: 'character-sheet',
+            data: 'seeded',
+            viewport: '390x812',
+            state: states[frame],
+            shows: expect.any(String),
+        })),
+    );
+});
