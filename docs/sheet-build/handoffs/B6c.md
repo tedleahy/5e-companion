@@ -80,10 +80,12 @@ once B6b had merged, for the duplication between this step, B6b and the existing
    `SheetFeatures#display_positions`, the Character tab's order, as the plan's Actions rule says. That
    removes its copy of the lookup that finds a subclass owner by resource name. The Actions golden
    tests pass unchanged.
-2. **Code that never runs (should-fix 2).** I removed the range clause for a ranged weapon with neither
-   ammunition nor thrown from `SheetItems#weapon_summary`, and the level formula behind Sneak attack.
-   Arcane recovery now calls the shared `SheetResources#arcane_recovery_levels`. Its formula fallback
-   stays because it does run there, for a manual Wizard class with an Arcane recovery resource.
+2. **Code that never runs (should-fix 2).** I removed the level formula behind Sneak attack. Arcane
+   recovery now calls the shared `SheetResources#arcane_recovery_levels`. Its formula fallback stays
+   because it does run there, for a manual Wizard class with an Arcane recovery resource. I also
+   removed the range clause in `SheetItems#weapon_summary`, then restored it: GPT-6.3 Astra's review of
+   the fixes showed that a homebrew ranged weapon with neither ammunition nor thrown needs it, such as
+   a Force launcher, `1d8 force, 30/90 ft`. A regression test covers it now.
 3. **Number words.** A new `SheetText` module holds `NUMBER_WORDS`, `count_word`, `quantity` and
    `uses_line`. `SheetResources`, `SheetActions`, `SheetSpellRoll` (projectiles and Eldritch blast's
    beams) and `SheetFeatures` all use it, and `SheetResources::NUMBER_WORDS` is gone.
@@ -97,12 +99,16 @@ once B6b had merged, for the duplication between this step, B6b and the existing
    table's maximum, falling back to the feature key, and `short rest`. `SheetFeatures` no longer has its
    own level table, class index or count helpers.
 
+GPT-6.3 Astra, at medium effort, reviewed these fixes. It found the range regression above and one
+should-fix: `class_maximum` only wrapped `class_feature_maximum`. Both are fixed, and
+`class_feature_maximum` is folded into `class_maximum`.
+
 The brief's allowed paths now list the files outside B6c that this touched, with a note saying why.
 Seeded output for all seven characters is unchanged.
 
 ## Checks
-`bin/check-step B6c` passed after the plan owner's changes: scope, frontend, backend (257 Rails
-tests, RuboCop, Brakeman, Bundler Audit, seeds). Accessibility was skipped because nothing in the
-frontend changed. Size is 475 production lines added and 64 removed against the milestone (411 net, up
-from 359). The logic got smaller, but the newly public `SheetResources` methods and `SheetText` carry
+`bin/check-step B6c` passed after the plan owner's changes and the follow-up review: scope, frontend,
+backend (258 Rails tests, RuboCop, Brakeman, Bundler Audit, seeds). Accessibility was skipped because
+nothing in the frontend changed. Size is 493 production lines added against the milestone, up from
+359. The logic got smaller, but the newly public `SheetResources` methods and `SheetText` carry
 YARD docs, and rewritten lines in existing files count as added. Comparison page: not applicable.

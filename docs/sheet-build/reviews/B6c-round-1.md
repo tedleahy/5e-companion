@@ -25,7 +25,10 @@ words, manifest lookups, level tables and class feature lines. See the handoff.
 - **should-fix (fixed):** Some code can never run. The range clause in `SheetItems#weapon_summary` is for a ranged
   weapon with neither ammunition nor thrown, and no SRD weapon is like that. The level formulas behind
   Arcane recovery and Sneak attack can't run either, because an SRD class row always has its level table.
-  None of these lines are tested, and deleting them leaves the brief and tests satisfied.
+  None of these lines are tested, and deleting them leaves the brief and tests satisfied. Correction
+  after GPT-6.3 Astra's review of the fixes: homebrew ranged weapons do reach the range clause, so it
+  stays, with a regression test. The Sneak attack fallback is gone, and Arcane recovery's moved to
+  `SheetResources`, where manual classes use it.
 
 Scope: every changed file is inside the allowed paths. `summaries.yml` only appends to the `equipment`
 section, and it merges cleanly with the active sibling `sheet-m1/B6b-spell-summaries`. The handoff
@@ -122,7 +125,9 @@ subclass-owner lookup could also be shared. That should remove most of the extra
 
 ### should-fix 2: Code that can never run
 
-Fixed: the range clause and the Sneak attack fallback are gone. Arcane recovery uses
+Correction: the range clause wasn't dead. No SRD weapon reaches it, but a homebrew ranged weapon with
+neither ammunition nor thrown does. GPT-6.3 Astra's review of the fixes caught this, so the clause is
+back with a homebrew regression test. Fixed: the Sneak attack fallback is gone. Arcane recovery uses
 `SheetResources#arcane_recovery_levels`, where the fallback does run, for manual classes.
 
 - `backend/app/services/sheet_items.rb:73-75` adds a range for a ranged weapon that has neither
