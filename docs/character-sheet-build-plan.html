@@ -348,8 +348,12 @@
           <li><a href="#m1-steps">Steps</a></li>
           <li><a href="#m1-done">Definition of done</a></li>
         </ol>
-        <p class="part">Before starting</p>
+        <p class="part">Milestone 2</p>
         <ol start="15">
+          <li><a href="#m2-steps">Steps</a></li>
+        </ol>
+        <p class="part">Before starting</p>
+        <ol start="16">
           <li><a href="#open">Open questions</a></li>
         </ol>
       </nav>
@@ -562,7 +566,8 @@
               <td><b>2. Wide layouts</b></td>
               <td>The same sheet on a tablet or desktop, in two or three columns.</td>
               <td>None expected.</td>
-              <td>The one-row and two-row plates, the strip, the column layouts. No detail panel yet.</td>
+              <td>One capture script for the comparison page, then the one-row and two-row plates, the
+                strip, the column layouts. No detail panel yet.</td>
               <td>The <code>d</code> and <code>t</code> pairs of milestone 1's frames</td>
             </tr>
             <tr>
@@ -1401,6 +1406,46 @@
           </ul>
         </section>
 
+        <!-- ============================================================ M2 STEPS -->
+        <section id="m2-steps">
+          <h2>Milestone 2 steps</h2>
+          <p class="outcome">Only the first step so far. The rest are written when milestone 2 starts.</p>
+
+          <h3>2.0 One capture script <span class="tag strong">Opus 5.5</span></h3>
+          <p>The comparison page takes app screenshots two ways. <code>shoot.sh</code> exports the app
+            once per route and lets Chromium's <code>--screenshot</code> flag load each size and save it, so
+            it can only show a page as it first loads. Step 1.9 added
+            <code>frontend/scripts/compare-sheets.js</code>, which drives Chromium over DevTools to scroll
+            the plate compact, hold or block the sheet request, and run the smoke test. But
+            <code>bin/compare-frames</code> only sends step id 1.9 through it, and it uses the first entry's
+            viewport for every frame. Milestone 2 compares the <code>d</code> and <code>t</code> pairs of
+            milestone 1's frames, including the compact plate and the three request states, so neither path
+            can take them. Deferred from should-fix 3 of 1.9's first review on 21 December.</p>
+          <ul>
+            <li>One Node script captures the app side of every <code>frames.json</code> entry over DevTools,
+              and <code>bin/compare-frames</code> uses it for every step. It sets the viewport per entry, and
+              understands <code>shows</code> and the optional <code>state</code> (<code>compact</code>,
+              <code>loading</code>, <code>failed</code>) whatever the data source.</li>
+            <li>The data source is chosen at runtime, not by build variables: fixtures answered from the
+              browser as <code>npm run check:smoke</code> does, the seeded Rails server, or a blocked API for
+              a network failure. That needs at most two exports, a release build and a development build for
+              <code>/component-library</code>, where today each route and set of variables gets its own.</li>
+            <li>Rewrite the merged steps' entries that pick data with <code>env</code>, such as F1's fixture
+              routes <code>/characters/loading</code> and <code>/characters/missing</code>, so
+              <code>bin/compare-frames &lt;id&gt;</code> still works for every step with frames. A seeded run
+              still starts with the smoke test.</li>
+            <li><code>shoot.sh</code> stays for screenshotting a route by hand, as
+              <code>frontend/README.md</code> describes, or becomes a wrapper around the new script.</li>
+          </ul>
+          <ul class="checks">
+            <li>Every merged step with frames gives the same pairs as before, apart from the spinner's angle
+              in frame 59.</li>
+            <li>A step whose entries mix phone, tablet and desktop sizes captures each at its own size.</li>
+            <li>A compact entry at a tablet size, on fixtures and on seeded data, shows the compact plate.</li>
+            <li><code>bin/compare-frames 1.9</code> takes no longer than it does now.</li>
+          </ul>
+        </section>
+
         <!-- ============================================================ OPEN -->
         <section id="open">
           <h2>Open questions</h2>
@@ -1412,7 +1457,7 @@
       </main>
     </div>
 
-    <footer>5e Companion. Character sheet build plan, draft of 20 December 2026.</footer>
+    <footer>5e Companion. Character sheet build plan, draft of 21 December 2026.</footer>
   </div>
 </body>
 </html>
