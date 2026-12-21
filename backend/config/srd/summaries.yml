@@ -169,6 +169,12 @@ spell:
     recurring_summary: Move the sword and attack again
     attack_action: bonus_action
     attacks_after_casting: true
+  branding-smite:
+    omit_summary_damage: true
+  dimension-door:
+    omit_summary_damage: true
+  divine-favor:
+    omit_summary_damage: true
 equipment:
   equipment/lance:
     attack_summary: disadvantage within 5 ft
