@@ -1,0 +1,50 @@
+const assert = require('node:assert/strict');
+
+const { waitForSelector, waitForText } = require('./a11y/check-pages');
+
+/**
+ * Exercises list navigation and the full sheet in Chromium against the seeded API.
+ * @param tab - A phone-sized browser tab with no API interception.
+ * @param origin - The web app serving the seeded build.
+ */
+async function smokeTest(tab, origin) {
+    await tab.send('Page.navigate', { url: origin });
+    await waitForText(tab, 'Brenna Duskhollow');
+    await tab.evaluate(`document.querySelector('a[href="/characters/4"]').click()`);
+    await waitForText(tab, 'Pact magic');
+    assert.equal(await tab.evaluate('location.pathname'), '/characters/4');
+    await waitForSelector(tab, '[data-testid="sheet-plate-tall"]');
+
+    // Focus first. Chromium can scroll the sticky tabs back to the top when they gain focus.
+    await tab.evaluate(`document.querySelector('[data-testid="sheet-tab-play"]').focus()`);
+    await tab.evaluate(`document.querySelector('[data-testid="sheet-scroll"]').scrollTop = 120`);
+    await waitForSelector(tab, '[data-testid="sheet-plate-compact"]');
+    assert.ok(
+        await tab.evaluate(`document.querySelector('[data-testid="sheet-scroll"]').scrollTop > 0`),
+    );
+
+    for (const type of ['keyDown', 'keyUp']) {
+        await tab.send('Input.dispatchKeyEvent', { type, key: 'ArrowRight', code: 'ArrowRight' });
+    }
+    await waitForText(tab, 'Saving throws');
+    await waitForSelector(tab, '[data-testid="sheet-plate-tall"]');
+    await tab.evaluate(
+        'new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))',
+    );
+    assert.equal(
+        await tab.evaluate(`document.querySelector('[data-testid="sheet-scroll"]').scrollTop`),
+        0,
+    );
+    assert.ok(
+        await tab.evaluate(
+            `document.activeElement.matches('[data-testid="sheet-tab-stats"][aria-selected="true"]')`,
+        ),
+        'Stats must stay selected and focused',
+    );
+
+    await tab.evaluate(`document.querySelector('[aria-label="Back to characters"]').click()`);
+    await waitForSelector(tab, 'a[href="/characters/4"]');
+    assert.equal(await tab.evaluate('location.pathname'), '/');
+}
+
+module.exports = { smokeTest };
