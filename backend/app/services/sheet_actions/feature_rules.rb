@@ -16,11 +16,18 @@ class SheetActions
       @positions.fetch(row.id)
     end
 
+    # @param key [String] - Resource key, such as second_wind.
+    # @return [Hash, nil] - That resource's row from SheetResources, or nil when the sheet has none.
     def pool(key)
       resource = @character.character_resources.find { |row| row.key == key }
       @resources.resources.find { |row| row[:id] == resource.id.to_s } if resource
     end
 
+    # @param key [String] - SRD feature key. SheetActions maps older tiers onto one key first, such as
+    #   channel-divinity-2-rest onto channel-divinity-turn-undead.
+    # @param row [CharacterFeature] - The feature row the action comes from.
+    # @return [String, nil] - The action's line: the Character tab's line, plus what's left where the
+    #   feature has its own uses.
     def summary(key, row)
       case key
       when "channel-divinity-turn-undead" then turn_undead
@@ -46,12 +53,22 @@ class SheetActions
     end
 
     def turn_undead
+      dc = cleric_save_dc
+      save = dc ? "Wis save #{dc}" : "Wis save"
+      cr = best_destroy_undead_cr
+      cr ? "#{save}, destroys CR #{cr} and below" : save
+    end
+
+    def cleric_save_dc
       cleric = @resources.srd_class("cleric")
-      card = @casting.spellcasting.find { |source| source[:id] == "class-#{cleric.id}" } if cleric
-      dc = card&.dig(:save_dc, :value)
-      text = dc ? "Wis save #{dc}" : "Wis save"
-      cr = @keys.filter_map { |key| key[/\Adestroy-undead-cr-(.+)-or-below\z/, 1]&.tr("-", "/") }.max_by(&:to_r)
-      cr ? "#{text}, destroys CR #{cr} and below" : text
+      return unless cleric
+
+      @casting.spellcasting.find { |card| card[:id] == "class-#{cleric.id}" }&.dig(:save_dc, :value)
+    end
+
+    # A sheet can keep older Destroy undead rows after leveling up, so take the highest CR.
+    def best_destroy_undead_cr
+      @keys.filter_map { |key| key[/\Adestroy-undead-cr-(.+)-or-below\z/, 1]&.tr("-", "/") }.max_by(&:to_r)
     end
   end
 end

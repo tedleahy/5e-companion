@@ -2,6 +2,17 @@
 class SheetFeatures
   ATTACK_MULTIPLIERS = { 2 => "twice", 3 => "three times", 4 => "four times" }.freeze
 
+  # Lines that Resources shows too: SRD feature key => [resource key, owning SRD class].
+  SHARED_LINES = {
+    "pact-magic" => %w[pact_magic warlock],
+    "channel-divinity" => %w[channel_divinity paladin],
+    "second-wind" => %w[second_wind fighter],
+  }.freeze
+
+  # One Character tab group. Rows with equal keys share a group. `sort` starts with the group's tier
+  # (class, race, background, feat, other), then whatever breaks ties inside that tier.
+  Group = Data.define(:key, :kind, :label, :sort)
+
   # @param character [Character] - Character whose features, classes and proficiencies to read.
   # @param abilities [SheetAbilities] - Ability and skill calculations for modifier and expertise lines.
   # @param resources [SheetResources] - Resource helper for SRD class rows, level tables and shared class lines.
@@ -28,96 +39,102 @@ class SheetFeatures
       .each_with_index.to_h { |id, index| [ id.to_i, index ] }
   end
 
-  # Character-dependent lines, shared with Play's Actions list.
+  # Character-dependent lines, shared with Play's Actions list. Several SRD keys carry a count, such as
+  # action-surge-1-use, which stands in when the class row or its level table has none.
   #
   # @param key [String, nil] - SRD feature key, such as second-wind. Nil, for homebrew and manual rows,
   #   has no rule.
   # @return [String, nil] - The line, or nil when no rule covers the key or the character lacks the class.
   def rule_summary(key)
+    return class_feature_line(*SHARED_LINES[key]) if SHARED_LINES.key?(key)
+
     case key
-    when "pact-magic" then class_feature_line("pact_magic", "warlock")
-    when "dark-ones-blessing"
-      if (warlock = @resources.srd_class("warlock"))
-        hp = [ 1, warlock.level + @abilities.modifier("cha") ].max
-        "#{hp} temporary hit #{"point".pluralize(hp)} after dropping a foe"
-      end
-    when "channel-divinity" then class_feature_line("channel_divinity", "paladin")
-    when /\Achannel-divinity-(\d)-rest\z/ then class_feature_line("channel_divinity", "cleric", fallback: $1.to_i)
-    when /\Adestroy-undead-cr-(.+)-or-below\z/
-      cr_value = class_table("cleric")&.dig("destroy_undead_cr")
-      cr = cr_value&.positive? ? (cr_value == 0.5 ? "1/2" : cr_value.to_i.to_s) : $1.tr("-", "/")
-      "Turn destroys CR #{cr} and below"
-    when "channel-divinity-preserve-life"
-      level = @resources.srd_class("cleric")&.level
-      "Heal #{5 * level} hit points, split within 30 ft" if level
-    when "second-wind" then class_feature_line("second_wind", "fighter")
-    when /\Aaction-surge-(\d)-uses?\z/ then class_feature_line("action_surge", "fighter", fallback: $1.to_i)
-    when /\Aextra-attack-([123])\z/
-      extra = class_table("fighter")&.dig("extra_attacks")
-      count = extra&.positive? ? extra + 1 : 1 + $1.to_i
-      "Attack #{ATTACK_MULTIPLIERS[count]} with the Attack action" if ATTACK_MULTIPLIERS.key?(count)
-    when /\A(?:barbarian|monk|paladin|ranger)-extra-attack\z/
-      "Attack twice with the Attack action"
-    when "arcane-recovery"
-      budget = @resources.arcane_recovery_levels(@resources.srd_class("wizard"))
-      "Regain up to #{SheetText.quantity(budget, "slot level")} after a short rest" if budget&.positive?
-    when "sneak-attack"
-      dice = class_table("rogue")&.dig("sneak_attack", "dice_count")
-      "#{dice}d6 extra, once a turn" if dice&.positive?
-    when /\A(?:rogue|bard)-expertise-[12]\z/
-      expertise_summary
+    when "dark-ones-blessing" then dark_ones_blessing
+    when "channel-divinity-preserve-life" then preserve_life
+    when "arcane-recovery" then arcane_recovery
+    when "sneak-attack" then sneak_attack
+    when /\Achannel-divinity-(?<uses>\d)-rest\z/
+      class_feature_line("channel_divinity", "cleric", fallback: Regexp.last_match(:uses).to_i)
+    when /\Aaction-surge-(?<uses>\d)-uses?\z/
+      class_feature_line("action_surge", "fighter", fallback: Regexp.last_match(:uses).to_i)
+    when /\Adestroy-undead-cr-(?<cr>.+)-or-below\z/ then destroy_undead(Regexp.last_match(:cr).tr("-", "/"))
+    when /\Aextra-attack-(?<extra>[123])\z/ then fighter_extra_attack(Regexp.last_match(:extra).to_i)
+    # These classes never gain a third attack, so they don't read the Fighter table.
+    when /\A(?:barbarian|monk|paladin|ranger)-extra-attack\z/ then "Attack twice with the Attack action"
+    when /\A(?:rogue|bard)-expertise-[12]\z/ then expertise_summary
     end
   end
 
   private
 
   def build_groups
-    buckets = {}
+    groups = {}
     @character.character_features.sort_by { |row| [ row.position, row.id ] }.each do |row|
-      meta = group_meta(row)
-      (buckets[meta[:key]] ||= meta.merge(rows: []))[:rows] << row
+      group = group_for(row)
+      (groups[group.key] ||= [ group, [] ]).last << row
     end
 
-    buckets.values.sort_by { |bucket| bucket[:order] }.map do |bucket|
-      { kind: bucket[:kind], label: bucket[:label], features: build_features(bucket[:rows]) }
+    groups.values.sort_by { |group, _| group.sort }.map do |group, rows|
+      { kind: group.kind, label: group.label, features: build_features(rows) }
     end
   end
 
-  def group_meta(row)
+  def group_for(row)
     origin = row.origins.first
     case origin&.dig("kind")
-    when "class" then owner_group("class", find_class_owner(row, origin), origin, row)
-    when "subclass" then owner_group("subclass", find_subclass_owner(row, origin), origin, row)
-    when "race", "subrace"
-      label = @character.subrace_name.presence || @character.race_name.presence ||
-        origin.dig("source", "name").presence || "Ancestry"
-      { key: [ :race ], order: [ 1, 0, 0, 0 ], kind: "race", label: label }
+    when "class", "subclass" then class_group(origin, row)
+    when "race", "subrace" then Group.new([ :race ], "race", race_label(origin), [ 1 ])
     when "background"
-      name = origin.dig("source", "name").presence || @character.background_name.presence
-      label = name.nil? ? "Background" : (name.match?(/background\z/i) ? name : "#{name} background")
-      { key: [ :background, label ], order: [ 2, 0, 0, 0 ], kind: "background", label: label }
-    when "feat"
-      level = origin["level"]
-      source = origin["source"]
-      { key: [ :feat, source&.dig("source_key"), source&.dig("external_key") || row.id, level ],
-        order: [ 3, row.position, row.id, 0 ], kind: "feat", label: level ? "Feat, taken at level #{level}" : "Feat", }
-    else
-      { key: [ :other ], order: [ 4, 0, 0, 0 ], kind: "other", label: "Other" }
+      label = background_label(origin)
+      Group.new([ :background, label ], "background", label, [ 2 ])
+    when "feat" then feat_group(origin, row)
+    else Group.new([ :other ], "other", "Other", [ 4 ])
     end
   end
 
-  def owner_group(kind, owner, origin, row)
-    sub = kind == "subclass"
-    if owner
-      label = sub ? (owner.subclass_name.presence || origin.dig("source", "name"))&.upcase_first : "#{owner.name} #{owner.level}"
-      { key: [ kind, owner.id ], order: [ 0, owner.position, owner.id, sub ? 1 : 0 ],
-        kind: kind, label: label || kind.capitalize, }
-    else
-      source = origin["source"] || {}
-      { key: [ :"orphan_#{kind}", source["external_key"] || source["name"] ],
-        order: [ 0, Float::INFINITY, row.position, sub ? 1 : 0 ],
-        kind: kind, label: source["name"]&.upcase_first || kind.capitalize, }
-    end
+  # Classes sort by stored position, each with its subclass straight after it.
+  def class_group(origin, row)
+    kind = origin["kind"]
+    subclass = kind == "subclass"
+    owner = subclass ? find_subclass_owner(row, origin) : find_class_owner(row, origin)
+    return missing_class_group(kind, origin, row) unless owner
+
+    label = subclass ? subclass_label(owner, origin) : "#{owner.name} #{owner.level}"
+    Group.new([ kind, owner.id ], kind, label, [ 0, owner.position, owner.id, subclass ? 1 : 0 ])
+  end
+
+  def subclass_label(owner, origin)
+    (owner.subclass_name.presence || origin.dig("source", "name"))&.upcase_first || "Subclass"
+  end
+
+  # A feature whose class row is gone groups by its source, after every class that's present.
+  def missing_class_group(kind, origin, row)
+    source = origin["source"] || {}
+    label = source["name"]&.upcase_first || kind.capitalize
+    Group.new([ :"orphan_#{kind}", source["external_key"] || source["name"] ], kind, label,
+      [ 0, Float::INFINITY, row.position, kind == "subclass" ? 1 : 0 ])
+  end
+
+  # One group holds race and subrace traits, named for the most specific ancestry the sheet knows.
+  def race_label(origin)
+    @character.subrace_name.presence || @character.race_name.presence ||
+      origin.dig("source", "name").presence || "Ancestry"
+  end
+
+  def background_label(origin)
+    name = origin.dig("source", "name").presence || @character.background_name.presence
+    return "Background" unless name
+
+    name.match?(/background\z/i) ? name : "#{name} background"
+  end
+
+  # Each feat is its own group, in the order the player saved them.
+  def feat_group(origin, row)
+    level = origin["level"]
+    source = origin["source"] || {}
+    label = level ? "Feat, taken at level #{level}" : "Feat"
+    key = [ :feat, source["source_key"], source["external_key"] || row.id, level ]
+    Group.new(key, "feat", label, [ 3, row.position, row.id ])
   end
 
   def find_class_owner(row, origin)
@@ -168,37 +185,82 @@ class SheetFeatures
     rule_summary(key) || (row.feature&.summary || row.trait&.summary || row.description).presence
   end
 
-  def expertise_summary
-    skills = @abilities.skills.select { |skill| skill[:rank] == "expertise" }.pluck(:name)
-    tools = @character.character_proficiencies
-      .select { |row| (row.proficiency || row).category == "tool" }
-      .sort_by { |row| [ row.proficiency ? 0 : 1, row.id.to_i ] }
-      .group_by { |row| row.proficiency_id || row.name.downcase }
-      .values
-      .filter_map do |rows|
-        winner = rows.max_by { |row| CharacterPayloads::RANKS.index(row.rank_override || row.rank) }
-        next unless (winner.rank_override || winner.rank) == "expertise"
-
-        (winner.proficiency&.name || winner.name).sub(/\A[A-Z]/, &:downcase)
-      end
-    names = skills + tools
-    return nil if names.empty?
-
-    list = names.size == 1 ? names.first : "#{names[0..-2].join(", ")} and #{names.last}"
-    "Double proficiency on #{list}"
-  end
-
-  def class_table(srd_key)
-    @resources.class_specific(@resources.srd_class(srd_key))
-  end
-
-  # Uses come from the class table, or from the feature key (such as action-surge-1-use) when the class
-  # row is missing or its table has no count yet.
+  # Uses come from the class table, or from the feature key's count when the class row is missing or
+  # its table has no count yet.
   def class_feature_line(key, srd_key, fallback: nil)
     klass = @resources.srd_class(srd_key)
     maximum = @resources.class_maximum(key, klass)
     maximum = fallback unless maximum&.positive?
     @resources.class_feature_line(key, klass, maximum: maximum, rest: "short rest",
       level: @resources.pact_magic_slot_level(klass))
+  end
+
+  def class_table(srd_key)
+    @resources.class_specific(@resources.srd_class(srd_key))
+  end
+
+  def dark_ones_blessing
+    warlock = @resources.srd_class("warlock")
+    return unless warlock
+
+    hit_points = [ 1, warlock.level + @abilities.modifier("cha") ].max
+    "#{hit_points} temporary hit #{"point".pluralize(hit_points)} after dropping a foe"
+  end
+
+  def preserve_life
+    level = @resources.srd_class("cleric")&.level
+    "Heal #{5 * level} hit points, split within 30 ft" if level
+  end
+
+  def arcane_recovery
+    levels = @resources.arcane_recovery_levels(@resources.srd_class("wizard"))
+    "Regain up to #{SheetText.quantity(levels, "slot level")} after a short rest" if levels&.positive?
+  end
+
+  def sneak_attack
+    dice = class_table("rogue")&.dig("sneak_attack", "dice_count")
+    "#{dice}d6 extra, once a turn" if dice&.positive?
+  end
+
+  # @param fallback_cr [String] - The CR in the feature key, such as 1/2, for when the table has none.
+  def destroy_undead(fallback_cr)
+    cr = class_table("cleric")&.dig("destroy_undead_cr")
+    "Turn destroys CR #{cr&.positive? ? format_cr(cr) : fallback_cr} and below"
+  end
+
+  # The level table stores CR 1/2 as 0.5 and whole CRs as floats, such as 2.0.
+  def format_cr(cr)
+    cr == 0.5 ? "1/2" : cr.to_i.to_s
+  end
+
+  # SRD Fighter keys count the extra attacks: extra-attack-2 means three attacks in all.
+  def fighter_extra_attack(fallback_extra)
+    extra = class_table("fighter")&.dig("extra_attacks")
+    attacks = 1 + (extra&.positive? ? extra : fallback_extra)
+    "Attack #{ATTACK_MULTIPLIERS[attacks]} with the Attack action" if ATTACK_MULTIPLIERS.key?(attacks)
+  end
+
+  def expertise_summary
+    skills = @abilities.skills.select { |skill| skill[:rank] == "expertise" }.pluck(:name)
+    names = skills + expertise_tools
+    return nil if names.empty?
+
+    list = names.size == 1 ? names.first : "#{names[0..-2].join(", ")} and #{names.last}"
+    "Double proficiency on #{list}"
+  end
+
+  # Catalog tools come before hand-added ones, each in the order added. A tool with several rows takes
+  # its highest rank.
+  def expertise_tools
+    rank = ->(row) { row.rank_override || row.rank }
+    @character.character_proficiencies
+      .select { |row| (row.proficiency || row).category == "tool" }
+      .sort_by { |row| [ row.proficiency ? 0 : 1, row.id.to_i ] }
+      .group_by { |row| row.proficiency_id || row.name.downcase }
+      .filter_map do |_, rows|
+        best = rows.max_by { |row| CharacterPayloads::RANKS.index(rank.call(row)) }
+        # Tool names read mid-sentence, such as thieves' tools.
+        (best.proficiency&.name || best.name).sub(/\A[A-Z]/, &:downcase) if rank.call(best) == "expertise"
+      end
   end
 end
