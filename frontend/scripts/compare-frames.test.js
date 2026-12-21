@@ -145,7 +145,7 @@ esac`,
         `printf 'mise\\t%s\\t%s\\n' "$PWD" "$*" >> "$CALLS"
 # compare-frames also runs the app shoot through mise. Reject anything else.
 case "$1 $2 $3" in
-    'exec -- bin/rails'|'exec -- ./scripts/shoot.sh') ;;
+    'exec -- bin/rails'|'exec -- node'|'exec -- ./scripts/shoot.sh') ;;
     *) exit 98 ;;
 esac
 shift 2
@@ -525,4 +525,21 @@ it('pairs the milestone phone frames with seeded sheets, including compact and r
             shows: expect.any(String),
         })),
     );
+});
+
+it('runs the browser smoke test and uses distinct captures for seeded sheets on the same route', () => {
+    const play = { ...phone, mockup: 'character-sheet', route: '/characters/4' };
+    writeFrames([play, { ...play, frame: '2', state: 'compact' }]);
+    stub(
+        'stubs/node',
+        `[[ "$1" == scripts/compare-sheets.js ]]
+[[ "$EXPO_PUBLIC_API_URL" == '${apiUrl}' && "$EXPO_PUBLIC_API_TOKEN" == '${apiToken}' ]]
+[[ "$EXPO_PUBLIC_FIXTURES" == false ]]
+cp "$FIXTURE_ROOT/images/seeded.png" "$2/1-app.png"
+cp "$FIXTURE_ROOT/images/signedOut.png" "$2/2-app.png"`,
+    );
+    const result = compare({ EXPO_PUBLIC_FIXTURES: 'true' });
+    expect(result.status).toBe(0);
+
+    expect(readFileSync(comparisonFile('2-app.png'), 'base64')).toBe(images.signedOut);
 });

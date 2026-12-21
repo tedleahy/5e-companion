@@ -252,6 +252,17 @@ shoot_one_group() {
 
 shoot_apps() {
     local entry key seen=$'\n'
+    # Seeded sheets need an interactive browser for compact Play and request states.
+    if "$jq" -e --arg id "$id" '.[$id] | any(.mockup == "character-sheet" and .data == "seeded")' "$frames_file" >/dev/null; then
+        (
+            cd frontend
+            export EXPO_PUBLIC_API_URL=http://127.0.0.1:3933
+            export EXPO_PUBLIC_API_TOKEN=dev-character-list-token
+            export EXPO_PUBLIC_FIXTURES=false
+            env mise exec -- node scripts/compare-sheets.js "$repo_root/$out" "$id"
+        )
+        return
+    fi
     while IFS= read -r entry; do
         key=$(group_key "$entry")
         [[ "$seen" == *$'\n'"$key"$'\n'* ]] && continue
