@@ -68,6 +68,18 @@ class Api::V1::CharacterSheetTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "Mudge has one mark per condition and a separate exhaustion level" do
+    capture_io { load Rails.root.join("db/seeds.rb") }
+    mudge = Character.find_by!(name: "Mudge Tealeaf")
+    mudge.character_effects.create!(effect_key: "second", name: "poisoned")
+    mudge.character_effects.create!(effect_key: "tired", name: "Exhaustion", state: { level: 2 })
+    sheet = get_sheet(mudge)
+
+    assert_equal [ { "key" => "poisoned", "name" => "Poisoned", "instances" => 2 } ], sheet.fetch("conditions")
+
+    assert_equal 2, sheet.fetch("exhaustion_level")
+  end
+
   private
 
   def get_sheet(character)
