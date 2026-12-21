@@ -54,7 +54,7 @@ class CharacterSheet
       concentration: concentration,
       conditions: [],
       exhaustion_level: 0,
-      level_up_draft: nil,
+      level_up_draft: level_up_draft,
       warnings: [],
     }
   end
@@ -82,5 +82,12 @@ class CharacterSheet
     return unless anchor
 
     { effect_id: anchor.id.to_s, name: anchor.name, spell_path_id: anchor.source_character_spell_id&.to_s }
+  end
+
+  def level_up_draft
+    draft = @character.character_draft
+    return unless draft
+
+    draft.state.slice("to_level", "completed_choices", "total_choices").merge(id: draft.id.to_s)
   end
 end

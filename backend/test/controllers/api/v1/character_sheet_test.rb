@@ -43,6 +43,31 @@ class Api::V1::CharacterSheetTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "Kethra keeps saved scores and progress with unknown speed and no warnings" do
+    capture_io { load Rails.root.join("db/seeds.rb") }
+    kethra = Character.find_by!(name: "Kethra Ironsong")
+    sheet = get_sheet(kethra)
+
+    assert_equal [ 16, 12, 14, 8, 10, 14 ], sheet.fetch("abilities").pluck("score")
+
+    assert_equal({ "value" => nil, "calculated" => nil, "override" => nil }, sheet.fetch("speed"))
+
+    assert_equal({ "value" => 18, "calculated" => 11, "override" => 18 }, sheet.fetch("armor_class"))
+
+    assert_equal [ "Lay on hands", 15, 15 ], sheet.fetch("resources").sole.values_at("name", "current", "maximum")
+
+    assert_equal({
+      "id" => kethra.character_draft.id.to_s,
+      "to_level" => 4,
+      "completed_choices" => 3,
+      "total_choices" => 5,
+    }, sheet.fetch("level_up_draft"))
+
+    %w[spells spellcasting items warnings].each do |key|
+      assert_equal [], sheet.fetch(key), key
+    end
+  end
+
   private
 
   def get_sheet(character)
