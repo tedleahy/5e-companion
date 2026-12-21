@@ -214,7 +214,7 @@ offer_build() {
 }
 
 summary_lines() {
-    printf '%s\n' "$1" | grep -E '^(Scope|Frontend|Accessibility|Backend|Size):' || true
+    printf '%s\n' "$1" | grep -E '^(Scope|Frontend|Accessibility|Smoke test|Backend|Size):' || true
 }
 
 offer_review() {

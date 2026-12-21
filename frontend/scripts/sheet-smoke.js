@@ -3,9 +3,9 @@ const assert = require('node:assert/strict');
 const { waitForSelector, waitForText } = require('./a11y/check-pages');
 
 /**
- * Exercises list navigation and the full sheet in Chromium against the seeded API.
- * @param tab - A phone-sized browser tab with no API interception.
- * @param origin - The web app serving the seeded build.
+ * Exercises list navigation and the full sheet in Chromium, with Brenna at id 4 in the list.
+ * @param tab - A phone-sized browser tab, answering the API from fixtures or leaving it to Rails.
+ * @param origin - The web app serving the build.
  */
 async function smokeTest(tab, origin) {
     await tab.send('Page.navigate', { url: origin });

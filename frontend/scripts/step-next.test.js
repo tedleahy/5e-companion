@@ -85,7 +85,8 @@ function installFixtures() {
         `#!/usr/bin/env bash
 printf 'check-step %s %s\\n' "$*" "$PWD" >> "$CALLS"
 printf '%s\\n' 'Scope: passed' "Frontend: \${CHECK_FRONTEND:-passed}" \\
-    'Accessibility: passed' 'Backend: skipped, no backend changes' 'Size: 42 lines added.'
+    'Accessibility: passed' 'Smoke test: passed' 'Backend: skipped, no backend changes' \\
+    'Size: 42 lines added.'
 exit "\${CHECK_STATUS:-0}"
 `,
         0o755,
@@ -442,7 +443,7 @@ describe('the build', () => {
         expect(prompt).toContain(reviewPath(1));
 
         expect(prompt).toContain(
-            'Scope: passed\nFrontend: passed\nAccessibility: passed\nBackend: skipped, no backend changes\nSize: 42 lines added.',
+            'Scope: passed\nFrontend: passed\nAccessibility: passed\nSmoke test: passed\nBackend: skipped, no backend changes\nSize: 42 lines added.',
         );
 
         expect(prompt).toMatch(/Changes to the brief[^\n]*\n\nNone\.\n$/);
