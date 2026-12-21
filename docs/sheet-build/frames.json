@@ -237,7 +237,8 @@
       "route": "/characters/4?tab=spells",
       "data": "seeded",
       "viewport": "390x812",
-      "shows": "Cantrips"
+      "shows": "Cantrips",
+      "state": "compact"
     },
     {
       "frame": "6",
@@ -245,7 +246,8 @@
       "route": "/characters/3",
       "data": "seeded",
       "viewport": "390x812",
-      "shows": "Rogue hit dice"
+      "shows": "Rogue hit dice",
+      "mockupScroll": 690
     },
     {
       "frame": "7",
@@ -261,7 +263,8 @@
       "route": "/characters/2?tab=spells",
       "data": "seeded",
       "viewport": "390x812",
-      "shows": "11 of 11 prepared"
+      "shows": "11 of 11 prepared",
+      "state": "compact"
     },
     {
       "frame": "10",
@@ -277,7 +280,8 @@
       "route": "/characters/4?tab=gear",
       "data": "seeded",
       "viewport": "390x812",
-      "shows": "Prayer book"
+      "shows": "Prayer book",
+      "state": "compact"
     },
     {
       "frame": "15",
@@ -285,7 +289,8 @@
       "route": "/characters/4?tab=character",
       "data": "seeded",
       "viewport": "390x812",
-      "shows": "Show all"
+      "shows": "Show all",
+      "state": "compact"
     },
     {
       "frame": "44",

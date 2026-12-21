@@ -108,6 +108,7 @@ function installStubs() {
     stub(
         'mockups/shoot.sh',
         `printf 'mockup\\t%s\\n' "$*" >> "$CALLS"
+if [[ -n "\${QUERY:-}" ]]; then echo "$QUERY $*" >> "$CALLS"; fi
 shots="$FIXTURE_ROOT/mockups/shots"
 mkdir -p "$shots"
 mockup=$1
@@ -513,7 +514,15 @@ it('pairs the milestone phone frames with seeded sheets, including compact and r
         61: '/characters/0',
         62: '/characters/6',
     };
-    const states = { 2: 'compact', 59: 'loading', 60: 'failed' };
+    const states = {
+        2: 'compact',
+        3: 'compact',
+        8: 'compact',
+        14: 'compact',
+        15: 'compact',
+        59: 'loading',
+        60: 'failed',
+    };
     expect(frames).toEqual(
         Object.entries(routes).map(([frame, route]) => ({
             frame,
@@ -522,6 +531,7 @@ it('pairs the milestone phone frames with seeded sheets, including compact and r
             data: 'seeded',
             viewport: '390x812',
             state: states[frame],
+            mockupScroll: frame === '6' ? 690 : undefined,
             shows: expect.any(String),
         })),
     );
@@ -542,4 +552,14 @@ cp "$FIXTURE_ROOT/images/signedOut.png" "$2/2-app.png"`,
     expect(result.status).toBe(0);
 
     expect(readFileSync(comparisonFile('2-app.png'), 'base64')).toBe(images.signedOut);
+});
+
+it('scrolls just the variants mockup to the two-class plate', () => {
+    const mockup = 'character-sheet';
+    writeFrames([
+        { frame: '1', mockup },
+        { frame: '6', mockup, mockupScroll: 690 },
+    ]);
+    const result = compare();
+    expect(result.calls).toContain('scroll=690 character-sheet 6');
 });

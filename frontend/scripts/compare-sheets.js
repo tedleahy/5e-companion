@@ -45,9 +45,12 @@ async function capture(tab, origin, { frame, route, shows, state }) {
     await tab.send('Page.navigate', { url: origin + route });
     await waitForText(tab, shows);
     if (state === 'compact') {
-        // Just past the snap threshold, keeping as much of Resources as possible in frame 2.
-        await tab.evaluate(`document.querySelector('[data-testid="sheet-scroll"]').scrollTop = 57`);
+        // Collapse at 56, then scroll back to just above the 16-point expansion threshold.
+        await tab.evaluate(
+            `document.querySelector('[data-testid="sheet-scroll"]').scrollTop = 120`,
+        );
         await waitForSelector(tab, '[data-testid="sheet-plate-compact"]');
+        await tab.evaluate(`document.querySelector('[data-testid="sheet-scroll"]').scrollTop = 17`);
     }
     await tab.evaluate(
         'document.fonts.ready.then(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))',

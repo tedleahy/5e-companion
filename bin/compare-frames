@@ -173,22 +173,19 @@ check_shoot() {
 }
 
 shoot_mockups() {
-    local mockup frame src shoot_status missing
+    local mockup scroll frame_list frame src shoot_status missing
     local -a frames
-    while IFS= read -r mockup; do
-        [[ -n "$mockup" ]] || continue
-        frames=()
-        while IFS= read -r frame; do
-            frames+=("$frame")
-        done < <("$jq" -r --arg id "$id" --arg mockup "$mockup" \
-            '.[$id][] | select(.mockup == $mockup) | .frame' "$frames_file")
+    # One gallery invocation per scroll position. Frame 6 puts the two-class plate below the fold.
+    while read -r mockup scroll frame_list; do
+        read -ra frames <<< "$frame_list"
+        [[ "$scroll" != 0 ]] || scroll=
         # Drop the previous shots, so one shoot.sh leaves behind after
         # stopping early cannot stand in for a frame it never took.
         for frame in "${frames[@]}"; do
             rm -f -- "mockups/shots/${mockup}-${frame}.png"
         done
         shoot_status=0
-        mockups/shoot.sh "$mockup" "${frames[@]}" || shoot_status=$?
+        QUERY="${scroll:+scroll=$scroll}" mockups/shoot.sh "$mockup" "${frames[@]}" || shoot_status=$?
         missing=0
         for frame in "${frames[@]}"; do
             src="mockups/shots/${mockup}-${frame}.png"
@@ -200,7 +197,8 @@ shoot_mockups() {
             cp "$src" "${out}/${frame}-mockup.png"
         done
         check_shoot "$shoot_status" "$missing" mockups/shoot.sh
-    done < <("$jq" -r --arg id "$id" '[.[$id][].mockup] | unique | .[]' "$frames_file")
+    done < <("$jq" -r --arg id "$id" '.[$id] | group_by([.mockup, .mockupScroll])[] |
+        [.[0].mockup, (.[0].mockupScroll // 0), .[].frame] | @tsv' "$frames_file")
 }
 
 # One app export per route and env. Copy before the next export overwrites frontend/shots.
