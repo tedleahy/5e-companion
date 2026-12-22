@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react-native
 import { AccessibilityInfo, Platform, StyleSheet, View } from 'react-native';
 
 import type { CharacterSheet, Item } from '@/api/character-sheet';
+import { type Element, headings, texts } from '@/test-utils/sheet-queries';
 import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
 import { setFontScale } from '@/test-utils/window';
 
@@ -10,13 +11,6 @@ import { GearTab } from './index';
 beforeEach(() => setFontScale(1));
 
 afterEach(() => jest.restoreAllMocks());
-
-type Element = ReturnType<typeof screen.getByTestId>;
-
-/** Every piece of text inside `element`, in the order it's read. */
-function texts(element: Element): string[] {
-    return element.children.flatMap((child) => (typeof child === 'string' ? child : texts(child)));
-}
 
 /** Each outermost piece of text inside `element`, with any text nested in it joined on. */
 function lines(element: Element): string[] {
@@ -55,10 +49,6 @@ function rules(title: string): boolean[] {
     return within(block(title))
         .getAllByRole('button')
         .map((row) => StyleSheet.flatten(row.props.style).borderTopWidth !== undefined);
-}
-
-function headings() {
-    return screen.getAllByRole('heading').map(({ props }) => [props.children, props['aria-level']]);
 }
 
 function search(text: string) {

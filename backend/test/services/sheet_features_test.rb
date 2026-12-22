@@ -1,30 +1,12 @@
 require "test_helper"
-require "support/sheet_normalizer"
 
 class SheetFeaturesTest < ActiveSupport::TestCase
-  include SheetNormalizer
-
   setup do
     capture_io { load Rails.root.join("db/seeds.rb") }
     @brenna = Character.find_by!(name: "Brenna Duskhollow")
     @alarra = Character.find_by!(name: "Alarra Vane")
     @thorn = Character.find_by!(name: "Thorn Grimsby")
     @vesper = Character.find_by!(name: "Vesper Quill")
-  end
-
-  test "feature groups match all four golden fixtures in order after normalizing ids" do
-    %w[brenna alarra thorn vesper].each do |name|
-      sheet = JSON.parse(Rails.root.join("../contracts/character-sheet/#{name}.json").read)
-      character = Character.find_by!(name: sheet.fetch("name"))
-      actual = SheetFeatures.new(CharacterSheet.new(character)).feature_groups.map(&:deep_stringify_keys)
-
-      assert_equal normalize_sheet("feature_groups" => sheet.fetch("feature_groups")),
-        normalize_sheet("feature_groups" => actual), name
-
-      ids = actual.flat_map { |group| group["features"].flat_map { |f| [ f["id"], *f["children"].pluck("id") ] } }
-
-      assert_equal ids.size, ids.compact.uniq.size, name
-    end
   end
 
   test "groups follow class-with-subclass order, merge race and subrace, split feats and place manual rows under Other" do

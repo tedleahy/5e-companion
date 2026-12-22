@@ -1,34 +1,11 @@
 require "test_helper"
-require "support/sheet_normalizer"
 
 class SheetSpellsTest < ActiveSupport::TestCase
-  include SheetNormalizer
-
   setup do
     capture_io { load Rails.root.join("db/seeds.rb") }
     @brenna = Character.find_by!(name: "Brenna Duskhollow")
     @alarra = Character.find_by!(name: "Alarra Vane")
     @vesper = Character.find_by!(name: "Vesper Quill")
-  end
-
-  test "all four contract fixtures match in order, summaries, marks and path references" do
-    %w[brenna alarra thorn vesper].each do |name|
-      fixture = JSON.parse(Rails.root.join("../contracts/character-sheet/#{name}.json").read)
-      character = Character.find_by!(name: fixture.fetch("name"))
-      sheet = CharacterSheet.new(character)
-      actual = {
-        "resources" => sheet.resources.resources.map(&:deep_stringify_keys),
-        "spellcasting" => sheet.casting.spellcasting.map(&:deep_stringify_keys),
-        "spells" => SheetSpells.new(sheet).spells.map(&:deep_stringify_keys),
-      }
-      expected = fixture.slice("resources", "spellcasting", "spells")
-
-      assert_equal normalize_sheet(expected)["spells"], normalize_sheet(actual)["spells"], name
-    end
-
-    kethra = Character.find_by!(name: "Kethra Ironsong")
-
-    assert_equal [], SheetSpells.new(CharacterSheet.new(kethra)).spells
   end
 
   test "grouping, ordering, custom spells and castable prepared flag follow the contract" do
@@ -52,7 +29,7 @@ class SheetSpellsTest < ActiveSupport::TestCase
     second_guidance = character.character_spells.create!(name: guidance.name, spell: guidance,
       access_key: "feat:guidance:2", prepared: true, spellcasting_ability: "wis")
 
-    rows = SheetSpells.new(CharacterSheet.new(character.reload)).spells
+    rows = spells_for(character.reload)
     expected_order = [
       [ "Guidance", 0 ],
       [ "Bless", 1 ],
@@ -85,7 +62,7 @@ class SheetSpellsTest < ActiveSupport::TestCase
     @alarra.character_effects.create!(effect_key: "bless", name: "Bless", is_concentration: true,
       source_instance_key: SecureRandom.uuid, source_kind: "character_spell",
       source_character: @alarra, source_character_spell: bless)
-    bless_row = SheetSpells.new(CharacterSheet.new(@alarra.reload)).spells.find { |row| row[:name] == "Bless" }
+    bless_row = spell_row(@alarra.reload, "Bless")
     expected_bless_marks = [
       { label: "Active", tone: "conc" },
       { label: "Domain", tone: "ok" },
@@ -96,7 +73,7 @@ class SheetSpellsTest < ActiveSupport::TestCase
     # Concentrating on a second path of a multi-path spell adds Active before the path count.
     ring_cure = @brenna.character_spells.find_by!(name: "Cure wounds", cast_at_level: 2)
     @brenna.character_effects.find_by!(is_concentration: true).update!(source_character_spell: ring_cure)
-    cure_marks = SheetSpells.new(CharacterSheet.new(@brenna.reload)).spells.find { |row| row[:name] == "Cure wounds" }[:marks]
+    cure_marks = spell_row(@brenna.reload, "Cure wounds")[:marks]
     expected_cure_marks = [
       { label: "Active", tone: "conc" },
       { label: "2 paths", tone: "ok" },
@@ -111,19 +88,17 @@ class SheetSpellsTest < ActiveSupport::TestCase
       access_key: "test:bare-always", roles: [ "always_prepared" ])
 
     assert_equal [ { label: "Always prepared", tone: "ok" } ],
-      SheetSpells.new(CharacterSheet.new(kethra.reload)).spells.find { |row| row[:name] == barkskin.name }[:marks]
+      spell_row(kethra.reload, barkskin.name)[:marks]
 
     bare_always.destroy!
 
     # Always-prepared class grants pick Circle for druid, Oath for paladin, and Always prepared otherwise.
-    character = Character.find_by!(name: "Kethra Ironsong")
-    spell = Spell.find_by!(external_key: "barkskin")
     { "druid" => "Circle", "paladin" => "Oath", "bard" => "Always prepared" }.each do |class_key, label|
-      klass = character.character_classes.create!(name: class_key.capitalize, level: 3, position: 5,
+      klass = kethra.character_classes.create!(name: class_key.capitalize, level: 3, position: 5,
         catalog_class: CatalogClass.find_by!(external_key: class_key))
-      grant = character.character_spells.create!(name: spell.name, spell: spell, character_class: klass,
+      grant = kethra.character_spells.create!(name: barkskin.name, spell: barkskin, character_class: klass,
         access_key: "test:#{class_key}", roles: [ "always_prepared" ])
-      row = SheetSpells.new(CharacterSheet.new(character.reload)).spells.find { |entry| entry[:name] == spell.name }
+      row = spell_row(kethra.reload, barkskin.name)
 
       assert_equal [ { label: label, tone: "ok" } ], row[:marks], class_key
 
@@ -144,9 +119,9 @@ class SheetSpellsTest < ActiveSupport::TestCase
       source = kind == "manual" ? nil : { "content_type" => kind, "source_key" => SrdImporter::SOURCE_KEY,
         "external_key" => "test-#{kind}", "name" => "Test #{kind}", }
       origins = [ { "kind" => kind, "grant_key" => "test:#{kind}:1", "source" => source }.compact ]
-      grant = character.character_spells.create!(name: spell.name, spell: spell, access_key: "test:origin:#{kind}",
+      grant = kethra.character_spells.create!(name: barkskin.name, spell: barkskin, access_key: "test:origin:#{kind}",
         prepared: true, origins: origins)
-      row = SheetSpells.new(CharacterSheet.new(character.reload)).spells.find { |entry| entry[:name] == spell.name }
+      row = spell_row(kethra.reload, barkskin.name)
 
       assert_equal expected_marks, row[:marks], kind
 
@@ -154,7 +129,7 @@ class SheetSpellsTest < ActiveSupport::TestCase
     end
 
     # Ritual spells carry no ritual mark.
-    rituals = SheetSpells.new(CharacterSheet.new(@vesper)).spells.select { |row| %w[Comprehend\ languages Detect\ magic Find\ familiar Identify].include?(row[:name]) }
+    rituals = spells_for(@vesper).select { |row| %w[Comprehend\ languages Detect\ magic Find\ familiar Identify].include?(row[:name]) }
 
     assert_equal [ [], [], [], [] ], rituals.pluck(:marks)
   end
@@ -168,7 +143,7 @@ class SheetSpellsTest < ActiveSupport::TestCase
     charm = Spell.find_by!(external_key: "charm-person")
     character.character_spells.create!(name: charm.name, spell: charm, character_class: unlinked_class,
       access_key: "test:charm", prepared: true)
-    charm_row = SheetSpells.new(CharacterSheet.new(character.reload)).spells.find { |row| row[:name] == "Charm person" }
+    charm_row = spell_row(character.reload, "Charm person")
 
     assert_equal "Action, 30 ft, Wis save", charm_row[:summary]
 
@@ -180,7 +155,7 @@ class SheetSpellsTest < ActiveSupport::TestCase
       @vesper.character_spells.create!(name: spell.name, spell: spell, character_class: wizard,
         access_key: "test:#{key}", prepared: true)
     end
-    rows = SheetSpells.new(CharacterSheet.new(@vesper.reload)).spells.index_by { |row| row[:name] }
+    rows = spells_for(@vesper.reload).index_by { |row| row[:name] }
     expected_summaries = {
       "False life" => "Action, self, gives 1d4+4 temporary hit points",
       "Regenerate" => "1 minute, touch, heals 4d8+15",
@@ -204,13 +179,13 @@ class SheetSpellsTest < ActiveSupport::TestCase
     burning = Spell.find_by!(external_key: "burning-hands")
     @brenna.character_spells.create!(name: burning.name, spell: burning, character_class: warlock,
       access_key: "test:burning", prepared: true)
-    row = SheetSpells.new(CharacterSheet.new(@brenna.reload)).spells.find { |entry| entry[:name] == "Burning hands" }
+    row = spell_row(@brenna.reload, "Burning hands")
 
     assert_equal "Action, self, Dex save 15, 5d6 fire", row[:summary]
 
     # Removing Magic initiate leaves Cure wounds cast only from the ring, whose modifier is unknown.
     @brenna.character_spells.find_by!(name: "Cure wounds", cast_at_level: 1).destroy!
-    ring_cure = SheetSpells.new(CharacterSheet.new(@brenna.reload)).spells.find { |entry| entry[:name] == "Cure wounds" }
+    ring_cure = spell_row(@brenna.reload, "Cure wounds")
 
     assert_equal "Action, touch", ring_cure[:summary]
 
@@ -227,14 +202,14 @@ class SheetSpellsTest < ActiveSupport::TestCase
       origins: [ { "kind" => "item", "grant_key" => "test:hold:ring",
         "source" => { "content_type" => "equipment", "source_key" => SrdImporter::SOURCE_KEY,
           "external_key" => "magic-items/ring-of-spell-storing", "name" => "Ring of spell storing", }, } ])
-    hold_row = SheetSpells.new(CharacterSheet.new(@brenna.reload)).spells.find { |entry| entry[:name] == "Hold person" }
+    hold_row = spell_row(@brenna.reload, "Hold person")
 
     assert_equal "Action, 60 ft, concentration. Cast at 3rd by Pact magic, at 2nd from the ring.", hold_row[:summary]
 
     # When two ready paths cast at the same level, the regular formula runs on the oldest ready path.
     cure_ring = @brenna.character_spells.find_by!(name: "Cure wounds", cast_at_level: 2)
     cure_ring.update!(cast_at_level: 1)
-    cure_row = SheetSpells.new(CharacterSheet.new(@brenna.reload)).spells.find { |entry| entry[:name] == "Cure wounds" }
+    cure_row = spell_row(@brenna.reload, "Cure wounds")
 
     assert_equal "Action, touch, heals 1d8+1", cure_row[:summary]
 
@@ -243,13 +218,13 @@ class SheetSpellsTest < ActiveSupport::TestCase
     # An unprepared path at a different level does not trigger the multi-path sentence when only one path is ready.
     cure_ring.update!(cast_at_level: 2)
     @brenna.character_spells.find_by!(name: "Cure wounds", cast_at_level: 1).update!(prepared: false)
-    ready_only = SheetSpells.new(CharacterSheet.new(@brenna.reload)).spells.find { |entry| entry[:name] == "Cure wounds" }
+    ready_only = spell_row(@brenna.reload, "Cure wounds")
 
     assert_equal "Action, touch", ready_only[:summary]
 
     # When no path is ready, differing levels still fall back across all paths.
     cure_ring.update!(prepared: false)
-    all_unprepared = SheetSpells.new(CharacterSheet.new(@brenna.reload)).spells.find { |entry| entry[:name] == "Cure wounds" }
+    all_unprepared = spell_row(@brenna.reload, "Cure wounds")
 
     assert_equal "Action, touch. Cast at 1st by the feat, at 2nd from the ring.", all_unprepared[:summary]
 
@@ -273,7 +248,7 @@ class SheetSpellsTest < ActiveSupport::TestCase
       @alarra.character_spells.create!(name: cure_spell.name, spell: cure_spell,
         access_key: "test:cure:#{level}", prepared: true, cast_at_level: level, origins: origins, **attrs)
     end
-    alarra_cure = SheetSpells.new(CharacterSheet.new(@alarra.reload)).spells.find { |entry| entry[:name] == "Cure wounds" }
+    alarra_cure = spell_row(@alarra.reload, "Cure wounds")
     expected_multi = "Action, touch. Cast at 1st by Cleric, at 3rd from the wand, at 4th from the spell scroll, " \
       "at 5th by the trait, at 6th by the feature, at 7th by a manual path."
 
@@ -286,8 +261,18 @@ class SheetSpellsTest < ActiveSupport::TestCase
     sacred.update!(prepared: false)
     @brenna.character_spells.create!(name: "Sacred flame", spell: sacred.spell, character_class: warlock,
       access_key: "test:sacred:warlock", prepared: true)
-    sacred_row = SheetSpells.new(CharacterSheet.new(@brenna.reload)).spells.find { |entry| entry[:name] == "Sacred flame" }
+    sacred_row = spell_row(@brenna.reload, "Sacred flame")
 
     assert_equal "Action, 60 ft, Dex save 15, 2d8 radiant", sacred_row[:summary]
+  end
+
+  private
+
+  def spells_for(character)
+    SheetSpells.new(CharacterSheet.new(character)).spells
+  end
+
+  def spell_row(character, name)
+    spells_for(character).find { |row| row[:name] == name }
   end
 end

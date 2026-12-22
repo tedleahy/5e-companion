@@ -12,6 +12,7 @@ import { SEARCH_DEBOUNCE_MS } from '@/hooks/use-character-list';
 import { CharacterSheetScreen } from '@/screens/character-sheet';
 import { createTestQueryClient, renderWithQuery } from '@/test-utils/render-with-query';
 import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
+import { headings } from '@/test-utils/sheet-queries';
 import { dropShadow } from '@/theme';
 
 // After the screens, because it replaces Reanimated with a mock that has no useReducedMotion.
@@ -152,13 +153,6 @@ describe('a sheet that has not arrived', () => {
         let element = screen.getByText(title).parent;
         while (element && element.props.role !== 'alert') element = element.parent;
         return element !== null;
-    }
-
-    /** Every heading on screen with its level, in order. */
-    function headings() {
-        return screen
-            .getAllByRole('heading')
-            .map((heading) => [heading.props.children, heading.props['aria-level']]);
     }
 
     let announce: jest.SpyInstance;

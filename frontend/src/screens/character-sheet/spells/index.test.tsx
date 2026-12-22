@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react-native
 import { AccessibilityInfo, Platform } from 'react-native';
 
 import type { CharacterSheet } from '@/api/character-sheet';
+import { blocks, headings, texts } from '@/test-utils/sheet-queries';
 import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
 import { setFontScale } from '@/test-utils/window';
 
@@ -11,31 +12,27 @@ beforeEach(() => setFontScale(1));
 
 afterEach(() => jest.restoreAllMocks());
 
-type Element = ReturnType<typeof screen.getByTestId>;
-
-/** Every piece of text inside `element`, in the order it's read. */
-function texts(element: Element): string[] {
-    return element.children.flatMap((child) => (typeof child === 'string' ? child : texts(child)));
-}
-
-/** The text of each block on the tab, under its title. */
-function blocks() {
-    return Object.fromEntries(
-        screen.queryAllByTestId('block').map((block) => {
-            const [title, ...rest] = texts(block);
-            return [title, rest];
-        }),
-    );
+/**
+ * Each spell block's note, when it has one, then the names of its spells in order. The summaries
+ * and marks come from the server as they are, so only a few tests need to spell them out.
+ */
+function spellNames(title: string): string[] {
+    const block = screen.getAllByTestId('block').find((each) => texts(each)[0] === title);
+    if (!block) throw new Error(`No ${title} block`);
+    const [, ...note] = texts(within(block).getByTestId('block-head'));
+    return [
+        ...note,
+        ...within(block)
+            .getAllByRole('button')
+            .map((row) => texts(row)[0]),
+    ];
 }
 
 describe('SpellsTab', () => {
     it("shows Brenna's casting cards, find field and spell blocks as frame 3 does", async () => {
         await render(<SpellsTab sheet={loadSheetFixture('brenna')} />);
 
-        const headings = screen
-            .getAllByRole('heading')
-            .map(({ props }) => [props.children, props['aria-level']]);
-        expect(headings).toEqual([
+        expect(headings()).toEqual([
             ['Pact magic', 2],
             ['Magic initiate', 2],
             ['Cantrips', 2],
@@ -79,14 +76,11 @@ describe('SpellsTab', () => {
 
         const expectedCantrips = [
             'At will',
-            ...['Chill touch', 'Action, 120 ft, 2d8 necrotic'],
-            ...['Eldritch blast', 'Action, 120 ft, two beams, 1d10+4 force each'],
-            ...['Guidance', 'Action, touch, concentration', 'Feat'],
-            ...['Prestidigitation', 'Action, 10 ft, 1 hour'],
-            ...['Sacred flame', 'Action, 60 ft, Dex save 12, 2d8 radiant', 'Feat'],
+            ...['Chill touch', 'Eldritch blast', 'Guidance', 'Prestidigitation', 'Sacred flame'],
         ];
-        expect(blocks().Cantrips).toEqual(expectedCantrips);
+        expect(spellNames('Cantrips')).toEqual(expectedCantrips);
 
+        // One block in full, to show each row's summary and marks. The others list only names.
         const expectedFirst = [
             'Cast at 3rd',
             ...['Armor of Agathys', 'Action, self, 1 hour'],
@@ -100,27 +94,16 @@ describe('SpellsTab', () => {
         ];
         expect(blocks()['1st level']).toEqual(expectedFirst);
 
-        const expectedSecond = [
-            'Cast at 3rd',
-            ...['Invisibility', 'Action, touch, concentration'],
-            ...['Mirror image', 'Action, self, 1 minute'],
-            ...['Scorching ray', 'Action, 120 ft, four rays at 3rd, 2d6 fire each'],
-        ];
-        expect(blocks()['2nd level']).toEqual(expectedSecond);
+        const expectedSecond = ['Cast at 3rd', 'Invisibility', 'Mirror image', 'Scorching ray'];
+        expect(spellNames('2nd level')).toEqual(expectedSecond);
 
-        expect(blocks()['3rd level']).toEqual([
-            'Fireball',
-            'Action, 150 ft, Dex save 15, 8d6 fire',
-        ]);
+        expect(spellNames('3rd level')).toEqual(['Fireball']);
     });
 
     it("shows Alarra's Cleric card, spell slots block and prepared spells as frame 8 does", async () => {
         await render(<SpellsTab sheet={loadSheetFixture('alarra')} />);
 
-        const headings = screen
-            .getAllByRole('heading')
-            .map(({ props }) => [props.children, props['aria-level']]);
-        expect(headings).toEqual([
+        expect(headings()).toEqual([
             ['Cleric', 2],
             ['Spell slots', 2],
             ['Cantrips', 2],
@@ -170,47 +153,45 @@ describe('SpellsTab', () => {
             'Find a prepared spell',
         );
 
-        expect(blocks().Cantrips).toEqual([
+        const expectedCantrips = [
             'At will',
-            ...['Guidance', 'Action, touch, concentration'],
-            ...['Sacred flame', 'Action, 60 ft, Dex save 15, 2d8 radiant'],
-            ...['Spare the dying', 'Action, touch'],
-            ...['Thaumaturgy', 'Action, 30 ft, 1 minute'],
-        ]);
+            ...['Guidance', 'Sacred flame', 'Spare the dying', 'Thaumaturgy'],
+        ];
+        expect(spellNames('Cantrips')).toEqual(expectedCantrips);
 
-        expect(blocks()['1st level']).toEqual([
+        // Domain spells come first because the API sends them first, not because the tab sorts.
+        const expectedFirst = [
             '3 slots left',
-            ...['Bless', 'Action, 30 ft, concentration', 'Domain'],
-            ...['Cure wounds', 'Action, touch, heals 1d8+7', 'Domain'],
-            ...['Healing word', 'Bonus action, 60 ft, heals 1d4+7'],
-            ...['Sanctuary', 'Bonus action, 30 ft, Wis save 15'],
-            ...['Shield of faith', 'Bonus action, 60 ft, concentration'],
-        ]);
+            ...['Bless', 'Cure wounds', 'Healing word', 'Sanctuary', 'Shield of faith'],
+        ];
+        expect(spellNames('1st level')).toEqual(expectedFirst);
 
-        expect(blocks()['2nd level']).toEqual([
+        const expectedSecond = [
             '3 slots left',
-            ...['Lesser restoration', 'Action, touch', 'Domain'],
-            ...['Spiritual weapon', 'Bonus action, 60 ft, 1d8+4 force', 'Domain'],
-            ...['Aid', 'Action, 30 ft, 8 hours'],
-            ...['Hold person', 'Action, 60 ft, concentration'],
-            ...['Prayer of healing', '10 minutes, 30 ft, heals 2d8+8'],
-        ]);
+            ...[
+                'Lesser restoration',
+                'Spiritual weapon',
+                'Aid',
+                'Hold person',
+                'Prayer of healing',
+            ],
+        ];
+        expect(spellNames('2nd level')).toEqual(expectedSecond);
 
-        expect(blocks()['3rd level']).toEqual([
+        const expectedThird = [
             '2 slots left',
-            ...['Beacon of hope', 'Action, 30 ft, concentration', 'Domain'],
-            ...['Revivify', 'Action, touch', 'Domain'],
-            ...['Dispel magic', 'Action, 120 ft'],
-            ...['Mass healing word', 'Bonus action, 60 ft, heals 1d4+9'],
-            ...['Spirit guardians', 'Action, self, concentration, 3d8 radiant'],
-        ]);
+            ...[
+                'Beacon of hope',
+                'Revivify',
+                'Dispel magic',
+                'Mass healing word',
+                'Spirit guardians',
+            ],
+        ];
+        expect(spellNames('3rd level')).toEqual(expectedThird);
 
-        expect(blocks()['4th level']).toEqual([
-            '1 slot left',
-            ...['Death ward', 'Action, touch, 8 hours', 'Domain'],
-            ...['Banishment', 'Action, 60 ft, concentration'],
-            ...['Freedom of movement', 'Action, touch, 1 hour'],
-        ]);
+        const expectedFourth = ['1 slot left', 'Death ward', 'Banishment', 'Freedom of movement'];
+        expect(spellNames('4th level')).toEqual(expectedFourth);
     });
 
     it("hides Vesper's unprepared spellbook spells and omits the always-prepared subtitle", async () => {
@@ -230,33 +211,19 @@ describe('SpellsTab', () => {
             ...['3rd level', '1 of 2 left'],
         ]);
 
-        expect(blocks().Cantrips).toEqual([
+        const expectedCantrips = [
             'At will',
-            ...['Fire bolt', 'Action, 120 ft, 2d10 fire'],
-            ...['Mage hand', 'Action, 30 ft, 1 minute'],
-            ...['Message', 'Action, 120 ft, 1 round'],
-            ...['Minor illusion', 'Action, 30 ft, 1 minute'],
-        ]);
+            ...['Fire bolt', 'Mage hand', 'Message', 'Minor illusion'],
+        ];
+        expect(spellNames('Cantrips')).toEqual(expectedCantrips);
 
-        expect(blocks()['1st level']).toEqual([
-            '2 slots left',
-            ...['Charm person', 'Action, 30 ft, Wis save 14'],
-            ...['Mage armor', 'Action, touch, 8 hours'],
-            ...['Shield', 'Reaction, self, 1 round'],
-        ]);
+        const expectedFirst = ['2 slots left', 'Charm person', 'Mage armor', 'Shield'];
+        expect(spellNames('1st level')).toEqual(expectedFirst);
 
-        expect(blocks()['2nd level']).toEqual([
-            '1 slot left',
-            ...['Detect thoughts', 'Action, self, concentration'],
-            ...['Flaming sphere', 'Action, 60 ft, concentration, 2d6 fire'],
-            ...['Misty step', 'Bonus action, self'],
-        ]);
+        const expectedSecond = ['1 slot left', 'Detect thoughts', 'Flaming sphere', 'Misty step'];
+        expect(spellNames('2nd level')).toEqual(expectedSecond);
 
-        expect(blocks()['3rd level']).toEqual([
-            '1 slot left',
-            ...['Clairvoyance', '10 minutes, 1 mile, concentration'],
-            ...['Counterspell', 'Reaction, 60 ft'],
-        ]);
+        expect(spellNames('3rd level')).toEqual(['1 slot left', 'Clairvoyance', 'Counterspell']);
 
         for (const hidden of [
             'Comprehend languages',

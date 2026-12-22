@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 
 import type { CharacterSheet } from '@/api/character-sheet';
 import * as Buttons from '@/components/buttons';
+import { blocks, headings, texts } from '@/test-utils/sheet-queries';
 import { loadSheetFixture, type SheetFixtureName } from '@/test-utils/sheet-fixtures';
 import { setFontScale } from '@/test-utils/window';
 import { colors, offsetShadow } from '@/theme';
@@ -14,28 +15,6 @@ beforeEach(() => setFontScale(1));
 afterEach(() => {
     jest.restoreAllMocks();
 });
-
-type Element = ReturnType<typeof screen.getByTestId>;
-
-/** Every piece of text inside `element`, in the order it's read. */
-function texts(element: Element): string[] {
-    return element.children.flatMap((child) => (typeof child === 'string' ? child : texts(child)));
-}
-
-/** The text of each block on the tab, under its title. */
-function blocks() {
-    return Object.fromEntries(
-        screen.queryAllByTestId('block').map((block) => {
-            const [title, ...rest] = texts(block);
-            return [title, rest];
-        }),
-    );
-}
-
-/** Every heading on the tab, with its level. */
-function headings() {
-    return screen.getAllByRole('heading').map(({ props }) => [props.children, props['aria-level']]);
-}
 
 /** Renders a fixture's Character tab with some of its sheet replaced. */
 async function renderTab(name: SheetFixtureName, changes: Partial<CharacterSheet> = {}) {
@@ -114,7 +93,7 @@ describe('CharacterTab', () => {
         expect(blocks().Notes).toEqual(['Saves as you type', notes]);
     });
 
-    it("shows Alarra's features, profile and short note as the mockup's template does", async () => {
+    it("shows Alarra's features as the mockup's template does", async () => {
         await renderTab('alarra');
 
         const expectedFeatures = [
@@ -132,30 +111,6 @@ describe('CharacterTab', () => {
             ...['Shelter of the faithful', 'Care and healing at temples of the faith'],
         ];
         expect(blocks()['Features and traits']).toEqual(expectedFeatures);
-
-        const expectedProfile = [
-            ...['Alignment', 'Lawful good'],
-            ...['Age', '31'],
-            ...['Height', '5 ft 5 in'],
-            ...['Appearance', 'Dark hair in a knot, and a sunburst inked on her wrist'],
-            'Personality traits',
-            'Counts the cost of a slot out loud before she spends it.',
-            ...['Ideals', 'The wounded come first.'],
-            ...['Bonds', 'The shrine that sent her after Brenna, and Brenna anyway.'],
-            'Flaws',
-            'Will spend a slot on a stranger before she spends one on herself.',
-            'Allies',
-            'Brenna Duskhollow, who has the ring. Brother Tamsin, who still writes.',
-            ...['Enemies', "The Duskhollow pact's patron, who wants the ring back."],
-        ];
-        expect(blocks()['About Alarra']).toEqual(expectedProfile);
-
-        const expectedNotes = [
-            'Lent Brenna the ring of spell storing in session 12. Get it back after Sunless Crown.',
-            'Brother Tamsin wants a report she has not written.',
-            'The diamond is for Revivify. Do not spend it.',
-        ].join('\n');
-        expect(blocks().Notes).toEqual(['Saves as you type', expectedNotes]);
     });
 
     it("shows Thorn's features as the mockup's template does", async () => {

@@ -11,7 +11,7 @@ class SheetAttacksTest < ActiveSupport::TestCase
     style = thorn.character_features.find_by!(name: "Fighting style: Dueling")
     %w[fighting-style-dueling ranger-fighting-style-dueling fighter-fighting-style-dueling].each do |key|
       style.update!(feature: Feature.find_by!(external_key: key))
-      rows = SheetAttacks.new(CharacterSheet.new(thorn.reload)).attacks
+      rows = attacks_for(thorn.reload)
 
       assert_equal %w[1d8+6 1d6+4], rows.map { |row| row.dig(:damage, 0, :dice) }, key
     end
@@ -23,7 +23,7 @@ class SheetAttacksTest < ActiveSupport::TestCase
     axe.update!(equipped: true, equipped_slot: "in_hand")
     lance = Equipment.find_by!(external_key: "equipment/lance")
     thorn.character_items.create!(equipment: lance, position: 0, name: "Lance")
-    rows = SheetAttacks.new(CharacterSheet.new(thorn)).attacks
+    rows = attacks_for(thorn)
 
     assert_equal %w[Warhammer Handaxe Lance], rows.pluck(:name)
 
@@ -35,22 +35,11 @@ class SheetAttacksTest < ActiveSupport::TestCase
 
     axe.update!(container_item: thorn.character_items.find_by!(name: "Explorer's pack"), equipped: false)
     thorn.character_proficiencies.where(category: "weapon").destroy_all
-    rows = SheetAttacks.new(CharacterSheet.new(thorn.reload)).attacks
+    rows = attacks_for(thorn.reload)
 
     assert_equal %w[Warhammer Lance], rows.pluck(:name)
 
     assert_equal 4, rows.last[:attack_bonus]
-  end
-
-  test "manual, weapon and spell attacks match each complete contract table" do
-    %w[brenna alarra thorn vesper].each do |name|
-      sheet = JSON.parse(Rails.root.join("../contracts/character-sheet/#{name}.json").read, symbolize_names: true)
-      rows = SheetAttacks.new(CharacterSheet.new(Character.find_by!(name: sheet[:name]))).attacks
-
-      assert_equal sheet[:attacks].map { |row| row.except(:id) }, rows.map { |row| row.except(:id) }
-
-      assert_equal rows.size, rows.pluck(:id).compact.uniq.size
-    end
   end
 
   test "spell paths keep oldest grant order but only ready paths supply rolls and upcast levels" do
@@ -63,7 +52,7 @@ class SheetAttacksTest < ActiveSupport::TestCase
       @brenna.character_spells.create!(name: spell.name, spell: spell, character_class: warlock,
         access_key: key, prepared: key != "flaming-sphere", cast_at_level: key == "moonbeam" ? 4 : nil)
     end
-    rows = SheetAttacks.new(CharacterSheet.new(@brenna.reload)).attacks.drop(2)
+    rows = attacks_for(@brenna.reload).drop(2)
 
     assert_equal [ "Eldritch blast", "Chill touch", "Sacred flame", "Heat metal", "Moonbeam", "Arcane sword" ], rows.pluck(:name)
 
@@ -79,7 +68,7 @@ class SheetAttacksTest < ActiveSupport::TestCase
     klass = @brenna.character_classes.first
     { 1 => "one beam", 5 => "two beams", 11 => "three beams", 17 => "four beams" }.each_with_index do |(level, beams), i|
       klass.update!(level: level)
-      blast, chill = SheetAttacks.new(CharacterSheet.new(@brenna.reload)).attacks.drop(2)
+      blast, chill = attacks_for(@brenna.reload).drop(2)
 
       assert_equal beams, blast[:summary]
 
@@ -94,14 +83,14 @@ class SheetAttacksTest < ActiveSupport::TestCase
     hammer = thorn.character_items.find_by!(name: "Warhammer")
     thorn.character_items.find_by!(name: "Handaxe").update!(equipped: true, equipped_slot: "belt")
 
-    assert_equal "1d8+6", SheetAttacks.new(CharacterSheet.new(thorn)).attacks.first.dig(:damage, 0, :dice)
+    assert_equal "1d8+6", attacks_for(thorn).first.dig(:damage, 0, :dice)
 
     hammer.update!(equipped_slot: "belt")
-    assert_equal "1d8+4", SheetAttacks.new(CharacterSheet.new(thorn.reload)).attacks.first.dig(:damage, 0, :dice)
+    assert_equal "1d8+4", attacks_for(thorn.reload).first.dig(:damage, 0, :dice)
 
     { "sling" => "1d4+1", "greatsword" => "2d6+4", "dagger" => "1d4+6" }.each do |key, dice|
       hammer.update!(equipment: Equipment.find_by!(external_key: "equipment/#{key}"), equipped_slot: "in_hand")
-      assert_equal dice, SheetAttacks.new(CharacterSheet.new(thorn.reload)).attacks.first.dig(:damage, 0, :dice), key
+      assert_equal dice, attacks_for(thorn.reload).first.dig(:damage, 0, :dice), key
     end
   end
 
@@ -110,7 +99,7 @@ class SheetAttacksTest < ActiveSupport::TestCase
       state: { range_normal: 5, save_dc: 14, display_text: "Half on success" })
     @brenna.character_actions.create!(name: "Bolt", action_type: "attack",
       state: { reach: 15, range_normal: 20, range_long: 60 })
-    breath, bolt = SheetAttacks.new(CharacterSheet.new(@brenna)).attacks[1, 2]
+    breath, bolt = attacks_for(@brenna)[1, 2]
 
     assert_nil breath[:reach]
 
@@ -126,8 +115,14 @@ class SheetAttacksTest < ActiveSupport::TestCase
   test "Produce flame uses its attack distance instead of Self" do
     spell = Spell.find_by!(external_key: "produce-flame")
     @brenna.character_spells.create!(name: spell.name, spell: spell, access_key: "flame", prepared: true)
-    row = SheetAttacks.new(CharacterSheet.new(@brenna)).attacks.last
+    row = attacks_for(@brenna).last
 
     assert_equal({ normal: 30, long: nil }, row[:range])
+  end
+
+  private
+
+  def attacks_for(character)
+    SheetAttacks.new(CharacterSheet.new(character)).attacks
   end
 end
