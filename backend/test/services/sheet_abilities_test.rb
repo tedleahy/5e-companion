@@ -4,7 +4,7 @@ class SheetAbilitiesTest < ActiveSupport::TestCase
   setup do
     @character = Character.new(strength: 9, dexterity: 12, constitution: 10, intelligence: 18, wisdom: 7, charisma: 14)
     @character.character_classes.build(level: 5)
-    @sheet = SheetAbilities.new(@character)
+    @sheet = SheetAbilities.new(CharacterSheet.new(@character))
   end
 
   test "modifiers round down in sheet order" do
@@ -38,7 +38,7 @@ class SheetAbilitiesTest < ActiveSupport::TestCase
     bonuses = expected_bonuses.keys.index_with do |class_levels|
       character = Character.new
       class_levels.each { |level| character.character_classes.build(level: level) }
-      SheetAbilities.new(character).proficiency_bonus
+      SheetAbilities.new(CharacterSheet.new(character)).proficiency_bonus
     end
 
     assert_equal expected_bonuses, bonuses
@@ -178,9 +178,9 @@ class SheetAbilitiesTest < ActiveSupport::TestCase
   end
 
   def both_orders
-    yield SheetAbilities.new(@character)
+    yield SheetAbilities.new(CharacterSheet.new(@character))
     @character.character_proficiencies.target.reverse!
-    yield SheetAbilities.new(@character)
+    yield SheetAbilities.new(CharacterSheet.new(@character))
   end
 
   def train(name, ability, rank, override = nil)
@@ -194,7 +194,7 @@ class SheetAbilitiesTest < ActiveSupport::TestCase
     assert_nil @sheet.skills_note
 
     grant(source, "remarkable-athlete")
-    sheet = SheetAbilities.new(@character)
+    sheet = SheetAbilities.new(CharacterSheet.new(@character))
     assert_equal [ 2, 2, 2, nil, nil, nil ], CharacterPayloads::ABILITIES.map { |key| sheet.half_bonus(key) }
 
     assert_equal [ [ "half", 3 ], [ nil, -2 ], [ "proficient", 2 ] ], checks(sheet)
@@ -224,7 +224,7 @@ class SheetAbilitiesTest < ActiveSupport::TestCase
     assert_match(/Jack of all trades.*rounded down/, @sheet.skills_note)
 
     grant(source, "remarkable-athlete")
-    both = SheetAbilities.new(@character)
+    both = SheetAbilities.new(CharacterSheet.new(@character))
     assert_equal [ [ "half", 3 ], [ "half", -1 ], [ "expertise", 5 ] ], checks(both)
 
     assert_match(/Remarkable athlete.*Jack of all trades/, both.skills_note)

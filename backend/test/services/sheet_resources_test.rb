@@ -26,7 +26,7 @@ class SheetResourcesTest < ActiveSupport::TestCase
       [ "Overridden hit dice", "hit_dice", 0, "long_rest", nil, "d8, half recovered on a long rest" ],
       [ "Scout hit dice", "hit_dice", 4, "long_rest", nil, "Half recovered on a long rest" ],
     ]
-    actual = SheetResources.new(character).resources.map do |row|
+    actual = SheetResources.new(CharacterSheet.new(character)).resources.map do |row|
       [ row[:name], row[:kind], row[:maximum], row[:reset_on], row[:slot_level], row[:summary] ]
     end
 
@@ -53,7 +53,7 @@ class SheetResourcesTest < ActiveSupport::TestCase
       warlock = build_class(character, "warlock", level)
       character.character_resources.build(id: 1, key: "pact_magic", name: "Pact magic", current: 1,
         reset_on: "short_rest", character_class: warlock)
-      row = SheetResources.new(character).resources.first
+      row = SheetResources.new(CharacterSheet.new(character)).resources.first
       [ row[:maximum], row[:slot_level], row[:summary] ]
     end
 
@@ -63,7 +63,7 @@ class SheetResourcesTest < ActiveSupport::TestCase
     warlock = build_class(overridden, "warlock", 6)
     overridden.character_resources.build(id: 1, key: "pact_magic", name: "Pact magic", current: 1,
       reset_on: "short_rest", character_class: warlock, maximum_override: 3)
-    row = SheetResources.new(overridden).resources.first
+    row = SheetResources.new(CharacterSheet.new(overridden)).resources.first
 
     assert_equal [ 3, 3, "Three 3rd-level slots, short rest" ], [ row[:maximum], row[:slot_level], row[:summary] ]
   end
@@ -94,7 +94,7 @@ class SheetResourcesTest < ActiveSupport::TestCase
         character.character_resources.build(id: slot_level, key: "spell_slot_#{slot_level}",
           name: "#{slot_level} slots", current: 0, reset_on: "long_rest", state: { "slot_level" => slot_level })
       end
-      SheetResources.new(character).resources.map { |row| row[:maximum] }
+      SheetResources.new(CharacterSheet.new(character)).resources.map { |row| row[:maximum] }
     end
 
     assert_equal expected, actual
@@ -103,7 +103,7 @@ class SheetResourcesTest < ActiveSupport::TestCase
     build_class(character, "cleric", 7)
     character.character_resources.build(id: 1, key: "spell_slot_1", name: "1st-level slots", current: 3,
       reset_on: "long_rest", maximum_override: 6, state: { "slot_level" => 1 })
-    row = SheetResources.new(character).resources.first
+    row = SheetResources.new(CharacterSheet.new(character)).resources.first
 
     assert_equal({ kind: "spell_slots", maximum: 6, slot_level: 1, summary: nil },
       row.slice(:kind, :maximum, :slot_level, :summary))
@@ -152,7 +152,7 @@ class SheetResourcesTest < ActiveSupport::TestCase
       klass = build_class(character, class_key, level)
       character.character_resources.build(id: 1, key: key, name: key.humanize, current: 0,
         reset_on: reset_on, character_class: klass)
-      row = SheetResources.new(character).resources.first
+      row = SheetResources.new(CharacterSheet.new(character)).resources.first
       [ row[:maximum], row[:summary] ]
     end
 
@@ -160,7 +160,7 @@ class SheetResourcesTest < ActiveSupport::TestCase
 
     unknown = Character.new
     unknown.character_resources.build(id: 1, key: "custom_pool", name: "Custom pool", current: 0, reset_on: "long_rest")
-    row = SheetResources.new(unknown).resources.first
+    row = SheetResources.new(CharacterSheet.new(unknown)).resources.first
 
     assert_equal [ nil, nil ], [ row[:maximum], row[:summary] ]
   end
@@ -232,7 +232,7 @@ class SheetResourcesTest < ActiveSupport::TestCase
       [ "55", "Homebrew ring", nil ],
       [ "60", "Lucky coin", nil ],
     ]
-    actual = SheetResources.new(character).resources.map { |row| [ row[:id], row[:name], row[:summary] ] }
+    actual = SheetResources.new(CharacterSheet.new(character)).resources.map { |row| [ row[:id], row[:name], row[:summary] ] }
 
     assert_equal expected, actual
   end
@@ -254,7 +254,7 @@ class SheetResourcesTest < ActiveSupport::TestCase
       klass = build_class(character, class_key, level)
       character.character_resources.build(id: 1, key: key, name: key.humanize, current: 2,
         reset_on: "long_rest", character_class: klass, maximum_override: override)
-      SheetResources.new(character).resources.first.values_at(:maximum, :unlimited)
+      SheetResources.new(CharacterSheet.new(character)).resources.first.values_at(:maximum, :unlimited)
     end
 
     assert_equal expected, actual
@@ -278,7 +278,7 @@ class SheetResourcesTest < ActiveSupport::TestCase
         reset_on: "long_rest", character_class: klass)
       character.character_resources.build(id: 2, key: key, name: name, current: 1,
         reset_on: "long_rest", character_class: klass)
-      [ class_key, SheetResources.new(character).resources.map { |row| row[:name] } ]
+      [ class_key, SheetResources.new(CharacterSheet.new(character)).resources.map { |row| row[:name] } ]
     end
 
     assert_equal expected, actual
@@ -304,7 +304,7 @@ class SheetResourcesTest < ActiveSupport::TestCase
         reset_on: "long_rest", character_class: klass)
       character.character_resources.build(id: 2, key: "zeal", name: "Zeal", current: 1,
         reset_on: "long_rest", character_class: klass)
-      [ class_key, SheetResources.new(character).resources.map { |row| row[:name] } ]
+      [ class_key, SheetResources.new(CharacterSheet.new(character)).resources.map { |row| row[:name] } ]
     end
 
     assert_equal expected, actual
@@ -330,7 +330,7 @@ class SheetResourcesTest < ActiveSupport::TestCase
       [ "Portent", "Swap a roll for a foretold d20" ],
     ]
 
-    assert_equal expected, SheetResources.new(character).resources.map { |row| [ row[:name], row[:summary] ] }
+    assert_equal expected, SheetResources.new(CharacterSheet.new(character)).resources.map { |row| [ row[:name], row[:summary] ] }
   end
 
   test "a catalog resource line ends with the saved recovery timing" do
@@ -343,7 +343,7 @@ class SheetResourcesTest < ActiveSupport::TestCase
       character.character_resources.build(id: 1, key: "ring_of_spell_storing", name: "Ring of spell storing",
         current: 3, reset_on: reset_on, maximum_override: 5,
         origins: [ { "kind" => "item", "grant_key" => "item:ring:res", "source" => ring_source } ])
-      SheetResources.new(character).resources.first[:summary]
+      SheetResources.new(CharacterSheet.new(character)).resources.first[:summary]
     end
 
     assert_equal expected, actual

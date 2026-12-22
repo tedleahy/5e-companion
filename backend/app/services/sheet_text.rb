@@ -17,6 +17,12 @@ module SheetText
     "#{count_word(count)} #{noun.pluralize(count)}"
   end
 
+  # @param challenge_rating [Rational] - A challenge rating, such as 1/2 or 2.
+  # @return [String] - Such as `1/2` or `2`.
+  def challenge_rating(challenge_rating)
+    challenge_rating.denominator == 1 ? challenge_rating.to_i.to_s : challenge_rating.to_s
+  end
+
   # @param count [Integer] - Uses per rest.
   # @param noun [String] - Singular noun for one use, such as `use` or `3rd-level slot`.
   # @param rest [String] - The rest that refills it, such as `short rest`.

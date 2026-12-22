@@ -12,24 +12,17 @@ class SheetSpells
     "paladin" => "Oath",
   }.freeze
 
-  # @param character [Character] - Character whose spells to list.
-  # @param abilities [SheetAbilities] - Ability modifier helper for spell rolls.
-  # @param resources [SheetResources] - Resource helper for casting sources and Pact magic checks.
-  # @param casting [SheetCasting] - Casting source and per-path stat helper.
-  def initialize(character, abilities: SheetAbilities.new(character),
-    resources: SheetResources.new(character, abilities: abilities),
-    casting: SheetCasting.new(character, abilities: abilities, resources: resources))
-    @character = character
-    @abilities = abilities
-    @resources = resources
-    @casting = casting
+  # @param sheet [CharacterSheet] - The sheet read whose spells, classes and casting to use.
+  def initialize(sheet)
+    @sheet = sheet
+    @classes = sheet.classes
+    @casting = sheet.casting
   end
 
   # @return [Array<Hash>] - Spells in display order: level, always prepared first, then name.
   def spells
-    active_spell_id = @character.character_effects.find(&:is_concentration)&.source_character_spell_id
-    groups = @character.character_spells.sort_by(&:id).group_by { |path| path.spell || path }
-    groups.map { |target, paths| build_spell(target, paths, active_spell_id) }
+    active_spell_id = @sheet.concentration_effect&.source_character_spell_id
+    @sheet.spell_groups.map { |target, paths| build_spell(target, paths, active_spell_id) }
       .sort_by { |entry| entry.delete(:sort_key) }
   end
 
@@ -38,7 +31,7 @@ class SheetSpells
   def build_spell(target, paths, active_spell_id)
     spell = target if target.is_a?(Spell)
     name = spell ? spell.name : paths.first.name
-    level = spell ? spell.level : paths.first.level
+    level = paths.first.effective_level
     always_prepared = paths.any? { |path| path.roles.include?("always_prepared") }
     {
       name: name,
@@ -55,14 +48,10 @@ class SheetSpells
     {
       id: path.id.to_s,
       casting_source_id: @casting.casting_source_id(path),
-      prepared: castable?(path),
+      prepared: path.castable?,
       cast_at_level: stats[:cast_at_level],
       uses_resource_id: stats[:uses_resource_id],
     }
-  end
-
-  def castable?(path)
-    path.prepared || path.roles.include?("always_prepared")
   end
 
   def marks(paths, active_spell_id)
@@ -81,7 +70,7 @@ class SheetSpells
   def single_path_mark(path)
     origin_label = SheetCasting::ORIGIN_KINDS.dig(path.origins.first&.dig("kind"), 1)
     if path.roles.include?("always_prepared")
-      return ALWAYS_PREPARED_LABELS.fetch(@resources.srd_class_key(path.character_class), "Always prepared") if path.character_class
+      return ALWAYS_PREPARED_LABELS.fetch(@classes.srd_class_key(path.character_class), "Always prepared") if path.character_class
 
       return origin_label || "Always prepared"
     end
@@ -89,9 +78,9 @@ class SheetSpells
   end
 
   def summary(spell, paths)
-    active_paths = paths.select { |path| castable?(path) }
+    active_paths = paths.select(&:castable?)
     active_paths = paths if active_paths.empty?
-    rolls = active_paths.map { |path| [ path, SheetSpellRoll.new(path, @casting, abilities: @abilities) ] }
+    rolls = active_paths.map { |path| [ path, @sheet.spell_roll(path) ] }
 
     head = [ casting_time(spell), range(spell) ].compact
     if rolls.map { |_, roll| roll.level }.uniq.size > 1
@@ -142,7 +131,7 @@ class SheetSpells
 
   def path_source(path)
     if path.character_class
-      return @resources.pact_magic_class?(path.character_class) ? "by Pact magic" : "by #{path.character_class.name}"
+      return @classes.pact_magic_class?(path.character_class) ? "by Pact magic" : "by #{path.character_class.name}"
     end
 
     origin = path.origins.first

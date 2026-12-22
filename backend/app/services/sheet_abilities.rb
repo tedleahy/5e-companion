@@ -2,9 +2,10 @@
 class SheetAbilities
   SCORES = %w[strength dexterity constitution intelligence wisdom charisma].index_by { |column| column.first(3) }.freeze
 
-  # @param character [Character] - Character with the classes, training and features to use for this read.
-  def initialize(character)
-    @character = character
+  # @param sheet [CharacterSheet] - The sheet read whose character, training and features to use.
+  def initialize(sheet)
+    @sheet = sheet
+    @character = sheet.character
   end
 
   def abilities
@@ -52,9 +53,15 @@ class SheetAbilities
   end
 
   # @param ability [String] - Ability of an otherwise untrained check, including initiative.
+  # @return [RemarkableAthlete, JackOfAllTrades, nil] - The feature that adds half proficiency, if any.
+  def half_rule(ability)
+    half_rules.find { |rule| rule.applies?(ability) }
+  end
+
+  # @param ability [String] - Ability of an otherwise untrained check, including initiative.
   # @return [Integer, nil] - Extra points from a feature, or nil without a known bonus.
   def half_bonus(ability)
-    rule = half_rules.find { |candidate| candidate.applies?(ability) }
+    rule = half_rule(ability)
     rule.bonus(proficiency_bonus) if rule && proficiency_bonus
   end
 
@@ -104,12 +111,7 @@ class SheetAbilities
   end
 
   def half_rules
-    @half_rules ||= begin
-      features = @character.character_features.filter_map(&:feature).select do |feature|
-        feature.content_source.reference_key == SrdImporter::SOURCE_KEY
-      end
-      HALF_RULES.filter_map { |key, rule| rule if features.any? { |feature| feature.external_key == key } }
-    end
+    @half_rules ||= HALF_RULES.filter_map { |key, rule| rule if @sheet.srd_feature_keys.include?(key) }
   end
 
   def training(category)
@@ -123,8 +125,7 @@ class SheetAbilities
   end
 
   def bonus(ability, increase, override)
-    calculated = modifier(ability) + increase if increase
-    { value: override || calculated, calculated: calculated, override: override }
+    CharacterSheet.derived_value((modifier(ability) + increase if increase), override)
   end
 
   def skill_result(skill, rows)
@@ -132,7 +133,7 @@ class SheetAbilities
     ability = (rows.first&.proficiency || rows.first)&.ability || skill.ability
     row = rows.max_by { |candidate| CharacterPayloads::RANKS.index(candidate.rank_override || candidate.rank) }
     rank = row&.rank_override || row&.rank
-    rank ||= "half" if half_rules.any? { |rule| rule.applies?(ability) }
+    rank ||= "half" if half_rule(ability)
     increase = case rank
     when "expertise" then proficiency_bonus&.*(2)
     when "proficient" then proficiency_bonus

@@ -1,8 +1,10 @@
 # Play attack rows in display order. IDs distinguish the three source tables.
 class SheetAttacks
-  def initialize(character)
-    @character = character
-    @abilities = SheetAbilities.new(character)
+  # @param sheet [CharacterSheet] - The sheet read whose actions, weapons and spells to use.
+  def initialize(sheet)
+    @sheet = sheet
+    @character = sheet.character
+    @abilities = sheet.abilities
   end
 
   def attacks
@@ -29,7 +31,7 @@ class SheetAttacks
 
   def weapon_attacks
     weapons = @character.character_items.select { |item| !item.container_item_id && item.equipment&.data&.key?("weapon_range") }
-    dueling = Dueling.new(@character, weapons)
+    dueling = Dueling.new(@sheet.srd_feature_keys, weapons)
     weapons.sort_by { |item| [ item.equipped ? 0 : 1, item.position, item.id ] }.map do |item|
       weapon_row(item, dueling)
     end
@@ -39,9 +41,11 @@ class SheetAttacks
   class Dueling
     KEYS = %w[fighter-fighting-style-dueling fighting-style-dueling ranger-fighting-style-dueling].freeze
 
-    def initialize(character, weapons)
+    # @param feature_keys [Set<String>] - SRD feature keys on the sheet.
+    # @param weapons [Array<CharacterItem>] - The character's top-level weapons.
+    def initialize(feature_keys, weapons)
       wielded = weapons.select { |item| item.equipped && item.equipped_slot == "in_hand" }
-      @weapon = wielded.first if wielded.one? && KEYS.intersect?(SheetActions::Srd.feature_keys(character))
+      @weapon = wielded.first if wielded.one? && feature_keys.intersect?(KEYS)
     end
 
     def bonus(item, properties)
@@ -66,7 +70,7 @@ class SheetAttacks
     training = trained?(item) ? @abilities.proficiency_bonus : 0
     bonus = dueling.bonus(item, properties)
     distance = data["throw_range"] || (data["range"] unless melee)
-    summary = SheetActions::Srd.manifest("equipment", SheetActions::Srd.key(equipment))["attack_summary"]
+    summary = Srd.manifest("equipment", Srd.key(equipment))["attack_summary"]
     damage = data["damage"]
     dice = damage&.dig("damage_dice")
     dice += format("%+d", modifier + bonus) if dice && (modifier + bonus).nonzero?
@@ -94,16 +98,15 @@ class SheetAttacks
   end
 
   def spell_attacks
-    casting = SheetCasting.new(@character, abilities: @abilities)
     # Group before filtering so an unprepared older grant still fixes the cantrip's place.
-    paths = @character.character_spells.sort_by(&:id).group_by(&:spell).filter_map do |spell, grants|
-      next unless spell && (spell.level.zero? || spell.attacks_after_casting)
+    paths = @sheet.spell_groups.filter_map do |spell, grants|
+      next unless spell.is_a?(Spell) && (spell.level.zero? || spell.attacks_after_casting)
 
-      grants.find { |path| path.prepared || path.roles.include?("always_prepared") }
+      grants.find(&:castable?)
     end
     cantrips, recurring = paths.partition { |path| path.spell.level.zero? }
     ordered = cantrips + recurring.sort_by { |path| [ path.spell.level, path.spell.name ] }
-    ordered.filter_map { |path| spell_row(path, SheetSpellRoll.new(path, casting)) }
+    ordered.filter_map { |path| spell_row(path, @sheet.spell_roll(path)) }
   end
 
   def spell_row(path, roll)
@@ -113,7 +116,7 @@ class SheetAttacks
     damage = roll.damage
     return unless damage && (ability || data["attack_type"] || spell.attacks_after_casting)
 
-    rule = SheetActions::Srd.manifest("spell", SheetActions::Srd.key(spell))
+    rule = Srd.manifest("spell", Srd.key(spell))
     feet = rule["attack_range"] || data["range"].to_s[/\d+/]&.to_i
     notes = [ roll.blast&.summary, spell.summary ]
     notes << "from the feat" if path.origins.first&.dig("kind") == "feat"

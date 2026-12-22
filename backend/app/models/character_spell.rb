@@ -16,6 +16,16 @@ class CharacterSpell < ApplicationRecord
   validates_character_payload(:state) { |value| value == {} }
   validates_character_origins roles: CharacterPayloads.method(:string_set?)
 
+  # @return [Boolean] - Whether the player can cast it now: prepared, or always prepared by its grant.
+  def castable?
+    prepared || roles.include?("always_prepared")
+  end
+
+  # @return [Integer, nil] - The catalog spell's level, or the manual level when no catalog spell is linked.
+  def effective_level
+    spell&.level || level
+  end
+
   private
 
   def validate_fixed_slot_level
