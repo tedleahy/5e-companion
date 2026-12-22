@@ -166,6 +166,10 @@ describe('SpellsTab', () => {
         ];
         expect(spellNames('1st level')).toEqual(expectedFirst);
 
+        // Domain is a server mark that Brenna's spells don't carry.
+        const bless = screen.getAllByRole('button').find((row) => texts(row)[0] === 'Bless');
+        expect(within(bless!).getByText('Domain')).toBeOnTheScreen();
+
         const expectedSecond = [
             '3 slots left',
             ...[
