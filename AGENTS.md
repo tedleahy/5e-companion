@@ -4,6 +4,9 @@
 
 - Agents may commit to their own step branch without asking. Never commit directly to `main` or a
   milestone branch: those change only by merging approved work.
+- Don't use GitHub PR stacks: merging a stacked PR also merges every PR below it. When opening a PR
+  with T3's `pull_request_create`, always pass `stack: false`, including when the base is a milestone
+  branch with its own open PR.
 - Always use single quotes instead of curly apostrophes in code.
 - Always use a dark theme when creating HTML plans or code reviews.
 - Keep private helper functions close to their callers if they occur in the same file.
