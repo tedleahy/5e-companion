@@ -41,7 +41,21 @@ class Api::V1::CharacterSheetTest < ActionDispatch::IntegrationTest
 
       assert_equal character.id.to_s, sheet.fetch("id")
 
-      assert_equal normalize_sheet(fixture), normalize_sheet(sheet), name
+      expected = normalize_sheet(fixture)
+      actual = normalize_sheet(sheet)
+
+      assert_equal expected.keys, actual.keys, name
+
+      # Section by section, so a failure shows only the part that differs. Each list's placeholders
+      # also catch a missing, numeric or repeated id within it.
+      expected.each_key { |key| assert_equal expected.slice(key), actual.slice(key), name }
+
+      # Feature children are a list of their own, so check that no id repeats across the nesting.
+      feature_ids = sheet.fetch("feature_groups").flat_map do |group|
+        group.fetch("features").flat_map { |feature| [ feature.fetch("id"), *feature.fetch("children").pluck("id") ] }
+      end
+
+      assert_equal feature_ids.uniq, feature_ids, name
     end
   end
 

@@ -1,29 +1,13 @@
 import { render, screen, within } from '@testing-library/react-native';
 
 import type { CharacterSheet } from '@/api/character-sheet';
+import { blocks, headings } from '@/test-utils/sheet-queries';
 import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
 import { setFontScale } from '@/test-utils/window';
 
 import { PlayTab } from './index';
 
 beforeEach(() => setFontScale(1));
-
-type Element = ReturnType<typeof screen.getByTestId>;
-
-/** Every piece of text inside `element`, in the order it's read. */
-function texts(element: Element): string[] {
-    return element.children.flatMap((child) => (typeof child === 'string' ? child : texts(child)));
-}
-
-/** The text of each block on the tab, under its title. */
-function blocks() {
-    return Object.fromEntries(
-        screen.queryAllByTestId('block').map((block) => {
-            const [title, ...rest] = texts(block);
-            return [title, rest];
-        }),
-    );
-}
 
 /** Frame 62's Play: no attacks, and a resource too big for boxes. */
 function sparseSheet(): CharacterSheet {
@@ -50,10 +34,7 @@ describe('PlayTab', () => {
     it("shows Brenna's resources, attacks and actions as frame 1 does", async () => {
         await render(<PlayTab sheet={loadSheetFixture('brenna')} />);
 
-        const headings = screen
-            .getAllByRole('heading')
-            .map(({ props }) => [props.children, props['aria-level']]);
-        expect(headings).toEqual([
+        expect(headings()).toEqual([
             ['Resources', 2],
             ['Attacks', 2],
             ['Actions', 2],

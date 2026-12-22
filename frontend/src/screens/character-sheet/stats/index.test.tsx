@@ -3,6 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react-native
 import { characterSheetQueryKey } from '@/api/characters';
 import { CharacterSheetScreen } from '@/screens/character-sheet';
 import { createTestQueryClient, renderWithQuery } from '@/test-utils/render-with-query';
+import { type Element, headings, texts } from '@/test-utils/sheet-queries';
 import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
 import { setFontScale } from '@/test-utils/window';
 import { colors } from '@/theme';
@@ -12,13 +13,6 @@ import { StatsTab } from './index';
 beforeEach(() => setFontScale(1));
 
 const hidden = { includeHiddenElements: true };
-
-type Element = ReturnType<typeof screen.getByTestId>;
-
-/** Every piece of text inside `element`, in the order it's read. */
-function texts(element: Element): string[] {
-    return element.children.flatMap((child) => (typeof child === 'string' ? child : texts(child)));
-}
 
 /** Each block on the tab, keyed by its heading. */
 function blocksByTitle() {
@@ -34,11 +28,7 @@ describe('StatsTab', () => {
     it("shows Alarra's five blocks in order as frame 10 does, with the override legend and no edit controls", async () => {
         await render(<StatsTab sheet={loadSheetFixture('alarra')} />);
 
-        const headings = screen
-            .getAllByRole('heading')
-            .map(({ props }) => [props.children, props['aria-level']]);
-
-        expect(headings).toEqual([
+        expect(headings()).toEqual([
             ['Abilities', 2],
             ['Saving throws', 2],
             ['Skills', 2],
@@ -219,11 +209,7 @@ describe('StatsTab', () => {
 
             await fireEvent.press(screen.getByTestId('sheet-tab-stats'));
 
-            const headings = screen
-                .getAllByRole('heading')
-                .map(({ props }) => [props.children, props['aria-level']]);
-
-            expect(headings).toEqual([
+            expect(headings()).toEqual([
                 ['Alarra Vane', 1],
                 ['Abilities', 2],
                 ['Saving throws', 2],
