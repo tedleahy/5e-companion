@@ -15,7 +15,10 @@ type FeedbackHandlers = Pick<PressableProps, 'onPressIn' | 'onPressOut' | 'onFoc
  *
  * @param forward - The control's own `onFocus` and `onBlur`, called after the state updates.
  */
-export function useFocusVisible({ onFocus, onBlur }: FeedbackHandlers = {}) {
+export function useFocusVisible({
+    onFocus,
+    onBlur,
+}: Pick<FeedbackHandlers, 'onFocus' | 'onBlur'> = {}) {
     const [focusVisible, setFocusVisible] = useState(false);
 
     return {

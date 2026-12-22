@@ -1103,8 +1103,8 @@ function InteractiveSheetTabs({
  *
  * @param props.sheet - The character to show.
  * @param props.includeSpells - Whether to show the Spells tab.
- * @param props.compact - Whether to show the compact plate, with Spells selected, rather than the
- *   tall one, with Play selected. Defaults to false.
+ * @param props.compact - Whether to show the compact plate, with Spells selected when it's shown,
+ *   rather than the tall one, with Play selected. Defaults to false.
  */
 function AttachedPlateDemo({
     sheet,
@@ -1122,7 +1122,7 @@ function AttachedPlateDemo({
             <Plate sheet={sheet} headingLevel={3} attached />
             <InteractiveSheetTabs
                 includeSpells={includeSpells}
-                initialTab={compact ? 'spells' : 'play'}
+                initialTab={compact && includeSpells ? 'spells' : 'play'}
             />
         </View>
     );
