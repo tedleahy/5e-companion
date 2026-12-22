@@ -48,6 +48,10 @@ class SheetFeatures
     @owners[row] = case origin&.dig("kind")
     when "class" then find_class_owner(row, origin)
     when "subclass" then find_subclass_owner(row, origin)
+    else
+      # Origins are optional, so a catalog class feature saved without them still names its class.
+      class_id = row.feature&.class_id || row.feature&.subclass&.class_id
+      @class_rows.find { |klass| klass.class_id == class_id } if class_id
     end
   end
 

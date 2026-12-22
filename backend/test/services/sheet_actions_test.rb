@@ -122,6 +122,16 @@ class SheetActionsTest < ActiveSupport::TestCase
     assert_equal "Swap a roll for a foretold d20, 1 of 2 left", portent[:summary]
   end
 
+  test "Second wind and Action surge count the Fighter's pools when saved without origins" do
+    thorn = Character.find_by!(name: "Thorn Grimsby")
+    thorn.character_features.where(name: [ "Second wind", "Action surge" ]).update_all(origins: [])
+    rows = SheetActions.new(CharacterSheet.new(thorn)).actions.index_by { |row| row[:name] }
+
+    assert_equal "Heal 1d10+8, 1 of 1 left", rows["Second wind"][:summary]
+
+    assert_equal "One extra action, 1 of 1 left", rows["Action surge"][:summary]
+  end
+
   test "feature values follow cleric level, effective save and Destroy undead tier" do
     klass = @alarra.character_classes.first
     @alarra.character_features.find_by!(name: "Destroy undead").update!(
