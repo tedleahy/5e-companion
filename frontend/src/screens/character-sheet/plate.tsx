@@ -1,55 +1,25 @@
-import { Link } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import { StyleSheet, View } from 'react-native';
 
-import { isFocusVisible } from '@/components/focus-visible';
 import { Heading } from '@/components/heading';
-import { HitArea } from '@/components/hit-area';
-import { plateFocusRing } from '@/components/sheet-plate/focus-ring';
+import { BackLink } from '@/components/sheet-plate/icon-buttons';
 import { colors, dropShadow, typography } from '@/theme';
 
-/** The structural plate across the top of a sheet, with Back and a title, such as the name. */
+/**
+ * The structural plate across the top of a sheet that hasn't loaded, with the tall plate's Back
+ * link and a title.
+ *
+ * @param props.title - The heading beside Back, such as `Character` while the sheet loads.
+ */
 export function Plate({ title }: { title: string }) {
     return (
         <View style={styles.plate}>
-            <BackLink />
+            <BackLink compact={false} />
             <Heading level={1} numberOfLines={1} style={[typography.nameDesktop, styles.title]}>
                 {title}
             </Heading>
         </View>
     );
 }
-
-/**
- * The chevron that goes back to the list. It returns to the list underneath when there is one, and
- * otherwise puts the list in the sheet's place, such as when the sheet was opened from a link.
- */
-function BackLink() {
-    const [focusVisible, setFocusVisible] = useState(false);
-
-    return (
-        <Link href="/" dismissTo asChild>
-            <Pressable
-                aria-label="Back to characters"
-                onFocus={(event) => setFocusVisible(isFocusVisible(event))}
-                onBlur={() => setFocusVisible(false)}
-                hitSlop={BACK_HIT_SLOP}
-                // Link's child can't take an array of styles.
-                style={StyleSheet.flatten([styles.back, focusVisible && plateFocusRing])}
-            >
-                <HitArea hitSlop={BACK_HIT_SLOP} />
-                <Svg width={16} height={16} viewBox="0 0 16 16" fill="none" strokeWidth={1.8}>
-                    <Path d="M10 3 5 8l5 5" stroke={colors.onStructural} />
-                </Svg>
-            </Pressable>
-        </Link>
-    );
-}
-
-const BACK_SIZE = 32;
-/** Brings the hit area to 44 points square. */
-const BACK_HIT_SLOP = (44 - BACK_SIZE) / 2;
 
 const styles = StyleSheet.create({
     plate: {
@@ -65,11 +35,5 @@ const styles = StyleSheet.create({
         flex: 1,
         minWidth: 0,
         color: colors.onStructural,
-    },
-    back: {
-        width: BACK_SIZE,
-        height: BACK_SIZE,
-        alignItems: 'center',
-        justifyContent: 'center',
     },
 });

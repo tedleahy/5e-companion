@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react-native';
 import { Platform } from 'react-native';
 
-import { SearchResultsStatus } from './list-messages';
+import { SearchResultsStatus } from './search-results-status';
 
 afterEach(() => {
     jest.restoreAllMocks();

@@ -1,13 +1,11 @@
-import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-
 import type { CharacterSheet, Item } from '@/api/character-sheet';
 import { FindField } from '@/components/find-field';
 import { Block } from '@/components/sheet-blocks/block';
 import { CoinTiles } from '@/components/sheet-blocks/coin-tiles';
 import { ItemRow } from '@/components/sheet-blocks/item-row';
-import { SearchResultsStatus } from '@/screens/characters/list-messages';
-import { colors, offsetShadow, typography } from '@/theme';
+import { useCharacterSearch } from '@/hooks/use-character-search';
+
+import { NoMatches } from '../no-matches';
 
 /** How many items a character can be attuned to at once, under the 5e rules. */
 const ATTUNEMENT_LIMIT = 3;
@@ -17,10 +15,7 @@ const ATTUNEMENT_LIMIT = 3;
  * and Carried, with containers open in place. Leaves out a group with no items.
  */
 export function GearTab({ sheet }: { sheet: CharacterSheet }) {
-    // Keyed by character, so a search doesn't carry over when the sheet changes.
-    const [searchState, setSearchState] = useState({ id: sheet.id, query: '' });
-    const search = searchState.id === sheet.id ? searchState.query : '';
-    const setSearch = (query: string) => setSearchState({ id: sheet.id, query });
+    const [search, setSearch] = useCharacterSearch(sheet.id);
 
     const trimmed = search.trim();
     const shown = trimmed ? matchingItems(sheet.items, trimmed) : sheet.items;
@@ -38,8 +33,7 @@ export function GearTab({ sheet }: { sheet: CharacterSheet }) {
         { title: 'Carried', items: loose.filter(({ equipped }) => !equipped) },
     ].filter(({ items }) => items.length > 0);
 
-    const noMatches =
-        sheet.items.length > 0 && groups.length === 0 ? `No items match “${trimmed}”` : null;
+    const noMatches = groups.length === 0 ? `No items match “${trimmed}”` : null;
 
     return (
         <>
@@ -54,9 +48,7 @@ export function GearTab({ sheet }: { sheet: CharacterSheet }) {
                         onChangeText={setSearch}
                         onClear={() => setSearch('')}
                     />
-                    {/* Stays mounted, because the web reads a live region's changes but not
-                        one that appears with its text. */}
-                    <SearchResultsStatus message={noMatches} />
+                    <NoMatches message={noMatches} />
                 </>
             )}
             {groups.map(({ title, items, note }) => (
@@ -66,11 +58,6 @@ export function GearTab({ sheet }: { sheet: CharacterSheet }) {
                     ))}
                 </Block>
             ))}
-            {noMatches && (
-                <View style={styles.emptyCard}>
-                    <Text style={[typography.body, styles.emptyText]}>{noMatches}</Text>
-                </View>
-            )}
         </>
     );
 }
@@ -101,17 +88,3 @@ function matchingItems(items: Item[], query: string): Item[] {
     }
     return items.filter((item) => kept.has(item));
 }
-
-const styles = StyleSheet.create({
-    emptyCard: {
-        paddingVertical: 11,
-        paddingHorizontal: 12,
-        backgroundColor: colors.card,
-        borderWidth: 2,
-        borderColor: colors.structural,
-        boxShadow: offsetShadow(5, 'accent'),
-    },
-    emptyText: {
-        color: colors.dim,
-    },
-});

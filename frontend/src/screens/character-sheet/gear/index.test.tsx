@@ -379,15 +379,21 @@ describe('GearTab', () => {
         expect(region).toHaveTextContent('No items match “zzz”');
     });
 
-    it("doesn't carry a search over to another character", async () => {
+    it("doesn't carry a search over to another character, or back to the first", async () => {
         await render(<GearTab sheet={loadSheetFixture('brenna')} />);
 
-        await search('rope');
+        await search('zzz');
         await screen.rerender(<GearTab sheet={loadSheetFixture('alarra')} />);
 
         expect(screen.getByLabelText('Find an item').props.value).toBe('');
 
         expect(rows('Carried')).toHaveLength(8);
+
+        await screen.rerender(<GearTab sheet={loadSheetFixture('brenna')} />);
+
+        expect(screen.getByLabelText('Find an item').props.value).toBe('');
+
+        expect(screen.queryByText('No items match “zzz”')).toBeNull();
     });
 
     it('shows Money alone for a character with no items', async () => {

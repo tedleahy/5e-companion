@@ -647,7 +647,7 @@ const ENTRIES: Entry[] = [
             DEMO_SHEETS ? (
                 <View style={styles.stack}>
                     <PlateStory label="Brenna (concentration, temporary HP, attached tabs)">
-                        <AttachedCompactPlateDemo sheet={DEMO_SHEETS.brenna} includeSpells />
+                        <AttachedPlateDemo sheet={DEMO_SHEETS.brenna} includeSpells compact />
                     </PlateStory>
                     <PlateStory label="Vesper (multiple bad marks collapsed to +1)">
                         <CompactSheetPlate
@@ -1078,51 +1078,51 @@ function daggerTiles(attacks: Attack[]) {
     ];
 }
 
-function InteractiveSheetTabs({ includeSpells }: { includeSpells: boolean }) {
-    const [activeTab, setActiveTab] = useState<SheetTab>('play');
+/**
+ * Sheet tabs that switch when tapped, as they do under a sheet's header.
+ *
+ * @param props.includeSpells - Whether to show the Spells tab.
+ * @param props.initialTab - The tab selected at first. Defaults to Play.
+ */
+function InteractiveSheetTabs({
+    includeSpells,
+    initialTab = 'play',
+}: {
+    includeSpells: boolean;
+    initialTab?: SheetTab;
+}) {
+    const [activeTab, setActiveTab] = useState<SheetTab>(initialTab);
 
     return (
         <SheetTabs activeTab={activeTab} includeSpells={includeSpells} onSelect={setActiveTab} />
     );
 }
 
+/**
+ * A header plate with the tab bar attached under it, as at the top of a sheet.
+ *
+ * @param props.sheet - The character to show.
+ * @param props.includeSpells - Whether to show the Spells tab.
+ * @param props.compact - Whether to show the compact plate, with Spells selected, rather than the
+ *   tall one, with Play selected. Defaults to false.
+ */
 function AttachedPlateDemo({
     sheet,
     includeSpells,
+    compact = false,
 }: {
     sheet: CharacterSheet;
     includeSpells: boolean;
+    compact?: boolean;
 }) {
-    const [activeTab, setActiveTab] = useState<SheetTab>('play');
+    const Plate = compact ? CompactSheetPlate : SheetPlate;
 
     return (
         <View>
-            <SheetPlate sheet={sheet} headingLevel={3} attached />
-            <SheetTabs
-                activeTab={activeTab}
+            <Plate sheet={sheet} headingLevel={3} attached />
+            <InteractiveSheetTabs
                 includeSpells={includeSpells}
-                onSelect={setActiveTab}
-            />
-        </View>
-    );
-}
-
-function AttachedCompactPlateDemo({
-    sheet,
-    includeSpells,
-}: {
-    sheet: CharacterSheet;
-    includeSpells: boolean;
-}) {
-    const [activeTab, setActiveTab] = useState<SheetTab>('spells');
-
-    return (
-        <View>
-            <CompactSheetPlate sheet={sheet} headingLevel={3} attached />
-            <SheetTabs
-                activeTab={activeTab}
-                includeSpells={includeSpells}
-                onSelect={setActiveTab}
+                initialTab={compact ? 'spells' : 'play'}
             />
         </View>
     );

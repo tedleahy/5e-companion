@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { CharacterSort, CharacterSummary } from '@/api/characters';
 import { Paper } from '@/components/paper';
+import { SearchResultsStatus } from '@/components/search-results-status';
 import { useBreakpoint, type Breakpoint } from '@/hooks/use-breakpoint';
 import { useCharacterList } from '@/hooks/use-character-list';
 
@@ -19,7 +20,6 @@ import {
     FailedNotice,
     Loading,
     MisconfiguredNotice,
-    SearchResultsStatus,
     SignedOutNotice,
 } from './list-messages';
 import { listState, showsCreate, showsSearch, type ListState } from './list-state';

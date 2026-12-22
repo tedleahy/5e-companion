@@ -1,7 +1,13 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import type { CastingSource, Resource, SheetClass, Spell } from '@/api/character-sheet';
-import { castingTiles, ordinal, resourceSummary, restLabel } from '@/characters/display';
+import {
+    castingTiles,
+    numberWord,
+    ordinal,
+    resourceSummary,
+    restLabel,
+} from '@/characters/display';
 import { SecondaryButton } from '@/components/buttons';
 import { Heading } from '@/components/heading';
 import { NumberTiles } from '@/components/sheet-blocks/number-tiles';
@@ -107,22 +113,15 @@ function preparationCopy(
     return { name, summary };
 }
 
-const NUMBER_WORDS = [
-    'Zero',
-    'One',
-    'Two',
-    'Three',
-    'Four',
-    'Five',
-    'Six',
-    'Seven',
-    'Eight',
-    'Nine',
-    'Ten',
-];
-
-function countWord(count: number): string {
-    return NUMBER_WORDS[count] ?? String(count);
+/**
+ * A count as a resource title, such as `Two slots`, with counts up to ten spelled out.
+ *
+ * @param count - How many there are.
+ * @param noun - The singular noun, which gets an `s` for any count but one.
+ */
+function countTitle(count: number, noun: string): string {
+    const word = numberWord(count);
+    return `${word[0].toUpperCase()}${word.slice(1)} ${count === 1 ? noun : `${noun}s`}`;
 }
 
 /**
@@ -137,10 +136,7 @@ function cardResourceText(source: CastingSource, resource: Resource, spells: Spe
     const { kind, name, maximum, unlimited, reset_on, slot_level } = resource;
 
     if (kind === 'pact_magic') {
-        const title =
-            !unlimited && maximum !== null
-                ? `${countWord(maximum)} ${maximum === 1 ? 'slot' : 'slots'}`
-                : 'Pact slots';
+        const title = !unlimited && maximum !== null ? countTitle(maximum, 'slot') : 'Pact slots';
         const summary =
             slot_level !== null
                 ? `Always cast at ${ordinal(slot_level)} level, ${restLabel(reset_on).toLowerCase()}`
@@ -152,7 +148,7 @@ function cardResourceText(source: CastingSource, resource: Resource, spells: Spe
         name !== source.name
             ? name
             : !unlimited && maximum !== null
-              ? `${countWord(maximum)} ${maximum === 1 ? 'casting' : 'castings'}`
+              ? countTitle(maximum, 'casting')
               : 'Uses';
 
     if (!unlimited && maximum === 1 && (reset_on === 'short_rest' || reset_on === 'long_rest')) {

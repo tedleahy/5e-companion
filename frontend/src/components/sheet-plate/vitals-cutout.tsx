@@ -1,9 +1,9 @@
-import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import type { CharacterSheet } from '@/api/character-sheet';
 import { hitPoints as formatHitPoints } from '@/characters/display';
-import { isFocusVisible } from '@/components/focus-visible';
+import { focusRings } from '@/components/focus-ring';
+import { usePressFeedback } from '@/hooks/use-press-feedback';
 import { colors, fonts, typography } from '@/theme';
 
 const SEGMENTS = Array.from({ length: 10 }, (_, index) => index);
@@ -26,8 +26,7 @@ type VitalsCutoutProps = {
  * @param props.style - Additional layout styles for the cutout surface.
  */
 export function VitalsCutout({ hitPoints, onPlate = true, onPress, style }: VitalsCutoutProps) {
-    const [pressed, setPressed] = useState(false);
-    const [focusVisible, setFocusVisible] = useState(false);
+    const { pressed, focusVisible, handlers } = usePressFeedback();
 
     const { meter } = formatHitPoints(hitPoints);
     const hasTemp = meter !== null && hitPoints.temporary > 0;
@@ -35,21 +34,15 @@ export function VitalsCutout({ hitPoints, onPlate = true, onPress, style }: Vita
 
     return (
         <Pressable
+            {...handlers}
             role="button"
             aria-haspopup="dialog"
             aria-expanded={false}
             onPress={onPress}
-            onPressIn={() => setPressed(true)}
-            onPressOut={() => setPressed(false)}
-            onFocus={(event) => setFocusVisible(isFocusVisible(event))}
-            onBlur={() => setFocusVisible(false)}
             style={[
                 styles.cutout,
                 pressed && styles.pressed,
-                focusVisible && [
-                    styles.focusRing,
-                    { outlineColor: onPlate ? colors.onStructural : colors.structural },
-                ],
+                focusVisible && (onPlate ? focusRings.plate : focusRings.card),
                 style,
             ]}
         >
@@ -102,11 +95,6 @@ const styles = StyleSheet.create({
     },
     pressed: {
         boxShadow: `inset 0 0 0 2px ${colors.structural}`,
-    },
-    focusRing: {
-        outlineStyle: 'solid',
-        outlineWidth: 2,
-        outlineOffset: 3,
     },
     meterRow: {
         flexDirection: 'row',

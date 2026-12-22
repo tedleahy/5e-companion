@@ -1,8 +1,8 @@
-import { useState } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 
-import { isFocusVisible } from '@/components/focus-visible';
+import { focusRings } from '@/components/focus-ring';
 import { OverrideBadge } from '@/components/override-badge';
+import { usePressFeedback } from '@/hooks/use-press-feedback';
 import { scaleText, useTextScale } from '@/hooks/use-text-scale';
 import { colors, fonts } from '@/theme';
 
@@ -35,8 +35,7 @@ export function RailTile({
     onPress,
 }: RailTileProps) {
     const scale = useTextScale(MAX_FONT_SCALE);
-    const [pressed, setPressed] = useState(false);
-    const [focusVisible, setFocusVisible] = useState(false);
+    const { pressed, focusVisible, handlers } = usePressFeedback();
 
     const accessibleName =
         value === null
@@ -47,22 +46,16 @@ export function RailTile({
 
     return (
         <Pressable
+            {...handlers}
             role="button"
             aria-label={accessibleName}
             onPress={onPress}
-            onPressIn={() => setPressed(true)}
-            onPressOut={() => setPressed(false)}
-            onFocus={(event) => setFocusVisible(isFocusVisible(event))}
-            onBlur={() => setFocusVisible(false)}
             style={[
                 styles.tile,
                 // Enlarged captions need different widths, so equal tiles would split "Initiative".
                 scale > 1 && styles.tileFitsText,
                 pressed && styles.pressed,
-                focusVisible && [
-                    styles.focusRing,
-                    { outlineColor: onPlate ? colors.onStructural : colors.structural },
-                ],
+                focusVisible && (onPlate ? focusRings.plate : focusRings.card),
             ]}
         >
             {/* Nested Text with a newline keeps a space in DOM textContent so Label-in-Name matches "+2 Initiative". */}
@@ -117,11 +110,6 @@ const styles = StyleSheet.create({
     },
     pressed: {
         boxShadow: `inset 0 0 0 2px ${colors.structural}`,
-    },
-    focusRing: {
-        outlineStyle: 'solid',
-        outlineWidth: 2,
-        outlineOffset: 3,
     },
     textBlock: {
         textAlign: 'center',

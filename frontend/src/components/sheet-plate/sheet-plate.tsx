@@ -1,18 +1,17 @@
-import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { CharacterSheet } from '@/api/character-sheet';
 import { formatSigned, sheetSubtitle } from '@/characters/display';
 import { CharacterToken } from '@/components/character-token';
-import { isFocusVisible } from '@/components/focus-visible';
+import { focusRings } from '@/components/focus-ring';
 import { Heading, type HeadingLevel } from '@/components/heading';
 import { HitArea, type HitSlop } from '@/components/hit-area';
 import { MarkButton } from '@/components/marks';
+import { usePressFeedback } from '@/hooks/use-press-feedback';
 import { colors, dropShadow, fonts } from '@/theme';
 
 import { ArmorRing } from './armor-ring';
 import { ConditionButton } from './condition-button';
-import { plateFocusRing } from './focus-ring';
 import { BackLink, MenuButton } from './icon-buttons';
 import { RailTile } from './rail-tile';
 import { VitalsCutout } from './vitals-cutout';
@@ -185,22 +184,18 @@ export function SheetPlate({
 const REST_HIT_SLOP: HitSlop = { top: 8, bottom: 8, left: 0, right: 0 };
 
 function RestButton({ onPress }: { onPress?: () => void }) {
-    const [pressed, setPressed] = useState(false);
-    const [focusVisible, setFocusVisible] = useState(false);
+    const { pressed, focusVisible, handlers } = usePressFeedback();
 
     return (
         <Pressable
             role="button"
             hitSlop={REST_HIT_SLOP}
             onPress={onPress}
-            onPressIn={() => setPressed(true)}
-            onPressOut={() => setPressed(false)}
-            onFocus={(event) => setFocusVisible(isFocusVisible(event))}
-            onBlur={() => setFocusVisible(false)}
+            {...handlers}
             style={[
                 styles.restButton,
                 pressed && styles.restButtonPressed,
-                focusVisible && plateFocusRing,
+                focusVisible && focusRings.plate,
             ]}
         >
             <HitArea hitSlop={REST_HIT_SLOP} />

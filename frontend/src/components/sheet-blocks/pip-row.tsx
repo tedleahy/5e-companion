@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Platform, StyleSheet, View, type ViewProps } from 'react-native';
 
-import { isFocusVisible } from '@/components/focus-visible';
 import { HitArea } from '@/components/hit-area';
+import { useFocusVisible } from '@/hooks/use-press-feedback';
 import { colors } from '@/theme';
 
 /** The most uses drawn as pips. Nine don't fit beside their label on a 360-wide phone. */
@@ -29,7 +29,7 @@ type PipRowProps = {
  * @param props.maximum - The uses there are after resting, 1 to 8. `ResourceRow` shows a count for more.
  */
 export function PipRow({ label, current, maximum }: PipRowProps) {
-    const [focusVisible, setFocusVisible] = useState(false);
+    const { focusVisible, handlers } = useFocusVisible();
     // Only `adjustable` gets swipes up and down from VoiceOver, and React Native Web would turn it
     // into a slider.
     const control: ViewProps =
@@ -46,8 +46,7 @@ export function PipRow({ label, current, maximum }: PipRowProps) {
             aria-valuemax={maximum}
             aria-valuenow={current}
             aria-valuetext={`${current} of ${maximum} left`}
-            onFocus={(event) => setFocusVisible(isFocusVisible(event))}
-            onBlur={() => setFocusVisible(false)}
+            {...handlers}
             style={[styles.pips, focusVisible && styles.focusRing]}
         >
             {Array.from({ length: maximum }, (_, index) => (

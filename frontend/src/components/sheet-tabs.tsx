@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import {
     Platform,
     Pressable,
@@ -10,11 +10,11 @@ import {
 } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
+import { usePressFeedback } from '@/hooks/use-press-feedback';
 import { scaleText, useTextScale } from '@/hooks/use-text-scale';
 import { colors, dropShadow, fonts } from '@/theme';
 
-import { isFocusVisible } from './focus-visible';
-import { plateFocusRing } from './sheet-plate/focus-ring';
+import { focusRings } from './focus-ring';
 
 /** The five sections of a character sheet, in display order. */
 export type SheetTab = 'play' | 'stats' | 'spells' | 'gear' | 'character';
@@ -113,8 +113,7 @@ function TabButton({ tab, selected, focusable, tabRef, onPress, onKeyDown }: Tab
     const { width } = useWindowDimensions();
     // Equal tabs would split "Character" across two lines here, so each tab fits its own word.
     const fitsText = scale > 1 || width < MIN_EQUAL_TABS_WIDTH;
-    const [pressed, setPressed] = useState(false);
-    const [focusVisible, setFocusVisible] = useState(false);
+    const { pressed, focusVisible, handlers } = usePressFeedback();
     const ink = selected ? colors.structural : colors.onStructural;
     // Roving tabIndex is web-only: on Android React Native maps tabIndex=-1 to focusable=false,
     // which clears the click listener and blocks TalkBack activation.
@@ -128,16 +127,13 @@ function TabButton({ tab, selected, focusable, tabRef, onPress, onKeyDown }: Tab
             role="tab"
             aria-selected={selected}
             onPress={onPress}
-            onPressIn={() => setPressed(true)}
-            onPressOut={() => setPressed(false)}
-            onFocus={(event) => setFocusVisible(isFocusVisible(event))}
-            onBlur={() => setFocusVisible(false)}
+            {...handlers}
             style={[
                 styles.tab,
                 fitsText && styles.tabFitsText,
                 selected ? styles.tabSelected : styles.tabIdle,
                 pressed && { boxShadow: `inset 0 0 0 2px ${ink}` },
-                focusVisible && plateFocusRing,
+                focusVisible && focusRings.plate,
             ]}
             {...webProps}
         >

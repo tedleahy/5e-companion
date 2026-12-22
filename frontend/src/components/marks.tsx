@@ -1,10 +1,10 @@
-import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import type { Mark as ApiMark } from '@/api/character-sheet';
+import { usePressFeedback } from '@/hooks/use-press-feedback';
 import { colors, typography } from '@/theme';
 
-import { isFocusVisible } from './focus-visible';
+import { focusRings } from './focus-ring';
 import { HitArea } from './hit-area';
 
 /** Visual tone for a mark: `ok` (structural), `bad` (accent), or `conc` (overprint). */
@@ -86,31 +86,24 @@ export function MarkButton({
     onPress,
     style,
 }: MarkButtonProps) {
-    const [pressed, setPressed] = useState(false);
-    const [focusVisible, setFocusVisible] = useState(false);
+    const { pressed, focusVisible, handlers } = usePressFeedback();
     const { border, ink } = TONE_COLORS[tone];
 
     return (
         <Pressable
+            {...handlers}
             role="button"
             aria-label={ariaLabel}
             aria-haspopup={opensDialog ? 'dialog' : undefined}
             aria-expanded={opensDialog ? false : undefined}
             hitSlop={MARK_BUTTON_HIT_SLOP}
             onPress={onPress}
-            onPressIn={() => setPressed(true)}
-            onPressOut={() => setPressed(false)}
-            onFocus={(event) => setFocusVisible(isFocusVisible(event))}
-            onBlur={() => setFocusVisible(false)}
             style={[
                 styles.mark,
                 styles.markButton,
                 { borderColor: border },
                 pressed && { boxShadow: `inset 0 0 0 2px ${ink}` },
-                focusVisible && [
-                    styles.focusRing,
-                    { outlineColor: onPlate ? colors.onStructural : colors.structural },
-                ],
+                focusVisible && (onPlate ? focusRings.plate : focusRings.card),
                 style,
             ]}
         >
@@ -141,10 +134,5 @@ const styles = StyleSheet.create({
     markText: {
         maxWidth: '100%',
         lineHeight: 15,
-    },
-    focusRing: {
-        outlineStyle: 'solid',
-        outlineWidth: 2,
-        outlineOffset: 3,
     },
 });

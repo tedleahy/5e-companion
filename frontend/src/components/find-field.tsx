@@ -1,17 +1,11 @@
 import { useRef, useState } from 'react';
-import {
-    Platform,
-    Pressable,
-    StyleSheet,
-    TextInput,
-    View,
-    type TextInputInstance,
-} from 'react-native';
+import { Platform, StyleSheet, TextInput, View, type TextInputInstance } from 'react-native';
 
-import { ClearIcon } from './clear-icon';
-import { isFocusVisible } from './focus-visible';
-import { SearchIcon } from './search-icon';
 import { colors, offsetShadow, typography } from '@/theme';
+
+import { ClearSearchButton } from './clear-search-button';
+import { focusRings } from './focus-ring';
+import { SearchIcon } from './search-icon';
 
 type FindFieldProps = {
     value: string;
@@ -31,17 +25,11 @@ type FindFieldProps = {
  */
 export function FindField({ value, placeholder, onChangeText, onClear }: FindFieldProps) {
     const [focused, setFocused] = useState(false);
-    const [clearFocusVisible, setClearFocusVisible] = useState(false);
     const inputRef = useRef<TextInputInstance>(null);
     const hasText = value !== '';
 
-    const clear = () => {
-        onClear();
-        inputRef.current?.focus();
-    };
-
     return (
-        <View style={[styles.field, focused && Platform.OS === 'web' && styles.focusRing]}>
+        <View style={[styles.field, focused && Platform.OS === 'web' && focusRings.card]}>
             <View style={styles.icon}>
                 <SearchIcon color={colors.dim} />
             </View>
@@ -63,16 +51,7 @@ export function FindField({ value, placeholder, onChangeText, onClear }: FindFie
                 ]}
             />
             {hasText && (
-                <Pressable
-                    role="button"
-                    aria-label="Clear search"
-                    onPress={clear}
-                    onFocus={(event) => setClearFocusVisible(isFocusVisible(event))}
-                    onBlur={() => setClearFocusVisible(false)}
-                    style={[styles.clear, clearFocusVisible && styles.clearFocusRing]}
-                >
-                    <ClearIcon color={colors.structural} />
-                </Pressable>
+                <ClearSearchButton inputRef={inputRef} onClear={onClear} size={CLEAR_SIZE} />
             )}
         </View>
     );
@@ -94,12 +73,6 @@ const styles = StyleSheet.create({
         backgroundColor: colors.card,
         boxShadow: offsetShadow(4, 'accent'),
     },
-    focusRing: {
-        outlineStyle: 'solid',
-        outlineWidth: 2,
-        outlineOffset: 3,
-        outlineColor: colors.structural,
-    },
     icon: {
         position: 'absolute',
         top: 0,
@@ -117,20 +90,5 @@ const styles = StyleSheet.create({
         // Leaves the focus ring to the wrapper view.
         outlineStyle: 'solid',
         outlineWidth: 0,
-    },
-    clear: {
-        position: 'absolute',
-        top: 0,
-        right: 0,
-        width: CLEAR_SIZE,
-        height: CLEAR_SIZE,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    clearFocusRing: {
-        outlineStyle: 'solid',
-        outlineWidth: 2,
-        outlineOffset: -4,
-        outlineColor: colors.structural,
     },
 });

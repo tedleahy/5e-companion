@@ -1,32 +1,14 @@
 import type { ReactNode } from 'react';
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { SecondaryButton } from '@/components/buttons';
 import { Heading } from '@/components/heading';
 import { Spinner } from '@/components/spinner';
-import { VisuallyHidden } from '@/components/visually-hidden';
 import { WarningIcon } from '@/components/warning-icon';
 import { useAnnouncement } from '@/hooks/use-announcement';
 import { colors, fonts, typography } from '@/theme';
 
 import { useCardScale } from './card-scale';
-
-/**
- * Announces a settled search outcome. The empty web region stays mounted so its later text is read.
- *
- * @param props.message - The settled outcome, or null while typing, loading, or showing a list.
- */
-export function SearchResultsStatus({ message }: { message: string | null }) {
-    useAnnouncement(message);
-
-    if (Platform.OS !== 'web') return null;
-
-    return (
-        <VisuallyHidden accessible role="status">
-            <Text>{message}</Text>
-        </VisuallyHidden>
-    );
-}
 
 /**
  * The spinner in the space the content will fill, over a status line. Its parent has to grow.
