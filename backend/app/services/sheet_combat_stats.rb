@@ -116,7 +116,12 @@ class SheetCombatStats
   def unarmored_movement_bonus
     return 0 unless srd_feature?(*UNARMORED_MOVEMENT_KEYS) && equipped_armor_equipment.empty?
 
-    @classes.class_specific(@classes.srd_class("monk"))&.dig("unarmored_movement")
+    # Duplicate Monk rows count as one Monk at their combined level.
+    monk_rows = @character.character_classes.select { |row| @classes.srd_class_key(row) == "monk" }
+    return if monk_rows.empty?
+
+    levels = monk_rows.first.catalog_class.data["levels"] || []
+    levels.find { |entry| entry["level"] == monk_rows.sum(&:level) }&.dig("class_specific", "unarmored_movement")
   end
 
   def srd_feature?(*keys)

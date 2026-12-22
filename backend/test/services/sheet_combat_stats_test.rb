@@ -301,6 +301,11 @@ class SheetCombatStatsTest < ActiveSupport::TestCase
 
     assert_equal expected_speeds, actual_speeds
 
+    split_monk = build_character(race: @human, features: %w[unarmored-movement-1], classes: { monk => 3 })
+    split_monk.character_classes.build(catalog_class: monk, level: 3)
+
+    assert_equal 45, SheetCombatStats.new(CharacterSheet.new(split_monk)).speed[:calculated]
+
     overridden = build_character(race: @human, overrides: { "speed" => { "walk" => 35 } })
     zero_override = build_character(race: @human, overrides: { "speed" => { "walk" => 0 } })
     override_without_race = build_character(race: nil, overrides: { "speed" => { "walk" => 25 } })
