@@ -110,7 +110,7 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
     const scrollRef = useRef<ScrollViewInstance>(null);
     const bodyRef = useRef<ViewInstance>(null);
     const plateRef = useRef<ViewInstance>(null);
-    // The focused web element as the plates swap, so focus can follow it to the other plate.
+    // The plate control that had web focus as the plates swapped, so focus can follow it.
     const focusBeforeSwap = useRef<Element | null>(null);
     const plateHeights = useRef({
         tall: DEFAULT_TALL_PLATE_HEIGHT,
@@ -126,8 +126,7 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
     useEffect(() => {
         const previous = focusBeforeSwap.current;
         focusBeforeSwap.current = null;
-        // Only focus on the plate that went needs a new home.
-        if (!previous || previous.isConnected) return;
+        if (!previous) return;
 
         const control = previous.getAttribute(PLATE_CONTROL_ATTRIBUTE);
         const plate = plateRef.current as unknown as Element | null;
@@ -153,7 +152,11 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
     };
 
     const snapPlate = (next: boolean) => {
-        if (Platform.OS === 'web') focusBeforeSwap.current = globalThis.document?.activeElement;
+        const active = Platform.OS === 'web' ? globalThis.document?.activeElement : null;
+        const plate = plateRef.current as unknown as Element | null;
+        // Only focus on the plate needs a new home. Focus elsewhere, even on a Spells tab that a
+        // refresh removes in the same render, belongs to whoever owns it.
+        focusBeforeSwap.current = active && plate?.contains(active) ? active : null;
         setCompact(next);
     };
 

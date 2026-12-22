@@ -7,6 +7,7 @@ import type { CharacterSheet } from '@/api/character-sheet';
 import { characterSheetQueryKey } from '@/api/characters';
 import CharacterSheetRoute from '@/app/characters/[id]';
 import CharactersRoute from '@/app/index';
+import type { SheetTab } from '@/components/sheet-tabs';
 import { SEARCH_DEBOUNCE_MS } from '@/hooks/use-character-list';
 import { CharacterSheetScreen } from '@/screens/character-sheet';
 import { createTestQueryClient, renderWithQuery } from '@/test-utils/render-with-query';
@@ -342,8 +343,8 @@ describe('loaded sheet shell', () => {
         await advance(0);
         return {
             ...utils,
-            rerenderWith: async (nextId: string) => {
-                await utils.rerender(<CharacterSheetScreen id={nextId} />);
+            rerenderWith: async (nextId: string, initialTab?: SheetTab) => {
+                await utils.rerender(<CharacterSheetScreen id={nextId} initialTab={initialTab} />);
                 await advance(0);
             },
         };
@@ -551,6 +552,20 @@ describe('loaded sheet shell', () => {
         });
 
         expect(screen.getByLabelText('Play')).toHaveProp('role', 'tabpanel');
+
+        // A new tab link for the same character also starts afresh on the tab it names.
+        await scrollSheet(80);
+
+        const scrollOnPlay = screen.getByTestId('sheet-scroll');
+        await rerenderWith('brenna', 'gear');
+
+        expect(screen.getByTestId('sheet-tab-gear')).toHaveProp('accessibilityState', {
+            selected: true,
+        });
+
+        expect(screen.getByTestId('sheet-plate-tall')).toBeOnTheScreen();
+
+        expect(screen.getByTestId('sheet-scroll')).not.toBe(scrollOnPlay);
     });
 
     it('opens on the Play tab filled from the sheet, and goes back to it', async () => {
@@ -850,16 +865,21 @@ describe('loaded sheet shell', () => {
         /** A page whose focus follows the View focus mock, starting on the page itself. */
         let fakeDocument: { body: object; activeElement: unknown };
         /** The DOM methods the screen calls on its Views, which React Native's mocks lack. */
-        const viewPrototype = View.prototype as unknown as { querySelector?: unknown };
+        const viewPrototype = View.prototype as unknown as {
+            contains?: (node: { onPlate?: boolean }) => boolean;
+            querySelector?: unknown;
+        };
         const focus = jest.mocked(
             (View as unknown as { prototype: { focus: () => void } }).prototype.focus,
         );
 
         beforeEach(() => {
             jest.replaceProperty(Platform, 'OS', 'web');
-            const body = { isConnected: true };
+            const body = {};
             fakeDocument = { body, activeElement: body };
             (globalThis as { document?: unknown }).document = fakeDocument;
+            // Only the plate slot asks, and the fake elements say whether they are on the plate.
+            viewPrototype.contains = (node) => node.onPlate === true;
             focus.mockReset();
             focus.mockImplementation(function (this: unknown) {
                 fakeDocument.activeElement = this;
@@ -868,6 +888,7 @@ describe('loaded sheet shell', () => {
 
         afterEach(() => {
             delete (globalThis as { document?: unknown }).document;
+            delete viewPrototype.contains;
             delete viewPrototype.querySelector;
             focus.mockReset();
         });
@@ -884,7 +905,7 @@ describe('loaded sheet shell', () => {
             await renderScreen('brenna');
             // The tall plate's Back, which leaves the page when the plates swap.
             fakeDocument.activeElement = {
-                isConnected: false,
+                onPlate: true,
                 getAttribute: (name: string) => (name === 'data-plate-control' ? 'back' : null),
             };
 
@@ -896,7 +917,7 @@ describe('loaded sheet shell', () => {
         it('keeps focus in the sheet when a control only the tall plate has goes', async () => {
             await renderScreen('brenna');
             // Such as Rest.
-            fakeDocument.activeElement = { isConnected: false, getAttribute: () => null };
+            fakeDocument.activeElement = { onPlate: true, getAttribute: () => null };
 
             await scrollSheet(80);
 
@@ -907,6 +928,9 @@ describe('loaded sheet shell', () => {
 
         it('leaves focus alone when the plates swap with it elsewhere', async () => {
             await renderScreen('brenna');
+            // Such as a Spells tab that a refresh removes as the plates swap. SheetTabs moves
+            // that focus, and the plate must not take it on to the sheet body.
+            fakeDocument.activeElement = { onPlate: false, getAttribute: () => null };
 
             await scrollSheet(80);
 
