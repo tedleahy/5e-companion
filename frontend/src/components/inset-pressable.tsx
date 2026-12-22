@@ -1,9 +1,10 @@
-import { useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import type { ReactNode } from 'react';
+import { Pressable, type StyleProp, type ViewStyle } from 'react-native';
 
+import { usePressFeedback } from '@/hooks/use-press-feedback';
 import { colors, type Colors } from '@/theme';
 
-import { isFocusVisible } from './focus-visible';
+import { focusRings } from './focus-ring';
 import { HitArea, type HitSlop } from './hit-area';
 
 type InsetPressableProps = {
@@ -37,22 +38,18 @@ export function InsetPressable({
     children,
     ...props
 }: InsetPressableProps) {
-    const [pressed, setPressed] = useState(false);
-    const [focusVisible, setFocusVisible] = useState(false);
+    const { pressed, focusVisible, handlers } = usePressFeedback();
 
     return (
         <Pressable
             {...props}
+            {...handlers}
             role="button"
             hitSlop={hitSlop}
-            onPressIn={() => setPressed(true)}
-            onPressOut={() => setPressed(false)}
-            onFocus={(event) => setFocusVisible(isFocusVisible(event))}
-            onBlur={() => setFocusVisible(false)}
             style={[
                 style,
                 pressed && { boxShadow: `inset 0 0 0 2px ${colors[ink]}` },
-                focusVisible && styles.focusRing,
+                focusVisible && focusRings.card,
             ]}
         >
             {hitSlop !== undefined && <HitArea hitSlop={hitSlop} />}
@@ -60,12 +57,3 @@ export function InsetPressable({
         </Pressable>
     );
 }
-
-const styles = StyleSheet.create({
-    focusRing: {
-        outlineStyle: 'solid',
-        outlineWidth: 2,
-        outlineOffset: 3,
-        outlineColor: colors.structural,
-    },
-});

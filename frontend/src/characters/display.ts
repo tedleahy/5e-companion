@@ -379,8 +379,8 @@ const NEXT_STEP_PHRASES = new Map([
  * @param compact - Whether to use the shorter phone title, detail, and Resume label.
  */
 export function draftCopy(draft: Draft, compact: boolean): DraftCopy {
-    const completed = getNumberWord(draft.completed_choices);
-    const total = getNumberWord(draft.total_choices);
+    const completed = numberWord(draft.completed_choices);
+    const total = numberWord(draft.total_choices);
 
     const choiceNoun = draft.total_choices === 1 ? 'choice' : 'choices';
     const progress = `${completed} of ${total} ${choiceNoun} made.`;
@@ -394,11 +394,11 @@ export function draftCopy(draft: Draft, compact: boolean): DraftCopy {
 }
 
 /**
- * Spells out small choice counts, using digits above ten.
+ * Spells out a count from zero to ten in lowercase, and writes larger counts in digits.
  *
- * @param n - The choice count to spell out when it is between zero and ten.
+ * @param n - The count to write.
  */
-function getNumberWord(n: number): string {
+export function numberWord(n: number): string {
     return NUMBER_WORDS[n] ?? n.toString();
 }
 

@@ -1,13 +1,12 @@
 import { Link } from 'expo-router';
-import { useState } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
-import { isFocusVisible } from '@/components/focus-visible';
+import { focusRings } from '@/components/focus-ring';
 import { HitArea, type HitSlop } from '@/components/hit-area';
+import { usePressFeedback } from '@/hooks/use-press-feedback';
 import { colors } from '@/theme';
 
-import { plateFocusRing } from './focus-ring';
 import { plateControlProps } from './plate-control';
 
 const BACK_TALL_HIT_SLOP: HitSlop = 6;
@@ -20,8 +19,7 @@ const BACK_COMPACT_HIT_SLOP: HitSlop = { top: 6, bottom: 6, left: 8, right: 8 };
  * @param props.compact - Whether it's on the compact plate, where it's narrower.
  */
 export function BackLink({ compact }: { compact: boolean }) {
-    const [pressed, setPressed] = useState(false);
-    const [focusVisible, setFocusVisible] = useState(false);
+    const { pressed, focusVisible, handlers } = usePressFeedback();
     const hitSlop = compact ? BACK_COMPACT_HIT_SLOP : BACK_TALL_HIT_SLOP;
 
     return (
@@ -31,16 +29,13 @@ export function BackLink({ compact }: { compact: boolean }) {
                 aria-label="Back to characters"
                 {...plateControlProps('back')}
                 hitSlop={hitSlop}
-                onPressIn={() => setPressed(true)}
-                onPressOut={() => setPressed(false)}
-                onFocus={(event) => setFocusVisible(isFocusVisible(event))}
-                onBlur={() => setFocusVisible(false)}
+                {...handlers}
                 // Link's child can't take an array of styles.
                 style={StyleSheet.flatten([
                     styles.iconButton,
                     compact && styles.iconButtonCompact,
                     pressed && styles.iconButtonPressed,
-                    focusVisible && plateFocusRing,
+                    focusVisible && focusRings.plate,
                 ])}
             >
                 <HitArea hitSlop={hitSlop} />
@@ -63,8 +58,7 @@ const MENU_HIT_SLOP: HitSlop = 6;
 
 /** The three dots that open the sheet menu, on the tall plate. */
 export function MenuButton({ onPress }: { onPress?: () => void }) {
-    const [pressed, setPressed] = useState(false);
-    const [focusVisible, setFocusVisible] = useState(false);
+    const { pressed, focusVisible, handlers } = usePressFeedback();
 
     return (
         <Pressable
@@ -74,14 +68,11 @@ export function MenuButton({ onPress }: { onPress?: () => void }) {
             aria-expanded={false}
             hitSlop={MENU_HIT_SLOP}
             onPress={onPress}
-            onPressIn={() => setPressed(true)}
-            onPressOut={() => setPressed(false)}
-            onFocus={(event) => setFocusVisible(isFocusVisible(event))}
-            onBlur={() => setFocusVisible(false)}
+            {...handlers}
             style={[
                 styles.iconButton,
                 pressed && styles.iconButtonPressed,
-                focusVisible && plateFocusRing,
+                focusVisible && focusRings.plate,
             ]}
         >
             <HitArea hitSlop={MENU_HIT_SLOP} />

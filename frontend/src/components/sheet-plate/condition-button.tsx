@@ -1,13 +1,11 @@
-import { useState } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { isFocusVisible } from '@/components/focus-visible';
+import { focusRings } from '@/components/focus-ring';
 import { HitArea } from '@/components/hit-area';
 import { MARK_BORDER_WIDTH, MARK_BUTTON_HIT_SLOP } from '@/components/marks';
+import { usePressFeedback } from '@/hooks/use-press-feedback';
 import { colors, fonts } from '@/theme';
-
-import { plateFocusRing } from './focus-ring';
 
 type ConditionButtonProps = {
     onPress?: () => void;
@@ -20,25 +18,21 @@ type ConditionButtonProps = {
  * @param props.onPress - Runs when pressed. Leave unset until the status sheet exists.
  */
 export function ConditionButton({ onPress }: ConditionButtonProps) {
-    const [pressed, setPressed] = useState(false);
-    const [focusVisible, setFocusVisible] = useState(false);
+    const { pressed, focusVisible, handlers } = usePressFeedback();
 
     return (
         <Pressable
+            {...handlers}
             role="button"
             aria-label="Condition. Open status: inspiration, conditions and exhaustion"
             aria-haspopup="dialog"
             aria-expanded={false}
             hitSlop={MARK_BUTTON_HIT_SLOP}
             onPress={onPress}
-            onPressIn={() => setPressed(true)}
-            onPressOut={() => setPressed(false)}
-            onFocus={(event) => setFocusVisible(isFocusVisible(event))}
-            onBlur={() => setFocusVisible(false)}
             style={[
                 styles.condition,
                 pressed && styles.conditionPressed,
-                focusVisible && plateFocusRing,
+                focusVisible && focusRings.plate,
             ]}
         >
             <HitArea hitSlop={MARK_BUTTON_HIT_SLOP} borderWidth={MARK_BORDER_WIDTH} />

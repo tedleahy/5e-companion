@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { AccessibilityInfo, Platform } from 'react-native';
 
 import type { CharacterSheet } from '@/api/character-sheet';
 import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
@@ -7,6 +8,8 @@ import { setFontScale } from '@/test-utils/window';
 import { SpellsTab } from './index';
 
 beforeEach(() => setFontScale(1));
+
+afterEach(() => jest.restoreAllMocks());
 
 type Element = ReturnType<typeof screen.getByTestId>;
 
@@ -608,7 +611,36 @@ describe('SpellsTab', () => {
         expect(screen.getByText('No prepared spells match “zzz”')).toBeOnTheScreen();
     });
 
-    it('resets the find field when switching to another character', async () => {
+    it('tells native screen readers when nothing matches', async () => {
+        const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+        await render(<SpellsTab sheet={loadSheetFixture('brenna')} />);
+
+        await fireEvent.changeText(screen.getByLabelText('Find a spell'), 'zzz');
+
+        expect(announce).toHaveBeenCalledWith('No spells match “zzz”');
+    });
+
+    it('keeps a live region mounted on the web, so the no-match message is read', async () => {
+        jest.replaceProperty(Platform, 'OS', 'web');
+        await render(<SpellsTab sheet={loadSheetFixture('brenna')} />);
+        const region = screen.getByRole('status');
+
+        expect(region).toHaveTextContent('');
+
+        await fireEvent.changeText(screen.getByLabelText('Find a spell'), 'zzz');
+
+        expect(screen.getByRole('status')).toBe(region);
+
+        expect(region).toHaveTextContent('No spells match “zzz”');
+
+        await fireEvent.press(screen.getByRole('button', { name: 'Clear search' }));
+
+        expect(screen.getByRole('status')).toBe(region);
+
+        expect(region).toHaveTextContent('');
+    });
+
+    it('resets the find field when switching to another character, and back', async () => {
         await render(<SpellsTab sheet={loadSheetFixture('brenna')} />);
         await fireEvent.changeText(screen.getByLabelText('Find a spell'), 'fire');
 
@@ -626,5 +658,11 @@ describe('SpellsTab', () => {
             '3rd level',
             '4th level',
         ]);
+
+        await screen.rerender(<SpellsTab sheet={loadSheetFixture('brenna')} />);
+
+        expect(screen.getByLabelText('Find a spell')).toHaveProp('value', '');
+
+        expect(Object.keys(blocks())).toEqual(['Cantrips', '1st level', '2nd level', '3rd level']);
     });
 });

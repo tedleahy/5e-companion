@@ -1,13 +1,11 @@
-import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-
 import type { CharacterSheet, Resource, Spell } from '@/api/character-sheet';
 import { ordinal } from '@/characters/display';
 import { ActionRow } from '@/components/sheet-blocks/action-row';
 import { FindField } from '@/components/find-field';
 import { Block } from '@/components/sheet-blocks/block';
-import { colors, offsetShadow, typography } from '@/theme';
+import { useCharacterSearch } from '@/hooks/use-character-search';
 
+import { NoMatches } from '../no-matches';
 import { CastingCard } from './casting-card';
 import { SpellSlotsBlock } from './spell-slots-block';
 
@@ -21,9 +19,7 @@ type SpellGroup = {
  * grouped by level in the API's order.
  */
 export function SpellsTab({ sheet }: { sheet: CharacterSheet }) {
-    const [searchState, setSearchState] = useState({ id: sheet.id, query: '' });
-    const search = searchState.id === sheet.id ? searchState.query : '';
-    const setSearch = (query: string) => setSearchState({ id: sheet.id, query });
+    const [search, setSearch] = useCharacterSearch(sheet.id);
 
     const prepares = sheet.spellcasting.some(({ preparation }) => preparation !== null);
     const slotResources = sheet.resources.filter(({ kind }) => kind === 'spell_slots');
@@ -35,6 +31,12 @@ export function SpellsTab({ sheet }: { sheet: CharacterSheet }) {
         ? castableSpells.filter(({ name }) => name.toLowerCase().includes(trimmed.toLowerCase()))
         : castableSpells;
     const groups = groupSpellsByLevel(visibleSpells);
+    const noMatches =
+        groups.length > 0
+            ? null
+            : prepares
+              ? `No prepared spells match “${trimmed}”`
+              : `No spells match “${trimmed}”`;
 
     return (
         <>
@@ -56,33 +58,24 @@ export function SpellsTab({ sheet }: { sheet: CharacterSheet }) {
                         onChangeText={setSearch}
                         onClear={() => setSearch('')}
                     />
-                    {groups.length > 0 ? (
-                        groups.map(({ level, spells }) => (
-                            <Block
-                                key={level === null ? 'other' : String(level)}
-                                title={levelTitle(level)}
-                                note={levelNote(level, spells, sheet.resources)}
-                            >
-                                {spells.map((spell, index) => (
-                                    <ActionRow
-                                        key={spell.paths[0]?.id ?? spell.name}
-                                        name={spell.name}
-                                        summary={spell.summary}
-                                        marks={spell.marks}
-                                        ruled={index > 0}
-                                    />
-                                ))}
-                            </Block>
-                        ))
-                    ) : (
-                        <View role="status" style={styles.emptyCard}>
-                            <Text style={[typography.body, styles.emptyText]}>
-                                {prepares
-                                    ? `No prepared spells match “${trimmed}”`
-                                    : `No spells match “${trimmed}”`}
-                            </Text>
-                        </View>
-                    )}
+                    <NoMatches message={noMatches} />
+                    {groups.map(({ level, spells }) => (
+                        <Block
+                            key={level === null ? 'other' : String(level)}
+                            title={levelTitle(level)}
+                            note={levelNote(level, spells, sheet.resources)}
+                        >
+                            {spells.map((spell, index) => (
+                                <ActionRow
+                                    key={spell.paths[0]?.id ?? spell.name}
+                                    name={spell.name}
+                                    summary={spell.summary}
+                                    marks={spell.marks}
+                                    ruled={index > 0}
+                                />
+                            ))}
+                        </Block>
+                    ))}
                 </>
             )}
         </>
@@ -140,17 +133,3 @@ function levelNote(
 
     return undefined;
 }
-
-const styles = StyleSheet.create({
-    emptyCard: {
-        paddingVertical: 11,
-        paddingHorizontal: 12,
-        backgroundColor: colors.card,
-        borderWidth: 2,
-        borderColor: colors.structural,
-        boxShadow: offsetShadow(5, 'accent'),
-    },
-    emptyText: {
-        color: colors.dim,
-    },
-});

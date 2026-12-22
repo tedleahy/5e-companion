@@ -1,17 +1,16 @@
-import { useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import type { CharacterSheet } from '@/api/character-sheet';
 import { firstName, hitPoints as formatHitPoints } from '@/characters/display';
-import { isFocusVisible } from '@/components/focus-visible';
+import { focusRings } from '@/components/focus-ring';
 import { Heading, type HeadingLevel } from '@/components/heading';
 import { HitArea, type HitSlop } from '@/components/hit-area';
 import { MarkButton, type MarkTone } from '@/components/marks';
+import { usePressFeedback } from '@/hooks/use-press-feedback';
 import { scaleText, useTextScale } from '@/hooks/use-text-scale';
 import { colors, dropShadow, fonts } from '@/theme';
 
 import { ArmorRing } from './armor-ring';
-import { plateFocusRing } from './focus-ring';
 import { BackLink } from './icon-buttons';
 import { plateControlProps } from './plate-control';
 
@@ -184,8 +183,7 @@ function CompactHpButton({
     temporary: number;
     onPress?: () => void;
 }) {
-    const [pressed, setPressed] = useState(false);
-    const [focusVisible, setFocusVisible] = useState(false);
+    const { pressed, focusVisible, handlers } = usePressFeedback();
     const scale = useTextScale(MAX_COMPACT_TEXT_SCALE);
     const textSize = scaleText(COMPACT_HP_TEXT, scale);
     // Shares hitPoints()'s unset rule so a 0 maximum matches VitalsCutout as unset.
@@ -205,14 +203,11 @@ function CompactHpButton({
             {...plateControlProps('hit-points')}
             hitSlop={COMPACT_HP_HIT_SLOP}
             onPress={onPress}
-            onPressIn={() => setPressed(true)}
-            onPressOut={() => setPressed(false)}
-            onFocus={(event) => setFocusVisible(isFocusVisible(event))}
-            onBlur={() => setFocusVisible(false)}
+            {...handlers}
             style={[
                 styles.compactHp,
                 pressed && styles.compactHpPressed,
-                focusVisible && plateFocusRing,
+                focusVisible && focusRings.plate,
             ]}
         >
             <HitArea hitSlop={COMPACT_HP_HIT_SLOP} />
