@@ -68,6 +68,20 @@ class SheetActionsTest < ActiveSupport::TestCase
     assert_not_includes actions_for(@brenna.reload).pluck(:kind), "spell"
   end
 
+  test "limited spell actions use and count only castable paths" do
+    @brenna.character_spells.find_by!(name: "Cure wounds", cast_at_level: 1).update!(prepared: false)
+    ring = @brenna.character_spells.find_by!(name: "Cure wounds", cast_at_level: 2)
+    ring.update!(spellcasting_ability: "wis", prepared: false, roles: [ "always_prepared" ])
+    action = actions_for(@brenna.reload).find { |row| row[:name] == "Cure wounds" }
+
+    assert_equal "Touch, heals 2d8+1", action.fetch(:summary)
+
+    assert_empty action.fetch(:marks)
+
+    ring.update!(roles: [])
+    assert_not_includes actions_for(@brenna.reload).pluck(:name), "Cure wounds"
+  end
+
   test "recurring spell actions follow the active path and its repeat cost" do
     vesper = Character.find_by!(name: "Vesper Quill")
     sphere = vesper.character_spells.find_by!(name: "Flaming sphere")

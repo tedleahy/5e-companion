@@ -46,8 +46,9 @@ class SheetActions
         type = rule["recurring_action"] || rule["attack_action"] || casting_time(spell)
         action("spell", spell.name, recurring, type: type, id: "spell-#{spell.id}", marks: [ { label: "Active", tone: "conc" } ])
       else
-        path = paths.find { |grant| @casting.path_casting(grant)[:uses_resource_id] }
-        limited_spell(path, paths.size) if path
+        ready = paths.select(&:castable?)
+        path = ready.find { |grant| @casting.path_casting(grant)[:uses_resource_id] }
+        limited_spell(path, ready.size) if path
       end
     end
   end
