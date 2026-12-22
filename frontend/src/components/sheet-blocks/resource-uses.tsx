@@ -14,29 +14,35 @@ type ResourceUsesProps = {
     unlimited: boolean;
 };
 
-/** Whether the uses show as pips. Too many, an unknown maximum and unlimited uses don't. */
-export function hasPips(maximum: number | null): maximum is number {
-    return maximum !== null && maximum <= MAX_PIPS;
+/** Pips need at least one box and enough boxes to show every remaining use. */
+export function hasPips(
+    resource: ResourceUsesProps,
+): resource is ResourceUsesProps & { maximum: number } {
+    const { current, maximum, unlimited } = resource;
+    return (
+        !unlimited && maximum !== null && maximum > 0 && maximum <= MAX_PIPS && current <= maximum
+    );
 }
 
 /**
- * The uses of one resource: a pip each, or a count between minus and plus when there are too many or
- * nobody knows the maximum. Unlimited uses show an infinity sign, with nothing to spend.
+ * The uses of one resource: a pip each, or a count between minus and plus when pips can't show
+ * the count. Unlimited uses show an infinity sign, with nothing to spend.
  *
  * @param props.name - The resource's name, which also names its control.
  * @param props.current - The uses left. Not shown when they're unlimited.
  * @param props.maximum - The uses there are after resting, or null when that's unknown or unlimited.
  * @param props.unlimited - Whether the uses never run out.
  */
-export function ResourceUses({ name, current, maximum, unlimited }: ResourceUsesProps) {
-    if (unlimited) {
+export function ResourceUses(props: ResourceUsesProps) {
+    const { name, current, maximum } = props;
+    if (props.unlimited) {
         return (
             <Spoken words="Unlimited">
                 <Text style={styles.unlimited}>∞</Text>
             </Spoken>
         );
     }
-    if (hasPips(maximum)) return <PipRow label={name} current={current} maximum={maximum} />;
+    if (hasPips(props)) return <PipRow label={name} current={current} maximum={props.maximum} />;
 
     const count = (
         <Text style={styles.count}>

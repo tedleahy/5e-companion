@@ -58,11 +58,14 @@ describe('SlotGrid', () => {
         for (const level of levels()) expect(level).toHaveStyle({ flexBasis: '100%' });
     });
 
-    it('has one column of counts when a maximum is unknown', async () => {
+    it.each([
+        { maximum: null, count: '3/?' },
+        { maximum: 2, count: '3/2' },
+    ])('uses one column when a level needs a count of $count', async ({ maximum, count }) => {
         const [first, ...rest] = alarraSlots;
-        await render(<SlotGrid slots={[{ ...first, maximum: null }, ...rest]} />);
+        await render(<SlotGrid slots={[{ ...first, maximum }, ...rest]} />);
 
-        expect(screen.getByTestId('pool')).toHaveTextContent('\u22123/?+');
+        expect(screen.getByTestId('pool')).toHaveTextContent(`\u2212${count}+`);
 
         expect(
             screen.getByRole('button', { name: 'Spend 1 from 1st-level slots' }),

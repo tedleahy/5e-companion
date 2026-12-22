@@ -27,7 +27,7 @@ export function PlayTab({ sheet: { resources, attacks, actions } }: { sheet: Cha
 
 function Resources({ resources }: { resources: Resource[] }) {
     const slots = resources.filter(({ kind }) => kind === 'spell_slots');
-    const hasBoxes = resources.some(({ maximum }) => hasPips(maximum));
+    const hasBoxes = resources.some(hasPips);
 
     return (
         <Block title="Resources" note={hasBoxes ? 'Tap a box to spend' : undefined}>

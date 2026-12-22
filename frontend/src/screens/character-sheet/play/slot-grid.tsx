@@ -28,7 +28,7 @@ type SlotGridProps = {
 export function SlotGrid({ slots, ruled = false }: SlotGridProps) {
     const { fontScale } = useWindowDimensions();
     const stacked = useStackedRows();
-    const oneColumn = stacked || !slots.every(({ maximum }) => hasPips(maximum));
+    const oneColumn = stacked || !slots.every(hasPips);
 
     return (
         <View testID="slot-grid" style={[styles.entry, ruled && styles.ruled]}>
