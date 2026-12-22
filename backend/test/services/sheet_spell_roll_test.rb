@@ -10,7 +10,6 @@ class SheetSpellRollTest < ActiveSupport::TestCase
   test "Eldritch blast summary scales beams by level with Agonizing blast and omits push note" do
     warlock = @brenna.character_classes.first
     path = @brenna.character_spells.find_by!(name: "Eldritch blast")
-    casting = SheetCasting.new(@brenna)
 
     expected_with_agonizing = {
       1 => "one beam, 1d10+4 force",
@@ -20,7 +19,7 @@ class SheetSpellRollTest < ActiveSupport::TestCase
     }
     actual_with_agonizing = expected_with_agonizing.keys.index_with do |level|
       warlock.update!(level: level)
-      SheetSpellRoll.new(path.reload, casting).damage_summary
+      roll(path.reload).damage_summary
     end
 
     assert_equal expected_with_agonizing, actual_with_agonizing
@@ -28,15 +27,14 @@ class SheetSpellRollTest < ActiveSupport::TestCase
     @brenna.character_features.where(name: "Agonizing blast").destroy_all
     warlock.update!(level: 1)
 
-    assert_equal "one beam, 1d10 force", SheetSpellRoll.new(path.reload, casting).damage_summary
+    assert_equal "one beam, 1d10 force", roll(path.reload).damage_summary
 
     warlock.update!(level: 5)
 
-    assert_equal "two beams, 1d10 force each", SheetSpellRoll.new(path.reload, casting).damage_summary
+    assert_equal "two beams, 1d10 force each", roll(path.reload).damage_summary
   end
 
   test "Scorching ray and Magic missile scale projectile counts and note upcast slot levels" do
-    casting = SheetCasting.new(@brenna)
     ray = @brenna.character_spells.find_by!(name: "Scorching ray")
     expected_rays = {
       2 => "three rays, 2d6 fire each",
@@ -45,7 +43,7 @@ class SheetSpellRollTest < ActiveSupport::TestCase
     }
     actual_rays = expected_rays.keys.index_with do |level|
       ray.update!(cast_at_level: level)
-      SheetSpellRoll.new(ray, casting).damage_summary
+      roll(ray).damage_summary
     end
 
     assert_equal expected_rays, actual_rays
@@ -60,7 +58,7 @@ class SheetSpellRollTest < ActiveSupport::TestCase
     }
     actual_darts = expected_darts.keys.index_with do |level|
       missile.update!(cast_at_level: level)
-      SheetSpellRoll.new(missile, casting).damage_summary
+      roll(missile).damage_summary
     end
 
     assert_equal expected_darts, actual_darts
@@ -68,7 +66,6 @@ class SheetSpellRollTest < ActiveSupport::TestCase
 
   test "Spirit guardians deals necrotic damage for evil alignments and radiant otherwise" do
     path = @alarra.character_spells.find_by!(name: "Spirit guardians")
-    casting = SheetCasting.new(@alarra)
     expected = {
       "lawful_good" => "3d8 radiant",
       "neutral" => "3d8 radiant",
@@ -79,54 +76,51 @@ class SheetSpellRollTest < ActiveSupport::TestCase
     }
     actual = expected.keys.index_with do |alignment|
       @alarra.update!(alignment: alignment)
-      SheetSpellRoll.new(path.reload, casting).damage_summary
+      roll(path.reload).damage_summary
     end
 
     assert_equal expected, actual
 
     path.update!(cast_at_level: 5)
 
-    assert_equal "5d8 necrotic", SheetSpellRoll.new(path, casting).damage_summary
+    assert_equal "5d8 necrotic", roll(path).damage_summary
   end
 
   test "MOD expressions substitute ability modifiers and return nil when ability is absent" do
     weapon = @alarra.character_spells.find_by!(name: "Spiritual weapon")
-    casting = SheetCasting.new(@alarra)
 
-    assert_equal "1d8+4 force", SheetSpellRoll.new(weapon, casting).damage_summary
+    assert_equal "1d8+4 force", roll(weapon).damage_summary
 
     @alarra.update!(wisdom: 10)
 
-    assert_equal "1d8 force", SheetSpellRoll.new(weapon.reload, casting).damage_summary
+    assert_equal "1d8 force", roll(weapon.reload).damage_summary
 
     @alarra.update!(wisdom: 8)
 
-    assert_equal "1d8-1 force", SheetSpellRoll.new(weapon.reload, casting).damage_summary
+    assert_equal "1d8-1 force", roll(weapon.reload).damage_summary
 
     ring_cure = @brenna.character_spells.find_by!(name: "Cure wounds", cast_at_level: 2)
-    brenna_casting = SheetCasting.new(@brenna)
 
-    assert_nil SheetSpellRoll.new(ring_cure, brenna_casting).hit_point_summary
+    assert_nil roll(ring_cure).hit_point_summary
 
     ring_weapon = @brenna.character_spells.create!(name: "Spiritual weapon", spell: weapon.spell,
       access_key: "test:ring-weapon", prepared: true, cast_at_level: 2, spell_attack_bonus: 7)
 
-    assert_nil SheetSpellRoll.new(ring_weapon, brenna_casting).damage
+    assert_nil roll(ring_weapon).damage
 
     heal_spell = Spell.find_by!(external_key: "heal")
     ring_heal = @brenna.character_spells.create!(name: heal_spell.name, spell: heal_spell,
       access_key: "test:ring-heal", prepared: true, cast_at_level: 6)
 
-    assert_equal "heals 70", SheetSpellRoll.new(ring_heal, brenna_casting).hit_point_summary
+    assert_equal "heals 70", roll(ring_heal).hit_point_summary
   end
 
   test "damage returns nil without a damage type and SRD handlers ignore homebrew keys" do
-    casting = SheetCasting.new(@brenna)
     %w[sleep prismatic-spray].each do |key|
       spell = Spell.find_by!(external_key: key)
       path = @brenna.character_spells.create!(name: spell.name, spell: spell, access_key: "test:#{key}", prepared: true)
 
-      assert_nil SheetSpellRoll.new(path, casting).damage, key
+      assert_nil roll(path).damage, key
     end
 
     homebrew = @brenna.user.homebrew_source
@@ -137,7 +131,7 @@ class SheetSpellRollTest < ActiveSupport::TestCase
     fake_path = @brenna.character_spells.create!(name: fake_ray.name, spell: fake_ray,
       character_class: @brenna.character_classes.first, access_key: "test:hb-ray", prepared: true)
 
-    assert_equal "2d6 fire", SheetSpellRoll.new(fake_path, casting).damage_summary
+    assert_equal "2d6 fire", roll(fake_path).damage_summary
 
     fake_blast = Spell.create!(content_source: homebrew, external_key: "eldritch-blast", name: "Eldritch blast",
       level: 0, school: "evocation",
@@ -146,7 +140,7 @@ class SheetSpellRollTest < ActiveSupport::TestCase
     fake_blast_path = @brenna.character_spells.create!(name: fake_blast.name, spell: fake_blast,
       character_class: @brenna.character_classes.first, access_key: "test:hb-blast", prepared: true)
 
-    assert_equal "1d10 force", SheetSpellRoll.new(fake_blast_path, casting).damage_summary
+    assert_equal "1d10 force", roll(fake_blast_path).damage_summary
 
     fake_guardians = Spell.create!(content_source: homebrew, external_key: "spirit-guardians", name: "Spirit guardians",
       level: 3, school: "conjuration",
@@ -155,7 +149,7 @@ class SheetSpellRollTest < ActiveSupport::TestCase
     fake_guardians_path = @brenna.character_spells.create!(name: fake_guardians.name, spell: fake_guardians,
       character_class: @brenna.character_classes.first, access_key: "test:hb-guardians", prepared: true)
 
-    assert_nil SheetSpellRoll.new(fake_guardians_path, casting).damage
+    assert_nil roll(fake_guardians_path).damage
 
     fake_flame = Spell.create!(content_source: homebrew, external_key: "flame-strike", name: "Flame strike",
       level: 5, school: "evocation",
@@ -164,12 +158,11 @@ class SheetSpellRollTest < ActiveSupport::TestCase
     fake_flame_path = @brenna.character_spells.create!(name: fake_flame.name, spell: fake_flame,
       character_class: @brenna.character_classes.first, access_key: "test:hb-flame-strike", prepared: true)
 
-    assert_equal "4d6+4d6 fire", SheetSpellRoll.new(fake_flame_path, casting).damage_summary
+    assert_equal "4d6+4d6 fire", roll(fake_flame_path).damage_summary
   end
 
   test "Ice storm, Flame strike and Meteor swarm split both damage types at base and upcast levels" do
     cleric = @alarra.character_classes.first
-    casting = SheetCasting.new(@alarra)
     cases = {
       [ "ice-storm", 4 ] => "2d8 bludgeoning + 4d6 cold",
       [ "ice-storm", 5 ] => "3d8 bludgeoning + 4d6 cold",
@@ -183,7 +176,7 @@ class SheetSpellRollTest < ActiveSupport::TestCase
       spell = Spell.find_by!(external_key: key)
       path = @alarra.character_spells.create!(name: spell.name, spell: spell, character_class: cleric,
         access_key: "test:split:#{key}:#{level}", prepared: true, cast_at_level: level)
-      SheetSpellRoll.new(path, casting).damage_summary
+      roll(path).damage_summary
     end
 
     assert_equal cases, actual
@@ -192,7 +185,6 @@ class SheetSpellRollTest < ActiveSupport::TestCase
   test "additive MOD terms resolve anywhere in damage and healing expressions and return nil without ability" do
     homebrew = @alarra.user.homebrew_source
     cleric = @alarra.character_classes.first
-    casting = SheetCasting.new(@alarra)
     damage_cases = {
       "1d8 + MOD + 2" => "1d8+6 fire",
       "MOD" => "4 fire",
@@ -209,9 +201,9 @@ class SheetSpellRollTest < ActiveSupport::TestCase
       without_ability = @alarra.character_spells.create!(name: spell.name, spell: spell,
         access_key: "test:mod-dmg-fixed:#{index}", prepared: true, spell_save_dc: 15)
 
-      assert_equal expected, SheetSpellRoll.new(with_ability, casting).damage_summary, expr
+      assert_equal expected, roll(with_ability).damage_summary, expr
 
-      assert_nil SheetSpellRoll.new(without_ability, casting).damage, expr
+      assert_nil roll(without_ability).damage, expr
     end
 
     heal_cases = {
@@ -228,9 +220,16 @@ class SheetSpellRollTest < ActiveSupport::TestCase
       without_ability = @alarra.character_spells.create!(name: spell.name, spell: spell,
         access_key: "test:mod-heal-fixed:#{index}", prepared: true, spell_save_dc: 15)
 
-      assert_equal expected, SheetSpellRoll.new(with_ability, casting).hit_point_summary, expr
+      assert_equal expected, roll(with_ability).hit_point_summary, expr
 
-      assert_nil SheetSpellRoll.new(without_ability, casting).hit_point_summary, expr
+      assert_nil roll(without_ability).hit_point_summary, expr
     end
+  end
+
+  private
+
+  # Each roll reads a fresh sheet, so it sees the level and feature changes made before it.
+  def roll(path)
+    SheetSpellRoll.new(path, CharacterSheet.new(path.character.reload))
   end
 end

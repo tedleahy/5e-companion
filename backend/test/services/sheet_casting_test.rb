@@ -11,7 +11,7 @@ class SheetCastingTest < ActiveSupport::TestCase
     warlock = build_class(brenna, "warlock", 6)
     brenna.character_resources.build(id: 10, key: "pact_magic", name: "Pact magic", current: 1,
       reset_on: "short_rest", character_class: warlock)
-    warlock_card = SheetCasting.new(brenna).spellcasting.first
+    warlock_card = SheetCasting.new(CharacterSheet.new(brenna)).spellcasting.first
 
     expected_warlock = {
       kind: "class",
@@ -31,7 +31,7 @@ class SheetCastingTest < ActiveSupport::TestCase
       reset_on: "long_rest", state: { "slot_level" => 2 })
     vesper.character_resources.build(id: 21, key: "spell_slot_1", name: "1st-level slots", current: 2,
       reset_on: "long_rest", state: { "slot_level" => 1 })
-    vesper_cards = SheetCasting.new(vesper).spellcasting
+    vesper_cards = SheetCasting.new(CharacterSheet.new(vesper)).spellcasting
 
     assert_equal 1, vesper_cards.size
 
@@ -49,35 +49,35 @@ class SheetCastingTest < ActiveSupport::TestCase
     fighter = Character.new(strength: 18)
     build_class(fighter, "fighter", 8)
 
-    assert_equal [], SheetCasting.new(fighter).spellcasting
+    assert_equal [], SheetCasting.new(CharacterSheet.new(fighter)).spellcasting
 
     paladin_one = Character.new(charisma: 16)
     build_class(paladin_one, "paladin", 1)
 
-    assert_equal [], SheetCasting.new(paladin_one).spellcasting
+    assert_equal [], SheetCasting.new(CharacterSheet.new(paladin_one)).spellcasting
 
     paladin_two = Character.new(charisma: 16)
     build_class(paladin_two, "paladin", 2)
 
-    assert_equal [ "Paladin" ], SheetCasting.new(paladin_two).spellcasting.map { |card| card[:name] }
+    assert_equal [ "Paladin" ], SheetCasting.new(CharacterSheet.new(paladin_two)).spellcasting.map { |card| card[:name] }
 
     sparse = Character.new
     sparse.character_classes.build(name: "Paladin", level: 3, position: 0)
 
-    assert_equal [], SheetCasting.new(sparse).spellcasting
+    assert_equal [], SheetCasting.new(CharacterSheet.new(sparse)).spellcasting
 
     # Two eligible casting classes inserted out of position order still sort by position.
     multiclass = Character.new(intelligence: 16, wisdom: 16)
     build_class(multiclass, "cleric", 3, position: 1)
     build_class(multiclass, "wizard", 5, position: 0)
 
-    assert_equal [ "Wizard", "Cleric" ], SheetCasting.new(multiclass).spellcasting.map { |card| card[:name] }
+    assert_equal [ "Wizard", "Cleric" ], SheetCasting.new(CharacterSheet.new(multiclass)).spellcasting.map { |card| card[:name] }
 
     # An unlinked class with an explicit override or linked spell gets a class card.
     homebrew = Character.new(intelligence: 16)
     homebrew.character_classes.build(id: 99, name: "Artificer", level: 4, position: 0,
       spellcasting_ability_override: "int")
-    homebrew_card = SheetCasting.new(homebrew).spellcasting.first
+    homebrew_card = SheetCasting.new(CharacterSheet.new(homebrew)).spellcasting.first
 
     assert_equal [ "Artificer", "Level 4", "int", 13, 5 ],
       [ homebrew_card[:name], homebrew_card[:detail], homebrew_card[:ability],
@@ -86,7 +86,7 @@ class SheetCastingTest < ActiveSupport::TestCase
     linked_char = Character.new
     linked_only = linked_char.character_classes.build(id: 100, name: "Runecaster", level: 2, position: 0)
     linked_char.character_spells.build(access_key: "rune:1", name: "Light", level: 0, character_class: linked_only)
-    linked_card = SheetCasting.new(linked_char).spellcasting.first
+    linked_card = SheetCasting.new(CharacterSheet.new(linked_char)).spellcasting.first
 
     assert_equal [ "Runecaster", "Level 2", nil, nil, nil ],
       [ linked_card[:name], linked_card[:detail], linked_card[:ability],
@@ -114,7 +114,7 @@ class SheetCastingTest < ActiveSupport::TestCase
     actual = cases.transform_values do |entry|
       character = Character.new(**entry[:attrs])
       build_class(character, "cleric", entry[:class_opts].fetch(:level), **entry[:class_opts].except(:level))
-      card = SheetCasting.new(character).spellcasting.first
+      card = SheetCasting.new(CharacterSheet.new(character)).spellcasting.first
       [ card[:ability], card[:save_dc], card[:attack_bonus] ]
     end
 
@@ -122,7 +122,7 @@ class SheetCastingTest < ActiveSupport::TestCase
 
     no_levels = Character.new(wisdom: 16)
     no_levels.character_spells.build(access_key: "race:1", name: "Guidance", level: 0, spellcasting_ability: "wis")
-    card = SheetCasting.new(no_levels).spellcasting.first
+    card = SheetCasting.new(CharacterSheet.new(no_levels)).spellcasting.first
 
     assert_equal [ nil, nil ], [ card.dig(:save_dc, :value), card.dig(:attack_bonus, :value) ]
   end
@@ -144,7 +144,7 @@ class SheetCastingTest < ActiveSupport::TestCase
 
     expected_cleric_prep = { prepared: 1, limit: 11, always_prepared: 2 }
 
-    assert_equal expected_cleric_prep, SheetCasting.new(cleric_char).spellcasting.first[:preparation]
+    assert_equal expected_cleric_prep, SheetCasting.new(CharacterSheet.new(cleric_char)).spellcasting.first[:preparation]
 
     # Limit rule table across preparing and known classes.
     limit_cases = {
@@ -158,7 +158,7 @@ class SheetCastingTest < ActiveSupport::TestCase
     actual_limits = limit_cases.transform_values do |key, level, attrs, _|
       character = Character.new(**attrs)
       build_class(character, key, level)
-      SheetCasting.new(character).spellcasting.first.dig(:preparation, :limit)
+      SheetCasting.new(CharacterSheet.new(character)).spellcasting.first.dig(:preparation, :limit)
     end
 
     assert_equal expected_limits, actual_limits
@@ -167,7 +167,7 @@ class SheetCastingTest < ActiveSupport::TestCase
       character = Character.new(charisma: 16, wisdom: 16)
       build_class(character, known_class, 3)
 
-      assert_nil SheetCasting.new(character).spellcasting.first[:preparation]
+      assert_nil SheetCasting.new(CharacterSheet.new(character)).spellcasting.first[:preparation]
     end
   end
 
@@ -204,7 +204,7 @@ class SheetCastingTest < ActiveSupport::TestCase
       level: 0, spellcasting_ability: "cha", prepared: true,
       origins: [ { "kind" => "race", "grant_key" => "race:thaumaturgy", "source" => race_source } ])
 
-    casting = SheetCasting.new(character)
+    casting = SheetCasting.new(CharacterSheet.new(character))
     expected_cards = [
       [ "class", "Pact magic", "Warlock 6", "cha", 15, 7, nil, [ "1" ] ],
       [ "feature", "Magic initiate", "Feat", "wis", 12, 4, nil, [ "2" ] ],
@@ -228,7 +228,7 @@ class SheetCastingTest < ActiveSupport::TestCase
 
     # Overriding every path's casting ability on a non-class card updates the card's own ability and stats.
     [ guidance, cure_feat ].each { |spell| spell.spellcasting_ability_override = "cha" }
-    overridden_feat_card = SheetCasting.new(character).spellcasting.second
+    overridden_feat_card = SheetCasting.new(CharacterSheet.new(character)).spellcasting.second
 
     assert_equal [ "cha", 15, 7 ],
       [ overridden_feat_card[:ability], overridden_feat_card.dig(:save_dc, :value),
@@ -250,7 +250,7 @@ class SheetCastingTest < ActiveSupport::TestCase
       level: 1, spellcasting_ability: "cha", prepared: true, origins: [ ward_feat_origin ])
     ward_item_spell = character.character_spells.build(id: 16, access_key: "item:ward:shield", name: "Shield",
       level: 1, spellcasting_ability: "cha", prepared: true, origins: [ ward_item_origin ])
-    isolated = SheetCasting.new(character)
+    isolated = SheetCasting.new(CharacterSheet.new(character))
     ward_cards = isolated.spellcasting.last(2).index_by { |card| card[:name] }
 
     assert_equal({ "Ward feat" => [ "4" ], "Ward charm" => [ "5" ] },
@@ -278,7 +278,7 @@ class SheetCastingTest < ActiveSupport::TestCase
       spell_save_dc: 15, spell_save_dc_override: 17, spell_attack_bonus: 7)
     character.character_spells.build(access_key: "custom:1", name: "Mystery", level: nil)
 
-    casting = SheetCasting.new(character)
+    casting = SheetCasting.new(CharacterSheet.new(character))
     expected = {
       # A class path takes the class's numbers, including its DC override of 16.
       "Eldritch blast" => [ "cha", 16, 7, nil ],
@@ -311,7 +311,7 @@ class SheetCastingTest < ActiveSupport::TestCase
       level: 6, roles: [ "mystic_arcanum" ], character_class: high_warlock)
     pact_high = high_warlock_char.character_spells.build(access_key: "w:fireball", name: "Fireball",
       level: 3, roles: [ "known" ], character_class: high_warlock)
-    high_casting = SheetCasting.new(high_warlock_char)
+    high_casting = SheetCasting.new(CharacterSheet.new(high_warlock_char))
 
     assert_equal [ nil, 5 ],
       [ arcanum, pact_high ].map { |spell| high_casting.path_casting(spell)[:cast_at_level] }

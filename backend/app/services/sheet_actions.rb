@@ -2,16 +2,11 @@
 class SheetActions
   TYPES = %w[action bonus_action reaction no_action].freeze
 
-  # @param character [Character] - Character whose actions to list.
-  # @param attacks [Array<Hash>] - The same attack rows shown on Play, for Opportunity attack.
-  def initialize(character, attacks: SheetAttacks.new(character).attacks)
-    @character = character
-    @attacks = attacks
-    @resources = SheetResources.new(character)
-    @casting = SheetCasting.new(character, resources: @resources)
-    @features = character.character_features
-    @keys = Srd.feature_keys(character)
-    @paths = character.character_spells.sort_by(&:id).group_by { |path| path.spell || path }
+  # @param sheet [CharacterSheet] - The sheet read whose attacks, spells, features and resources to use.
+  def initialize(sheet)
+    @sheet = sheet
+    @character = sheet.character
+    @casting = sheet.casting
   end
 
   def actions
@@ -28,14 +23,8 @@ class SheetActions
   end
 
   def attack_action
-    # Extra attack features do not stack across classes.
-    count = @keys.filter_map do |key|
-      case key
-      when /\Aextra-attack-([123])\z/ then 1 + $1.to_i
-      when /\A(barbarian|monk|paladin|ranger)-extra-attack\z/ then 2
-      end
-    end.max
-    if !count && @keys.include?("eldritch-invocation-thirsting-blade")
+    count = @sheet.classes.attack_count
+    if !count && @sheet.srd_feature_keys.include?("eldritch-invocation-thirsting-blade")
       return action("attack", "Attack", "Two attacks with the pact weapon")
     end
     return unless count
@@ -47,8 +36,8 @@ class SheetActions
   HEX = "6a826117-428c-4c62-8a7b-8ce6d0f09f10"
 
   def spell_actions
-    active = @character.character_effects.find(&:is_concentration)&.source_character_spell_id
-    @paths.filter_map do |spell, paths|
+    active = @sheet.concentration_effect&.source_character_spell_id
+    @sheet.spell_groups.filter_map do |spell, paths|
       next unless spell.is_a?(Spell)
 
       rule = Srd.manifest("spell", Srd.key(spell))
@@ -76,7 +65,7 @@ class SheetActions
     range = spell.data["range"]&.sub(/ feet\z/, " ft")
     time = spell.data["casting_time"]
     duration = time if time&.match?(/minute|hour/)
-    text = [ duration, range, SheetSpellRoll.new(path, @casting).hit_point_summary ].compact.join(", ")
+    text = [ duration, range, @sheet.spell_roll(path).hit_point_summary ].compact.join(", ")
     marks = []
     if count > 1
       ways = SheetText.count_word(count)
@@ -87,12 +76,12 @@ class SheetActions
   end
 
   def cast_action
-    leveled = @paths.select { |spell, _| spell.level.to_i.positive? }
+    leveled = @sheet.spell_groups.values.select { |paths| paths.first.effective_level.to_i.positive? }
     return if leveled.empty?
 
-    count = leveled.count { |_, paths| paths.any? { |path| path.prepared || path.roles.include?("always_prepared") } }
+    count = leveled.count { |paths| paths.any?(&:castable?) }
     label = @casting.spellcasting.any? { |card| card[:preparation] } ? "prepared" : "known"
-    slots = @resources.resources.select { |row| %w[pact_magic spell_slots].include?(row[:kind]) }.sum { |row| row[:current] }
+    slots = @sheet.resources.resources.select { |row| %w[pact_magic spell_slots].include?(row[:kind]) }.sum { |row| row[:current] }
     known = SheetText.count_word(count)
     # When the first count needs digits, keep both counts numeric (Alarra).
     left = count > 10 ? slots.to_s : SheetText.count_word(slots)
@@ -122,7 +111,7 @@ class SheetActions
   end
 
   def opportunity_attack
-    melee = @attacks.find { |attack| attack[:reach] && !attack[:id].start_with?("spell-") }
+    melee = @sheet.attacks.find { |attack| attack[:reach] && !attack[:id].start_with?("spell-") }
     return unless melee
 
     text = melee[:name]
@@ -131,15 +120,15 @@ class SheetActions
   end
 
   def feature_actions
-    rules = FeatureRules.new(@character, @resources, @casting, @keys)
+    rules = FeatureRules.new(@sheet)
     # A sheet may retain earlier grants when a class gains another use.
     seen = Set.new
-    @features.sort_by { |row| rules.order(row) }.filter_map do |row|
+    @character.character_features.sort_by { |row| rules.order(row) }.filter_map do |row|
       key = Srd.key(row.feature)
       key = "channel-divinity-turn-undead" if key&.match?(/\Achannel-divinity-[123]-rest\z/)
       key = "action-surge-1-use" if key == "action-surge-2-uses"
       action_type = Srd.manifest("feature", key)["action_type"]
-      if !row.feature && row.name == "Portent" && row.origins.first&.dig("kind") == "subclass" && rules.pool("portent")
+      if !row.feature && row.name == "Portent" && row.origins.first&.dig("kind") == "subclass" && rules.pool("portent", row)
         key = "portent"
         action_type = "no_action"
       end

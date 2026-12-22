@@ -15,19 +15,19 @@ class SheetSpellRoll
 
   attr_reader :level, :stats, :blast
 
+  # Tabs share one roll per path through CharacterSheet#spell_roll.
+  #
   # @param path [CharacterSpell] - The selected path, linked to a catalog spell.
-  # @param casting [SheetCasting] - Casting statistics for the same character.
-  # @param abilities [SheetAbilities] - Ability modifier helper for the same character.
-  def initialize(path, casting, abilities: SheetAbilities.new(path.character))
+  # @param sheet [CharacterSheet] - The sheet read the path belongs to.
+  def initialize(path, sheet)
     @spell = path.spell
-    @character = path.character
-    @srd_key = SheetActions::Srd.key(@spell)
-    @stats = casting.path_casting(path)
+    @character = sheet.character
+    @srd_key = Srd.key(@spell)
+    @stats = sheet.casting.path_casting(path)
     @level = stats[:cast_at_level] || @spell.level
-    @abilities = abilities
-    if @srd_key == "eldritch-blast"
-      @blast = EldritchBlast.new(@character.total_level, @abilities, SheetActions::Srd.feature_keys(@character))
-    end
+    @abilities = sheet.abilities
+    @feature_keys = sheet.srd_feature_keys
+    @blast = EldritchBlast.new(@character.total_level, @abilities, @feature_keys) if @srd_key == "eldritch-blast"
   end
 
   # @return [Hash, nil] - Resolved `{ dice:, type: }` damage roll, or nil when damage cannot be resolved.
@@ -51,7 +51,7 @@ class SheetSpellRoll
 
   # @return [String, nil] - Complete damage phrase for Spells tab summaries, including beam/ray counts.
   def damage_summary
-    return if SheetActions::Srd.manifest("spell", @srd_key)["omit_summary_damage"]
+    return if Srd.manifest("spell", @srd_key)["omit_summary_damage"]
 
     roll = damage
     return unless roll
@@ -82,7 +82,7 @@ class SheetSpellRoll
       return resolved && "gives #{resolved} temporary hit points"
     end
 
-    bonus = level.positive? && SheetActions::Srd.feature_keys(@character).include?("disciple-of-life") ? 2 + level : 0
+    bonus = level.positive? && @feature_keys.include?("disciple-of-life") ? 2 + level : 0
     resolved = expression(dice, bonus)
     "heals #{resolved}" if resolved
   end
@@ -93,7 +93,7 @@ class SheetSpellRoll
 
     # @param level [Integer] - Total character level across all classes.
     # @param abilities [SheetAbilities] - The caster's modifiers, independent of path overrides.
-    # @param features [Array<String>] - SRD feature keys on this sheet.
+    # @param features [Set<String>] - SRD feature keys on this sheet.
     def initialize(level, abilities, features)
       @count = 1 + [ 5, 11, 17 ].count { |threshold| level >= threshold }
       @beams = SheetText.quantity(@count, "beam")

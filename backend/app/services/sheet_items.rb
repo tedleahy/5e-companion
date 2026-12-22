@@ -2,11 +2,10 @@
 class SheetItems
   RING_OF_SPELL_STORING = "magic-items/ring-of-spell-storing"
 
-  # @param character [Character] - Character whose items and resources to read.
-  # @param resources [SheetResources] - Resource helper for magic items backed by a pool.
-  def initialize(character, resources: SheetResources.new(character))
-    @character = character
-    @resources = resources
+  # @param sheet [CharacterSheet] - The sheet read whose items and resources to use.
+  def initialize(sheet)
+    @character = sheet.character
+    @resources = sheet.resources
   end
 
   # @return [Array<Hash>] - Carried items in player order with derived container flags and summaries.
@@ -35,7 +34,7 @@ class SheetItems
   def container?(item, contained)
     return true if contained.positive?
 
-    SheetActions::Srd.manifest("equipment", SheetActions::Srd.key(item.equipment))["is_container"] == true
+    Srd.manifest("equipment", Srd.key(item.equipment))["is_container"] == true
   end
 
   def summary(item, container, contained)
@@ -45,7 +44,7 @@ class SheetItems
       data = equipment.data
       return armor_summary(data) if data["armor_category"] && data.dig("armor_class", "base").is_a?(Integer)
       return weapon_summary(data) if data["weapon_range"]
-      return ring_of_spell_storing_summary(equipment) if SheetActions::Srd.key(equipment) == RING_OF_SPELL_STORING
+      return ring_of_spell_storing_summary(equipment) if Srd.key(equipment) == RING_OF_SPELL_STORING
       return equipment.summary if equipment.summary.present?
     end
 

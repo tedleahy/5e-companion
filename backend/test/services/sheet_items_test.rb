@@ -16,7 +16,7 @@ class SheetItemsTest < ActiveSupport::TestCase
     %w[brenna alarra thorn vesper].each do |name|
       sheet = JSON.parse(Rails.root.join("../contracts/character-sheet/#{name}.json").read)
       character = Character.find_by!(name: sheet.fetch("name"))
-      actual = SheetItems.new(character).items.map(&:deep_stringify_keys)
+      actual = SheetItems.new(CharacterSheet.new(character)).items.map(&:deep_stringify_keys)
 
       assert_equal normalize_sheet("items" => sheet.fetch("items")),
         normalize_sheet("items" => actual), name
@@ -30,12 +30,12 @@ class SheetItemsTest < ActiveSupport::TestCase
   test "items follow player order, clear equipped_slot when unequipped and handle sparse sheets" do
     kethra = Character.find_by!(name: "Kethra Ironsong")
 
-    assert_equal [], SheetItems.new(kethra).items
+    assert_equal [], SheetItems.new(CharacterSheet.new(kethra)).items
 
     @thorn.character_items.find_by!(name: "Chain mail").update!(position: 10)
     @thorn.character_items.find_by!(name: "Smith's tools").update!(position: 0)
     @thorn.character_items.find_by!(name: "Handaxe").update!(equipped: false, equipped_slot: "belt")
-    rows = SheetItems.new(@thorn.reload).items
+    rows = SheetItems.new(CharacterSheet.new(@thorn.reload)).items
 
     assert_equal "Smith's tools", rows.first[:name]
 
@@ -66,7 +66,7 @@ class SheetItemsTest < ActiveSupport::TestCase
     )
     kethra.character_items.create!(name: "Garnet", container_item: pouch, position: 5)
 
-    rows = SheetItems.new(kethra.reload).items.index_by { |row| row[:name] }
+    rows = SheetItems.new(CharacterSheet.new(kethra.reload)).items.index_by { |row| row[:name] }
 
     assert_equal [ true, "Empty" ], rows["Backpack"].values_at(:is_container, :summary)
 
@@ -97,7 +97,7 @@ class SheetItemsTest < ActiveSupport::TestCase
       kethra.character_items.create!(name: item.name, equipment: item, position: index)
     end
 
-    summaries = SheetItems.new(kethra.reload).items.pluck(:summary)
+    summaries = SheetItems.new(CharacterSheet.new(kethra.reload)).items.pluck(:summary)
 
     assert_equal armor_table.values, summaries
   end
@@ -118,7 +118,7 @@ class SheetItemsTest < ActiveSupport::TestCase
       kethra.character_items.create!(name: item.name, equipment: item, position: index)
     end
 
-    summaries = SheetItems.new(kethra.reload).items.pluck(:summary)
+    summaries = SheetItems.new(CharacterSheet.new(kethra.reload)).items.pluck(:summary)
 
     assert_equal weapon_table.values, summaries
   end
@@ -210,12 +210,12 @@ class SheetItemsTest < ActiveSupport::TestCase
       nil,
     ]
 
-    assert_equal expected_summaries, SheetItems.new(kethra.reload).items.pluck(:summary)
+    assert_equal expected_summaries, SheetItems.new(CharacterSheet.new(kethra.reload)).items.pluck(:summary)
   end
 
   private
 
   def summary_for(character, name)
-    SheetItems.new(character).items.find { |item| item[:name] == name }.fetch(:summary)
+    SheetItems.new(CharacterSheet.new(character)).items.find { |item| item[:name] == name }.fetch(:summary)
   end
 end

@@ -60,7 +60,7 @@ class SheetCombatStatsTest < ActiveSupport::TestCase
       two_armors_reversed: 16,
     }
 
-    actual_ac = cases.transform_values { |spec| SheetCombatStats.new(build_character(**spec)).armor_class[:calculated] }
+    actual_ac = cases.transform_values { |spec| SheetCombatStats.new(CharacterSheet.new(build_character(**spec))).armor_class[:calculated] }
 
     assert_equal expected_ac, actual_ac
 
@@ -69,7 +69,7 @@ class SheetCombatStatsTest < ActiveSupport::TestCase
     contained.character_items.build(name: "Chain mail", equipment: @chain, equipped: true, container_item: pack)
     contained.character_items.build(name: "Shield", equipment: @shield, equipped: true, container_item: pack)
 
-    assert_equal 12, SheetCombatStats.new(contained).armor_class[:calculated]
+    assert_equal 12, SheetCombatStats.new(CharacterSheet.new(contained)).armor_class[:calculated]
   end
 
   test "armor class applies SRD unarmored formulas and Defense fighting style" do
@@ -123,7 +123,7 @@ class SheetCombatStatsTest < ActiveSupport::TestCase
       homebrew_unarmored_ignored: 12,
     }
 
-    actual_ac = cases.transform_values { |spec| SheetCombatStats.new(build_character(**spec)).armor_class[:calculated] }
+    actual_ac = cases.transform_values { |spec| SheetCombatStats.new(CharacterSheet.new(build_character(**spec))).armor_class[:calculated] }
 
     assert_equal expected_ac, actual_ac
   end
@@ -133,11 +133,11 @@ class SheetCombatStatsTest < ActiveSupport::TestCase
     zero_override = build_character(dex: 14, overrides: { "armor_class" => 0 })
     derived = build_character(dex: 14)
 
-    assert_equal({ value: 19, calculated: 18, override: 19 }, SheetCombatStats.new(alarra).armor_class)
+    assert_equal({ value: 19, calculated: 18, override: 19 }, SheetCombatStats.new(CharacterSheet.new(alarra)).armor_class)
 
-    assert_equal({ value: 0, calculated: 12, override: 0 }, SheetCombatStats.new(zero_override).armor_class)
+    assert_equal({ value: 0, calculated: 12, override: 0 }, SheetCombatStats.new(CharacterSheet.new(zero_override)).armor_class)
 
-    assert_equal({ value: 12, calculated: 12, override: nil }, SheetCombatStats.new(derived).armor_class)
+    assert_equal({ value: 12, calculated: 12, override: nil }, SheetCombatStats.new(CharacterSheet.new(derived)).armor_class)
   end
 
   test "initiative uses Dexterity and half-proficiency features without an override" do
@@ -171,7 +171,7 @@ class SheetCombatStatsTest < ActiveSupport::TestCase
       homebrew_athlete_ignored: 1,
     }
     expected_initiative = expected_values.transform_values { |value| { value: value, calculated: value, override: nil } }
-    actual_initiative = cases.transform_values { |spec| SheetCombatStats.new(build_character(**spec)).initiative }
+    actual_initiative = cases.transform_values { |spec| SheetCombatStats.new(CharacterSheet.new(build_character(**spec))).initiative }
 
     assert_equal expected_initiative, actual_initiative
   end
@@ -229,7 +229,7 @@ class SheetCombatStatsTest < ActiveSupport::TestCase
       homebrew_dwarf_takes_penalty: 15,
     }
 
-    actual_speeds = cases.transform_values { |spec| SheetCombatStats.new(build_character(**spec)).speed[:calculated] }
+    actual_speeds = cases.transform_values { |spec| SheetCombatStats.new(CharacterSheet.new(build_character(**spec))).speed[:calculated] }
 
     assert_equal expected_speeds, actual_speeds
 
@@ -237,7 +237,7 @@ class SheetCombatStatsTest < ActiveSupport::TestCase
     pack = contained.character_items.build(name: "Backpack", equipment: srd_equipment("equipment/backpack"))
     contained.character_items.build(name: "Chain mail", equipment: @chain, equipped: true, container_item: pack)
 
-    assert_equal 30, SheetCombatStats.new(contained).speed[:calculated]
+    assert_equal 30, SheetCombatStats.new(CharacterSheet.new(contained)).speed[:calculated]
   end
 
   test "speed applies Fast Movement, Monk Unarmored Movement and walk overrides" do
@@ -297,7 +297,7 @@ class SheetCombatStatsTest < ActiveSupport::TestCase
       fast_and_unarmored_stack: 55,
     }
 
-    actual_speeds = cases.transform_values { |spec| SheetCombatStats.new(build_character(**spec)).speed[:calculated] }
+    actual_speeds = cases.transform_values { |spec| SheetCombatStats.new(CharacterSheet.new(build_character(**spec))).speed[:calculated] }
 
     assert_equal expected_speeds, actual_speeds
 
@@ -306,13 +306,13 @@ class SheetCombatStatsTest < ActiveSupport::TestCase
     override_without_race = build_character(race: nil, overrides: { "speed" => { "walk" => 25 } })
     empty_speed_override = build_character(race: @human, overrides: { "speed" => {} })
 
-    assert_equal({ value: 35, calculated: 30, override: 35 }, SheetCombatStats.new(overridden).speed)
+    assert_equal({ value: 35, calculated: 30, override: 35 }, SheetCombatStats.new(CharacterSheet.new(overridden)).speed)
 
-    assert_equal({ value: 0, calculated: 30, override: 0 }, SheetCombatStats.new(zero_override).speed)
+    assert_equal({ value: 0, calculated: 30, override: 0 }, SheetCombatStats.new(CharacterSheet.new(zero_override)).speed)
 
-    assert_equal({ value: 25, calculated: nil, override: 25 }, SheetCombatStats.new(override_without_race).speed)
+    assert_equal({ value: 25, calculated: nil, override: 25 }, SheetCombatStats.new(CharacterSheet.new(override_without_race)).speed)
 
-    assert_equal({ value: 30, calculated: 30, override: nil }, SheetCombatStats.new(empty_speed_override).speed)
+    assert_equal({ value: 30, calculated: 30, override: nil }, SheetCombatStats.new(CharacterSheet.new(empty_speed_override)).speed)
   end
 
   private

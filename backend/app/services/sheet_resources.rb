@@ -27,11 +27,11 @@ class SheetResources
     "dawn" => "at dawn", "manual" => "refilled by hand",
   }.freeze
 
-  # @param character [Character] - Character whose classes, features, spells and resources to read.
-  # @param abilities [SheetAbilities] - Ability modifier helper for modifier-scaled resources.
-  def initialize(character, abilities: SheetAbilities.new(character))
-    @character = character
-    @abilities = abilities
+  # @param sheet [CharacterSheet] - The sheet read whose classes, features, spells and resources to use.
+  def initialize(sheet)
+    @character = sheet.character
+    @abilities = sheet.abilities
+    @classes = sheet.classes
   end
 
   # @return [Array<Hash>] - Resources in sheet display order with derived maximums and summaries. The
@@ -49,16 +49,20 @@ class SheetResources
     end
   end
 
-  # @param character_class [CharacterClass, nil] - Class row to inspect.
-  # @return [Integer, nil] - Current Pact magic slot level (1..5), or nil for any class but the SRD Warlock.
-  def pact_magic_slot_level(character_class)
-    pact_magic_entry(character_class)&.first if pact_magic_class?(character_class)
+  # Several classes can each keep a pool with the same key, such as a second Portent pool.
+  #
+  # @param key [String] - Resource key, such as second_wind or portent.
+  # @param owner [CharacterClass, nil] - The class that owns the pool, or nil for a pool without a class.
+  # @return [Hash, nil] - That pool's row from `resources`, or nil when the owner has none.
+  def pool(key, owner)
+    resource = @character.character_resources.find { |row| row.key == key && row.character_class == owner }
+    resources.find { |row| row[:id] == resource.id.to_s } if resource
   end
 
   # @param character_class [CharacterClass] - A casting class row.
   # @return [Array<String>] - Resource ids spent by this class's casting card, in display order.
   def resource_ids_for_class(character_class)
-    kind = pact_magic_class?(character_class) ? "pact_magic" : "spell_slots"
+    kind = @classes.pact_magic_class?(character_class) ? "pact_magic" : "spell_slots"
     # Shared spell slots have no class. A Pact magic pool always belongs to one.
     owners = kind == "spell_slots" ? [ nil, character_class ] : [ character_class ]
     ordered_resources.select { |row| resource_kind(row) == kind && owners.include?(row.character_class) }
@@ -81,50 +85,17 @@ class SheetResources
     [ origin["kind"], *source.values_at("content_type", "source_key", "external_key") ] if source
   end
 
-  # @param character_class [CharacterClass, nil] - Class row to inspect.
-  # @return [Boolean] - Whether the class uses Warlock Pact magic instead of shared spell slots.
-  def pact_magic_class?(character_class)
-    srd_class_key(character_class) == "warlock"
-  end
-
-  # @param character_class [CharacterClass, nil] - Class row to inspect.
-  # @return [String, nil] - SRD catalog key such as wizard, or nil for manual and homebrew classes.
-  def srd_class_key(character_class)
-    catalog = character_class&.catalog_class
-    catalog.external_key if catalog&.content_source&.reference_key == SrdImporter::SOURCE_KEY
-  end
-
-  # @param srd_key [String] - SRD class key such as fighter.
-  # @return [CharacterClass, nil] - The character's class row for that SRD class, or nil without one.
-  def srd_class(srd_key)
-    @srd_classes ||= @character.character_classes.index_by { |klass| srd_class_key(klass) }
-    @srd_classes[srd_key]
-  end
-
-  # @param character_class [CharacterClass, nil] - Class row to inspect.
-  # @return [Hash, nil] - The catalog level-table row for the class's current level, capped at 20.
-  def level_row(character_class)
-    levels = character_class&.catalog_class&.data&.dig("levels")
-    levels&.find { |row| row["level"] == [ character_class.level, 20 ].min }
-  end
-
-  # @param character_class [CharacterClass, nil] - Class row to inspect.
-  # @return [Hash, nil] - Class-specific counts at the current level, such as `action_surges`.
-  def class_specific(character_class)
-    level_row(character_class)&.dig("class_specific")
-  end
-
   # @param key [String] - Resource key, such as pact_magic or channel_divinity.
   # @param klass [CharacterClass, nil] - The class row that owns the resource.
   # @return [Integer, nil] - Uses per rest from the class table alone, ignoring any maximum override.
   def class_maximum(key, klass)
     return nil unless klass
-    return pact_magic_entry(klass)&.last if key == "pact_magic"
+    return @classes.pact_magic_entry(klass)&.last if key == "pact_magic"
 
-    value = class_specific(klass)&.dig(CLASS_SPECIFIC_MAXIMUMS[key])
+    value = @classes.class_specific(klass)&.dig(CLASS_SPECIFIC_MAXIMUMS[key])
     return value if value
 
-    case [ srd_class_key(klass), key ]
+    case [ @classes.srd_class_key(klass), key ]
     when [ "fighter", "second_wind" ], [ "wizard", "arcane_recovery" ] then 1
     when [ "paladin", "channel_divinity" ] then klass.level >= 3 ? 1 : 0
     when [ "warlock", "dark_ones_own_luck" ] then klass.level >= 6 ? 1 : 0
@@ -132,12 +103,6 @@ class SheetResources
     when [ "paladin", "lay_on_hands" ] then klass.level * 5
     when [ "bard", "bardic_inspiration" ] then @abilities.modifier("cha").clamp(1..)
     end
-  end
-
-  # @param klass [CharacterClass, nil] - The Wizard row, or a manual class carrying Arcane recovery.
-  # @return [Integer, nil] - Slot levels Arcane recovery restores: half the level, rounded up.
-  def arcane_recovery_levels(klass)
-    class_specific(klass)&.dig("arcane_recovery_levels") || (klass && (klass.level + 1).div(2))
   end
 
   # Resources pass a pool's own maximum and rest. The Character tab passes the class table's, so a
@@ -184,7 +149,7 @@ class SheetResources
   def slot_level(resource)
     case resource_kind(resource)
     when "spell_slots" then resource.state["slot_level"] || resource.key.delete_prefix("spell_slot_").to_i
-    when "pact_magic" then pact_magic_entry(resource.character_class)&.first || resource.state["slot_level"]
+    when "pact_magic" then @classes.pact_magic_entry(resource.character_class)&.first || resource.state["slot_level"]
     end
   end
 
@@ -201,14 +166,14 @@ class SheetResources
     return nil unless level.positive?
 
     casters = @character.character_classes.select do |klass|
-      klass.catalog_class&.data&.key?("spellcasting") && !pact_magic_class?(klass)
+      klass.catalog_class&.data&.key?("spellcasting") && !@classes.pact_magic_class?(klass)
     end
     return nil if casters.empty?
 
     # Only classes that have unlocked Spellcasting participate in multiclass slot combining.
     active = casters.select { |klass| klass.level >= casting_start(klass).to_i }
     if active.one?
-      row = level_row(active.first)
+      row = @classes.level_row(active.first)
       return row && (row.dig("spellcasting", "spell_slots_level_#{level}") || 0)
     end
 
@@ -218,11 +183,6 @@ class SheetResources
 
   def casting_start(klass)
     klass.catalog_class.data.dig("spellcasting", "level")
-  end
-
-  def pact_magic_entry(character_class)
-    slots = level_row(character_class)&.dig("spellcasting") || {}
-    (1..5).map { |level| [ level, slots["spell_slots_level_#{level}"] ] }.find { |_, count| count&.positive? }
   end
 
   def summary(resource, kind, maximum, level)
@@ -239,7 +199,7 @@ class SheetResources
       die ? "d#{die}, half recovered on a long rest" : "Half recovered on a long rest"
     when "dark_ones_own_luck" then "Add 1d10, #{rest}"
     when "arcane_recovery"
-      budget = arcane_recovery_levels(klass)
+      budget = @classes.arcane_recovery_levels(klass)
       "Up to #{SheetText.quantity(budget, "slot level")} after a short rest, once per #{rest}" if budget&.positive?
     else
       manifest_summary(resource, rest) || linked_spell_summary(resource, uses, rest) || manual_feature_description(resource)
@@ -249,7 +209,7 @@ class SheetResources
   def manifest_summary(resource, rest)
     line = resource.origins.filter_map do |origin|
       _, type, source_key, key = origin_identity(origin)
-      SheetActions::Srd.manifest(type, key)["resource_summary"] if source_key == SrdImporter::SOURCE_KEY
+      Srd.manifest(type, key)["resource_summary"] if source_key == SrdImporter::SOURCE_KEY
     end.first
     "#{line}, #{rest}" if line
   end
@@ -259,7 +219,7 @@ class SheetResources
     return nil unless uses && identity && resource.reset_on != "manual"
 
     spells = @character.character_spells.select do |spell|
-      spell.character_class.nil? && (spell.spell&.level || spell.level).to_i.positive? && origin_matches?(spell, identity)
+      spell.character_class.nil? && spell.effective_level.to_i.positive? && origin_matches?(spell, identity)
     end
     "#{spells.first.name} #{uses == 1 ? "once" : "#{SheetText.count_word(uses)} times"}, #{rest}" if spells.one?
   end
@@ -274,8 +234,7 @@ class SheetResources
     # action-surge-1-use. Any other ending is a different feature, such as ki-empowered-strikes for ki.
     srd_key = /\A#{Regexp.escape(resource.key.dasherize)}(th-level|-(\d|d\d|cr-).*)?\z/
     @character.character_features.select do |row|
-      row.name.casecmp?(resource.name) || (row.feature&.external_key&.match?(srd_key) &&
-        row.feature.content_source.reference_key == SrdImporter::SOURCE_KEY)
+      row.name.casecmp?(resource.name) || Srd.key(row.feature)&.match?(srd_key)
       # Only class resources get here, so a class or subclass feature beats a manual one with the same name.
     end.min_by { |row| [ %w[class subclass].include?(row.origins.first&.dig("kind")) ? 0 : 1, row.position, row.id ] }
   end
