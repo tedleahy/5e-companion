@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react';
 import {
     Platform,
     Pressable,
@@ -16,21 +16,19 @@ import { colors, dropShadow, fonts } from '@/theme';
 
 import { focusRings } from './focus-ring';
 
-/** The five sections of a character sheet, in display order. */
-export type SheetTab = 'play' | 'stats' | 'spells' | 'gear' | 'character';
-
-type TabDefinition = {
-    key: SheetTab;
-    label: string;
-};
-
-const ALL_TABS: TabDefinition[] = [
+/** The five sections of a character sheet with their labels, in display order. */
+export const SHEET_TABS = [
     { key: 'play', label: 'Play' },
     { key: 'stats', label: 'Stats' },
     { key: 'spells', label: 'Spells' },
     { key: 'gear', label: 'Gear' },
     { key: 'character', label: 'Character' },
-];
+] as const;
+
+/** One section of a character sheet. */
+export type SheetTab = (typeof SHEET_TABS)[number]['key'];
+
+type TabDefinition = (typeof SHEET_TABS)[number];
 
 /** The most labels grow with the system text size. Five tabs still fit a 320-wide phone. */
 const MAX_LABEL_SCALE = 1.4;
@@ -49,6 +47,9 @@ type WebKeyEvent = {
     preventDefault: () => void;
 };
 
+/** A tab button as React Native Web hands it over: the DOM element, which focuses on request. */
+type WebFocusable = { focus: (options?: { preventScroll?: boolean }) => void };
+
 /**
  * The attached navigation bar under a character sheet's header plate. Shows five outline-icon tabs
  * for spellcasters, or four widened tabs with Spells omitted for characters without spellcasting.
@@ -59,11 +60,25 @@ type WebKeyEvent = {
  * @param props.includeSpells - Whether to include the Spells tab. Defaults to true.
  */
 export function SheetTabs({ activeTab, onSelect, includeSpells = true }: SheetTabsProps) {
-    const visibleTabs = includeSpells ? ALL_TABS : ALL_TABS.filter((tab) => tab.key !== 'spells');
+    const visibleTabs = includeSpells
+        ? SHEET_TABS
+        : SHEET_TABS.filter((tab) => tab.key !== 'spells');
     const rovingTab = visibleTabs.some((tab) => tab.key === activeTab)
         ? activeTab
         : visibleTabs[0].key;
     const tabRefs = useRef<Partial<Record<SheetTab, ViewInstance | null>>>({});
+    // Set when a tab goes while it has keyboard focus, such as Spells after a refresh drops the
+    // character's last spell. The browser would drop focus to the top of the page.
+    const focusedTabRemoved = useRef(false);
+
+    useEffect(() => {
+        if (!focusedTabRemoved.current) return;
+        focusedTabRemoved.current = false;
+        // preventScroll stops the browser scrolling the sheet to the tab bar.
+        (tabRefs.current[rovingTab] as unknown as WebFocusable | null)?.focus({
+            preventScroll: true,
+        });
+    });
 
     const handleKeyDown = (index: number, event: WebKeyEvent) => {
         let nextIndex: number | null = null;
@@ -93,10 +108,18 @@ export function SheetTabs({ activeTab, onSelect, includeSpells = true }: SheetTa
                     }}
                     onPress={() => onSelect(tab.key)}
                     onKeyDown={(event) => handleKeyDown(index, event)}
+                    onUnmount={() => {
+                        if (hasWebFocus(tabRefs.current[tab.key])) focusedTabRemoved.current = true;
+                    }}
                 />
             ))}
         </View>
     );
+}
+
+/** Whether a tab button holds keyboard focus on the web. */
+function hasWebFocus(node: unknown): boolean {
+    return Platform.OS === 'web' && node != null && node === globalThis.document?.activeElement;
 }
 
 type TabButtonProps = {
@@ -106,9 +129,18 @@ type TabButtonProps = {
     tabRef: (node: ViewInstance | null) => void;
     onPress: () => void;
     onKeyDown: (event: WebKeyEvent) => void;
+    onUnmount: () => void;
 };
 
-function TabButton({ tab, selected, focusable, tabRef, onPress, onKeyDown }: TabButtonProps) {
+function TabButton({
+    tab,
+    selected,
+    focusable,
+    tabRef,
+    onPress,
+    onKeyDown,
+    onUnmount,
+}: TabButtonProps) {
     const scale = useTextScale(MAX_LABEL_SCALE);
     const { width } = useWindowDimensions();
     // Equal tabs would split "Character" across two lines here, so each tab fits its own word.
@@ -119,6 +151,9 @@ function TabButton({ tab, selected, focusable, tabRef, onPress, onKeyDown }: Tab
     // which clears the click listener and blocks TalkBack activation.
     const webProps =
         Platform.OS === 'web' ? ({ tabIndex: focusable ? 0 : -1, onKeyDown } as object) : undefined;
+    const handleUnmount = useEffectEvent(onUnmount);
+    // A layout effect's cleanup runs before React removes the button, while it can still hold focus.
+    useLayoutEffect(() => () => handleUnmount(), []);
 
     return (
         <Pressable

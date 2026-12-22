@@ -7,11 +7,12 @@ class SheetCombatStats
   ].freeze
   UNARMORED_MOVEMENT_KEYS = %w[unarmored-movement-1 unarmored-movement-2].freeze
 
-  # @param character [Character] - Character whose gear, ancestry, features and overrides to read.
-  # @param abilities [SheetAbilities] - Ability and proficiency calculations for the same character.
-  def initialize(character, abilities = SheetAbilities.new(character))
-    @character = character
-    @abilities = abilities
+  # @param sheet [CharacterSheet] - The sheet read whose gear, ancestry, features and overrides to use.
+  def initialize(sheet)
+    @character = sheet.character
+    @abilities = sheet.abilities
+    @sheet = sheet
+    @classes = sheet.classes
   end
 
   # @return [Hash] - DerivedValue hash with :value, :calculated and :override keys.
@@ -22,26 +23,22 @@ class SheetCombatStats
     else
       unarmored_base_ac
     end
-    derived(base ? base + shield_bonus : nil, @character.overrides["armor_class"])
+    CharacterSheet.derived_value(base ? base + shield_bonus : nil, @character.overrides["armor_class"])
   end
 
   # @return [Hash] - DerivedValue hash with :value, :calculated and :override keys.
   def initiative
-    dex = @abilities.modifier("dex")
-    bonus = @abilities.half_bonus("dex") || (0 unless dex_half_feature?)
-    derived(bonus ? dex + bonus : nil, nil)
+    # A half-proficiency feature without a known proficiency bonus leaves initiative unknown.
+    bonus = @abilities.half_rule("dex") ? @abilities.half_bonus("dex") : 0
+    CharacterSheet.derived_value(bonus && @abilities.modifier("dex") + bonus)
   end
 
   # @return [Hash] - DerivedValue hash with :value, :calculated and :override keys.
   def speed
-    derived(calculated_speed, @character.overrides.dig("speed", "walk"))
+    CharacterSheet.derived_value(calculated_speed, @character.overrides.dig("speed", "walk"))
   end
 
   private
-
-  def derived(calculated, override)
-    { value: override || calculated, calculated: calculated, override: override }
-  end
 
   def armor_value(equipment)
     ac = armor_class_data(equipment)
@@ -105,7 +102,7 @@ class SheetCombatStats
 
   def armor_speed_penalty
     minimum = worn_armors.filter_map do |armor|
-      armor.data["str_minimum"].to_i unless srd_record?(@character.race, "dwarf") && armor_category(armor) == "heavy"
+      armor.data["str_minimum"].to_i unless Srd.key(@character.race) == "dwarf" && armor_category(armor) == "heavy"
     end.max
     return 0 unless minimum&.positive?
 
@@ -119,29 +116,15 @@ class SheetCombatStats
   def unarmored_movement_bonus
     return 0 unless srd_feature?(*UNARMORED_MOVEMENT_KEYS) && equipped_armor_equipment.empty?
 
-    monk_rows = @character.character_classes.select { |row| srd_record?(row.catalog_class, "monk") }
+    # Duplicate Monk rows count as one Monk at their combined level.
+    monk_rows = @character.character_classes.select { |row| @classes.srd_class_key(row) == "monk" }
     return if monk_rows.empty?
 
-    monk_level = monk_rows.sum(&:level)
     levels = monk_rows.first.catalog_class.data["levels"] || []
-    levels.find { |entry| entry["level"] == monk_level }&.dig("class_specific", "unarmored_movement")
-  end
-
-  def dex_half_feature?
-    SheetAbilities::HALF_RULES.any? { |key, rule| srd_feature?(key) && rule.applies?("dex") }
+    levels.find { |entry| entry["level"] == monk_rows.sum(&:level) }&.dig("class_specific", "unarmored_movement")
   end
 
   def srd_feature?(*keys)
-    keys.any? { |key| srd_feature_keys.include?(key) }
-  end
-
-  def srd_feature_keys
-    @srd_feature_keys ||= @character.character_features.filter_map do |row|
-      row.feature.external_key if srd_record?(row.feature)
-    end.to_set
-  end
-
-  def srd_record?(record, key = nil)
-    record&.content_source&.reference_key == SrdImporter::SOURCE_KEY && (key.nil? || record.external_key == key)
+    keys.any? { |key| @sheet.srd_feature_keys.include?(key) }
   end
 end

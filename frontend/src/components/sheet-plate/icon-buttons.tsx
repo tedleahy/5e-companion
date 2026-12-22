@@ -7,6 +7,8 @@ import { HitArea, type HitSlop } from '@/components/hit-area';
 import { usePressFeedback } from '@/hooks/use-press-feedback';
 import { colors } from '@/theme';
 
+import { plateControlProps } from './plate-control';
+
 const BACK_TALL_HIT_SLOP: HitSlop = 6;
 const BACK_COMPACT_HIT_SLOP: HitSlop = { top: 6, bottom: 6, left: 8, right: 8 };
 
@@ -25,6 +27,7 @@ export function BackLink({ compact }: { compact: boolean }) {
             <Pressable
                 role="link"
                 aria-label="Back to characters"
+                {...plateControlProps('back')}
                 hitSlop={hitSlop}
                 {...handlers}
                 // Link's child can't take an array of styles.

@@ -13,15 +13,13 @@ class SheetFeatures
   # (class, race, background, feat, other), then whatever breaks ties inside that tier.
   Group = Data.define(:key, :kind, :label, :sort)
 
-  # @param character [Character] - Character whose features, classes and proficiencies to read.
-  # @param abilities [SheetAbilities] - Ability and skill calculations for modifier and expertise lines.
-  # @param resources [SheetResources] - Resource helper for SRD class rows, level tables and shared class lines.
-  def initialize(character, abilities: SheetAbilities.new(character),
-    resources: SheetResources.new(character, abilities: abilities))
-    @character = character
-    @abilities = abilities
-    @resources = resources
-    @classes = character.character_classes.sort_by { |row| [ row.position, row.id ] }
+  # @param sheet [CharacterSheet] - The sheet read whose features, classes and proficiencies to use.
+  def initialize(sheet)
+    @character = sheet.character
+    @abilities = sheet.abilities
+    @classes = sheet.classes
+    @resources = sheet.resources
+    @class_rows = @character.character_classes.sort_by { |row| [ row.position, row.id ] }
   end
 
   # @return [Array<Hash>] - Feature groups in Character tab display order.
@@ -37,6 +35,24 @@ class SheetFeatures
     feature_groups
       .flat_map { |group| group[:features].flat_map { |row| [ row[:id], *row[:children].pluck(:id) ] } }
       .each_with_index.to_h { |id, index| [ id.to_i, index ] }
+  end
+
+  # @param row [CharacterFeature] - One of the character's feature rows.
+  # @return [CharacterClass, nil] - The class row a class or subclass feature belongs to, or nil for other
+  #   features and for class features whose class row is gone.
+  def owner(row)
+    @owners ||= {}
+    return @owners[row] if @owners.key?(row)
+
+    origin = row.origins.first
+    @owners[row] = case origin&.dig("kind")
+    when "class" then find_class_owner(row, origin)
+    when "subclass" then find_subclass_owner(row, origin)
+    else
+      # Origins are optional, so a catalog class feature saved without them still names its class.
+      class_id = row.feature&.class_id || row.feature&.subclass&.class_id
+      @class_rows.find { |klass| klass.class_id == class_id } if class_id
+    end
   end
 
   # Character-dependent lines, shared with Play's Actions list. Several SRD keys carry a count, such as
@@ -57,10 +73,10 @@ class SheetFeatures
       class_feature_line("channel_divinity", "cleric", fallback: Regexp.last_match(:uses).to_i)
     when /\Aaction-surge-(?<uses>\d)-uses?\z/
       class_feature_line("action_surge", "fighter", fallback: Regexp.last_match(:uses).to_i)
-    when /\Adestroy-undead-cr-(?<cr>.+)-or-below\z/ then destroy_undead(Regexp.last_match(:cr).tr("-", "/"))
-    when /\Aextra-attack-(?<extra>[123])\z/ then fighter_extra_attack(Regexp.last_match(:extra).to_i)
+    when /\Adestroy-undead-cr-.+-or-below\z/ then "Turn destroys CR #{SheetText.challenge_rating(@classes.destroy_undead_cr)} and below"
+    when /\Aextra-attack-[123]\z/ then attack_line(@classes.fighter_attack_count)
     # These classes never gain a third attack, so they don't read the Fighter table.
-    when /\A(?:barbarian|monk|paladin|ranger)-extra-attack\z/ then "Attack twice with the Attack action"
+    when /\A(?:barbarian|monk|paladin|ranger)-extra-attack\z/ then attack_line(2)
     when /\A(?:rogue|bard)-expertise-[12]\z/ then expertise_summary
     end
   end
@@ -96,7 +112,7 @@ class SheetFeatures
   def class_group(origin, row)
     kind = origin["kind"]
     subclass = kind == "subclass"
-    owner = subclass ? find_subclass_owner(row, origin) : find_class_owner(row, origin)
+    owner = owner(row)
     return missing_class_group(kind, origin, row) unless owner
 
     label = subclass ? subclass_label(owner, origin) : "#{owner.name} #{owner.level}"
@@ -138,21 +154,21 @@ class SheetFeatures
   end
 
   def find_class_owner(row, origin)
-    return @classes.find { |klass| klass.class_id == row.feature.class_id } if row.feature&.class_id
+    return @class_rows.find { |klass| klass.class_id == row.feature.class_id } if row.feature&.class_id
 
     key, name = origin["source"]&.values_at("external_key", "name")
-    @classes.find { |klass| (key && klass.catalog_class&.external_key == key) || (name && klass.name.casecmp?(name)) }
+    @class_rows.find { |klass| (key && klass.catalog_class&.external_key == key) || (name && klass.name.casecmp?(name)) }
   end
 
   def find_subclass_owner(row, origin)
     if (subclass = row.feature&.subclass)
-      owner = @classes.find { |klass| klass.subclass_id == subclass.id } ||
-        @classes.find { |klass| klass.class_id == subclass.class_id }
+      owner = @class_rows.find { |klass| klass.subclass_id == subclass.id } ||
+        @class_rows.find { |klass| klass.class_id == subclass.class_id }
       return owner if owner
     end
 
     key, name = origin["source"]&.values_at("external_key", "name")
-    @classes.find { |klass| (key && klass.subclass&.external_key == key) || (name && klass.subclass_name&.casecmp?(name)) } ||
+    @class_rows.find { |klass| (key && klass.subclass&.external_key == key) || (name && klass.subclass_name&.casecmp?(name)) } ||
       @character.character_resources.find { |resource| resource.name == row.name }&.character_class
   end
 
@@ -181,26 +197,22 @@ class SheetFeatures
   end
 
   def feature_summary(row)
-    key = SheetActions::Srd.key(row.feature)
+    key = Srd.key(row.feature)
     rule_summary(key) || (row.feature&.summary || row.trait&.summary || row.description).presence
   end
 
   # Uses come from the class table, or from the feature key's count when the class row is missing or
   # its table has no count yet.
   def class_feature_line(key, srd_key, fallback: nil)
-    klass = @resources.srd_class(srd_key)
+    klass = @classes.srd_class(srd_key)
     maximum = @resources.class_maximum(key, klass)
     maximum = fallback unless maximum&.positive?
     @resources.class_feature_line(key, klass, maximum: maximum, rest: "short rest",
-      level: @resources.pact_magic_slot_level(klass))
-  end
-
-  def class_table(srd_key)
-    @resources.class_specific(@resources.srd_class(srd_key))
+      level: @classes.pact_magic_slot_level(klass))
   end
 
   def dark_ones_blessing
-    warlock = @resources.srd_class("warlock")
+    warlock = @classes.srd_class("warlock")
     return unless warlock
 
     hit_points = [ 1, warlock.level + @abilities.modifier("cha") ].max
@@ -208,35 +220,21 @@ class SheetFeatures
   end
 
   def preserve_life
-    level = @resources.srd_class("cleric")&.level
+    level = @classes.srd_class("cleric")&.level
     "Heal #{5 * level} hit points, split within 30 ft" if level
   end
 
   def arcane_recovery
-    levels = @resources.arcane_recovery_levels(@resources.srd_class("wizard"))
+    levels = @classes.arcane_recovery_levels(@classes.srd_class("wizard"))
     "Regain up to #{SheetText.quantity(levels, "slot level")} after a short rest" if levels&.positive?
   end
 
   def sneak_attack
-    dice = class_table("rogue")&.dig("sneak_attack", "dice_count")
+    dice = @classes.class_specific(@classes.srd_class("rogue"))&.dig("sneak_attack", "dice_count")
     "#{dice}d6 extra, once a turn" if dice&.positive?
   end
 
-  # @param fallback_cr [String] - The CR in the feature key, such as 1/2, for when the table has none.
-  def destroy_undead(fallback_cr)
-    cr = class_table("cleric")&.dig("destroy_undead_cr")
-    "Turn destroys CR #{cr&.positive? ? format_cr(cr) : fallback_cr} and below"
-  end
-
-  # The level table stores CR 1/2 as 0.5 and whole CRs as floats, such as 2.0.
-  def format_cr(cr)
-    cr == 0.5 ? "1/2" : cr.to_i.to_s
-  end
-
-  # SRD Fighter keys count the extra attacks: extra-attack-2 means three attacks in all.
-  def fighter_extra_attack(fallback_extra)
-    extra = class_table("fighter")&.dig("extra_attacks")
-    attacks = 1 + (extra&.positive? ? extra : fallback_extra)
+  def attack_line(attacks)
     "Attack #{ATTACK_MULTIPLIERS[attacks]} with the Attack action" if ATTACK_MULTIPLIERS.key?(attacks)
   end
 

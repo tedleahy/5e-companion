@@ -8,14 +8,12 @@ class SheetCasting
     "item" => [ "item", "Item" ],
   }.freeze
 
-  # @param character [Character] - Character whose classes, spells and resources to inspect.
-  # @param abilities [SheetAbilities] - Ability modifier and proficiency helper.
-  # @param resources [SheetResources] - Ordered resource helper for linking slot and feat pools.
-  def initialize(character, abilities: SheetAbilities.new(character),
-    resources: SheetResources.new(character, abilities: abilities))
-    @character = character
-    @abilities = abilities
-    @resources = resources
+  # @param sheet [CharacterSheet] - The sheet read whose classes, spells, abilities and resources to use.
+  def initialize(sheet)
+    @character = sheet.character
+    @abilities = sheet.abilities
+    @classes = sheet.classes
+    @resources = sheet.resources
   end
 
   # @return [Array<Hash>] - Casting cards in display order: class cards first, then non-class origins.
@@ -36,14 +34,16 @@ class SheetCasting
   # @param spell [CharacterSpell] - One spell access path on the character.
   # @return [Hash] - Effective ability, save DC, attack bonus, cast_at_level and uses_resource_id.
   def path_casting(spell)
-    ability = own_ability(spell) || class_cards.dig(spell.character_class, :ability)
-    {
-      ability: ability,
-      save_dc: path_stat(spell, ability, "spell_save_dc", 8),
-      attack_bonus: path_stat(spell, ability, "spell_attack_bonus", 0),
-      cast_at_level: cast_at_level(spell),
-      uses_resource_id: uses_resource_id(spell),
-    }
+    (@path_casting ||= {})[spell] ||= begin
+      ability = own_ability(spell) || class_cards.dig(spell.character_class, :ability)
+      {
+        ability: ability,
+        save_dc: path_stat(spell, ability, "spell_save_dc", 8),
+        attack_bonus: path_stat(spell, ability, "spell_attack_bonus", 0),
+        cast_at_level: cast_at_level(spell),
+        uses_resource_id: uses_resource_id(spell),
+      }
+    end
   end
 
   private
@@ -60,7 +60,7 @@ class SheetCasting
   end
 
   def build_class_card(klass)
-    pact = @resources.pact_magic_class?(klass)
+    pact = @classes.pact_magic_class?(klass)
     ability = klass.spellcasting_ability_override ||
       klass.catalog_class&.data&.dig("spellcasting", "spellcasting_ability", "external_key")
     {
@@ -76,10 +76,10 @@ class SheetCasting
   end
 
   def class_preparation(klass, ability)
-    levels_per_spell = LEVELS_PER_PREPARED_SPELL[@resources.srd_class_key(klass)]
+    levels_per_spell = LEVELS_PER_PREPARED_SPELL[@classes.srd_class_key(klass)]
     return nil unless levels_per_spell
 
-    always, others = spells_for_class(klass).select { |spell| spell_level(spell).to_i.positive? }
+    always, others = spells_for_class(klass).select { |spell| spell.effective_level.to_i.positive? }
       .partition { |spell| spell.roles.include?("always_prepared") }
     modifier = @abilities.modifier(ability)
     limit = [ 1, klass.level.div(levels_per_spell) + modifier ].max
@@ -123,19 +123,18 @@ class SheetCasting
   def casting_stat(base, ability, override, fixed = nil)
     modifier = ability && @abilities.modifier(ability)
     proficiency = @abilities.proficiency_bonus
-    calculated = fixed || (base + proficiency + modifier if modifier && proficiency)
-    { value: override || calculated, calculated: calculated, override: override }
+    CharacterSheet.derived_value(fixed || (base + proficiency + modifier if modifier && proficiency), override)
   end
 
   def cast_at_level(spell)
     return spell.cast_at_level if spell.cast_at_level || spell.roles.include?("mystic_arcanum")
 
-    slot_level = @resources.pact_magic_slot_level(spell.character_class)
-    slot_level if slot_level && spell_level(spell)&.between?(1, slot_level)
+    slot_level = @classes.pact_magic_slot_level(spell.character_class)
+    slot_level if slot_level && spell.effective_level&.between?(1, slot_level)
   end
 
   def uses_resource_id(spell)
-    return nil unless spell.character_class.nil? && spell_level(spell).to_i.positive?
+    return nil unless spell.character_class.nil? && spell.effective_level.to_i.positive?
 
     @resources.resource_ids_for_origin(spell.origins).first
   end
@@ -150,9 +149,5 @@ class SheetCasting
 
   def origin_key(spell)
     @resources.origin_identity(spell.origins.first) || spell.access_key
-  end
-
-  def spell_level(spell)
-    spell.spell&.level || spell.level
   end
 end

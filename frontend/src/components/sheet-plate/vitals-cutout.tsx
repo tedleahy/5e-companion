@@ -6,6 +6,8 @@ import { focusRings } from '@/components/focus-ring';
 import { usePressFeedback } from '@/hooks/use-press-feedback';
 import { colors, fonts, typography } from '@/theme';
 
+import { plateControlProps } from './plate-control';
+
 const SEGMENTS = Array.from({ length: 10 }, (_, index) => index);
 
 type VitalsCutoutProps = {
@@ -38,6 +40,7 @@ export function VitalsCutout({ hitPoints, onPlate = true, onPress, style }: Vita
             role="button"
             aria-haspopup="dialog"
             aria-expanded={false}
+            {...plateControlProps('hit-points')}
             onPress={onPress}
             style={[
                 styles.cutout,

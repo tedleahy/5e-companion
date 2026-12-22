@@ -6,6 +6,7 @@ import { colors, typography } from '@/theme';
 
 import { focusRings } from './focus-ring';
 import { HitArea } from './hit-area';
+import { plateControlProps, type PlateControl } from './sheet-plate/plate-control';
 
 /** Visual tone for a mark: `ok` (structural), `bad` (accent), or `conc` (overprint). */
 export type MarkTone = ApiMark['tone'];
@@ -60,6 +61,7 @@ type MarkButtonProps = {
     'aria-label': string;
     opensDialog?: boolean;
     onPlate?: boolean;
+    plateControl?: PlateControl;
     onPress?: () => void;
     style?: StyleProp<ViewStyle>;
 };
@@ -73,6 +75,8 @@ type MarkButtonProps = {
  * @param props['aria-label'] - Accessible name including the visible text and what pressing opens.
  * @param props.opensDialog - Whether pressing opens a modal sheet (sets `aria-haspopup="dialog"`).
  * @param props.onPlate - Whether the mark sits on the structural plate and needs a light focus ring.
+ * @param props.plateControl - Which header plate control the mark is, so focus can follow it when the
+ *   plates swap. Leave unset off the plates.
  * @param props.onPress - Runs when pressed. Leave unset until status/detail screens exist.
  * @param props.style - Optional layout overrides, such as `maxWidth` and `flexShrink` on the
  *   compact plate.
@@ -83,6 +87,7 @@ export function MarkButton({
     'aria-label': ariaLabel,
     opensDialog = false,
     onPlate = true,
+    plateControl,
     onPress,
     style,
 }: MarkButtonProps) {
@@ -96,6 +101,7 @@ export function MarkButton({
             aria-label={ariaLabel}
             aria-haspopup={opensDialog ? 'dialog' : undefined}
             aria-expanded={opensDialog ? false : undefined}
+            {...plateControlProps(plateControl)}
             hitSlop={MARK_BUTTON_HIT_SLOP}
             onPress={onPress}
             style={[

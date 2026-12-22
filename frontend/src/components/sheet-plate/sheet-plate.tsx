@@ -145,6 +145,7 @@ export function SheetPlate({
                         tone="bad"
                         aria-label={`${condition.name}, open status`}
                         opensDialog
+                        plateControl="status"
                         onPress={onStatusPress}
                     />
                 ))}
@@ -154,6 +155,7 @@ export function SheetPlate({
                         tone="bad"
                         aria-label={`Exhaustion ${sheet.exhaustion_level}, open status`}
                         opensDialog
+                        plateControl="status"
                         onPress={onStatusPress}
                     />
                 ) : null}
@@ -162,6 +164,7 @@ export function SheetPlate({
                         label={`Concentrating: ${sheet.concentration.name}`}
                         tone="conc"
                         aria-label={`Concentrating: ${sheet.concentration.name}, open ${sheet.concentration.name}`}
+                        plateControl="concentration"
                         onPress={onConcentrationPress}
                     />
                 ) : null}
@@ -171,6 +174,7 @@ export function SheetPlate({
                         tone="ok"
                         aria-label="Inspired, open status"
                         opensDialog
+                        plateControl="status"
                         onPress={onStatusPress}
                     />
                 ) : null}

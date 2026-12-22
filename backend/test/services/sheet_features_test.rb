@@ -16,7 +16,7 @@ class SheetFeaturesTest < ActiveSupport::TestCase
     %w[brenna alarra thorn vesper].each do |name|
       sheet = JSON.parse(Rails.root.join("../contracts/character-sheet/#{name}.json").read)
       character = Character.find_by!(name: sheet.fetch("name"))
-      actual = SheetFeatures.new(character).feature_groups.map(&:deep_stringify_keys)
+      actual = SheetFeatures.new(CharacterSheet.new(character)).feature_groups.map(&:deep_stringify_keys)
 
       assert_equal normalize_sheet("feature_groups" => sheet.fetch("feature_groups")),
         normalize_sheet("feature_groups" => actual), name
@@ -30,10 +30,10 @@ class SheetFeaturesTest < ActiveSupport::TestCase
   test "groups follow class-with-subclass order, merge race and subrace, split feats and place manual rows under Other" do
     kethra = Character.find_by!(name: "Kethra Ironsong")
 
-    assert_equal [], SheetFeatures.new(kethra).feature_groups
+    assert_equal [], SheetFeatures.new(CharacterSheet.new(kethra)).feature_groups
 
     @vesper.character_classes.find_by!(name: "Wizard").update!(position: 3)
-    reordered = SheetFeatures.new(@vesper.reload).feature_groups.map { |group| [ group[:kind], group[:label] ] }
+    reordered = SheetFeatures.new(CharacterSheet.new(@vesper.reload)).feature_groups.map { |group| [ group[:kind], group[:label] ] }
     expected_reordered = [
       [ "class", "Rogue 2" ],
       [ "class", "Wizard 5" ],
@@ -63,7 +63,7 @@ class SheetFeaturesTest < ActiveSupport::TestCase
     )
     @brenna.character_features.create!(name: "House blessing", description: "Advantage on tavern wagers", position: 22)
 
-    groups = SheetFeatures.new(@brenna.reload).feature_groups.last(3)
+    groups = SheetFeatures.new(CharacterSheet.new(@brenna.reload)).feature_groups.last(3)
     expected_tail = [
       [ "feat", "Feat, taken at level 8", [ "Tough" ] ],
       [ "feat", "Feat", [ "Lucky" ] ],
@@ -75,13 +75,13 @@ class SheetFeaturesTest < ActiveSupport::TestCase
 
   test "within each group features follow saved position and nest under a present catalog parent" do
     @brenna.character_features.find_by!(name: "Repelling blast").update!(position: 0)
-    warlock_group = SheetFeatures.new(@brenna.reload).feature_groups.first
+    warlock_group = SheetFeatures.new(CharacterSheet.new(@brenna.reload)).feature_groups.first
     invocations = warlock_group[:features].find { |f| f[:name] == "Eldritch invocations" }
 
     assert_equal [ "Repelling blast", "Agonizing blast", "Devil's sight" ], invocations[:children].pluck(:name)
 
     @brenna.character_features.find_by!(name: "Eldritch invocations").destroy!
-    promoted = SheetFeatures.new(@brenna.reload).feature_groups.first[:features]
+    promoted = SheetFeatures.new(CharacterSheet.new(@brenna.reload)).feature_groups.first[:features]
 
     assert_equal [ "Pact magic", "Repelling blast", "Agonizing blast", "Devil's sight", "Pact of the blade" ],
       promoted.pluck(:name)
@@ -98,7 +98,7 @@ class SheetFeaturesTest < ActiveSupport::TestCase
     kethra.character_features.create!(name: "Black", trait: black, position: 1,
       origins: [ origin.first.merge(grant_key: "race:dragonborn:2") ])
 
-    race_features = SheetFeatures.new(kethra.reload).feature_groups.first[:features]
+    race_features = SheetFeatures.new(CharacterSheet.new(kethra.reload)).feature_groups.first[:features]
 
     assert_equal [ "Draconic ancestry" ], race_features.pluck(:name)
 
@@ -279,6 +279,6 @@ class SheetFeaturesTest < ActiveSupport::TestCase
   private
 
   def summary_for(character, name)
-    SheetFeatures.new(character).feature_groups.flat_map { |g| g[:features] }.find { |f| f[:name] == name }.fetch(:summary)
+    SheetFeatures.new(CharacterSheet.new(character)).feature_groups.flat_map { |g| g[:features] }.find { |f| f[:name] == name }.fetch(:summary)
   end
 end

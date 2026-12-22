@@ -201,7 +201,7 @@ class CharacterSheetSeedsTest < ActiveSupport::TestCase
   end
 
   test "Kethra has initiative and overridden AC but no catalog speed" do
-    stats = SheetCombatStats.new(@demo.characters.find_by!(name: "Kethra Ironsong"))
+    stats = SheetCombatStats.new(CharacterSheet.new(@demo.characters.find_by!(name: "Kethra Ironsong")))
     assert_equal 1, stats.initiative[:value]
 
     assert_equal({ value: 18, calculated: 11, override: 18 }, stats.armor_class)
