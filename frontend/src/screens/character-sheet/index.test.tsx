@@ -1,13 +1,12 @@
-import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { router, Stack } from 'expo-router';
-import { AccessibilityInfo, Platform, ScrollView, Text, View } from 'react-native';
+import { AccessibilityInfo, Platform, ScrollView, View } from 'react-native';
 
 import type { CharacterSheet } from '@/api/character-sheet';
 import { characterSheetQueryKey } from '@/api/characters';
 import CharacterSheetRoute from '@/app/characters/[id]';
 import CharactersRoute from '@/app/index';
-import type { SheetTab } from '@/components/sheet-tabs';
 import { SEARCH_DEBOUNCE_MS } from '@/hooks/use-character-list';
 import { CharacterSheetScreen } from '@/screens/character-sheet';
 import { createTestQueryClient, renderWithQuery } from '@/test-utils/render-with-query';
@@ -338,24 +337,26 @@ describe('loaded sheet shell', () => {
     }
 
     /** Renders CharacterSheetScreen directly inside a QueryClientProvider so props can be tested. */
-    async function renderScreen(
-        id: string,
-        renderTab?: (tab: SheetTab, sheet: CharacterSheet) => React.ReactNode,
-    ) {
-        const utils = await renderWithQuery(<CharacterSheetScreen id={id} renderTab={renderTab} />);
+    async function renderScreen(id: string) {
+        const utils = await renderWithQuery(<CharacterSheetScreen id={id} />);
         await advance(0);
         return {
             ...utils,
-            rerenderWith: async (
-                nextId: string,
-                nextRenderTab?: (tab: SheetTab, sheet: CharacterSheet) => React.ReactNode,
-            ) => {
-                await utils.rerender(
-                    <CharacterSheetScreen id={nextId} renderTab={nextRenderTab} />,
-                );
+            rerenderWith: async (nextId: string) => {
+                await utils.rerender(<CharacterSheetScreen id={nextId} />);
                 await advance(0);
             },
         };
+    }
+
+    /** Serves Brenna again with or without her spells, and refreshes her sheet on screen. */
+    async function refreshBrenna(client: QueryClient, withSpells: boolean) {
+        const brenna = loadSheetFixture('brenna');
+        sheetsById.brenna = withSpells ? brenna : { ...brenna, spellcasting: [], spells: [] };
+        await act(async () => {
+            await client.invalidateQueries({ queryKey: characterSheetQueryKey('brenna') });
+        });
+        await advance(0);
     }
 
     it('renders the tall SheetPlate attached directly above SheetTabs with body spacing', async () => {
@@ -478,10 +479,8 @@ describe('loaded sheet shell', () => {
     });
 
     it('switches tabs, updates the tabpanel, and falls back to Play when spells disappear', async () => {
-        const renderTab = (tab: SheetTab, sheet: CharacterSheet) => (
-            <Text>{`${sheet.name}: ${tab}`}</Text>
-        );
-        const { client, rerenderWith } = await renderScreen('brenna', renderTab);
+        const { client, rerenderWith } = await renderScreen('brenna');
+        const panel = (name: string) => within(screen.getByLabelText(name));
 
         expect(screen.getByTestId('sheet-tab-play')).toHaveProp('accessibilityState', {
             selected: true,
@@ -489,7 +488,7 @@ describe('loaded sheet shell', () => {
 
         expect(screen.getByLabelText('Play')).toHaveProp('role', 'tabpanel');
 
-        expect(screen.getByText('Brenna Duskhollow: play')).toBeOnTheScreen();
+        expect(panel('Play').getByRole('heading', { name: 'Resources' })).toBeOnTheScreen();
 
         await fireEvent.press(screen.getByTestId('sheet-tab-spells'));
 
@@ -501,32 +500,19 @@ describe('loaded sheet shell', () => {
             selected: false,
         });
 
-        expect(screen.getByLabelText('Spells')).toHaveProp('role', 'tabpanel');
-
-        expect(screen.getByText('Brenna Duskhollow: spells')).toBeOnTheScreen();
+        expect(panel('Spells').getByText('Eldritch blast')).toBeOnTheScreen();
 
         // Reloading the same character without spells falls back from Spells to Play, and
         // restoring spells later does not jump back to Spells.
-        const brennaWithSpells = sheetsById.brenna;
-        sheetsById.brenna = { ...brennaWithSpells, spellcasting: [], spells: [] };
-        await act(async () => {
-            await client.invalidateQueries({ queryKey: characterSheetQueryKey('brenna') });
-        });
-        await advance(0);
+        await refreshBrenna(client, false);
 
         expect(screen.getByTestId('sheet-tab-play')).toHaveProp('accessibilityState', {
             selected: true,
         });
 
-        expect(screen.getByLabelText('Play')).toHaveProp('role', 'tabpanel');
+        expect(panel('Play').getByRole('heading', { name: 'Resources' })).toBeOnTheScreen();
 
-        expect(screen.getByText('Brenna Duskhollow: play')).toBeOnTheScreen();
-
-        sheetsById.brenna = brennaWithSpells;
-        await act(async () => {
-            await client.invalidateQueries({ queryKey: characterSheetQueryKey('brenna') });
-        });
-        await advance(0);
+        await refreshBrenna(client, true);
 
         expect(screen.getByTestId('sheet-tab-play')).toHaveProp('accessibilityState', {
             selected: true,
@@ -535,18 +521,18 @@ describe('loaded sheet shell', () => {
         expect(screen.getByLabelText('Play')).toHaveProp('role', 'tabpanel');
 
         // Switching to another tab, scrolling compact, and navigating to a different character
-        // resets to Play, restores the tall plate, and scrolls back to the top. Returning to the
-        // first character also starts on Play instead of reviving the previous selection.
+        // resets to Play, restores the tall plate, and starts a new scroller at the top. Returning
+        // to the first character also starts on Play instead of reviving the previous selection.
         await fireEvent.press(screen.getByTestId('sheet-tab-gear'));
 
-        expect(screen.getByLabelText('Gear')).toHaveProp('role', 'tabpanel');
+        expect(panel('Gear').getByText('Prayer book')).toBeOnTheScreen();
 
         await scrollSheet(80);
 
         expect(screen.getByTestId('sheet-plate-compact')).toBeOnTheScreen();
 
-        const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => {});
-        await rerenderWith('thorn', renderTab);
+        const scrollBefore = screen.getByTestId('sheet-scroll');
+        await rerenderWith('thorn');
 
         expect(screen.getByTestId('sheet-tab-play')).toHaveProp('accessibilityState', {
             selected: true,
@@ -556,9 +542,9 @@ describe('loaded sheet shell', () => {
 
         expect(screen.getByTestId('sheet-plate-tall')).toBeOnTheScreen();
 
-        expect(scrollTo).toHaveBeenCalledWith({ y: 0, animated: false });
+        expect(screen.getByTestId('sheet-scroll')).not.toBe(scrollBefore);
 
-        await rerenderWith('brenna', renderTab);
+        await rerenderWith('brenna');
 
         expect(screen.getByTestId('sheet-tab-play')).toHaveProp('accessibilityState', {
             selected: true,
@@ -782,7 +768,7 @@ describe('loaded sheet shell', () => {
                 },
             ],
         };
-        await renderScreen('warned', (tab) => <Text>{`tab-${tab}`}</Text>);
+        await renderScreen('warned');
 
         const strips = screen.getAllByTestId('warning-strip');
         expect(strips).toHaveLength(2);
@@ -860,186 +846,106 @@ describe('loaded sheet shell', () => {
         });
     });
 
-    it('restores web keyboard focus inside the sheet when the plate snaps or Spells disappears', async () => {
-        jest.replaceProperty(Platform, 'OS', 'web');
-        const listeners = new Map<string, Map<string, (event: unknown) => void>>();
-        const focusBySelector = new Map<string, jest.Mock>();
-        const viewProto = View.prototype as unknown as Record<string, unknown>;
-        const originalAdd = viewProto.addEventListener;
-        const originalRemove = viewProto.removeEventListener;
-        const originalQuery = viewProto.querySelector;
-        const originalContains = viewProto.contains;
-        const originalDocument = (globalThis as Record<string, unknown>).document;
-        const body = {};
-
-        viewProto.addEventListener = function (
-            this: { props?: { testID?: string } },
-            type: string,
-            listener: (event: unknown) => void,
-        ) {
-            const id = this.props?.testID ?? 'unknown';
-            const map = listeners.get(id) ?? new Map();
-            map.set(type, listener);
-            listeners.set(id, map);
-        };
-        viewProto.removeEventListener = function (
-            this: { props?: { testID?: string } },
-            type: string,
-        ) {
-            listeners.get(this.props?.testID ?? 'unknown')?.delete(type);
-        };
-        viewProto.querySelector = function (selector: string) {
-            const focus = focusBySelector.get(selector);
-            return focus ? { focus } : null;
-        };
-        const fakeDocument: { body: object; activeElement: unknown } = {
-            body,
-            activeElement: body,
-        };
-        viewProto.contains = function (this: { props?: { testID?: string } }, node: unknown) {
-            return this.props?.testID === 'sheet-plate-slot' && node !== body;
-        };
-        (globalThis as Record<string, unknown>).document = fakeDocument;
-
-        const bodyFocus = jest.mocked(
+    describe('on the web', () => {
+        /** A page whose focus follows the View focus mock, starting on the page itself. */
+        let fakeDocument: { body: object; activeElement: unknown };
+        /** The DOM methods the screen calls on its Views, which React Native's mocks lack. */
+        const viewPrototype = View.prototype as unknown as { querySelector?: unknown };
+        const focus = jest.mocked(
             (View as unknown as { prototype: { focus: () => void } }).prototype.focus,
         );
-        bodyFocus.mockClear();
 
-        try {
-            const { client } = await renderScreen('brenna');
-            const hpSelector =
-                '[aria-label*="hit point"], [role="button"][aria-haspopup="dialog"]:not([aria-label])';
-
-            // 1. Focusing Back before snapping to compact restores focus onto compact Back without scrolling.
-            const backFocus = jest.fn();
-            focusBySelector.set('[aria-label="Back to characters"]', backFocus);
-            fakeDocument.activeElement = {
-                getAttribute: (name: string) =>
-                    name === 'aria-label' ? 'Back to characters' : null,
-            };
-
-            await scrollSheet(80);
-
-            expect(backFocus).toHaveBeenCalledWith({ preventScroll: true });
-
-            // 2. Focusing compact HP (with aria-label) and expanding to tall restores focus onto
-            // tall VitalsCutout without scrolling; snapping back from tall VitalsCutout (no
-            // aria-label, text-derived name) restores focus onto compact HP without scrolling.
-            const hpFocus = jest.fn();
-            focusBySelector.clear();
-            focusBySelector.set(hpSelector, hpFocus);
-            fakeDocument.activeElement = {
-                getAttribute: (name: string) =>
-                    name === 'aria-label'
-                        ? '31/44 +5 temp hit points. Open the hit point pad'
-                        : null,
-            };
-
-            await scrollSheet(10);
-
-            expect(hpFocus).toHaveBeenCalledWith({ preventScroll: true });
-
-            hpFocus.mockClear();
-            fakeDocument.activeElement = {
-                getAttribute: (name: string) => (name === 'aria-haspopup' ? 'dialog' : null),
-                textContent: '31/44 hit points, 5 temporary. Tap to heal or damage.',
-            };
-
-            await scrollSheet(80);
-
-            expect(hpFocus).toHaveBeenCalledWith({ preventScroll: true });
-
-            // 3. Focusing a tall-only control (Rest) falls back to sheet-body with preventScroll.
-            fakeDocument.activeElement = body;
-            await scrollSheet(10);
-            focusBySelector.clear();
-            bodyFocus.mockClear();
-            fakeDocument.activeElement = { getAttribute: () => null, textContent: 'Rest' };
-
-            await scrollSheet(80);
-
-            expect(bodyFocus.mock.contexts).toEqual([
-                expect.objectContaining({
-                    props: expect.objectContaining({ testID: 'sheet-body' }),
-                }),
-            ]);
-
-            expect(bodyFocus).toHaveBeenCalledWith({ preventScroll: true });
-
-            // 4. Focusing Spells tab when spells disappear moves focus to Play even when Chromium
-            // fires focusout with relatedTarget=null while the disappearing tab is still connected.
-            fakeDocument.activeElement = body;
-            const playFocus = jest.fn();
-            focusBySelector.set('[data-testid="sheet-tab-play"]', playFocus);
-            await fireEvent.press(screen.getByTestId('sheet-tab-spells'));
-            const spellsTabNode = {
-                isConnected: true,
-                closest: () => ({
-                    getAttribute: (name: string) =>
-                        name === 'data-testid' ? 'sheet-tab-spells' : null,
-                }),
-            };
-            listeners.get('sheet-tabs-slot')?.get('focusin')?.({ target: spellsTabNode });
-
-            // Simulate Chromium firing focusout just before detaching the removed Spells tab.
-            listeners.get('sheet-tabs-slot')?.get('focusout')?.({
-                target: spellsTabNode,
-                relatedTarget: null,
+        beforeEach(() => {
+            jest.replaceProperty(Platform, 'OS', 'web');
+            const body = { isConnected: true };
+            fakeDocument = { body, activeElement: body };
+            (globalThis as { document?: unknown }).document = fakeDocument;
+            focus.mockReset();
+            focus.mockImplementation(function (this: unknown) {
+                fakeDocument.activeElement = this;
             });
-            spellsTabNode.isConnected = false;
+        });
 
-            const brennaWithSpells = sheetsById.brenna;
-            sheetsById.brenna = { ...brennaWithSpells, spellcasting: [], spells: [] };
-            await act(async () => {
-                await client.invalidateQueries({ queryKey: characterSheetQueryKey('brenna') });
-            });
-            await advance(0);
+        afterEach(() => {
+            delete (globalThis as { document?: unknown }).document;
+            delete viewPrototype.querySelector;
+            focus.mockReset();
+        });
 
-            expect(playFocus).toHaveBeenCalledWith({ preventScroll: true });
-
-            // 5. Restoring spells and refreshing again while an unrelated control (Back) holds
-            // focus leaves Play untouched and does not steal focus from Back.
-            playFocus.mockClear();
-            sheetsById.brenna = brennaWithSpells;
-            await act(async () => {
-                await client.invalidateQueries({ queryKey: characterSheetQueryKey('brenna') });
-            });
-            await advance(0);
-
-            await fireEvent.press(screen.getByTestId('sheet-tab-spells'));
-            const spellsAgain = {
-                isConnected: true,
-                closest: () => ({
-                    getAttribute: (name: string) =>
-                        name === 'data-testid' ? 'sheet-tab-spells' : null,
-                }),
-            };
-            const unrelatedBack = {
-                getAttribute: (name: string) =>
-                    name === 'aria-label' ? 'Back to characters' : null,
-            };
-            listeners.get('sheet-tabs-slot')?.get('focusin')?.({ target: spellsAgain });
-            listeners.get('sheet-tabs-slot')?.get('focusout')?.({
-                target: spellsAgain,
-                relatedTarget: unrelatedBack,
-            });
-            fakeDocument.activeElement = unrelatedBack;
-
-            sheetsById.brenna = { ...brennaWithSpells, spellcasting: [], spells: [] };
-            await act(async () => {
-                await client.invalidateQueries({ queryKey: characterSheetQueryKey('brenna') });
-            });
-            await advance(0);
-
-            expect(playFocus).not.toHaveBeenCalled();
-        } finally {
-            viewProto.addEventListener = originalAdd;
-            viewProto.removeEventListener = originalRemove;
-            viewProto.querySelector = originalQuery;
-            viewProto.contains = originalContains;
-            (globalThis as Record<string, unknown>).document = originalDocument;
+        /** What the fake page has focused, by test ID. */
+        function focusedTestId() {
+            return (fakeDocument.activeElement as { props?: { testID?: string } }).props?.testID;
         }
+
+        it('moves focus to the twin control without scrolling when the plates swap', async () => {
+            const compactBack = { focus: jest.fn() };
+            viewPrototype.querySelector = (selector: string) =>
+                selector === '[data-plate-control="back"]' ? compactBack : null;
+            await renderScreen('brenna');
+            // The tall plate's Back, which leaves the page when the plates swap.
+            fakeDocument.activeElement = {
+                isConnected: false,
+                getAttribute: (name: string) => (name === 'data-plate-control' ? 'back' : null),
+            };
+
+            await scrollSheet(80);
+
+            expect(compactBack.focus).toHaveBeenCalledWith({ preventScroll: true });
+        });
+
+        it('keeps focus in the sheet when a control only the tall plate has goes', async () => {
+            await renderScreen('brenna');
+            // Such as Rest.
+            fakeDocument.activeElement = { isConnected: false, getAttribute: () => null };
+
+            await scrollSheet(80);
+
+            expect(focusedTestId()).toBe('sheet-body');
+
+            expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+        });
+
+        it('leaves focus alone when the plates swap with it elsewhere', async () => {
+            await renderScreen('brenna');
+
+            await scrollSheet(80);
+
+            expect(screen.getByTestId('sheet-plate-compact')).toBeOnTheScreen();
+
+            expect(focus).not.toHaveBeenCalled();
+        });
+
+        it('moves focus from a Spells tab that goes to the Play tab, without scrolling', async () => {
+            const { client } = await renderScreen('brenna');
+            await fireEvent(screen.getByTestId('sheet-tab-stats'), 'keyDown', {
+                key: 'ArrowRight',
+                preventDefault: jest.fn(),
+            });
+
+            expect(focusedTestId()).toBe('sheet-tab-spells');
+
+            await refreshBrenna(client, false);
+
+            expect(focusedTestId()).toBe('sheet-tab-play');
+
+            expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
+        });
+
+        it('leaves focus alone when Spells goes without it, such as after a click on the page', async () => {
+            const { client } = await renderScreen('brenna');
+            await fireEvent(screen.getByTestId('sheet-tab-stats'), 'keyDown', {
+                key: 'ArrowRight',
+                preventDefault: jest.fn(),
+            });
+            fakeDocument.activeElement = fakeDocument.body;
+            focus.mockClear();
+
+            await refreshBrenna(client, false);
+
+            expect(screen.queryByTestId('sheet-tab-spells')).toBeNull();
+
+            expect(focus).not.toHaveBeenCalled();
+        });
     });
 
     it('lets controls inside the scroll view handle taps while the soft keyboard is open', async () => {

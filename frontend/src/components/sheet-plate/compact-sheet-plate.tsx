@@ -13,6 +13,7 @@ import { colors, dropShadow, fonts } from '@/theme';
 import { ArmorRing } from './armor-ring';
 import { plateFocusRing } from './focus-ring';
 import { BackLink } from './icon-buttons';
+import { plateControlProps } from './plate-control';
 
 /** Above this system text size, the compact plate has no room for a status mark. */
 const MAX_COMPACT_STATUS_FONT_SCALE = 1.3;
@@ -83,6 +84,7 @@ export function CompactSheetPlate({
                     tone={status.tone}
                     aria-label={status.ariaLabel}
                     opensDialog={status.opensDialog}
+                    plateControl={status.tone === 'conc' ? 'concentration' : 'status'}
                     style={styles.compactStatusMark}
                     onPress={status.onPress}
                 />
@@ -200,6 +202,7 @@ function CompactHpButton({
             aria-label={ariaLabel}
             aria-haspopup="dialog"
             aria-expanded={false}
+            {...plateControlProps('hit-points')}
             hitSlop={COMPACT_HP_HIT_SLOP}
             onPress={onPress}
             onPressIn={() => setPressed(true)}

@@ -6,6 +6,8 @@ import { hitPoints as formatHitPoints } from '@/characters/display';
 import { isFocusVisible } from '@/components/focus-visible';
 import { colors, fonts, typography } from '@/theme';
 
+import { plateControlProps } from './plate-control';
+
 const SEGMENTS = Array.from({ length: 10 }, (_, index) => index);
 
 type VitalsCutoutProps = {
@@ -38,6 +40,7 @@ export function VitalsCutout({ hitPoints, onPlate = true, onPress, style }: Vita
             role="button"
             aria-haspopup="dialog"
             aria-expanded={false}
+            {...plateControlProps('hit-points')}
             onPress={onPress}
             onPressIn={() => setPressed(true)}
             onPressOut={() => setPressed(false)}

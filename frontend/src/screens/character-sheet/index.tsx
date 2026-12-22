@@ -1,5 +1,5 @@
 import { Link } from 'expo-router';
-import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentType } from 'react';
 import {
     Platform,
     ScrollView,
@@ -19,8 +19,9 @@ import { ApiError, MissingConfigError } from '@/api/client';
 import { SecondaryButton } from '@/components/buttons';
 import { Paper } from '@/components/paper';
 import { CompactSheetPlate } from '@/components/sheet-plate/compact-sheet-plate';
+import { PLATE_CONTROL_ATTRIBUTE } from '@/components/sheet-plate/plate-control';
 import { SheetPlate } from '@/components/sheet-plate/sheet-plate';
-import { SheetTabs, type SheetTab } from '@/components/sheet-tabs';
+import { SHEET_TABS, SheetTabs, type SheetTab } from '@/components/sheet-tabs';
 import { WarningStrip } from '@/components/warning-strip';
 import { useBreakpoint } from '@/hooks/use-breakpoint';
 import { useCharacterSheet } from '@/hooks/use-character-sheet';
@@ -55,32 +56,6 @@ const DEFAULT_TALL_PLATE_HEIGHT = 246;
 /** Fallback compact plate height in points before layout measures the rendered plate. */
 const DEFAULT_COMPACT_PLATE_HEIGHT = 54;
 
-/** Accessible names for each sheet tab panel. */
-const TAB_LABELS: Record<SheetTab, string> = {
-    play: 'Play',
-    stats: 'Stats',
-    spells: 'Spells',
-    gear: 'Gear',
-    character: 'Character',
-};
-
-type CharacterSheetScreenProps = {
-    id: string;
-    initialTab?: SheetTab;
-    renderTab?: (tab: SheetTab, sheet: CharacterSheet) => ReactNode;
-};
-
-/**
- * Returns a sheet tab name from a URL parameter, falling back to `play`.
- *
- * @param value - The raw `tab` search parameter from the route.
- */
-export function parseSheetTab(value: string | string[] | undefined): SheetTab {
-    const candidate = Array.isArray(value) ? value[0] : value;
-    if (candidate && Object.hasOwn(TAB_LABELS, candidate)) return candidate as SheetTab;
-    return 'play';
-}
-
 /** What each tab shows. */
 const TAB_CONTENT: Record<SheetTab, ComponentType<{ sheet: CharacterSheet }>> = {
     play: PlayTab,
@@ -90,10 +65,20 @@ const TAB_CONTENT: Record<SheetTab, ComponentType<{ sheet: CharacterSheet }>> = 
     character: CharacterTab,
 };
 
-function renderTabContent(tab: SheetTab, sheet: CharacterSheet): ReactNode {
-    const Content = TAB_CONTENT[tab];
-    return <Content sheet={sheet} />;
+/**
+ * Returns a sheet tab name from a URL parameter, falling back to `play`.
+ *
+ * @param value - The raw `tab` search parameter from the route.
+ */
+export function parseSheetTab(value: string | string[] | undefined): SheetTab {
+    const candidate = Array.isArray(value) ? value[0] : value;
+    return SHEET_TABS.find(({ key }) => key === candidate)?.key ?? 'play';
 }
+
+type CharacterSheetScreenProps = {
+    id: string;
+    initialTab?: SheetTab;
+};
 
 /**
  * One character's sheet. Shows the tall or compact header plate attached to the tab bar above a
@@ -102,138 +87,57 @@ function renderTabContent(tab: SheetTab, sheet: CharacterSheet): ReactNode {
  *
  * @param props.id - The character's id from the URL, which may not be a real one.
  * @param props.initialTab - The tab to show when the sheet opens. Defaults to `play`.
- * @param props.renderTab - Renders the active tab's content. Defaults to `TAB_CONTENT`, and tests of
- *   the shell replace it.
  */
-export function CharacterSheetScreen({
-    id,
-    initialTab = 'play',
-    renderTab = renderTabContent,
-}: CharacterSheetScreenProps) {
+export function CharacterSheetScreen({ id, initialTab = 'play' }: CharacterSheetScreenProps) {
+    // Another character or tab link starts afresh: on its first tab, scrolled to the top, with the
+    // tall plate. Resizing the window or refreshing the same sheet keeps all of that.
+    return <SheetView key={`${id}:${initialTab}`} id={id} initialTab={initialTab} />;
+}
+
+/**
+ * The sheet for one character and starting tab. `CharacterSheetScreen` remounts it when either
+ * changes, so its state only ever belongs to one of each.
+ *
+ * @param props.id - The character's id from the URL.
+ * @param props.initialTab - The tab selected when it mounts.
+ */
+function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
     const { data, error, refetch } = useCharacterSheet(id);
     const wide = useBreakpoint() !== 'phone';
-    const [shellState, setShellState] = useState<{
-        id: string;
-        initialTab: SheetTab;
-        tab: SheetTab;
-        compact: boolean;
-    }>({ id, initialTab, tab: initialTab, compact: false });
-
-    if (shellState.id !== id || shellState.initialTab !== initialTab) {
-        setShellState({ id, initialTab, tab: initialTab, compact: false });
-    }
-
-    const includeSpells = data ? hasSpellsTab(data) : false;
-    if (
-        data &&
-        !includeSpells &&
-        shellState.id === id &&
-        shellState.initialTab === initialTab &&
-        shellState.tab === 'spells'
-    ) {
-        setShellState({ id, initialTab, tab: 'play', compact: shellState.compact });
-    }
-
+    const [tab, setTab] = useState(initialTab);
+    const [compact, setCompact] = useState(false);
     const [headerHeight, setHeaderHeight] = useState(0);
     const scrollRef = useRef<ScrollViewInstance>(null);
     const bodyRef = useRef<ViewInstance>(null);
     const plateRef = useRef<ViewInstance>(null);
-    const tabsRef = useRef<ViewInstance>(null);
-    const pendingPlateFocus = useRef<string | null>(null);
-    const focusedTab = useRef<{ testId: string | null; element: WebFocusTarget | null } | null>(
-        null,
-    );
-    const previousId = useRef(id);
+    // The focused web element as the plates swap, so focus can follow it to the other plate.
+    const focusBeforeSwap = useRef<Element | null>(null);
     const plateHeights = useRef({
         tall: DEFAULT_TALL_PLATE_HEIGHT,
         compact: DEFAULT_COMPACT_PLATE_HEIGHT,
     });
     const scrollMetrics = useRef({ layoutHeight: 0, contentHeight: 0 });
 
-    const hasData = Boolean(data);
-    const tabForId =
-        shellState.id === id && shellState.initialTab === initialTab ? shellState.tab : initialTab;
-    const compact =
-        shellState.id === id && shellState.initialTab === initialTab ? shellState.compact : false;
-    const effectiveTab: SheetTab = !includeSpells && tabForId === 'spells' ? 'play' : tabForId;
+    const includeSpells = data ? hasSpellsTab(data) : false;
+    // A refresh that drops the last spell moves Spells to Play, which stays selected if spells
+    // come back. So does a Spells link for a character without spells.
+    if (data && !includeSpells && tab === 'spells') setTab('play');
 
     useEffect(() => {
-        if (previousId.current === id) return;
-        previousId.current = id;
-        scrollRef.current?.scrollTo({ y: 0, animated: false });
-    }, [id]);
+        const previous = focusBeforeSwap.current;
+        focusBeforeSwap.current = null;
+        // Only focus on the plate that went needs a new home.
+        if (!previous || previous.isConnected) return;
 
-    useEffect(() => {
-        if (Platform.OS !== 'web' || !hasData) return;
-
-        const tabsEl = tabsRef.current as unknown as WebFocusContainer | null;
-        const onTabsFocusIn = (event: WebFocusEvent) => {
-            focusedTab.current = {
-                testId: tabTestId(event.target),
-                element: event.target ?? null,
-            };
-        };
-        const onTabsFocusOut = (event: WebFocusEvent) => {
-            if (event.relatedTarget && !tabsEl?.contains?.(event.relatedTarget)) {
-                focusedTab.current = null;
-                return;
-            }
-            if (!event.relatedTarget && event.target) {
-                const blurred = event.target;
-                // Chromium fires focusout with relatedTarget=null while a removed tab is still
-                // connected; defer the clear so a detached tab keeps its pending recovery while an
-                // intentional blur onto empty paper still clears it.
-                queueMicrotask(() => {
-                    if (focusedTab.current?.element === blurred && blurred.isConnected !== false) {
-                        focusedTab.current = null;
-                    }
-                });
-            }
-        };
-
-        tabsEl?.addEventListener?.('focusin', onTabsFocusIn);
-        tabsEl?.addEventListener?.('focusout', onTabsFocusOut);
-
-        return () => {
-            tabsEl?.removeEventListener?.('focusin', onTabsFocusIn);
-            tabsEl?.removeEventListener?.('focusout', onTabsFocusOut);
-        };
-    }, [hasData]);
-
-    useEffect(() => {
-        if (Platform.OS !== 'web' || pendingPlateFocus.current === null) return;
-
-        const selector = pendingPlateFocus.current;
-        pendingPlateFocus.current = null;
-        const plateEl = plateRef.current as unknown as WebFocusContainer | null;
-        const match = selector ? plateEl?.querySelector?.(selector) : null;
-        if (match?.focus) {
-            focusWithoutScroll(match);
-        } else {
-            focusWithoutScroll(bodyRef.current as unknown as WebFocusable | null);
-        }
+        const control = previous.getAttribute(PLATE_CONTROL_ATTRIBUTE);
+        const plate = plateRef.current as unknown as Element | null;
+        const twin = control
+            ? plate?.querySelector(`[${PLATE_CONTROL_ATTRIBUTE}="${control}"]`)
+            : null;
+        // A control only the tall plate has, such as Rest, leaves focus in the sheet instead of
+        // dropping it to the top of the page.
+        focusWithoutScroll(twin ?? bodyRef.current);
     }, [compact]);
-
-    useEffect(() => {
-        if (
-            Platform.OS !== 'web' ||
-            includeSpells ||
-            focusedTab.current?.testId !== 'sheet-tab-spells' ||
-            !isWebFocusLostToBody()
-        ) {
-            return;
-        }
-
-        const tabsEl = tabsRef.current as unknown as WebFocusContainer | null;
-        const playTab = tabsEl?.querySelector?.('[data-testid="sheet-tab-play"]');
-        if (playTab?.focus) {
-            focusedTab.current = { testId: 'sheet-tab-play', element: playTab };
-            focusWithoutScroll(playTab);
-        } else {
-            focusedTab.current = null;
-            focusWithoutScroll(bodyRef.current as unknown as WebFocusable | null);
-        }
-    }, [includeSpells]);
 
     const retry = () => {
         // The spinner replaces Try again, and on the web a focused button that goes drops focus to
@@ -242,22 +146,15 @@ export function CharacterSheetScreen({
         void refetch();
     };
 
-    const selectTab = (tab: SheetTab) => {
-        setShellState({ id, initialTab, tab, compact: false });
+    const selectTab = (next: SheetTab) => {
+        setTab(next);
+        setCompact(false);
         scrollRef.current?.scrollTo({ y: 0, animated: false });
     };
 
-    const setCompact = (next: boolean) => {
-        if (Platform.OS === 'web' && next !== compact && typeof document !== 'undefined') {
-            const plateEl = plateRef.current as unknown as WebFocusContainer | null;
-            const active = document.activeElement;
-            if (active && plateEl?.contains?.(active)) {
-                pendingPlateFocus.current = plateControlSelector(
-                    active as unknown as WebFocusTarget,
-                );
-            }
-        }
-        setShellState({ id, initialTab, tab: effectiveTab, compact: next });
+    const snapPlate = (next: boolean) => {
+        if (Platform.OS === 'web') focusBeforeSwap.current = globalThis.document?.activeElement;
+        setCompact(next);
     };
 
     const handlePlateLayout = ({ nativeEvent: { layout } }: LayoutChangeEvent) => {
@@ -276,7 +173,7 @@ export function CharacterSheetScreen({
             tallHeight: plateHeights.current.tall,
             compactHeight: plateHeights.current.compact,
         });
-        if (next !== compact) setCompact(next);
+        if (next !== compact) snapPlate(next);
     };
 
     // After a snap or resize, use the actual space left to scroll. The measured plate
@@ -289,7 +186,7 @@ export function CharacterSheetScreen({
             layoutHeight > 0 &&
             contentHeight - layoutHeight <= EXPAND_SCROLL_Y
         ) {
-            setCompact(false);
+            snapPlate(false);
         }
     };
 
@@ -306,6 +203,7 @@ export function CharacterSheetScreen({
     // On Android a sticky header can keep its old touch bounds after scrollTo(0), so a
     // finger moving even slightly cancels the next tab press. Keep it out of that transform.
     const separateHeader = Platform.OS === 'android';
+    const TabContent = TAB_CONTENT[tab];
     const header = (
         <View
             testID="sheet-header"
@@ -321,13 +219,7 @@ export function CharacterSheetScreen({
                             <SheetPlate sheet={data} testID="sheet-plate-tall" />
                         )}
                     </View>
-                    <View ref={tabsRef} testID="sheet-tabs-slot">
-                        <SheetTabs
-                            activeTab={effectiveTab}
-                            onSelect={selectTab}
-                            includeSpells={includeSpells}
-                        />
-                    </View>
+                    <SheetTabs activeTab={tab} onSelect={selectTab} includeSpells={includeSpells} />
                 </>
             ) : (
                 <Plate title="Character" />
@@ -377,10 +269,10 @@ export function CharacterSheetScreen({
                                 ))}
                                 <View
                                     role="tabpanel"
-                                    aria-label={TAB_LABELS[effectiveTab]}
+                                    aria-label={SHEET_TABS.find(({ key }) => key === tab)?.label}
                                     style={styles.panel}
                                 >
-                                    {renderTab(effectiveTab, data)}
+                                    <TabContent sheet={data} />
                                 </View>
                             </>
                         ) : (
@@ -400,70 +292,11 @@ function hasSpellsTab(sheet: CharacterSheet): boolean {
     return sheet.spellcasting.length > 0 || sheet.spells.length > 0;
 }
 
-type WebFocusable = {
-    focus?: (options?: { preventScroll?: boolean }) => void;
-};
-
-type WebFocusTarget = WebFocusable & {
-    isConnected?: boolean;
-    textContent?: string | null;
-    getAttribute?: (name: string) => string | null;
-    closest?: (selector: string) => WebFocusTarget | null;
-};
-
-type WebFocusEvent = {
-    target?: WebFocusTarget | null;
-    relatedTarget?: unknown;
-};
-
-type WebFocusContainer = {
-    contains?: (node: unknown) => boolean;
-    addEventListener?: (type: string, listener: (event: WebFocusEvent) => void) => void;
-    removeEventListener?: (type: string, listener: (event: WebFocusEvent) => void) => void;
-    querySelector?: (selector: string) => WebFocusTarget | null;
-};
-
-/**
- * Matches the hit-point button on either plate: CompactHpButton carries an `aria-label` containing
- * `"hit point"`, while VitalsCutout takes its name from visible text and is the only dialog button
- * on the tall plate without an `aria-label`.
- */
-const HP_CONTROL_SELECTOR =
-    '[aria-label*="hit point"], [role="button"][aria-haspopup="dialog"]:not([aria-label])';
-
-/** Focuses a web element without jumping the scroll container's offset. */
-function focusWithoutScroll(element: WebFocusable | null | undefined) {
-    element?.focus?.({ preventScroll: true });
-}
-
-/**
- * Picks the CSS selector that finds the matching control after swapping between the tall and
- * compact plates, or `''` when the control only exists on one plate and focus should move to the
- * sheet body instead of dropping to `document.body`.
- */
-function plateControlSelector(target: WebFocusTarget | null | undefined): string {
-    const label = target?.getAttribute?.('aria-label') ?? '';
-    if (label === 'Back to characters') return '[aria-label="Back to characters"]';
-    if (label.includes('armor class')) return '[aria-label*="armor class"]';
-    if (label.toLowerCase().includes('hit point')) return HP_CONTROL_SELECTOR;
-    if (!label && (target?.textContent ?? '').toLowerCase().includes('hit point')) {
-        return HP_CONTROL_SELECTOR;
-    }
-    if (label.startsWith('Concentrating')) return '[aria-label^="Concentrating"]';
-    if (label.endsWith(', open status')) return '[aria-label$=", open status"]';
-    return '';
-}
-
-/** Reads the `data-testid` of the focused tab button, if any. */
-function tabTestId(target: WebFocusTarget | null | undefined): string | null {
-    const tab = target?.closest?.('[role="tab"]') ?? target;
-    return tab?.getAttribute?.('data-testid') ?? null;
-}
-
-/** Whether web focus fell out to `document.body` (or nothing) after an element unmounted. */
-function isWebFocusLostToBody(): boolean {
-    if (typeof document === 'undefined') return false;
-    return document.activeElement === null || document.activeElement === document.body;
+/** Focuses a web element without the browser scrolling the sheet to it. */
+function focusWithoutScroll(element: unknown) {
+    (element as { focus?: (options: { preventScroll: boolean }) => void } | null)?.focus?.({
+        preventScroll: true,
+    });
 }
 
 /** Picks the action label for a warning code, or leaves it out when the code has no action. */

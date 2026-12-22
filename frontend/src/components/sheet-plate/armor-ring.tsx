@@ -5,6 +5,8 @@ import { PrintPressable } from '@/components/print-pressable';
 import { scaleText, useTextScale } from '@/hooks/use-text-scale';
 import { colors, fonts, typography } from '@/theme';
 
+import { plateControlProps } from './plate-control';
+
 type ArmorRingProps = {
     value: number | null;
     overridden?: boolean;
@@ -48,6 +50,7 @@ export function ArmorRing({
         <PrintPressable
             role="button"
             aria-label={label}
+            {...plateControlProps('armor')}
             depth={compact ? 2 : 3}
             onPlate={onPlate}
             // The compact ring is 36 points wide and tall; 4 points of slop brings it to 44 by 44.
