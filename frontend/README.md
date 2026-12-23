@@ -22,7 +22,7 @@ The app can run on the golden fixtures in `contracts/character-sheet` instead of
 EXPO_PUBLIC_FIXTURES=true npx expo start
 ```
 
-The list shows the four fixture characters and ignores search and sort. Each fixture's sheet is at its name, such as `/characters/brenna`. `/characters/loading` never finishes loading, and any other id is not found. Don't set it in `.env`, or `check:a11y` and the comparison screenshots would run on the fixtures too.
+The list shows the four fixture characters and ignores search and sort. Each fixture's sheet is at its name, such as `/characters/brenna`. `/characters/loading` never finishes loading, and any other id is not found. Don't set it in `.env`, or `check:a11y` would run on the fixtures too.
 
 ## Running on your phone over Tailscale
 
@@ -49,6 +49,41 @@ The phone can be on a different network from this computer, as long as both are 
 4. Scan the QR code with Expo Go, or open `http://<same address>:8081` in the phone's browser.
 
 Use plain `http`. Tailscale already encrypts the connection. If you open the web build over `https`, for example through `tailscale serve`, serve the API over `https` too, or the browser blocks its requests as mixed content.
+
+## Web screenshots
+
+`scripts/shoot.sh` screenshots one route at phone, tablet and desktop sizes, using the API settings in `.env`, and saves to `frontend/shots/`. Any `EXPO_PUBLIC_` variable set on the command line wins. Start Rails first, or use the fixtures:
+
+```bash
+./scripts/shoot.sh /characters/4
+EXPO_PUBLIC_FIXTURES=true ./scripts/shoot.sh '/characters/brenna?tab=spells'
+```
+
+`bin/compare-frames <id>`, at the repository root, pairs a build step's screenshots with their mockup frames in `docs/sheet-build/comparison/<id>/index.html`. It reads the step's entries from `docs/sheet-build/frames/<id>.json`, or from `docs/sheet-build/frames.json` for older steps:
+
+```json
+{
+  "2.2": [
+    {
+      "frame": "t1",
+      "mockup": "character-sheet",
+      "route": "/characters/brenna",
+      "data": "fixtures",
+      "viewport": "820x1180",
+      "shows": "Loading character…",
+      "state": "loading"
+    }
+  ]
+}
+```
+
+- `frame` and `mockup` are what `mockups/shoot.sh` takes. `mockupScroll` scrolls a phone frame down by that many points first. An entry with only these is a mockup frame the app doesn't have yet.
+- `route` is the app page to pair with it. `/component-library` works too, from a development build.
+- `data` is `fixtures`, where a sheet is at its name, such as `/characters/brenna`, or `seeded`, which starts Rails on freshly seeded data, where Brenna is `/characters/4`.
+- `viewport` is the window size in points.
+- `shows` is text on the finished page, which the script waits for. If it never appears, the run fails.
+- `state` is optional: `compact` scrolls until the phone plate collapses, `loading` never answers the request, `failed` drops the connection, and `unauthorized` answers 401.
+- `change` is what the step changes about an existing frame. Run `bin/compare-frames <id> --before` on the original code to keep the picture it's compared with.
 
 ## Android screenshots
 
@@ -102,6 +137,6 @@ tall header and the scroll position. Then it scrolls Stats, clicks Gear and chec
 scroll again before going back to the list. Like `check:a11y`, it answers the API itself, so Rails
 can be off. `bin/check-step` runs both.
 
-From the repository root, `bin/compare-frames 1.9` runs the same smoke test against the seeded
-API. It resets the comparison database, starts Rails and opens Brenna from the seeded list. The phone comparisons are in
-`docs/sheet-build/comparison/1.9/index.html`. Only loading and network failure interrupt requests.
+From the repository root, `bin/compare-frames` runs the same smoke test against the seeded API before
+it captures a step that has `seeded` entries, such as 1.9. It resets the comparison database, starts
+Rails and opens Brenna from the seeded list.
