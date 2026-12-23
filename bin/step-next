@@ -850,7 +850,7 @@ remove_closed_worktrees() {
 # Lets one step at a time close into the milestone, across machines. GitHub checks that a pull
 # request's head hasn't moved before merging it, but not that its base hasn't. A second close is
 # refused instead of queued, because the first will move the milestone. Call this with the local close
-# lock held: a lock this machine left on origin must then be from a close that was killed.
+# lock held. As each machine has one clone, a lock it left on origin must then be from a killed close.
 lock_milestone() {
     local ref="refs/sheet-locks/$milestone" holder
     local message="Closing step $id"$'\n\n'"Step: $id"$'\n'"Machine: $machine"

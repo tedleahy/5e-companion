@@ -75,16 +75,20 @@ list_steps() {
     done
 }
 
-# Refuses a step the plan doesn't have, one that has merged, or one whose prerequisites haven't. A
-# step's log entry reaches the milestone when it merges.
+# Whether a step's log entry is on the fetched milestone, which it reaches by merging.
+has_merged() {
+    git cat-file -e "$tip:$sheet/log/$1.md" 2> /dev/null
+}
+
+# Refuses a step the plan doesn't have, one that has merged, or one whose prerequisites haven't.
 check_plan() {
-    local tip=$1 plan_file=$2 step
-    ! git cat-file -e "$tip:$sheet/log/$id.md" 2>/dev/null || die "Step $id has already merged."
+    local step
+    ! has_merged "$id" || die "Step $id has already merged."
     plan=$(git show "$tip:$plan_file" | sed -nE "s|.*href=\"#step-${id//./-}\".*<small>(.*)</small>.*|\1|p")
     [[ -n "$plan" ]] || die "Step $id isn't in the build order in $plan_file."
     [[ "$plan" == *After* ]] || return 0
     for step in $(grep -oE '[0-9]+\.[0-9]+[a-z]?' <<< "${plan#*After}"); do
-        git cat-file -e "$tip:$sheet/log/$step.md" 2>/dev/null || die "Step $id waits for $step to merge."
+        has_merged "$step" || die "Step $id waits for $step to merge."
     done
 }
 
@@ -120,6 +124,8 @@ newest_document() {
 check_active_steps() {
     local step owner path mine theirs prefix branch commit document waiting
     for step in $(active_steps); do
+        # A close that was killed after merging leaves its record behind.
+        ! has_merged "$step" || continue
         read_record "refs/sheet-steps/$step"
         owner=$(record_field Machine)
         [[ "$step" != "$id" ]] ||
@@ -150,10 +156,11 @@ print_resume() {
 }
 
 launch() {
+    # check_plan and check_active_steps read these too.
     local tip plan= plan_file="$sheet/milestone-${id%%.*}.html" waiting branch commit brief= prompt= message
     git fetch --quiet origin "feature/sheet-m${id%%.*}"
     tip=$(git rev-parse FETCH_HEAD)
-    check_plan "$tip" "$plan_file"
+    check_plan
     waiting=$(git show "$tip:$plan_file" | questions_for_step)
     [[ -z "$waiting" ]] || die "The plan has an open question that holds $id:$waiting"
     check_active_steps

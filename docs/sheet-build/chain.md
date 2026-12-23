@@ -119,7 +119,8 @@ review. Give each question a `###` heading that asks it in plain words, then:
 - **Options.** Two or three, labeled A, B and C. Say what the player would see with each and what it costs.
   Mark the one you recommend and say why.
 - **What waits on it.** Whether the step can merge first, and which later steps need the answer.
-  Give the id of each step that has to wait, and of no others. `bin/step-launch` holds the steps named here.
+  Give the id of each step that has to wait, and of no others. `bin/step-launch` holds the steps
+  named here.
 
 Explain any term or file name the question needs. Don't send them to another file or finding for the
 context. A question the plan or the code already answers isn't one to ask. Neither is a choice with an
@@ -136,8 +137,7 @@ edits to another step's files first.
 
 `bin/step-next <id>` runs the full `bin/check-step` once before offering each review. Run again on the
 same commit, it reuses that report if it passed and is still there. To repeat the checks anyway, run
-`bin/check-step <id>`. Read the report,
-inspect any warnings, run independent targeted tests and try the real scenario. Repeat the full run
+`bin/check-step <id>`. Read the report, inspect any warnings, run independent targeted tests and try the real scenario. Repeat the full run
 after code or base changes, or when the report is missing, stale or suspect. A review or log commit
 alone doesn't invalidate it. Each run, including failures, records its output, commit, duration and
 result under `$(git rev-parse --git-path sheet-checks)/<id>/` outside tracked files. Use the printed
@@ -205,7 +205,8 @@ They review the step on its pull request. The thread they ask in does this:
    If that plan doesn't exist yet, use [open questions](../character-sheet-build-plan.html#open). Then take the
    question out of the last review's `## Questions for you`, leaving `None.` if it was the only one. A
    step can close with a question still open when nothing in it waits on the answer. Add that question to
-   the plan first, under the step that needs it and with its "What waits on it" line, because nobody reads a merged pull request again.
+   the plan first, under the step that needs it and with its "What waits on it" line, because nobody
+   reads a merged pull request again.
 5. Run `bin/step-next <id>`. It pushes the branch and refreshes the pull request's description.
 
 ## Closing a step
@@ -239,7 +240,8 @@ When the plan owner approves the step, the thread they approve it in does this:
 
 If a close was interrupted, run it again on the same machine, which still holds the lock. If that machine
 is unavailable, confirm that nothing there is still running and check whether the pull request merged.
-Then the coordinator removes the lock with `git push origin --delete refs/sheet-locks/<milestone>`.
+Then the coordinator removes the lock with `git push origin --delete refs/sheet-locks/<milestone>`. If the
+pull request did merge, remove the step's record the same way, at `refs/sheet-steps/<id>`.
 
 The closing log measures elapsed time from the first brief commit to the first handoff, summed check
 durations in this worktree including retries, and committed review rounds. Decision wait is the interval

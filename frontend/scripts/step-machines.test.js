@@ -320,6 +320,12 @@ describe('launching a step', () => {
         expect(launch(`9.3 --on ${thinkpad} --owns app`).status).toBe(0);
     });
 
+    it('ignores the record of a step whose close was killed after it merged', () => {
+        launch(`9.1 --on ${tsm} --owns mockups`);
+        mergeStep('9.1');
+        expect(launch(`9.3 --on ${tsm} --owns mockups`).status).toBe(0);
+    });
+
     it.each([
         ['nothing', false],
         ['a branch without a brief', true],
