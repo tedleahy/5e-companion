@@ -111,38 +111,41 @@ the user what happened and ask how to carry on.
 
 ## 4. Fix and recheck
 
-There are up to three review rounds. Round 2 checks the fixes, and round 3 only happens if round 2 leaves a
-must-fix finding open.
-
-After round 1:
+There are up to three review rounds. After round 1, and after round 2 if there is one:
 
 1. Check each finding against the code before acting on it. Reviewers get things wrong.
-2. Fix every valid must-fix finding, with a test where one could have caught it. Fix a should-fix finding
-   when the fix is small and safe. Leave the rest for the user.
+2. Fix every valid finding, both must-fix and should-fix. Add a test where one could have caught the
+   problem.
 3. If you disagree with a finding, leave the code alone and write down your evidence.
-4. If the fixes would make the change much bigger, stop and ask the user.
+4. If a should-fix finding would make the change much bigger, leave it for the user. If a must-fix finding
+   would, stop and ask them.
 5. Rerun the affected checks and commit.
 
-Skip round 2 if you changed no code or tests and disputed no must-fix finding. Otherwise start a new
-`delegate_task` with the same reviewer. Send the original brief, every finding so far, what you did about
-each one, and the diff since the last reviewed commit. Ask it to check only whether those findings are
-settled and whether the fixes broke anything.
+Then run another round if you changed any code or tests, or disputed a must-fix finding. Simplifications
+need this as much as bug fixes do, because they can break cases the tests don't cover. Otherwise the
+reviews are done.
 
-If round 2 leaves a must-fix finding open, old or new, fix it or answer it as above, then run round 3 the
-same way. Leave round 2's should-fix findings for the user, so round 3 has less new code to check.
+For each new round, start a new `delegate_task` with the same reviewer. Send the original brief, every
+finding so far, what you did about each one, and the diff since the last reviewed commit. Ask it to check
+only whether those findings are settled and whether the fixes broke anything or can be simpler.
 
 Stop after round 3, whatever it finds. Don't fix anything else, because no other model would check it.
 
 ## 5. Open the pull request
 
 Call `pull_request_create` with the base branch and `stack: false`. If the branch already has an open pull
-request, push to it and update its description instead. The description says:
+request, push to it and update its description instead.
 
-- What changed and why, which choices you made, and what you checked.
-- Under "Review", the reviewer's model, the number of rounds, and what was fixed.
-- Every finding still open or disputed. Put must-fix findings first, at the top of the description, and
-  say what goes wrong in each.
-- Any question for the user.
+Write the description in this order, leaving out Questions or Must-fix findings if there are none:
+
+- `## Context`: why the change was needed and how it helps, as AGENTS.md describes.
+- `## Questions`: anything only the user can decide, from you or the reviewer. Give the options and the one
+  you recommend, for someone who hasn't read the code.
+- `## Must-fix findings`: each one still open or disputed, with what goes wrong and your evidence if you
+  disagree.
+- `## Changes`: what changed, and the choices you made.
+- `## Verification`: the checks you ran and any gaps. Then the reviewer's model, the number of rounds, what
+  was fixed, and each should-fix finding you left, with the reason.
 
 Don't merge. Finish with a message that gives the pull request's URL, what changed, the check results, the
 review's outcome, any must-fix finding still open, and any questions.
