@@ -58,13 +58,14 @@ active_steps() {
 }
 
 list_steps() {
-    local ids step branch commit
-    ids=$(active_steps)
-    [[ -n "$ids" ]] || echo 'No active steps are recorded.'
-    for step in $ids; do
+    local steps step pushed branch commit
+    steps=$(active_steps)
+    [[ -n "$steps" ]] || echo 'No active steps are recorded.'
+    for step in $steps; do
         read_record "refs/sheet-steps/$step"
-        read -r branch commit <<< "$(pushed_branch "$step")"
-        grep -vE '^(Machine|Record): |^$' <<< "$record"
+        pushed=$(pushed_branch "$step")
+        read -r branch commit <<< "$pushed"
+        grep -vE '^Machine: |^$' <<< "$record"
         if [[ -n "$branch" ]]; then
             printf 'Branch: %s at %s\n' "$branch" "${commit:0:7}"
         else
@@ -122,8 +123,9 @@ newest_document() {
 
 # Refuses a path another active step owns, or a question in its documents that this step waits for.
 check_active_steps() {
-    local step owner path mine theirs prefix branch commit document waiting
-    for step in $(active_steps); do
+    local steps step owner path mine theirs prefix pushed branch commit document waiting
+    steps=$(active_steps)
+    for step in $steps; do
         # A close that was killed after merging leaves its record behind.
         ! has_merged "$step" || continue
         read_record "refs/sheet-steps/$step"
@@ -138,7 +140,8 @@ check_active_steps() {
                     die "Step $step on $owner owns $path, which overlaps $mine."
             done
         done <<< "$(record_field Owns)"
-        read -r branch commit <<< "$(pushed_branch "$step")"
+        pushed=$(pushed_branch "$step")
+        read -r branch commit <<< "$pushed"
         [[ -z "$branch" ]] || commit=$(fetch_ref "refs/heads/$branch")
         document=$(newest_document "$commit" "$step")
         [[ -n "$document" ]] ||
@@ -157,7 +160,7 @@ print_resume() {
 
 launch() {
     # check_plan and check_active_steps read these too.
-    local tip plan= plan_file="$sheet/milestone-${id%%.*}.html" waiting branch commit brief= prompt= message
+    local tip plan= plan_file="$sheet/milestone-${id%%.*}.html" waiting pushed branch commit brief= prompt= message
     tip=$(fetch_ref "refs/heads/feature/sheet-m${id%%.*}")
     [[ -n "$tip" ]] || die "origin has no feature/sheet-m${id%%.*} branch."
     check_plan
@@ -165,7 +168,8 @@ launch() {
     [[ -z "$waiting" ]] || die "The plan has an open question that holds $id:$waiting"
     check_active_steps
 
-    read -r branch commit <<< "$(pushed_branch "$id")"
+    pushed=$(pushed_branch "$id")
+    read -r branch commit <<< "$pushed"
     if [[ -n "$branch" ]]; then
         # It started before records existed. Its brief already names the models.
         commit=$(fetch_ref "refs/heads/$branch")
@@ -193,15 +197,16 @@ build_prompt() {
 
 # Moves an active step's record. Only its machine changes.
 take_over() {
-    local branch prompt= expected
+    local pushed branch prompt= expected
     read_record "refs/sheet-steps/$id"
     [[ -n "$record" ]] || die "Step $id is not active."
     expected=$record_commit
-    read -r branch _ <<< "$(pushed_branch "$id")"
+    pushed=$(pushed_branch "$id")
+    branch=${pushed% *}
     if [[ -z "$branch" ]]; then
         prompt=$(build_prompt --implementer "$(record_field Implementer)" --reviewer "$(record_field Reviewer)")
     fi
-    put_record "refs/sheet-steps/$id" "$expected" "$(sed -E "1s/ on .*/ on $target/; s/^Machine: .*/Machine: $target/; /^Record: /d" <<< "$record")" ||
+    put_record "refs/sheet-steps/$id" "$expected" "$(sed -E "1s/ on .*/ on $target/; s/^Machine: .*/Machine: $target/" <<< "$record")" ||
         die "Step $id changed hands during the takeover. bin/step-launch lists its machine."
     if [[ -n "$branch" ]]; then
         print_resume "$branch"
@@ -217,4 +222,8 @@ fi
 parse_args "$@"
 [[ "$machine" == "$coordinator" ]] ||
     die "Only $coordinator launches or moves steps. Report what is ready to its coordinator thread."
+# Each record is a ref of its own, so Git can't refuse two different steps that claim the same path. One
+# launch at a time on the coordinator means that each one sees the records before it.
+exec {lock}>"$(git rev-parse --path-format=absolute --git-common-dir)/sheet-launch.lock"
+flock -w 300 "$lock" || die "Timed out waiting for another launch."
 if ((take_over)); then take_over; else launch; fi

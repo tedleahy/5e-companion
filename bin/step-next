@@ -22,7 +22,6 @@ R=0
 round=1
 round_start=
 pr_url=
-has_record=
 usage='Usage: bin/step-next <id> [--close] [--implementer NAME] [--reviewer NAME]'
 
 die() {
@@ -118,12 +117,11 @@ findings_line() {
 # whoever runs it, which is how a single machine works.
 check_owner() {
     local owner
-    if ! read_record "refs/sheet-steps/$id" 2> /dev/null; then
-        printf 'Could not check on origin which machine owns step %s.\n' "$id" >&2
-        return 0
-    fi
+    # Without a remote there is no other machine.
+    git remote get-url origin > /dev/null 2>&1 || return 0
+    read_record "refs/sheet-steps/$id" ||
+        die "Could not check which machine owns step $id, so nothing was changed. Run this again once origin can be reached."
     owner=$(record_field Machine)
-    has_record=${owner:+1}
     [[ -z "$owner" || "$owner" == "$machine" ]] ||
         die "Step $id belongs to $owner now. Leave it alone here, and tell the coordinator about any commits that aren't on origin."
 }
@@ -260,9 +258,6 @@ show_next() {
     fi
     read_state
     commit_pending_review
-    # Another machine can pick the step up from here if this one goes away.
-    git push --quiet -u origin "$step_branch" ||
-        printf 'Could not push %s, so another machine could not resume it from here.\n' "$step_branch" >&2
 
     if [[ "$R" -ge 1 ]]; then
         local line
@@ -279,6 +274,10 @@ show_next() {
             emit_you "approve the step, then run bin/step-next ${id} --close"
         fi
     fi
+
+    # Another machine can pick the step up from here if this one goes away.
+    git push --quiet -u origin "$step_branch" ||
+        printf 'Could not push %s, so another machine could not resume it from here.\n' "$step_branch" >&2
 
     round=$((R + 1))
     if [[ "$round" -eq 1 ]]; then
@@ -869,7 +868,7 @@ lock_milestone() {
 close_step() {
     local brief="docs/sheet-build/briefs/${id}.md"
     local log_path="docs/sheet-build/log/${id}.md"
-    local milestone_tip
+    local milestone_tip leftovers
     if [[ ! -f "$brief" ]]; then
         die "Refusing to close before a finished review sends the step to the plan owner."
     fi
@@ -888,7 +887,10 @@ close_step() {
     git fetch --quiet origin "$milestone"
     milestone_tip=$(git rev-parse FETCH_HEAD)
     if is_closed HEAD "$step_branch"; then
-        die "The step on ${step_branch} is already closed."
+        leftovers=$(close_leftovers)
+        [[ -n "$leftovers" ]] || die "The step on ${step_branch} is already closed."
+        printf 'The pull request has already merged. Finishing the close.\n'
+        finish_close
     fi
     if ! git merge-base --is-ancestor "$milestone_tip" HEAD; then
         die "origin/${milestone} has moved. Merge it into the step and rerun bin/check-step ${id}."
@@ -906,10 +908,24 @@ close_step() {
     update_pull_request
     # GitHub can take a moment to notice a push, and merging before it does would lose the log entry.
     gh pr merge "$pr_url" --merge --match-head-commit "$(git rev-parse HEAD)"
-    update_milestone
     printf '%s\n' "$pr_url"
+    finish_close
+}
+
+# Prints the refs on origin that a finished close removes: the step's branch and its record.
+close_leftovers() {
+    git ls-remote origin "refs/heads/$step_branch" "refs/sheet-steps/$id" | cut -f 2
+}
+
+# Everything after the merge. Running it again finishes a close that was killed partway.
+finish_close() {
+    local leftovers
+    update_milestone
     remove_closed_worktrees
-    git push origin --delete "$step_branch" ${has_record:+"refs/sheet-steps/$id"}
+    leftovers=$(close_leftovers)
+    # The lease keeps a branch that someone has pushed to since the merge.
+    [[ -z "$leftovers" ]] ||
+        git push --force-with-lease="refs/heads/$step_branch:$(git rev-parse HEAD)" origin --delete $leftovers
     exit 0
 }
 
@@ -919,7 +935,8 @@ load_brief "docs/sheet-build/briefs/${id}.md"
 
 # A closed step keeps its worktree, so this can be run there again. Carrying on would push the branch
 # back and open a second pull request. A step with no brief is the next one, being started from here.
-if [[ -f "docs/sheet-build/briefs/${id}.md" ]] && is_closed HEAD "$step_branch"; then
+# With --close, close_step decides, because an interrupted close may have more to do.
+if [[ "$close" -eq 0 && -f "docs/sheet-build/briefs/${id}.md" ]] && is_closed HEAD "$step_branch"; then
     die "The step on ${step_branch} is already closed."
 fi
 [[ ! -f "docs/sheet-build/briefs/${id}.md" ]] || check_owner

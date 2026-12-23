@@ -95,11 +95,14 @@ exec "$@"`,
     );
     stub('uname', `echo ${machine}`);
     stub('claude', 'exit 1');
-    // RACE_GIT runs once, just before the first Git push whose arguments contain RACE_PUSH.
+    // RACE_GIT runs once, just before the first Git command whose arguments contain RACE_ON. Commands
+    // whose arguments contain FAIL_GIT fail, as they would without a connection.
     stub(
         'git',
-        `if [[ -n "\${RACE_PUSH:-}" && "$1" == push && "$*" == *"$RACE_PUSH"* ]] && mkdir "$ROOT/raced" 2>/dev/null; then
-    bash -c "$RACE_GIT" > "$ROOT/race-output" 2>&1
+        `[[ -z "\${FAIL_GIT:-}" || "$*" != *"$FAIL_GIT"* ]] || { echo 'No connection' >&2; exit 128; }
+if [[ -n "\${RACE_ON:-}" && "$*" == *"$RACE_ON"* ]] && mkdir "$ROOT/raced" 2>/dev/null; then
+    # Only the script that ran Git should hold its locks, as when another terminal races it.
+    (for fd in {10..20}; do eval "exec $fd>&-"; done; exec bash -c "$RACE_GIT") > "$ROOT/race-output" 2>&1
 fi
 exec ${realGit} "$@"`,
     );
@@ -320,6 +323,21 @@ describe('launching a step', () => {
         expect(launch(`9.3 --on ${thinkpad} --owns app`).status).toBe(0);
     });
 
+    it('reads questions from the latest review', () => {
+        launch(`9.1 --on ${tsm} --owns mockups`);
+        startStep(tsm, '9.1');
+        const push = (name, questions) => {
+            commitFiles(tsm, '9.1', { [name]: `## Questions for you\n${questions}\n` });
+            on(tsm, worktree(tsm, '9.1'), 'git push --quiet origin HEAD');
+        };
+        push('handoffs/9.1.md', 'None.');
+        push('reviews/9.1-round-1.md', question('9.3 needs the answer.'));
+        expect(launch(`9.3 --on ${thinkpad} --owns app`).output).toContain('9.3 needs the answer.');
+
+        push('reviews/9.1-round-2.md', 'None.');
+        expect(launch(`9.3 --on ${thinkpad} --owns app`).status).toBe(0);
+    });
+
     it('ignores the record of a step whose close was killed after it merged', () => {
         launch(`9.1 --on ${tsm} --owns mockups`);
         mergeStep('9.1');
@@ -373,22 +391,42 @@ describe('launching a step', () => {
         expect(outputs.filter((output) => output.includes('already active'))).toHaveLength(2);
     });
 
-    it('refuses a launch beaten to the record after its own checks passed', () => {
-        const args = `9.1 --on ${tsm} --owns mockups`;
-        const result = launch(args, {
+    it('lets the first of two overlapping launches record its paths before checking the second', () => {
+        const output = path.join(root, 'second-launch');
+        const second = commandOn(
+            thinkpad,
+            clone(thinkpad),
+            `bin/step-launch 9.3 --on ${tsm} --owns mockups/card`,
+        );
+        const first = launch(`9.1 --on ${tsm} --owns mockups`, {
             env: {
-                // The same second gives both launches the same commit, unless each record is unique.
-                GIT_AUTHOR_DATE: '2026-12-23T12:00:00Z',
-                GIT_COMMITTER_DATE: '2026-12-23T12:00:00Z',
-                RACE_PUSH: 'refs/sheet-steps/',
-                RACE_GIT: commandOn(thinkpad, clone(thinkpad), `bin/step-launch ${args}`),
+                RACE_ON: ':refs/sheet-steps/',
+                // Long enough for the second launch to finish if nothing makes it wait.
+                RACE_GIT: `(${second}; echo "exit $?") > ${output} 2>&1 & sleep 3`,
             },
         });
+        expect(first.output).toContain('Prompt:');
+
+        shell(root, `timeout 20 bash -c 'until grep -q ^exit ${output}; do sleep 0.1; done'`);
+        expect(readFileSync(output, 'utf8')).toBe(
+            `Step 9.1 on ${tsm} owns mockups, which overlaps mockups/card.\nexit 1\n`,
+        );
+
+        expect(originRefs('refs/sheet-steps')).toBe('refs/sheet-steps/9.1');
+    });
+
+    it.each([
+        ['the active steps', 'refs/sheet-steps/*'],
+        ["an active step's branch", 'refs/heads/sheet-m9/9.1-*'],
+        ["the step's own branch", 'refs/heads/sheet-m9/9.3-*'],
+    ])('records nothing when it cannot look up %s', (_case, lookup) => {
+        launch(`9.1 --on ${tsm} --owns mockups`);
+        const result = launch(`9.3 --on ${tsm} --owns app`, { env: { FAIL_GIT: lookup } });
         expect(result.status).not.toBe(0);
 
         expect(result.output).not.toContain('Prompt:');
 
-        expect(readFileSync(path.join(root, 'race-output'), 'utf8')).toContain('Prompt:');
+        expect(originRefs('refs/sheet-steps')).toBe('refs/sheet-steps/9.1');
     });
 
     it('adopts a step that started before records existed without starting it again', () => {
@@ -446,6 +484,29 @@ describe('moving a step to another machine', () => {
         expect(launch('').output).toContain(`Step 9.1 on ${thinkpad}`);
     });
 
+    it('does not mistake a failed branch lookup for a step that was never pushed', () => {
+        launch(`9.1 --on ${tsm} --owns mockups`);
+        const result = launch(`9.1 --take-over --on ${thinkpad}`, {
+            env: { FAIL_GIT: 'refs/heads/sheet-m9/9.1-*' },
+        });
+        expect(result.status).not.toBe(0);
+
+        expect(result.output).not.toContain('Prompt:');
+
+        expect(launch('').output).toContain(`Step 9.1 on ${tsm}`);
+    });
+
+    it('changes nothing when it cannot tell which machine owns the step', () => {
+        launch(`9.1 --on ${tsm} --owns mockups`);
+        startStep(tsm, '9.1');
+        const result = next(tsm, '9.1', '', { FAIL_GIT: 'refs/sheet-steps/9.1' });
+        expect(result.status).not.toBe(0);
+
+        expect(result.output).toContain('Could not check which machine owns step 9.1');
+
+        expect(originRefs(`refs/heads/${branchOf('9.1')}`)).toBe('');
+    });
+
     it.each([
         ['the step is not active', { launched: false }, 'is not active'],
         ['another machine asks', { machine: tsm }, 'Only ted-thinkpad-L15'],
@@ -488,6 +549,8 @@ describe('checking a step before its review', () => {
 });
 
 describe('publishing and closing from two machines', () => {
+    // Kills bin/step-next and the stand-in command that ran this.
+    const killScript = 'kill -9 $(ps -o ppid= -p $PPID) $PPID';
     const closeOn = (machine, id) =>
         commandOn(machine, worktree(machine, id), `bin/step-next ${id} --close`);
 
@@ -506,7 +569,7 @@ describe('publishing and closing from two machines', () => {
         approveStep(thinkpad, '9.0');
         approveStep(tsm, '9.1');
         const result = next(thinkpad, '9.0', '', {
-            RACE_PUSH: 'refs/heads/screenshots',
+            RACE_ON: ':refs/heads/screenshots',
             RACE_GIT: commandOn(tsm, worktree(tsm, '9.1'), 'bin/step-next 9.1'),
         });
         expect(result.status).toBe(0);
@@ -581,10 +644,36 @@ describe('publishing and closing from two machines', () => {
     it('lets the machine whose close was killed finish it, and nobody else', () => {
         approveStep(thinkpad, '9.0');
         approveStep(tsm, '9.1');
-        next(tsm, '9.1', '--close', { RACE_MERGE: 'kill -9 $(ps -o ppid= -p $PPID) $PPID' });
+        next(tsm, '9.1', '--close', { RACE_MERGE: killScript });
         expect(next(thinkpad, '9.0', '--close').output).toContain(`Step 9.1 is closing on ${tsm}`);
 
         expect(next(tsm, '9.1', '--close').status).toBe(0);
+
+        expect(originRefs('refs/sheet-locks')).toBe('');
+    });
+
+    it.each([
+        ['before updating the local milestone', `fetch origin ${milestone}`],
+        ['before deleting the branch and record', '--delete'],
+    ])('finishes a close that was killed after merging, %s', (_case, command) => {
+        launch(`9.1 --on ${tsm} --owns mockups`);
+        approveStep(tsm, '9.1');
+        next(tsm, '9.1', '--close', { RACE_ON: command, RACE_GIT: killScript });
+        const merged = shell(root, `git --git-dir=origin.git rev-parse ${milestone}`);
+        expect(originRefs('refs/sheet-steps refs/sheet-locks').split('\n')).toHaveLength(2);
+
+        expect(next(tsm, '9.1', '--close').status).toBe(0);
+
+        expect(originRefs(`refs/sheet-steps refs/sheet-locks refs/heads/${branchOf('9.1')}`)).toBe(
+            '',
+        );
+
+        // It didn't merge or publish anything again.
+        expect(shell(root, `git --git-dir=origin.git rev-parse ${milestone}`)).toBe(merged);
+
+        expect(on(tsm, clone(tsm), `git rev-parse ${milestone}`)).toBe(merged);
+
+        expect(next(tsm, '9.1', '--close').output).toContain('is already closed');
 
         expect(originRefs('refs/sheet-locks')).toBe('');
     });

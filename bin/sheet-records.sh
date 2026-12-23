@@ -11,8 +11,7 @@ record=
 record_commit=
 
 # Fetches a ref from origin and prints its commit, or prints nothing when it doesn't exist. FETCH_HEAD
-# and the origin/ branches are left alone, because two launches can run in one checkout at once and
-# would read or lock each other's.
+# and the origin/ branches are left alone, because other commands can be using them in this checkout.
 fetch_ref() {
     local commit
     commit=$(git ls-remote origin "$1" | cut -f 1) || return 1
@@ -38,14 +37,13 @@ record_field() {
 # commit. An empty expected commit means that the ref must not exist.
 put_record() {
     local ref=$1 expected=$2 message=$3 commit
-    # Without the random line, two identical records made in the same second would be the same commit,
-    # and Git would tell both writers that they had succeeded.
-    commit=$(git commit-tree "$(git mktree < /dev/null)" -m "$message" -m "Record: $(< /proc/sys/kernel/random/uuid)")
+    commit=$(git commit-tree "$(git mktree < /dev/null)" -m "$message")
     git push --quiet --force-with-lease="$ref:$expected" origin "$commit:$ref" || return 1
     record_commit=$commit
 }
 
-# Prints '<branch> <commit>' for the step's branch on origin, or nothing if it hasn't been pushed.
+# Prints '<branch> <commit>' for the step's branch on origin, or nothing if it hasn't been pushed. Assign
+# this to a variable by itself. Bash ignores a failed lookup inside a here-string, a for loop or local.
 pushed_branch() {
     git ls-remote origin "refs/heads/sheet-m${1%%.*}/$1-*" | awk 'NR == 1 { sub("refs/heads/", "", $2); print $2, $1 }'
 }

@@ -238,9 +238,9 @@ When the plan owner approves the step, the thread they approve it in does this:
    which step closed and what it unlocks, and launch nothing. Before starting integration, and again when it
    closes, follow "Finishing a milestone" below.
 
-If a close was interrupted, run it again on the same machine, which still holds the lock. If that machine
-is unavailable, confirm that nothing there is still running and check whether the pull request merged.
-Then the coordinator removes the lock with `git push origin --delete refs/sheet-locks/<milestone>`. If the
+If a close was interrupted, run it again in the same worktree. If the pull request had merged, that only
+finishes the cleanup. If the machine is unavailable, confirm that nothing there is still running and
+check whether the pull request merged. Then the coordinator removes the lock with `git push origin --delete refs/sheet-locks/<milestone>`. If the
 pull request did merge, remove the step's record the same way, at `refs/sheet-steps/<id>`.
 
 The closing log measures elapsed time from the first brief commit to the first handoff, summed check
@@ -323,7 +323,8 @@ whether the old run is still going, so the coordinator checks.
    prints the stage to carry on from and repeats the full checks.
 4. Bring the ignored `comparison/<id>-before/` folder across, or recreate it at the commit it records.
 
-When the old machine comes back, `bin/step-next` refuses to run the step there.
+When the old machine comes back, `bin/step-next` refuses to run the step there. It also refuses while it
+can't reach GitHub to check who owns the step.
 
 ## Finishing a milestone
 
