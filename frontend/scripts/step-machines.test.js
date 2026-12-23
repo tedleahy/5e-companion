@@ -1,133 +1,74 @@
-// cspell:words NOSYSTEM esac thinkpad worktrees
+// cspell:words thinkpad
 // The sheet build across two machines. Each has its own clone, home and name, and they share a bare
 // repository standing in for GitHub.
 const { spawn, spawnSync } = require('node:child_process');
-const {
-    cpSync,
-    existsSync,
-    mkdirSync,
-    mkdtempSync,
-    readFileSync,
-    rmSync,
-    writeFileSync,
-} = require('node:fs');
+const { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const path = require('node:path');
+const {
+    addServiceStubs,
+    addStub,
+    createRepository,
+    isolatedEnvironment,
+    run,
+    sheet,
+    writeFile,
+} = require('./step-fixture');
 
-const repository = path.resolve(__dirname, '../..');
-const sheet = 'docs/sheet-build';
 const milestone = 'feature/sheet-m9';
 const thinkpad = 'ted-thinkpad-L15';
 const tsm = 'ted-tsm';
-const realGit = spawnSync('bash', ['-c', 'type -P git'], { encoding: 'utf8' }).stdout.trim();
 let root;
+// The repository that both machines clone. It belongs to neither, and makes changes on the milestone.
+let main;
 
 beforeEach(() => {
     root = mkdtempSync(path.join(tmpdir(), 'step-machines-'));
-    shell(root, `git init --quiet --bare origin.git && git init --quiet -b ${milestone} seed`);
-    const seed = path.join(root, 'seed');
-    for (const file of [
-        'bin/step-next',
-        'bin/step-launch',
-        'bin/sheet-records.sh',
-        'bin/antigravity-usage',
-        `${sheet}/templates`,
-    ]) {
-        const source = path.join(repository, file);
-        if (existsSync(source)) cpSync(source, path.join(seed, file), { recursive: true });
-    }
-    // Like the real one, it keeps a report outside the tracked files and names it in the output.
-    writeFile(
-        path.join(seed, 'bin/check-step'),
-        `#!/usr/bin/env bash
-echo "$1" >> "$MACHINE_HOME/checks"
-reports=$(git rev-parse --path-format=absolute --git-path sheet-checks)/$1
-mkdir -p "$reports"
-printf '%s\\n' "Report: $reports/full.log" 'Frontend: checked' | tee "$reports/full.log"
-exit "\${CHECK_STATUS:-0}"
-`,
-        0o755,
-    );
-    writeFile(path.join(seed, 'bin/compare-frames'), '#!/usr/bin/env bash\n', 0o755);
-    writeFile(path.join(seed, '.gitignore'), `${sheet}/comparison/\n`);
-    writeFile(
-        path.join(seed, `${sheet}/milestone-9.html`),
-        `<a href="#step-9-0">9.0 Tools<small>ThinkPad · Start now</small></a>
+    main = createRepository(root, milestone, {
+        'bin/compare-frames': '#!/usr/bin/env bash\n',
+        '.gitignore': `${sheet}/comparison/\n`,
+        [`${sheet}/milestone-9.html`]: `<a href="#step-9-0">9.0 Tools<small>ThinkPad · Start now</small></a>
 <a href="#step-9-1">9.1 Mockups<small>ted-tsm · Start now</small></a>
 <a href="#step-9-2">9.2 Assembly<small>ThinkPad · After 9.0 and 9.1</small></a>
 <a href="#step-9-3">9.3 Focus<small>ted-tsm · Start now</small></a>
 `,
-    );
-    shell(
-        seed,
-        `git add . && git ${identity} commit --quiet -m Base && git push --quiet ../origin.git ${milestone}`,
-    );
+    });
     for (const machine of [thinkpad, tsm]) addMachine(machine);
 });
 
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
-const identity = '-c user.name=Tests -c user.email=tests@example.com';
-
-function writeFile(file, content, mode) {
-    mkdirSync(path.dirname(file), { recursive: true });
-    writeFileSync(file, content, { mode });
-}
-
-/** Runs a command that has to work, and returns what it printed. */
+/** Runs a shell command that has to work, and returns what it printed. */
 function shell(cwd, command) {
-    const result = spawnSync('bash', ['-c', command], { cwd, encoding: 'utf8' });
-    if (result.status !== 0) throw new Error(`${command}\n${result.stderr}`);
-    return result.stdout.trim();
+    return run('bash', ['-c', command], { cwd });
 }
 
 function addMachine(machine) {
     const home = path.join(root, machine);
-    const stub = (name, body) =>
-        writeFile(path.join(home, 'stubs', name), `#!/usr/bin/env bash\n${body}\n`, 0o755);
     // Sets up a machine, then runs the rest of the command there, so one can act in the middle of
     // what the other is doing.
-    stub(
-        'on',
-        `export HOME=${home} MACHINE_HOME=${home} ROOT=${root} GIT_CONFIG_NOSYSTEM=1
-export PATH=${home}/stubs:\${PATH#${root}/*/stubs:}
-exec "$@"`,
+    const settings = Object.entries(isolatedEnvironment(root, home));
+    writeFile(
+        path.join(home, 'on'),
+        `#!/usr/bin/env bash
+${settings.map(([name, value]) => `export ${name}='${value}'`).join('\n')}
+exec "$@"
+`,
+        0o755,
     );
-    stub('uname', `echo ${machine}`);
-    stub('claude', 'exit 1');
+    addServiceStubs(home, milestone);
+    addStub(home, 'uname', `echo ${machine}`);
     // RACE_GIT runs once, just before the first Git command whose arguments contain RACE_ON. Commands
     // whose arguments contain FAIL_GIT fail, as they would without a connection.
-    stub(
+    addStub(
+        home,
         'git',
         `[[ -z "\${FAIL_GIT:-}" || "$*" != *"$FAIL_GIT"* ]] || { echo 'No connection' >&2; exit 128; }
 if [[ -n "\${RACE_ON:-}" && "$*" == *"$RACE_ON"* ]] && mkdir "$ROOT/raced" 2>/dev/null; then
     # Only the script that ran Git should hold its locks, as when another terminal races it.
     (for fd in {10..20}; do eval "exec $fd>&-"; done; exec bash -c "$RACE_GIT") > "$ROOT/race-output" 2>&1
 fi
-exec ${realGit} "$@"`,
-    );
-    stub(
-        'gh',
-        `set -eu
-origin="${realGit} --git-dir=$ROOT/origin.git"
-case "$1 $2" in
-    "repo view") echo https://github.example.com/fixture ;;
-    "pr list") if [[ -f "$ROOT/pulls/$4" ]]; then echo "$4"; fi ;;
-    "pr create") while [[ "$1" != --head ]]; do shift; done
-        mkdir -p "$ROOT/pulls/$(dirname "$2")"; branch=$2
-        while [[ "$1" != --body-file ]]; do shift; done
-        cp "$2" "$ROOT/pulls/$branch"; echo "$branch" ;;
-    "pr edit") cp "$5" "$ROOT/pulls/$3" ;;
-    "pr merge")
-        if [[ -n "\${RACE_MERGE:-}" ]] && mkdir "$ROOT/raced" 2>/dev/null; then
-            bash -c "$RACE_MERGE" > "$ROOT/race-output" 2>&1 || true
-        fi
-        [[ -z "\${MERGE_FAILS:-}" ]] || exit 1
-        # GitHub merges whatever has no conflicts, even when the milestone has moved.
-        tree=$($origin merge-tree --write-tree ${milestone} "$6")
-        merge=$($origin ${identity} commit-tree "$tree" -p ${milestone} -p "$6" -m "Merge $3")
-        $origin update-ref refs/heads/${milestone} "$merge" ;;
-esac`,
+PATH=\${PATH#*:} exec git "$@"`,
     );
     on(
         machine,
@@ -140,7 +81,7 @@ git clone --quiet -b ${milestone} origin.git ${machine}/clone`,
 
 /** The command line that runs something in one of a machine's folders, from anywhere. */
 function commandOn(machine, folder, command) {
-    return `cd ${folder} && ${root}/${machine}/stubs/on bash -c '${command}'`;
+    return `cd ${folder} && ${root}/${machine}/on bash -c '${command}'`;
 }
 
 /** Runs a command that has to work on a machine. */
@@ -168,6 +109,12 @@ function launch(args, { machine = thinkpad, env } = {}) {
 
 function next(machine, id, args = '', env = {}) {
     return attempt(machine, worktree(machine, id), `bin/step-next ${id} ${args}`, env);
+}
+
+/** How many times a machine has run the full check. */
+function checksOn(machine) {
+    return readFileSync(path.join(root, machine, 'calls'), 'utf8').match(/^check-step 9\.1 /gm)
+        .length;
 }
 
 function originRefs(pattern) {
@@ -216,12 +163,8 @@ function approveStep(machine, id) {
 
 /** Merges a step's log entry, which is what marks its prerequisites as done. */
 function mergeStep(id) {
-    const seed = path.join(root, 'seed');
-    writeFile(path.join(seed, sheet, `log/${id}.md`), 'Done.\n');
-    shell(
-        seed,
-        `git pull --quiet --rebase ../origin.git ${milestone} 2>/dev/null; git add . && git ${identity} commit --quiet -m 'Close ${id}' && git push --quiet ../origin.git HEAD:${milestone}`,
-    );
+    writeFile(path.join(main, sheet, `log/${id}.md`), 'Done.\n');
+    shell(main, `git add . && git commit --quiet -m 'Close ${id}' && git push --quiet origin HEAD`);
 }
 
 const question = (waits) =>
@@ -358,7 +301,7 @@ describe('launching a step', () => {
     });
 
     it('holds a step whose question moved into the milestone plan', () => {
-        const plan = path.join(root, 'seed', sheet, 'milestone-9.html');
+        const plan = path.join(main, sheet, 'milestone-9.html');
         writeFileSync(
             plan,
             `${readFileSync(plan, 'utf8')}<p><b>What waits on it.</b> The order of\n  9.3 and nothing else.</p>\n<p>9.0 is separate.</p>\n`,
@@ -468,7 +411,7 @@ describe('moving a step to another machine', () => {
         );
         expect(next(thinkpad, '9.1').output).toContain('Next: review');
 
-        expect(readFileSync(path.join(root, thinkpad, 'checks'), 'utf8')).toBe('9.1\n');
+        expect(checksOn(thinkpad)).toBe(1);
 
         const returned = next(tsm, '9.1');
         expect(returned.status).not.toBe(0);
@@ -521,30 +464,28 @@ describe('moving a step to another machine', () => {
 
 describe('checking a step before its review', () => {
     it('repeats the full check only when there is no passed report for the commit', () => {
-        const checks = () =>
-            readFileSync(path.join(root, tsm, 'checks'), 'utf8').match(/9\.1/g).length;
         startStep(tsm, '9.1');
         commitFiles(tsm, '9.1', { 'handoffs/9.1.md': '# Handoff\n' });
         next(tsm, '9.1', '', { CHECK_STATUS: '1' });
         const passed = next(tsm, '9.1').output;
         expect(passed).toContain('Next: review');
 
-        expect(checks()).toBe(2);
+        expect(checksOn(tsm)).toBe(2);
 
         const reused = next(tsm, '9.1').output;
         expect(reused).toContain('Next: review');
 
-        expect(reused.match(/^Frontend: checked$/gm)).toHaveLength(1);
+        expect(reused.match(/^Frontend: passed$/gm)).toHaveLength(1);
 
-        expect(checks()).toBe(2);
+        expect(checksOn(tsm)).toBe(2);
 
         on(tsm, worktree(tsm, '9.1'), 'rm "$(git rev-parse --git-path sheet-checks)/9.1/full.log"');
         next(tsm, '9.1');
-        expect(checks()).toBe(3);
+        expect(checksOn(tsm)).toBe(3);
 
         commitFiles(tsm, '9.1', { 'handoffs/9.1.md': '# Handoff, again\n' });
         next(tsm, '9.1');
-        expect(checks()).toBe(4);
+        expect(checksOn(tsm)).toBe(4);
     });
 });
 

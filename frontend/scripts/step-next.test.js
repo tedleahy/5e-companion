@@ -1,101 +1,31 @@
-// cspell:words NOSYSTEM esac varint statev worktrees
+// cspell:words varint statev worktrees
 const { spawnSync } = require('node:child_process');
-const {
-    copyFileSync,
-    existsSync,
-    mkdirSync,
-    mkdtempSync,
-    readFileSync,
-    rmSync,
-    writeFileSync,
-} = require('node:fs');
+const { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
+const {
+    addServiceStubs,
+    addStub,
+    createRepository,
+    isolatedEnvironment,
+    repositoryUrl,
+    run,
+    sheet,
+    writeFile,
+} = require('./step-fixture');
 
-const repository = path.resolve(__dirname, '../..');
 const id = '0.2b';
 const defaultBuilder = 'Opus 5.6 on Claude, high effort';
 const defaultReviewer = 'GPT-6.3 Astra on Codex, medium effort';
 const title = 'The next-step script';
 const milestone = 'feature/sheet-m0';
 const branch = 'sheet-m0/0.2b-next-step-script';
-const sheet = 'docs/sheet-build';
 const brief = `${sheet}/briefs/${id}.md`;
 const handoff = `${sheet}/handoffs/${id}.md`;
 const log = `${sheet}/log/${id}.md`;
-const repositoryUrl = 'https://github.example.com/team/fixture';
-const pullRequest = `${repositoryUrl}/pull/42`;
-let fixture;
-
-beforeEach(() => {
-    const root = mkdtempSync(path.join(tmpdir(), 'step-next-'));
-    const home = path.join(root, 'home');
-    const main = path.join(root, 'main');
-    fixture = {
-        root,
-        home,
-        main,
-        worktree: path.join(root, 'step'),
-        origin: path.join(root, 'origin.git'),
-        env: {
-            ...process.env,
-            HOME: home,
-            XDG_CONFIG_HOME: path.join(home, '.config'),
-            GIT_CONFIG_NOSYSTEM: '1',
-            GIT_ALLOW_PROTOCOL: 'file',
-            PATH: `${path.join(root, 'stubs')}${path.delimiter}${process.env.PATH}`,
-            FIXTURE_ROOT: root,
-            CALLS: path.join(root, 'calls'),
-        },
-    };
-    mkdirSync(home);
-
-    runGit(['init', '--bare', fixture.origin], { cwd: root });
-    runGit(['init', '-b', milestone, main], { cwd: root });
-    runGit(['config', 'user.name', 'Step tests'], { cwd: main });
-    runGit(['config', 'user.email', 'step-tests@example.com'], { cwd: main });
-
-    installFixtures();
-    runGit(
-        [
-            'add',
-            '--',
-            'backend/.gitkeep',
-            'bin/check-step',
-            'bin/compare-frames',
-            'frontend/package.json',
-            ...copyStepFiles(),
-        ],
-        { cwd: main },
-    );
-    runGit(['commit', '-m', 'Fixture base'], { cwd: main });
-    runGit(['remote', 'add', 'origin', fixture.origin], { cwd: main });
-    runGit(['push', 'origin', milestone], { cwd: main });
-    // Keep the milestone free, so each closing test decides whether a worktree has it checked out.
-    runGit(['switch', '-c', 'main'], { cwd: main });
-    runGit(['worktree', 'add', '-b', branch, fixture.worktree, milestone], { cwd: main });
-});
-
-afterEach(() => {
-    rmSync(fixture.root, { recursive: true, force: true });
-});
-
-function installFixtures() {
-    writeFile(
-        path.join(fixture.main, 'bin/check-step'),
-        `#!/usr/bin/env bash
-printf 'check-step %s %s\\n' "$*" "$PWD" >> "$CALLS"
-printf '%s\\n' 'Scope: passed' "Frontend: \${CHECK_FRONTEND:-passed}" \\
-    'Accessibility: passed' 'Smoke test: passed' 'Backend: skipped, no backend changes' \\
-    'Size: 42 lines added.'
-exit "\${CHECK_STATUS:-0}"
-`,
-        0o755,
-    );
-    writeFile(
-        path.join(fixture.main, 'bin/compare-frames'),
-        `#!/usr/bin/env bash
+const pullRequest = `${repositoryUrl}/pull/${branch}`;
+const compareFrames = `#!/usr/bin/env bash
 # Keep comparison diagnostics out of existing fixtures that exercise the gate alone.
 [[ -f docs/sheet-build/frames.json ]] || exit 0
 printf 'compare-frames %s %s\\n' "$*" "$PWD" >> "$CALLS"
@@ -110,97 +40,49 @@ if [[ "\${COMPARISON_STATUS:-0}" -ne 0 ]]; then
     done
     exit "$COMPARISON_STATUS"
 fi
-`,
-        0o755,
-    );
-    writeFile(path.join(fixture.main, 'frontend/package.json'), '{}');
-    writeFile(path.join(fixture.main, 'backend/.gitkeep'), '');
-    stub(
+`;
+let fixture;
+
+beforeEach(() => {
+    const root = mkdtempSync(path.join(tmpdir(), 'step-next-'));
+    const home = path.join(root, 'home');
+    const main = createRepository(root, milestone, {
+        'backend/.gitkeep': '',
+        'frontend/package.json': '{}',
+        'bin/compare-frames': compareFrames,
+    });
+    fixture = {
+        root,
+        home,
+        main,
+        worktree: path.join(root, 'step'),
+        origin: path.join(root, 'origin.git'),
+        env: { ...process.env, ...isolatedEnvironment(root, home) },
+    };
+    addServiceStubs(home, milestone);
+    addStub(
+        home,
         'mise',
         `[[ "$#" -eq 7 && "$*" == 'exec -- bundle exec ruby script/drop_worktree_test_databases.rb '* ]] || exit 98
 [[ ! -e "$7" && -z "\${DATABASE_URL:-}" ]] || exit 98
-exit "\${DROP_DATABASES_STATUS:-0}"
-`,
+exit "\${DROP_DATABASES_STATUS:-0}"`,
     );
-    stub('codex', 'exit 98');
-    stub(
-        'claude',
-        `[[ "$*" == '-p /usage' ]] || exit 98
-[[ -z "\${CLAUDE_USAGE_FAILS:-}" ]] || exit 1
-printf '%s\\n' 'Current session: 25% used · 1h 1m of 5h' 'Current week (all models): 2% used · day 1 of 7'`,
-    );
-    stub(
-        'gh',
-        `set -eu
-case "$1 $2" in
-    "repo view") echo '${repositoryUrl}' ;;
-    "pr list") if [[ -f "$FIXTURE_ROOT/pr-body" ]]; then echo '${pullRequest}'; fi ;;
-    "pr create"|"pr edit")
-        # The head must be on the local bare remote before the PR can be opened or described.
-        git --git-dir="$FIXTURE_ROOT/origin.git" rev-parse "refs/heads/${branch}" > "$FIXTURE_ROOT/pushed-head"
-        while [[ "$1" != --body-file ]]; do shift; done
-        cp "$2" "$FIXTURE_ROOT/pr-body"
-        echo '${pullRequest}' ;;
-    "pr merge")
-        [[ -z "\${PR_MERGE_FAILS:-}" ]] || exit 1
-        git --git-dir="$FIXTURE_ROOT/origin.git" update-ref "refs/heads/${milestone}" "refs/heads/${branch}"
-        # Deleting the remote branch makes the fetch that follows the merge fail.
-        if [[ -n "\${MILESTONE_GONE:-}" ]]; then
-            git --git-dir="$FIXTURE_ROOT/origin.git" update-ref -d "refs/heads/${milestone}"
-        fi ;;
-    *) exit 98 ;;
-esac`,
-    );
-}
+    addStub(home, 'codex', 'exit 98');
+    // Keep the milestone free, so each closing test decides whether a worktree has it checked out.
+    runGit(['switch', '-c', 'main'], { cwd: main });
+    runGit(['worktree', 'add', '-b', branch, fixture.worktree, milestone], { cwd: main });
+});
 
-function stub(name, body) {
-    writeFile(
-        path.join(fixture.root, 'stubs', name),
-        `#!/usr/bin/env bash
-printf '${name} %s %s\\n' "$*" "$PWD" >> "$CALLS"
-${body}
-`,
-        0o755,
-    );
-}
-
-/** Copies the real script and templates into the fixture as they become available during the build. */
-function copyStepFiles() {
-    return [
-        'bin/step-next',
-        'bin/sheet-records.sh',
-        'bin/antigravity-usage',
-        `${sheet}/templates/build-prompt.md`,
-        `${sheet}/templates/reviewer-prompt.md`,
-        `${sheet}/templates/fix-prompt.md`,
-        `${sheet}/templates/fix-check-prompt.md`,
-    ].filter((file) => {
-        const source = path.join(repository, file);
-        if (!existsSync(source)) return false;
-        const destination = path.join(fixture.main, file);
-        mkdirSync(path.dirname(destination), { recursive: true });
-        copyFileSync(source, destination);
-        return true;
-    });
-}
-
-function writeFile(file, content, mode) {
-    mkdirSync(path.dirname(file), { recursive: true });
-    writeFileSync(file, content, { mode });
-}
+afterEach(() => {
+    rmSync(fixture.root, { recursive: true, force: true });
+});
 
 function write(file, content) {
     writeFile(path.join(fixture.worktree, file), content);
 }
 
 function runGit(args, { cwd = fixture.worktree } = {}) {
-    const result = spawnSync('git', args, {
-        cwd,
-        env: fixture.env,
-        encoding: 'utf8',
-    });
-    if (result.status !== 0) throw new Error(result.stderr || String(result.error));
-    return result.stdout.trim();
+    return run('git', args, { cwd, env: fixture.env });
 }
 
 function git(...args) {
@@ -247,12 +129,12 @@ function recordReview(round, findings) {
 }
 
 function calls() {
-    const file = path.join(fixture.root, 'calls');
+    const file = fixture.env.CALLS;
     return existsSync(file) ? readFileSync(file, 'utf8').trim().split('\n') : [];
 }
 
 function pullRequestBody() {
-    return readFileSync(path.join(fixture.root, 'pr-body'), 'utf8');
+    return readFileSync(path.join(fixture.root, 'pulls', branch), 'utf8');
 }
 
 /** Runs the copied CLI from a subdirectory to exercise repository-root discovery. */
@@ -266,7 +148,8 @@ function next(args = [id], environment = {}) {
     });
     if (result.error) throw result.error;
     expect(calls().some((call) => call.startsWith('codex '))).toBe(false);
-    return { status: result.status, output: result.stdout + result.stderr };
+    const { status, stdout, stderr } = result;
+    return { status, stdout, output: stdout + stderr };
 }
 
 /**
@@ -288,8 +171,9 @@ function expectStage(result, stage, model) {
     }
 }
 
+/** The prompt ends the standard output. Progress from the checks goes to standard error. */
 function promptOf(result) {
-    return result.output.split('Prompt:\n')[1];
+    return result.stdout.split('Prompt:\n')[1];
 }
 
 function lastCommitFiles() {
@@ -1237,7 +1121,7 @@ describe('closing an approved step', () => {
         recordReview(1, 0);
         writeLog();
 
-        const first = next([id, '--close'], { PR_MERGE_FAILS: '1' });
+        const first = next([id, '--close'], { MERGE_FAILS: '1' });
 
         expect(first.status).not.toBe(0);
 
@@ -1358,7 +1242,10 @@ describe('closing an approved step', () => {
         expect(result.output).toContain(pullRequest);
 
         const pushedHead = readFileSync(path.join(fixture.root, 'pushed-head'), 'utf8').trim();
-        expect(mainGit('rev-parse', milestone)).toBe(updated ? pushedHead : before);
+        // The second parent of the merge is the step.
+        expect(mainGit('rev-parse', updated ? `${milestone}^2` : milestone)).toBe(
+            updated ? pushedHead : before,
+        );
 
         expect(result.output.includes(`Could not update the local ${milestone}`)).toBe(!updated);
 
