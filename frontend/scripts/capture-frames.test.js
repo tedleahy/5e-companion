@@ -18,8 +18,8 @@ jest.mock('./sheet-smoke', () => ({
 jest.setTimeout(30000);
 
 /**
- * Stands in for the app. Requests the character in its path and writes what it got, along with the
- * window it was given. Scrolling collapses its plate at the same offset as the real one.
+ * Stands in for the app. Requests the character in its path, or the list at `/`, and writes the names
+ * it got, along with the window it was given. Scrolling collapses its plate at the same offset as the real one.
  */
 const APP = (api) => `<!doctype html>
     <div data-testid="sheet-scroll" style="height: 100vh; overflow-y: auto">
@@ -40,8 +40,10 @@ const APP = (api) => `<!doctype html>
             document.getElementById('result').textContent =
                 text + ' at ' + innerWidth + 'x' + innerHeight + ', scrollbar ' + scrollbar;
         };
-        fetch('${api}/api/v1' + location.pathname, { headers: { Authorization: 'Bearer token' } })
-            .then(async (response) => write(response.ok ? (await response.json()).name : response.status))
+        const names = ({ name, characters }) => name ?? characters.map((one) => one.name).join(', ');
+        const path = location.pathname === '/' ? '/characters' : location.pathname;
+        fetch('${api}/api/v1' + path, { headers: { Authorization: 'Bearer token' } })
+            .then(async (response) => write(response.ok ? names(await response.json()) : response.status))
             .catch(() => write('Offline'));
     </script>`;
 
@@ -126,6 +128,12 @@ it('gives each entry its own data and request state, and clears it for the next'
         seeded('6'),
         { ...fixture, frame: '7', route: '/characters/alarra', shows: 'Alarra Vane' },
         { ...fixture, frame: '8', route: '/characters/missing', shows: '404' },
+        {
+            ...fixture,
+            frame: 'list',
+            route: '/',
+            shows: 'Thorn Grimsby, Alarra Vane, Vesper Quill, Brenna Duskhollow',
+        },
         seeded('9'),
     ]);
 
@@ -182,18 +190,27 @@ it('shares one release build, and makes a development one only for the component
     expect(withWebBuild).toHaveBeenCalledTimes(1);
 });
 
-it('runs the seeded smoke test first at phone size, and stops if it fails', async () => {
-    let size;
-    smokeTest.mockImplementation(async (tab) => {
-        size = await tab.evaluate('innerWidth + "x" + innerHeight');
-        throw new Error('Stats must stay selected');
-    });
+it.each([
+    ['a desktop frame', '/characters/4'],
+    // Its own build has no API to test, so the release build is made for the smoke test alone.
+    ['only the component library', '/component-library'],
+])(
+    'runs the seeded smoke test first at phone size with %s, and stops if it fails',
+    async (_case, route) => {
+        let size;
+        smokeTest.mockImplementation(async (tab) => {
+            size = await tab.evaluate('innerWidth + "x" + innerHeight');
+            throw new Error('Stats must stay selected');
+        });
 
-    await expect(capture([{ ...sheet, frame: 'd1', viewport: '1440x900' }])).rejects.toThrow(
-        'Stats must stay selected',
-    );
+        await expect(
+            capture([{ ...sheet, frame: 'd1', route, viewport: '1440x900' }]),
+        ).rejects.toThrow('Stats must stay selected');
 
-    expect(size).toBe('390x812');
+        expect(size).toBe('390x812');
 
-    expect(existsSync(path.join(output, 'd1-app.png'))).toBe(false);
-});
+        expect(withWebBuild.mock.calls.map(([options]) => options)).toEqual([{ dev: false }]);
+
+        expect(existsSync(path.join(output, 'd1-app.png'))).toBe(false);
+    },
+);

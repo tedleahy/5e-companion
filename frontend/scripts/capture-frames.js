@@ -57,18 +57,20 @@ async function captureFrames({ entries, output, api }) {
     }
 
     const isLibrary = ({ route }) => route === '/component-library';
+    // The smoke test needs the release build, even when that has no frames of its own.
+    const seeded = entries.some(({ data }) => data === 'seeded');
     const builds = [
-        { dev: false, frames: entries.filter((entry) => !isLibrary(entry)) },
-        { dev: true, frames: entries.filter(isLibrary) },
+        { dev: false, smoke: seeded, frames: entries.filter((entry) => !isLibrary(entry)) },
+        { dev: true, smoke: false, frames: entries.filter(isLibrary) },
     ];
-    for (const { dev, frames } of builds) {
-        if (frames.length === 0) continue;
+    for (const { dev, smoke, frames } of builds) {
+        if (!smoke && frames.length === 0) continue;
 
         await withWebBuild({ dev }, (origin) =>
             withBrowser(
                 async (tab) => {
                     await tab.send('Emulation.setScrollbarsHidden', { hidden: true });
-                    if (!dev && frames.some(({ data }) => data === 'seeded')) {
+                    if (smoke) {
                         await resize(tab, '390x812');
                         await smokeTest(tab, origin);
                         console.log('Seeded sheet smoke test passed');
