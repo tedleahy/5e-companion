@@ -210,14 +210,14 @@ function writeFrames(entries, stepId = id) {
 }
 
 /** Runs the real comparison from a subdirectory with its service and screenshot commands stubbed. */
-function compare(environment = {}, stepId = id) {
+function compare(environment = {}, stepId = id, options = []) {
     const script = path.join(fixture.root, 'bin/compare-frames');
     mkdirSync(path.dirname(script), { recursive: true });
     // A missing CLI must fail even when the test expects a nonzero exit status.
     copyFileSync(path.join(repository, 'bin/compare-frames'), script);
     const pidFile = path.join(fixture.root, `server-${fixture.pidFiles.length}.pid`);
     fixture.pidFiles.push(pidFile);
-    const result = spawnSync('bash', [script, stepId], {
+    const result = spawnSync('bash', [script, stepId, ...options], {
         cwd: path.join(fixture.root, 'frontend'),
         env: { ...fixture.env, SERVER_PID_FILE: pidFile, ...environment },
         encoding: 'utf8',
@@ -523,4 +523,38 @@ it('scrolls just the variants mockup to the two-class plate', () => {
     ]);
     const result = compare();
     expect(result.calls).toContain('scroll=690 character-sheet 6');
+});
+
+it('keeps an original for changed frames in a step manifest across repeated captures', () => {
+    write(
+        `${sheet}/frames/${id}.json`,
+        JSON.stringify({
+            [id]: [
+                { frame: '59', mockup: 'character-sheet', change: 'Fit <wide> labels' },
+                { frame: '60', mockup: 'character-sheet' },
+            ],
+        }),
+    );
+    expect(compare().status).not.toBe(0);
+
+    expect(existsSync(comparisonFile('commit'))).toBe(false);
+
+    expect(compare({}, id, ['--before']).status).toBe(0);
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+        expect(compare().status).toBe(0);
+
+        expect(readFileSync(comparisonFile('index.html'), 'utf8')).toContain(
+            'Fit &lt;wide&gt; labels',
+        );
+
+        expect(existsSync(comparisonFile('59-before.png'))).toBe(true);
+
+        expect(existsSync(comparisonFile('60-before.png'))).toBe(false);
+    }
+});
+
+it('rejects a step manifest keyed to another step', () => {
+    write(`${sheet}/frames/${id}.json`, JSON.stringify({ other: [phone] }));
+    expect(compare().status).not.toBe(0);
 });

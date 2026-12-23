@@ -133,7 +133,7 @@
           <h2>Build order</h2>
           <p class="outcome">Start the three steps in Stage 1 together. A stage is fully merged
             when all its steps have merged into <code>feature/sheet-m2</code>. Stages can overlap.
-            Start each step as soon as its listed prerequisites have merged and a builder is free.</p>
+            Check shared decisions and ownership before each launch. Stage 5 starts with a combined review.</p>
           <ol class="schedule" aria-label="Parallel builds and their prerequisites">
             <li>
               <h3 id="stage-1">Stage 1 · Tooling and design</h3>
@@ -158,12 +158,22 @@
             </li>
             <li>
               <h3 id="stage-5">Stage 5 · Integration and verification</h3>
-              <a href="#step-2-6">2.6 Integration<small>ThinkPad · After 2.0b, 2.4a, 2.4b and 2.5</small></a>
+              <a href="#step-2-6">2.6 Integration<small>ThinkPad · After 2.0b, 2.4a, 2.4b, 2.5 and the simplification review</small></a>
             </li>
           </ol>
           <p>For example, if 2.1 merges first, start 2.3a while the capture script is still
             being built. The layout work can continue while 2.0b is open. Integration waits
             for all three changes to the assembled sheet and the coordination work.</p>
+
+          <h3>Before each launch</h3>
+          <p><b>All ten steps</b> default to Opus 5.5 on Claude at high effort for the build and
+            GPT-6.2 Sol on Codex at high effort for review. Check availability on the assigned
+            machine. Apply any launch overrides with <code>--implementer</code> or
+            <code>--reviewer</code> and record both assignments in the brief.</p>
+          <p>Check shared decisions, components and open questions against active siblings.
+            Give the spelling dictionary, shared fixtures, route registration and shared controls
+            one owner each when needed. Record the split in the briefs. Only hold work that depends
+            on an unresolved choice.</p>
 
           <h3 id="coordination">Two-machine workflow</h3>
           <p>Start with two builds on <code>ted-thinkpad-L15</code> and one on <code>ted-tsm</code>.
@@ -190,10 +200,27 @@
           </ul>
           <p>Each step has its own branch, brief, tests where behaviour changes, handoff and review.
             Follow the <a href="../character-sheet-build-plan.html#ground">ground rules</a> and
-            <a href="chain.md">chain</a>. Each visual step owns its own key in
-            <code>frames.json</code>. Keep sibling entries when merging. After a sibling lands,
+            <a href="chain.md">chain</a>. Each step owns <code>frames/&lt;id&gt;.json</code>
+            and its own cases under <code>frontend/scripts/a11y/pages/</code>. After a sibling lands,
             take in the latest milestone, rerun the checks and return any changed behaviour to
             review before closing.</p>
+
+          <h3>Evidence for each step</h3>
+          <ul>
+            <li>Run targeted tests and quick checks while building. Commit the handoff, then let
+              <code>bin/step-next</code> run the full checks. Reviewers read the retained report
+              and test independently. Repeat the full checks for changed code or base, or unreliable evidence.
+              Fix valid low-risk findings even when no must-fix remains. Stop after three reviews.</li>
+            <li>For each behaviour change, temporarily break a few representative cases. Record
+              the failing test and restored pass. Try changing the tablet default in 2.3a, removing
+              a scroll reset in 2.3b, duplicating spell counters in 2.4a, losing item nesting in
+              2.4b or dropping focus on resize in 2.5.</li>
+            <li>For affected flows, both agents try touch during momentum, the first tap after a
+              switch, keyboard dismissal and rotation in Expo Go. Record the device, actions,
+              observations and gaps. Include before and after images for changed visuals.</li>
+            <li>Collect cross-step simplifications in each handoff with their source, benefit and
+              rough size. Leave shared changes for the agreed owner.</li>
+          </ul>
         </section>
 
         <section id="step-details">
@@ -208,6 +235,10 @@
               step. Set the viewport per entry. Observe <code>shows</code> and the optional
               <code>state</code> values <code>compact</code>, <code>loading</code> and
               <code>failed</code>. Preserve mockup-only entries and <code>mockupScroll</code>.</li>
+            <li>Preserve per-step manifests and the legacy fallback. Keep
+              <code>bin/compare-frames &lt;id&gt; --before</code> working for existing app and
+              mockup frames marked with <code>change</code>. Carry the original, updated image
+              and explanation through to the comparison page and PR across fix rounds.</li>
             <li>Choose fixture replies, seeded Rails or a blocked API at runtime. Migrate the
               <code>env</code> entries, including 0.3's unauthorised and offline list states and
               F1's loading and missing routes. Clear request overrides between captures.</li>
@@ -236,6 +267,9 @@
               the latest-tip check and the single-machine workflow.</li>
           </ul>
           <ul class="checks">
+            <li>Test the pre-launch check for conflicting ownership, unresolved shared decisions
+              and model overrides. Transfer a failed run and verify the report is available or
+              rerun the checks. Avoid repeating a trusted full run on unchanged work.</li>
             <li>Exercise two simultaneous completions that unlock one step. Verify one launch,
               both sets of screenshots reachable from their PRs and one approved close at a time.</li>
             <li>Rehearse an unavailable worker and a retry after the milestone advances. Use
@@ -251,7 +285,8 @@
               the sparse sheet. Leave tabs off until the character is known.</li>
             <li>Preserve existing frame numbers. Record the new IDs in the
               <a href="#frames">coverage table</a> and register mockup-only entries in
-              <code>frames.json</code>. Check each existing wide example against the fixtures
+              <code>frames/2.1.json</code>. Capture originals before editing existing mockups.
+              Check each existing wide example against the fixtures
               and the <a href="milestone-1.html#differences">phone corrections</a>.</li>
             <li>Add the wide plates, attached strip and column arrangements to the
               <a href="../design-system.html#sheet-header">design system</a>. Include the
@@ -319,7 +354,7 @@
               seeded sheets have no warnings.</li>
             <li>Keep the plate and strip still while scrolling either column on tablet or any
               of the three on desktop. Reset only the newly selected tab on a deliberate switch.</li>
-            <li>Update <code>frontend/scripts/a11y/pages.js</code> and its runner for these
+            <li>Add cases in <code>frontend/scripts/a11y/pages/2.3b.js</code> and update the runner for these
               layouts in this step. Check permanent sections directly, exercise the remaining
               tabs, and run the compact case only at phone widths. Make sure the checks reach
               content below the fold in each independent column.</li>
@@ -389,12 +424,17 @@
           </ul>
 
           <h3 id="step-2-6">2.6 Verify the integrated sheet</h3>
-          <p>After 2.0b, 2.4a, 2.4b and 2.5. Use the seeded Rails API with fixture mode off.
+          <p><b>Before 2.6.</b> Once 2.0b, 2.4a, 2.4b and 2.5 merge, a fresh reviewer compares
+            the whole milestone against <code>origin/main</code>. Combine handoff ideas with a search
+            for repeated layout logic, inconsistent behaviour, unnecessary abstractions and redundant
+            tests. You select the changes to make. Merge those through reviewed PRs first and record
+            decisions and deferrals in the 2.6 handoff.</p>
+          <p><b>Integration.</b> Use the seeded Rails API with fixture mode off.
             Recheck scroll and focus with the final content heights. Open each character from
             the list and return with Back. Check every <a href="#frames">wide reference</a> against
             the running app.</p>
           <ul>
-            <li>Register the seeded pairs in <code>frames.json</code>. Extend the shared capture
+            <li>Register the seeded pairs in <code>frames/2.6.json</code>. Extend the shared capture
               script to scroll just the Stats column or panel to Skills for d2, t3, d8 and t10.
               Use the actual tab and scroll controls. Keep Play at the top and confirm the
               intended content is visible before taking each shot.</li>
@@ -412,6 +452,12 @@
               Expo Go, including tablet rotation and a phone regression pass. Record devices,
               text sizes and any gaps in the handoff.</li>
           </ul>
+          <p><b>After 2.6 merges.</b> Fetch the milestone and main. Run
+            <code>bin/check-milestone</code> at the clean milestone tip. A fresh independent reviewer
+            examines <code>git diff origin/main...origin/feature/sheet-m2</code>, tracing interactions
+            across steps. Include caster and non-caster defaults, shared counters, request recovery
+            and focus during resize with fully populated columns. Record both revisions, results,
+            findings and gaps in the milestone PR. Recheck fixes on the new tip before approval.</p>
         </section>
 
         <section id="m2-done">
@@ -425,7 +471,9 @@
               stays centred at 1440 while the backgrounds fill the window.</li>
             <li>Changing tabs, rotating and resizing preserve the expected selection, focus
               and scroll positions. Counters appear once when Play and Spells are both visible.</li>
-            <li>Accessibility, hit areas, smoke tests and <code>bin/check-step 2.6</code> pass.
+            <li>The simplification decisions and independent final review are recorded.
+              <code>bin/check-milestone</code> passes frontend, accessibility, hit areas, smoke
+              tests and Rails CI at the final commit.
               All ten steps have a review and a <a href="log/">log entry</a> before
               <code>feature/sheet-m2</code> merges into <code>main</code>.</li>
           </ul>

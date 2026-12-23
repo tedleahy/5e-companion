@@ -52,9 +52,13 @@ parse_args() {
 choose_models() {
     local builder="Opus 5.5" other="GPT-6.2 Sol"
     [[ "$id" != B* ]] || { builder="GPT-6.2 Sol" other="Opus 5.5"; }
+    if [[ "$id" == 2.* ]]; then
+        builder="Opus 5.5 on Claude, high effort"
+        other="GPT-6.2 Sol on Codex, high effort"
+    fi
     implementer=${implementer:-$builder}
     # Naming the usual reviewer as the builder swaps the pair.
-    [[ "$(bare_name "$implementer")" != "$other" ]] || other=$builder
+    [[ "$(bare_name "$implementer")" != "$(bare_name "$other")" ]] || other=$builder
     reviewer=${reviewer:-$other}
 }
 
@@ -143,6 +147,7 @@ fill_template() {
     text=$(<"$1")
     # Quote the replacement. An unquoted & would be read as the matched text.
     text="${text//'<id>'/"$id"}"
+    text="${text//'<previous>'/"$R"}"
     text="${text//'<r>'/"$round"}"
     text="${text//'<comparison-branch>'/"$comparison_branch"}"
     text="${text//'<step-branch>'/"$step_branch"}"
@@ -197,7 +202,7 @@ build_done() {
 
 offer_build() {
     local extra=${1:-} stage=build template=build-prompt.md prompt
-    if [[ "$round" -eq 2 ]]; then
+    if [[ "$round" -ge 2 ]]; then
         stage=fixes
         template=fix-prompt.md
     fi
@@ -214,12 +219,12 @@ offer_build() {
 }
 
 summary_lines() {
-    printf '%s\n' "$1" | grep -E '^(Scope|Frontend|Accessibility|Smoke test|Backend|Size):' || true
+    printf '%s\n' "$1" | grep -E '^(Report|Commit|Result|Scope|Frontend|Accessibility|Smoke test|Backend|Size):' || true
 }
 
 offer_review() {
     local check_output=$1 stage=review template=reviewer-prompt.md prompt
-    if [[ "$round" -eq 2 ]]; then
+    if [[ "$round" -ge 2 ]]; then
         stage="fix check"
         template=fix-check-prompt.md
     fi
@@ -251,10 +256,11 @@ show_next() {
             emit_you "the review file docs/sheet-build/reviews/${id}-round-${R}.md has no Open must-fix findings: line"
         fi
         local n="${BASH_REMATCH[1]}"
-        if [[ "$n" -eq 0 || "$R" -ge 2 ]]; then
+        if owner_can_close; then
             require_committed_questions
             update_pull_request
             [[ "$n" -eq 0 ]] || emit_you "must-fix findings are still open after the fixes: ${n}"
+            if has_safe_fixes; then emit_you "safe should-fix findings remain after three reviews"; fi
             emit_you "approve the step, then run bin/step-next ${id} --close"
         fi
     fi
@@ -263,14 +269,20 @@ show_next() {
     if [[ "$round" -eq 1 ]]; then
         round_start=$(first_commit "$brief")
     else
-        round_start=$(first_commit "docs/sheet-build/reviews/${id}-round-1.md")
+        round_start=$(first_commit "docs/sheet-build/reviews/${id}-round-${R}.md")
     fi
     if ! build_done; then
         offer_build
     fi
 
     local check_status=0 check_output dirty extra=
-    check_output=$(bin/check-step "$id" 2>&1) || check_status=$?
+    # Stream progress to the terminal while keeping the summary for the next prompt.
+    local transcript
+    transcript=$(mktemp)
+    bin/check-step "$id" 2>&1 | tee "$transcript" |
+        sed -unE '/^(Running |Report: |Result: )/p' >&2 || check_status=$?
+    check_output=$(<"$transcript")
+    rm -f "$transcript"
     dirty=$(git status --porcelain)
     if [[ "$check_status" -ne 0 || -n "$dirty" ]]; then
         if [[ "$check_status" -ne 0 ]]; then
@@ -462,7 +474,26 @@ write_usage() {
     if [[ "$saw_agent" -eq 0 ]]; then
         printf '%s\n' "$agent_line" >> "$tmp"
     fi
+    # Replace, rather than duplicate, timings if a close is retried after merging the base.
+    sed -i '/^Build: .*Review rounds: .*Decision wait:/d' "$tmp"
+    write_timings >> "$tmp"
     mv "$tmp" "$log_path"
+}
+
+# Elapsed commit-to-commit times include interruptions. Only this worktree has its check reports.
+write_timings() {
+    local start handoff ready reports seconds
+    start=$(git log --reverse --format=%ct "$base..HEAD" -- "docs/sheet-build/briefs/$id.md" | sed -n '1p')
+    handoff=$(git log --reverse --format=%ct "$base..HEAD" -- "docs/sheet-build/handoffs/$id.md" | sed -n '1p')
+    ready=$(git log -1 --format=%ct -- "docs/sheet-build/reviews/$id-round-$R.md")
+    reports="$(git rev-parse --path-format=absolute --git-path sheet-checks)/$id"
+    seconds=unavailable
+    if compgen -G "$reports/*.log" >/dev/null; then
+        seconds=$(awk '/^Result: (passed|failed) in [0-9]+s$/ { total += $4; runs++ }
+            END { if (runs) printf "%ds (%d runs)", total, runs; else print "unavailable" }' "$reports"/*.log)
+    fi
+    printf 'Build: %ss   Local checks: %s   Review rounds: %s   Decision wait: %ss\n' \
+        "$((handoff - start))" "$seconds" "$R" "$(( $(date +%s) - ready ))"
 }
 
 # Pushes the step's comparison pictures to the screenshots branch and sets pictures_commit to the commit
@@ -516,7 +547,14 @@ picture() {
 screenshots_section() {
     local dir="docs/sheet-build/comparison/${id}" frame rows= alone= names=
     [[ -n "$pictures_commit" ]] || return 0
-    while IFS= read -r frame; do
+    local manifest="docs/sheet-build/frames/$id.json" change side differences=
+    [[ -f "$manifest" ]] || manifest=docs/sheet-build/frames.json
+    while IFS=$'\t' read -r frame change; do
+        if [[ -n "$change" && -f "$dir/$frame-before.png" ]]; then
+            side=mockup
+            [[ ! -f "$dir/$frame-app.png" ]] || side=app
+            differences+="| $frame · ${change//|/\\|} | $(picture "$frame" before) | $(picture "$frame" "$side") |"$'\n'
+        fi
         if [[ -f "${dir}/${frame}-app.png" ]]; then
             rows+="| ${frame} | $(picture "$frame" app) | $(picture "$frame" mockup) |"$'\n'
         elif [[ -f "${dir}/${frame}-mockup.png" ]]; then
@@ -525,9 +563,12 @@ screenshots_section() {
             # would stack them.
             alone+="${alone:+ }$(picture "$frame" mockup)"
         fi
-    done < <("$jq" -r --arg id "$id" '.[$id][].frame' docs/sheet-build/frames.json)
+    done < <("$jq" -r --arg id "$id" '.[$id][] | [.frame, .change] | @tsv' "$manifest")
 
     printf '\n## Screenshots\nTaken at %s.\n' "$(< "${dir}/commit")"
+    if [[ -n "$differences" ]]; then
+        printf '\n| Intended change | Before | After |\n| --- | --- | --- |\n%s' "$differences"
+    fi
     if [[ -n "$rows" ]]; then
         printf '\n| Frame | App | Mockup |\n| --- | --- | --- |\n%s' "$rows"
     fi
@@ -547,10 +588,14 @@ copy_review_section() {
 pr_body() {
     local head=$1 handoff="docs/sheet-build/handoffs/${id}.md" repo_url
     repo_url=$(gh repo view --json url --jq .url)
-    # First, because these are what the plan owner has to act on.
+    local context
+    context=$(review_section Context < "$handoff")
+    printf '## Context\n%s\n\n' "${context:-$title}"
     copy_review_section 'Questions for you'
     awk '
-        /^## / { show = /^## (What changed|Choices the plan left open|Tried for real)/ }
+        /^## What changed$/ { $0 = "## Changes" }
+        /^## Tried for real$/ { $0 = "## Verification" }
+        /^## / { show = /^## (Changes|Choices the plan left open|Verification|Cross-step simplifications)$/ }
         show { print }
     ' "$handoff"
     printf '\n'
@@ -591,7 +636,13 @@ update_pull_request() {
 # Whether the last review put the step in front of the plan owner, as show_next decides it.
 owner_can_close() {
     [[ "$R" -ge 1 && "$(findings_line "$R")" =~ ^Open\ must-fix\ findings:\ ([0-9]+)$ ]] || return 1
-    [[ "${BASH_REMATCH[1]}" -eq 0 || "$R" -ge 2 ]]
+    [[ "$R" -ge 3 ]] || { [[ "${BASH_REMATCH[1]}" -eq 0 ]] && ! has_safe_fixes; }
+}
+
+# Only explicit, still-open items in the latest summary authorize another fix round.
+has_safe_fixes() {
+    git show "HEAD:docs/sheet-build/reviews/${id}-round-${R}.md" |
+        review_section 'Review summary' | grep -E '^- \[safe\] should-fix ' >/dev/null
 }
 
 # Brings the local milestone branch up to the merge. Git refuses to update a branch that a worktree

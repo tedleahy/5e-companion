@@ -94,7 +94,7 @@ npm run check:smoke
 
 `npm run format` fixes anything `format:check` reports.
 
-`check:a11y` builds the app and checks its accessibility and hit areas in a browser, so it needs `chromium` on your `PATH`. It answers the API itself, so Rails can be off. Add a page to `scripts/a11y/pages.js` for every new route, tab and state.
+`check:a11y` builds the app and checks its accessibility and hit areas in a browser, so it needs `chromium` on your `PATH`. It answers the API itself, so Rails can be off. For each new route, tab or state, export an array of cases from `scripts/a11y/pages/<screen>.js`. The loader in `scripts/a11y/pages.js` describes the fields and appends modules in filename order.
 
 `check:smoke` builds the app and runs the whole-sheet smoke test in Chromium. It opens Brenna
 from the list. After scrolling Play, it presses Right Arrow and checks the Stats tab's focus, the

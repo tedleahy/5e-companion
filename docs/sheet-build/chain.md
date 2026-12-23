@@ -10,15 +10,15 @@ flowchart TD
     question -- "no" --> gate1{"Check passes?"}
     gate1 -- "no" --> build
     gate1 -- "yes" --> review["review"]
-    review --> mustFix{"Must-fix<br/>findings?"}
+    review --> mustFix{"Must-fix or marked safe<br/>and below round 3?"}
     mustFix -- "no" --> owner{"You approve the<br/>pull request?"}
     mustFix -- "yes" --> fixes["fixes<br/>the builder's thread"]
     fixes --> gate2{"Check passes?"}
     gate2 -- "no" --> fixes
     gate2 -- "yes" --> fixCheck["fix check<br/>the reviewer's thread"]
-    fixCheck --> owner
+    fixCheck --> mustFix
     owner -- "approved" --> close["Close the step:<br/>log, merge"]
-    close --> build
+    close --> coordinator["Coordinator checks prerequisites"]
 ```
 
 - **Who does what:** Opus 5.5 builds the frontend steps and any step outside the two streams, and GPT-6.2
@@ -34,7 +34,12 @@ flowchart TD
   frontend checks when Android capture or parallel Rails CI is running, and close one PR at a time.
   For milestone 2, follow the [two-machine schedule](milestone-2.html#coordination) from the first
   launch. The ThinkPad coordinates starts, screenshot publication and closes on both machines.
-- **One round of fixes:** whatever is still open after the fix check goes to the plan owner.
+- **Up to three reviews.** Round 1 covers the whole step. Rounds 2 and 3 check fixes and regressions
+  only when needed. In `## Review summary`, start each safe, local, low-risk improvement with
+  `- [safe] should-fix ` followed by the source round and a short description. The script returns these
+  to the builder even if there are zero must-fix findings. Leave disputed or risky changes, new scope
+  and product decisions for the owner. Carry forward open findings and questions in full. After round 3
+  the owner decides what remains. A failed gate repeats the current round.
 
 ## Every stage
 
@@ -83,9 +88,9 @@ If neither works, say in your final message that the handover failed and which s
 The `Model:` line is who does this stage. It can also say where the model runs and at what effort, such as
 `Gemini 4 Neon on Cursor, xhigh effort`. Use high effort when it doesn't say.
 
-- Opus 5.5, with no provider:
+- Opus 5.5 on Claude (also the default provider):
   `{"instanceId":"claudeAgent","model":"claude-opus-5-5","options":[{"id":"effort","value":"high"},{"id":"fastMode","value":false}]}`
-- GPT-6.2 Sol, with no provider:
+- GPT-6.2 Sol on Codex (also the default provider):
   `{"instanceId":"codex","model":"gpt-6.2-sol","options":[{"id":"reasoningEffort","value":"high"}]}`
 - Anything else: find it in `orchestrator_capabilities`, under the named provider if there is one. If
   nothing matches, or several providers have it and the line doesn't say which, stop and ask the plan
@@ -95,8 +100,8 @@ The `Model:` line is who does this stage. It can also say where the model runs a
 
 Anything only the plan owner can decide goes in a `## Questions for you` section. The builder writes one in
 the handoff. The reviewer adds its own questions to the builder's unanswered ones, and writes the full list
-in the review. `bin/step-next` copies the latest review's section to the top of the pull request
-description, and refuses a review without one. Write `None.` when there are no questions.
+in the review. `bin/step-next` copies the latest review's section immediately after `## Context` in the
+pull request description, and refuses a review without one. Write `None.` when there are no questions.
 
 They answer from the description alone, so write for someone who hasn't read the code, the brief or the
 review. Give each question a `###` heading that asks it in plain words, then:
@@ -113,8 +118,22 @@ obvious default, which belongs under "Choices the plan left open".
 
 ## Building
 
-A step that adds a route, tab or state lists `frontend/scripts/a11y/pages.js` in its allowed paths, so it
-can add a page for each. `bin/check-step` runs `npm run check:a11y` and the whole-sheet smoke test,
+Run targeted tests and `bin/check-step --quick <id>` while building. Before committing the handoff,
+temporarily break a few plausible behaviours one at a time. Name the test that fails for each and why,
+strengthen any misses, undo just the mutation and confirm green. Skip this for work with no testable
+behaviour. Simplify within scope. Record worthwhile changes spanning steps in the handoff with the
+idea, benefit, source and rough size. Scope and size are warnings. Explain departures and coordinate
+edits to another step's files first.
+
+`bin/step-next <id>` runs the full `bin/check-step` once before offering each review. Read its report,
+inspect any warnings, run independent targeted tests and try the real scenario. Repeat the full run
+after code or base changes, or when the report is missing, stale or suspect. A review or log commit
+alone doesn't invalidate it. Each run, including failures, records its output, commit, duration and
+result under `$(git rev-parse --git-path sheet-checks)/<id>/` outside tracked files. Use the printed
+path. After a machine transfer, rerun if the original evidence isn't available.
+
+For new routes, tabs and states, export an array of cases from `frontend/scripts/a11y/pages/<screen>.js`
+and list that file in the brief. The existing `pages.js` loader includes these in filename order. `bin/check-step` runs `npm run check:a11y` and the whole-sheet smoke test,
 `npm run check:smoke`, when a step changes `frontend/`, and both need Chromium. A step that changes how
 the list, tabs, header or sheet scroll behave may need to update `frontend/scripts/sheet-smoke.js`.
 
@@ -127,12 +146,16 @@ bin/android-shot /component-library --font-scale 1 --font-scale 2 --to <section>
 
 Look at each picture for text that's cut off, split mid-word or outside its shape. The web can't show
 these, because it ignores the system text size. Name only the sections the step changed, since every
-picture costs tokens, and don't drive the emulator by hand unless you're chasing a particular bug.
+picture costs tokens. When touch, scroll, focus or keyboard handling changes, both agents also use
+the affected flows in Expo Go on a device or emulator. Tap during momentum and immediately after a
+switch, dismiss the keyboard, rotate and verify focus, selection and independent scroll positions.
+Record device, actions, results and gaps separately from screenshots.
 `frontend/README.md` has the options. If it refuses for lack of memory, say so in the handoff or review
 and carry on.
 
 `bin/step-next` takes a step's comparison page before each review, when the step has frames in
-`docs/sheet-build/frames.json`. The page is in the step worktree's git-ignored
+`docs/sheet-build/frames/<id>.json`. Use the same keyed shape as the legacy `frames.json`,
+which remains the fallback for older steps. Each step owns one file. The page is in the step worktree's git-ignored
 `docs/sheet-build/comparison/<id>/`. Taking one needs Docker and Chromium.
 
 So a step that changes what a screen or a mockup frame looks like lists those frames there. An entry with a
@@ -142,6 +165,12 @@ So a step that changes what a screen or a mockup frame looks like lists those fr
 Fixture comparisons can run side by side across worktrees because capture servers use ephemeral ports
 and each worktree has its own Metro cache. Seeded comparisons take turns because they share port 3933
 and the seeded comparison database, and leave the shared Postgres service running for other worktrees.
+
+For an existing screen or mockup, add a short `"change"` string to each affected entry. Commit the
+manifest and run `bin/compare-frames <id> --before` on the original code before editing. It captures
+only annotated entries, using the app when a route exists and the mockup otherwise. Keep the ignored
+`comparison/<id>-before/` directory through fixes. On transfer, bring that baseline or recreate it at
+the recorded commit. Missing originals block comparison. Leave genuinely new frames unannotated.
 
 When `bin/step-next` opens or refreshes the pull request, it puts the same pictures in the description. It
 pushes them to the `screenshots` branch, which is never merged. The repository is public, so the pictures
@@ -154,7 +183,7 @@ They review the step on its pull request. The thread they ask in does this:
 1. Read their comments if they left any there: `gh pr view <url> --comments` for the general ones, and
    `gh api repos/{owner}/{repo}/pulls/<number>/comments` for the ones on lines.
 2. Make the changes, commit them, and run `bin/check-step <id>`. If they change how a frame in
-   `frames.json` looks, run `bin/compare-frames <id>` too, so the pull request gets new pictures.
+   the manifest looks, run `bin/compare-frames <id>` too, so the pull request gets new pictures.
 3. Add what changed to the handoff and commit it. If that settles a must-fix or should-fix finding,
    say so in the last review file, update its `## Review summary`, and update its
    `Open must-fix findings:` line when must-fix findings changed.
@@ -174,11 +203,11 @@ When the plan owner approves the step, the thread they approve it in does this:
    in and run `bin/check-step <id>`. Return changes to reviewed behavior, including conflict resolutions,
    to the reviewer before closing. Retake comparisons if the update changes the captured screens.
 2. Write `docs/sheet-build/log/<id>.md` from the log entry template, all but the three usage lines. Use
-   the brief's implementer and reviewer, and their review time if they gave it. The usage lines
+   the brief's implementer and reviewer. The usage lines
    cover Claude, Codex and Antigravity, but Antigravity's limits aren't recorded, only its tokens. Add
    what the plan owner tells you of those. If a model ran on another provider, say in the entry that its
    usage isn't recorded.
-3. Run `bin/step-next <id> --close`. It fills in the usage lines, commits the log entry, pushes the
+3. Run `bin/step-next <id> --close`. It fills in usage and timings, commits the log entry, pushes the
    branch, merges the pull request, and deletes the branch on GitHub. The script serializes closes
    across this repository's worktrees and verifies the fetched milestone tip before committing the log
    and merging. This step's worktree stays, so the
@@ -190,8 +219,13 @@ When the plan owner approves the step, the thread they approve it in does this:
    names and carry on. If it prints `Could not update the local <milestone>`, the pull
    request is still merged. Bring the local branch up to `origin/<milestone>` before the next step starts.
    If you can't, stop and tell the plan owner.
-4. Check for newly eligible steps as below. If this was the milestone's last step, tell the plan owner
-   it's ready for their decisions.
+4. Check for newly eligible steps as below. Before starting integration, and again when it
+   closes, follow "Finishing a milestone" below.
+
+The closing log measures elapsed time from the first brief commit to the first handoff, summed check
+durations in this worktree including retries, and committed review rounds. Decision wait is the interval
+from the latest review commit to closing, including interruptions and merge work. It only approximates
+waiting for approval. Local check totals can be incomplete after a transfer.
 
 ## Starting a step
 
@@ -201,12 +235,12 @@ last prerequisite handles the handoff. For milestone 2, report eligible steps to
 coordinator, who alone launches them. Before launching, fetch the milestone, check its log entries
 and look for an existing step thread or branch.
 
-For a parallel group, give each step its own files where possible. Assign shared shell, contract and
-fixture changes to a prerequisite or to one sibling. Coordinate edits to the route registration,
-accessibility cases and frame manifest as the branches close.
-
-B1 and F1 are the trial of this chain. When either closes, stop instead of starting B2 or F2. Give the plan
-owner its usage and what its review caught, and start the next step when they say to.
+Before launching siblings, confirm prerequisites, assigned machines, providers, models and efforts.
+Check shared components, open questions and file ownership with active siblings. Give each shared
+route, contract, fixture, dictionary or runner one owner. Resolve blocking decisions before starting
+dependent work. Keep independent builds moving. Record assignments in the briefs and report newly
+eligible steps to the coordinator. Only the coordinator schedules starts, publication and closes
+across machines. Local locks cannot protect another machine.
 
 The milestone's first step needs its branch. Create a local `feature/sheet-m<n>` from
 `origin/main` and push it.
@@ -223,3 +257,22 @@ bin/step-next F2 --implementer "Gemini 4 Neon on Cursor"
 ```
 
 Launch the printed `Model:`. The brief then records those names, so the review and the fixes use them too.
+
+## Finishing a milestone
+
+1. **Before integration**, fetch the milestone and main. Give a fresh reviewer the full
+   `git diff origin/main...origin/feature/sheet-m<n>`, step handoffs and review notes. Consolidate
+   cross-step ideas and look for duplicate logic, inconsistent behaviour, unnecessary abstractions and
+   redundant tests. Report source, affected files, benefit, risk and approximate size for each. The owner
+   selects what to pursue. Complete accepted changes on reviewed step branches before integration.
+   Record decisions and deferrals in the integration handoff.
+2. **Integration** is a normal reviewed step. Exercise the definition of done against seeded Rails,
+   including native and web interactions, and record gaps. Merge the approved integration PR.
+3. **After integration**, fetch main and the milestone again. On the clean, fetched milestone tip run
+   `bin/check-milestone`. It reports the base and tip, runs the complete frontend suite, accessibility
+   and smoke checks, starts Postgres and runs Rails CI regardless of changed paths. Inspect the report.
+4. Give a fresh independent reviewer the full diff against fetched main and the definition of done.
+   Trace interactions across steps, reproduce plausible failures and inspect the final evidence. Report
+   findings separately from the integration step review. Put both commit IDs, results, remaining risks
+   and owner decisions in the milestone PR. Fix issues through approved branches, repeat checks on
+   any new tip and return affected interactions to review before seeking approval to merge into main.

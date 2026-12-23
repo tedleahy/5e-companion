@@ -1,17 +1,20 @@
 # Handoff: step <id>
 
-<!-- The pull request's description starts with the latest review's questions. "What changed", "Choices
-     the plan left open" and "Tried for real" come next, then the review's summary and the comparison
-     page's screenshots. -->
+## Context
+<What was missing or wrong, why it matters and how this helps. This opens the PR.>
 
-## What changed
+## Changes
 <A few lines. Not a file list.>
 
 ## Choices the plan left open
 <Each with the option taken and why, including the ones in the brief, or "None". Nobody approved these
 before you built them, so the plan owner reads them first.>
 
-## Tried for real
+## Verification
+<Targeted and quick checks, outcomes and gaps. For representative mutations name the change, failing
+test and restored pass. Record relevant native gestures, device and results. The reviewer reports
+the subsequent full checks in the PR summary.>
+
 <What you ran or opened, with which data, and what you saw. Include the output or the sheet's URL where
 it helps. Say what you couldn't try and why.>
 
@@ -27,8 +30,8 @@ into the review, which is how they reach the pull request.>
 <Where to look hardest. If the step is more than 50% over the brief's expected size, or changed any file
 outside the brief's allowed paths, say why here too.>
 
-## Must-fix findings
-<After a review: each one, and what you did about it.>
+## Cross-step simplifications
+<One bullet per idea with the affected steps or files, origin, benefit and rough size, or "None".>
 
-## Checks
-<bin/check-step output summary>      Comparison page: docs/sheet-build/comparison/<id>/
+## Review fixes
+<After a review: each must-fix and marked safe should-fix, outcome or reason to escalate.>

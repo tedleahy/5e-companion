@@ -77,9 +77,10 @@
             <li>UI copy is American English, sentence case, second person for the player and third person
               for the character, with no pronouns for the character because the data model stores none.
               This plan and the design system stay in British English.</li>
-            <li>Run tools through <code>env mise exec --</code>. Finish each step with
-              <code>bin/check-step &lt;id&gt;</code>.</li>
-            <li>Stay inside the step's allowed paths. If the step needs something from a later step, stop
+            <li>Run tools through <code>env mise exec --</code>. Use targeted tests and
+              <code>bin/check-step --quick &lt;id&gt;</code> during development. Commit the handoff,
+              then run <code>bin/step-next &lt;id&gt;</code> for the full checks.</li>
+            <li>Explain any work outside the brief's allowed paths and respect sibling ownership. If the step needs something from a later step, stop
               and say so in the handoff instead of building it.</li>
             <li>Write the least code that meets the brief and passes its tests. Handle only what the app can
               produce or someone could plausibly write. Add no option, abstraction, guard or fallback that
@@ -325,11 +326,10 @@
           <ol class="flow">
             <li><b>Brief</b>The builder commits a one-page brief. It only waits for you if something needs
               your decision.</li>
-            <li><b>Build</b>Tests first, then the code, until <code>bin/check-step</code> passes.</li>
-            <li><b>Try it</b>The builder uses the result for real, with seeded data.</li>
-            <li><b>Review</b><code>bin/step-next</code> reruns the checks and retakes the screenshots, then
-              the other model reviews.</li>
-            <li><b>Fixes</b>One round, in the builder's thread. The reviewer checks only those fixes.</li>
+            <li><b>Build</b>Tests first, then the code. Break a few behaviours deliberately and verify the tests catch them.</li>
+            <li><b>Try it</b>Use seeded data. Check affected native gestures, keyboard and focus on a device or emulator.</li>
+            <li><b>Review</b><code>bin/step-next</code> runs full checks and captures frames. The other model reads the report and tests independently.</li>
+            <li><b>Fixes</b>Up to two rounds with the same agents, checking fixes and regressions.</li>
             <li><b>You</b>Review the pull request. Approve it, or send it back with comments.</li>
           </ol>
 
@@ -341,20 +341,21 @@
             <li><b>You see choices on the pull request.</b> Its description lists what the plan left open and
               what the builder chose. You may sometimes disagree with one after it's built. That's the price
               of not approving every brief.</li>
-            <li><b>Questions come first on the pull request.</b> Each one has the context, options and
+            <li><b>Questions follow Context on the pull request.</b> Each one has the context, options and
               recommendation you need to answer it there. <code>bin/step-next</code> refuses a review that
               doesn't list them or say there are none.</li>
             <li><b>Passing tests aren't enough.</b> Four of milestone 0's bugs got past tests that used
               made-up data or a simplified setup. The handoff says what was tried for real and what
               happened.</li>
             <li><b>Must-fix means broken.</b> Wrong behaviour, an accessibility failure, a missing requirement
-              or a failed check. A missing test counts only when it's for app behaviour. Other problems are
-              listed for you and don't cost a round. Style preferences aren't findings at all.</li>
-            <li><b>One round of fixes.</b> Whatever is still open after the fix check comes to you.</li>
-            <li><b>Scope is enforced mechanically.</b> <code>bin/check-step</code> fails when the diff against
-              the milestone branch leaves the brief's allowed paths.</li>
-            <li><b>Nothing takes an agent's word for it.</b> <code>bin/step-next</code> reruns the checks and
-              retakes the screenshots itself, and offers no review until they pass.</li>
+              or a failed check. A missing test counts only when it's for app behaviour. Style preferences are outside review.</li>
+            <li><b>Fix clear problems automatically.</b> A must-fix or a marked low-risk should-fix
+              triggers another pass. Product decisions, risky refactors, new scope and anything open
+              after the third review come to you.</li>
+            <li><b>Scope and size are warnings.</b> The reviewer checks any departure against the
+              handoff and the ownership agreed before launching parallel steps.</li>
+            <li><b>One full run per review.</b> Keep the output, commit, result and time, even on
+              failure. Repeat after code or base changes or if evidence is missing or unreliable.</li>
             <li><b>Independent steps can overlap.</b> Use the prerequisites in the step list and the
               <a href="sheet-build/chain.md">chain</a> for worktrees, check scheduling and closing steps.</li>
             <li><b>State lives in files.</b> Briefs, handoffs, reviews and the log are committed to the step
@@ -363,6 +364,18 @@
               and becomes a line on the review checklist or a lint rule. Something you've flagged twice is
               never left to review a third time.</li>
           </ul>
+
+          <h3>Finishing every milestone</h3>
+          <ol>
+            <li>Collect cross-step simplifications in the handoffs. Before integration a fresh reviewer
+              checks the full diff against <code>main</code> for duplication, inconsistent behaviour,
+              unnecessary abstractions and redundant tests. You choose which to tackle.</li>
+            <li>Complete the agreed changes, then test the integrated app against the seeded API and
+              the milestone's definition of done.</li>
+            <li>After integration merges, run <code>bin/check-milestone</code> on the clean final tip.
+              A fresh reviewer checks interactions across the entire diff against <code>main</code>.
+              Record the commits, findings and verification on the milestone PR before approval.</li>
+          </ol>
 
           <div class="decision" id="m0-results">
             <h3>What milestone 0 showed</h3>

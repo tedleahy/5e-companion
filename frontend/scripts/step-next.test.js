@@ -223,7 +223,7 @@ function writeBrief(
 function recordBuild(round = 1) {
     write(
         handoff,
-        `# Handoff\n\n## What changed\n\nBuilt round ${round}.\n\n## Choices the plan left open\n\nChose a dash.\n\n## Tried for real\n\nOpened the sheet.\n\n## Checks\n\nChecks passed.\n`,
+        `# Handoff\n\n## Context\n\nPlayers need the sheet.\n\n## Changes\n\nBuilt round ${round}.\n\n## Choices the plan left open\n\nChose a dash.\n\n## Verification\n\nOpened the sheet.\n\n## Checks\n\nChecks passed.\n`,
     );
     commit(`Fixture build round ${round}`, [handoff]);
 }
@@ -300,6 +300,7 @@ describe('the build', () => {
         ['B5a', 'GPT-6.2 Sol'],
         ['F2', 'Opus 5.5'],
         ['1.9', 'Opus 5.5'],
+        ['2.0b', 'Opus 5.5 on Claude, high effort'],
     ])('offers step %s to %s before it has a brief', (step, model) => {
         const result = next([step]);
         expect(result.status).toBe(0);
@@ -628,7 +629,7 @@ describe('finished reviews', () => {
         );
 
         expect(pullRequestBody()).toContain(
-            '## What changed\n\nBuilt round 1.\n\n## Choices the plan left open\n\nChose a dash.\n\n## Tried for real\n\nOpened the sheet.\n',
+            '## Changes\n\nBuilt round 1.\n\n## Choices the plan left open\n\nChose a dash.\n\n## Verification\n\nOpened the sheet.\n',
         );
 
         expect(pullRequestBody()).not.toContain('Checks passed.');
@@ -733,7 +734,7 @@ describe('finished reviews', () => {
         expectStage(next(), 'you');
 
         expect(pullRequestBody()).toMatch(
-            /^## Questions for you\n\n### Which dash\?\n\n- \*\*A\.\*\* Long\.\n- \*\*B\.\*\* Short\.\n\n## What changed\n/,
+            /^## Context\n\nPlayers need the sheet\.\n\n## Questions for you\n\n### Which dash\?\n\n- \*\*A\.\*\* Long\.\n- \*\*B\.\*\* Short\.\n\n## Changes\n/,
         );
 
         expect(pullRequestBody().match(/Which dash/g)).toHaveLength(1);
@@ -742,7 +743,9 @@ describe('finished reviews', () => {
         write(reviewPath(2), review(2, 'None.'));
         expectStage(next(), 'you');
 
-        expect(pullRequestBody()).toMatch(/^## Questions for you\n\nNone\.\n\n## What changed\n/);
+        expect(pullRequestBody()).toMatch(
+            /^## Context\n\nPlayers need the sheet\.\n\n## Questions for you\n\nNone\.\n\n## Changes\n/,
+        );
 
         expect(pullRequestBody()).not.toContain('Which dash');
     });
@@ -819,13 +822,41 @@ describe('finished reviews', () => {
         recordBuild();
         recordReview(1, 2);
         recordBuild(2);
-        writeReview(2, open);
+        recordReview(2, 1);
+        const secondFix = next();
+        expectStage(secondFix, 'fixes', 'Opus 5.5');
+
+        expect(promptOf(secondFix)).toContain(reviewPath(2));
+
+        const previousReview = git('rev-parse', 'HEAD');
+        recordBuild(3);
+        const recheck = next();
+        expectStage(recheck, 'fix check', 'GPT-6.2 Sol');
+
+        expect(promptOf(recheck)).toContain(`git diff ${previousReview}...${branch}`);
+
+        expect(promptOf(recheck)).toContain(reviewPath(3));
+
+        writeReview(3, open);
         const result = next();
         expectStage(result, 'you');
 
         expect(result.output).toMatch(why);
 
         expect(result.output).toContain(`Pull request: ${pullRequest}\n`);
+    });
+
+    it('routes safe improvements alone to fixes and blocks early close', () => {
+        writeBrief();
+        recordBuild();
+        write(
+            reviewPath(1),
+            '## Questions for you\nNone.\n\n## Review summary\n- [safe] should-fix (round 1) Remove duplication.\n\nOpen must-fix findings: 0\n',
+        );
+        expectStage(next(), 'fixes', 'Opus 5.5');
+
+        writeLog();
+        expect(next([id, '--close']).status).not.toBe(0);
     });
 
     it('names a review whose must-fix count is missing', () => {
@@ -1054,6 +1085,19 @@ describe('screenshots in the pull request', () => {
         expect(git('status', '--porcelain')).toBe('');
     });
 
+    it('publishes explained before and after pairs from a step manifest', () => {
+        recordReviewedStep([]);
+        const manifest = `${sheet}/frames/${id}.json`;
+        write(manifest, JSON.stringify({ [id]: [{ frame: '59', change: 'Fit labels' }] }));
+        commit('Add a changed frame', [manifest]);
+        writeScreenshot('59-before.png', 780);
+        writeScreenshot('59-mockup.png', 780);
+        write(`${comparison}/commit`, 'abc\n');
+        expectStage(next(), 'you');
+
+        expect(pullRequestBody()).toMatch(/59 · Fit labels .*59-before.png.*59-mockup.png/);
+    });
+
     it('keeps earlier pictures reachable, and adds no commit when they have not changed', () => {
         recordReviewedStep([{ frame: '59', mockup: 'character-sheet' }]);
         writeScreenshot('59-mockup.png', 780, 'first');
@@ -1127,6 +1171,7 @@ describe('closing an approved step', () => {
             'Codex usage when it reached you: 6% window, 1% week',
             'Claude usage at closing: 25% window, 2% week',
             'Agent tokens: claude-opus-5-5 1.5M (1.2M cached); gpt-6.2-astra 920 (100 cached); gpt-6.2-sol 310k (200k cached)',
+            expect.stringMatching(/^Build: \d+s .*Review rounds: 2 .*Decision wait: \d+s$/),
         ]);
 
         const create = calls().find((call) => call.startsWith('gh pr create '));
@@ -1218,6 +1263,10 @@ describe('closing an approved step', () => {
 
         const pushedHead = readFileSync(path.join(fixture.root, 'pushed-head'), 'utf8').trim();
         expect(pullRequestBody()).toContain(`${repositoryUrl}/blob/${pushedHead}/${log}`);
+
+        expect(git('show', `HEAD:${log}`)).toMatch(
+            /Build: \d+s .*Review rounds: 1 .*Decision wait: \d+s/,
+        );
 
         expect(calls().some((call) => call.startsWith(`gh pr merge ${pullRequest} `))).toBe(true);
     });
@@ -1640,18 +1689,21 @@ describe('closing an approved step', () => {
         expect(next(['B2']).output).toContain('Next: build\nModel: GPT-6.2 Sol\n');
     });
 
-    it.each([[1], [2]])('closes with findings open only after the fix check: round %i', (round) => {
-        writeBrief();
-        recordBuild();
-        recordReview(1, 1);
-        if (round === 2) {
-            recordBuild(2);
-            recordReview(2, 1);
-        }
-        writeLog();
+    it.each([[1], [2], [3]])(
+        'closes with findings open only after the fix check: round %i',
+        (round) => {
+            writeBrief();
+            recordBuild();
+            recordReview(1, 1);
+            for (let index = 2; index <= round; index++) {
+                recordBuild(index);
+                recordReview(index, 1);
+            }
+            writeLog();
 
-        expect(next([id, '--close']).status === 0).toBe(round === 2);
-    });
+            expect(next([id, '--close']).status === 0).toBe(round === 3);
+        },
+    );
 
     it.each([[[id]], [[id, '--close']]])('does nothing more for a closed step: %j', (args) => {
         writeBrief();

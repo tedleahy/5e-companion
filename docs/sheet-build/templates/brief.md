@@ -25,8 +25,15 @@ or fixture a line comes from.>
 ```allowed
 frontend/src/screens/character-sheet/play/**
 frontend/src/screens/character-sheet/play.test.tsx
-docs/sheet-build/**
+docs/sheet-build/briefs/<id>.md
+docs/sheet-build/handoffs/<id>.md
+docs/sheet-build/reviews/<id>-round-*.md
+docs/sheet-build/frames/<id>.json
+frontend/scripts/a11y/pages/<id>.js
 ```
+
+## Parallel work
+<Machine, shared decisions and owners of any common files. Name any existing visuals needing a baseline.>
 
 ## Not in this step
 <What a neighbouring step owns, and inputs this step won't handle, so nobody builds or reviews them.>
