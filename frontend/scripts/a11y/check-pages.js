@@ -40,13 +40,18 @@ async function checkPages({ origin, pages, widths, onPage }) {
     });
 }
 
-/** Runs a browser check in a fresh Chromium profile and cleans it up even on failure. */
-async function withBrowser(check) {
+/**
+ * Runs a browser check in a fresh Chromium profile and cleans it up even on failure.
+ *
+ * @param check - Given the open tab. Its result is returned.
+ * @param flags - Extra Chromium command line flags.
+ */
+async function withBrowser(check, flags = []) {
     // Chromium is a snap, which can't write to a hidden folder and has its own /tmp.
     const profile = mkdtempSync(path.join(homedir(), 'a11y-chromium-'));
     const chromium = spawn(
         'chromium',
-        ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`],
+        ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, ...flags],
         // Jest gives each test file its own copy of the environment, which a child process only gets
         // when it's passed on.
         { env: process.env, stdio: ['ignore', 'ignore', 'pipe'] },

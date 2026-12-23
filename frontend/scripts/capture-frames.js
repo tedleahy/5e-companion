@@ -21,6 +21,12 @@ const STATE_REPLIES = {
 };
 const STATES = ['compact', ...Object.keys(STATE_REPLIES)];
 
+/**
+ * Draws at 2x, as `mockups/shoot.sh` does. DevTools can emulate the scale instead, but rounds
+ * layout differently, which moves text and edges by a pixel against the mockup.
+ */
+const SCALE_FLAG = '--force-device-scale-factor=2';
+
 /** Answers the list and each sheet from the golden fixtures, as the app's fixture mode does. */
 function fixtureReply({ pathname }) {
     if (pathname === CHARACTERS) return { status: 200, body: { characters: SHEETS, drafts: [] } };
@@ -59,27 +65,29 @@ async function captureFrames({ entries, output, api }) {
         if (frames.length === 0) continue;
 
         await withWebBuild({ dev }, (origin) =>
-            withBrowser(async (tab) => {
-                await tab.send('Emulation.setScrollbarsHidden', { hidden: true });
-                if (!dev && frames.some(({ data }) => data === 'seeded')) {
-                    await resize(tab, '390x812');
-                    await smokeTest(tab, origin);
-                    console.log('Seeded sheet smoke test passed');
-                }
-                for (const entry of frames) {
-                    console.log('Capturing frame', entry.frame);
-                    const image = await capture(tab, { origin, api, entry }).catch((cause) => {
-                        throw new Error(`Frame ${entry.frame}: ${cause.message}`, { cause });
-                    });
-                    writeFileSync(path.join(output, `${entry.frame}-app.png`), image, 'base64');
-                }
-            }),
+            withBrowser(
+                async (tab) => {
+                    await tab.send('Emulation.setScrollbarsHidden', { hidden: true });
+                    if (!dev && frames.some(({ data }) => data === 'seeded')) {
+                        await resize(tab, '390x812');
+                        await smokeTest(tab, origin);
+                        console.log('Seeded sheet smoke test passed');
+                    }
+                    for (const entry of frames) {
+                        const image = await capture(tab, { origin, api, entry });
+                        writeFileSync(path.join(output, `${entry.frame}-app.png`), image, 'base64');
+                    }
+                },
+                [SCALE_FLAG],
+            ),
         );
     }
 }
 
 /** Loads an entry's route in its state, and resolves to the screenshot in base64. */
-async function capture(tab, { origin, api, entry: { route, viewport, data, shows, state } }) {
+async function capture(tab, { origin, api, entry }) {
+    const { frame, route, viewport, data, shows, state } = entry;
+    console.log('Capturing frame', frame);
     // Empty the last page, so that `shows` can't match its text while the next one loads.
     await tab.evaluate('document.body.replaceChildren()');
     await resize(tab, viewport);
@@ -88,7 +96,9 @@ async function capture(tab, { origin, api, entry: { route, viewport, data, shows
     else await tab.send('Fetch.disable');
 
     await tab.send('Page.navigate', { url: origin + route });
-    await waitForText(tab, shows);
+    await waitForText(tab, shows).catch((cause) => {
+        throw new Error(`Frame ${frame}: ${cause.message}`, { cause });
+    });
     if (state === 'compact') {
         await collapsePlate(tab);
         // Bring the first row back into view without reaching the 16-point expansion threshold.
@@ -101,13 +111,14 @@ async function capture(tab, { origin, api, entry: { route, viewport, data, shows
     return image;
 }
 
-/** Sizes the window in points, such as `390x812`, and draws it at 2x as the mockup shots are. */
+/** Sizes the window in points, such as `390x812`. */
 function resize(tab, viewport) {
     const [width, height] = viewport.split('x').map(Number);
     return tab.send('Emulation.setDeviceMetricsOverride', {
         width,
         height,
-        deviceScaleFactor: 2,
+        // Keeps the browser's own scale.
+        deviceScaleFactor: 0,
         mobile: false,
     });
 }
