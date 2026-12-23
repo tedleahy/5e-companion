@@ -80,8 +80,8 @@ async function captureFrames({ entries, output, api }) {
 
 /** Loads an entry's route in its state, and resolves to the screenshot in base64. */
 async function capture(tab, { origin, api, entry: { route, viewport, data, shows, state } }) {
-    // Leave the last page first, so that `shows` can't match its text.
-    await tab.send('Page.navigate', { url: 'about:blank' });
+    // Empty the last page, so that `shows` can't match its text while the next one loads.
+    await tab.evaluate('document.body.replaceChildren()');
     await resize(tab, viewport);
     const reply = STATE_REPLIES[state] ?? (data === 'seeded' ? null : fixtureReply);
     if (reply) await tab.answerApi(api, reply);
