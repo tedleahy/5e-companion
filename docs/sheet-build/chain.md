@@ -32,6 +32,8 @@ flowchart TD
 - **Parallel steps.** Independent steps can run in separate worktrees and pull requests once their
   plan prerequisites have merged. Start with two active frontend builds on this PC. Queue full
   frontend checks when Android capture or parallel Rails CI is running, and close one PR at a time.
+  For milestone 2, follow the [two-machine schedule](milestone-2.html#coordination) from the first
+  launch. The ThinkPad coordinates starts, screenshot publication and closes on both machines.
 - **One round of fixes:** whatever is still open after the fix check goes to the plan owner.
 
 ## Every stage
@@ -194,9 +196,10 @@ When the plan owner approves the step, the thread they approve it in does this:
 ## Starting a step
 
 Follow the prerequisites in the build plan. Steps run in plan order within a stream except where the
-plan marks a parallel group. At a join, every listed prerequisite must have merged. When two sibling
-steps can finish in either order, whoever closes the last prerequisite handles the handoff. Fetch the
-milestone and check its log entries, then check for an existing step thread or branch before launching.
+plan marks a parallel group. At a join, every listed prerequisite must have merged. Whoever closes the
+last prerequisite handles the handoff. For milestone 2, report eligible steps to the ThinkPad
+coordinator, who alone launches them. Before launching, fetch the milestone, check its log entries
+and look for an existing step thread or branch.
 
 For a parallel group, give each step its own files where possible. Assign shared shell, contract and
 fixture changes to a prerequisite or to one sibling. Coordinate edits to the route registration,

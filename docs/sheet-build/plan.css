@@ -265,6 +265,38 @@ th { background: #2d3138; }
 }
 .flow li b { display: block; }
 
+.schedule {
+  padding: 0;
+  list-style: none;
+}
+.schedule li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .6rem;
+}
+.schedule li + li {
+  margin-top: .8rem;
+  padding-top: .8rem;
+  border-top: 1px dashed var(--line);
+}
+.schedule a {
+  flex: 1 1 12rem;
+  padding: .8rem;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  font-size: .94rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+.schedule a:only-child { background: var(--note); }
+.schedule a:is(:hover, :focus-visible) { border-color: currentColor; }
+.schedule small {
+  display: block;
+  margin-top: .25rem;
+  color: var(--muted);
+  font-weight: 400;
+}
+
 .streams {
   display: grid;
   grid-template-columns: 1fr 1fr;
