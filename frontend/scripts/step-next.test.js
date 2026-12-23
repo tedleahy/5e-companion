@@ -168,6 +168,7 @@ ${body}
 function copyStepFiles() {
     return [
         'bin/step-next',
+        'bin/sheet-records.sh',
         'bin/antigravity-usage',
         `${sheet}/templates/build-prompt.md`,
         `${sheet}/templates/reviewer-prompt.md`,

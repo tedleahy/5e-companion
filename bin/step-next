@@ -6,6 +6,7 @@ set -euo pipefail
 
 repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo_root"
+source bin/sheet-records.sh
 
 jq=/usr/bin/jq
 id=
@@ -21,6 +22,7 @@ R=0
 round=1
 round_start=
 pr_url=
+has_record=
 usage='Usage: bin/step-next <id> [--close] [--implementer NAME] [--reviewer NAME]'
 
 die() {
@@ -110,6 +112,20 @@ first_commit() {
 
 findings_line() {
     git show "HEAD:docs/sheet-build/reviews/${id}-round-${1}.md" | awk 'NF { line = $0 } END { print line }'
+}
+
+# Stops when bin/step-launch has given the step to another machine. A step with no record belongs to
+# whoever runs it, which is how a single machine works.
+check_owner() {
+    local owner
+    if ! read_record "refs/sheet-steps/$id" 2> /dev/null; then
+        printf 'Could not check on origin which machine owns step %s.\n' "$id" >&2
+        return 0
+    fi
+    owner=$(record_field Machine)
+    has_record=${owner:+1}
+    [[ -z "$owner" || "$owner" == "$machine" ]] ||
+        die "Step $id belongs to $owner now. Leave it alone here, and tell the coordinator about any commits that aren't on origin."
 }
 
 # Prints one section of a review, read from standard input, without its heading. Prints nothing when the
@@ -244,6 +260,9 @@ show_next() {
     fi
     read_state
     commit_pending_review
+    # Another machine can pick the step up from here if this one goes away.
+    git push --quiet -u origin "$step_branch" ||
+        printf 'Could not push %s, so another machine could not resume it from here.\n' "$step_branch" >&2
 
     if [[ "$R" -ge 1 ]]; then
         local line
@@ -271,14 +290,23 @@ show_next() {
         offer_build
     fi
 
-    local check_status=0 check_output dirty extra=
-    # Stream progress to the terminal while keeping the summary for the next prompt.
-    local transcript
-    transcript=$(mktemp)
-    bin/check-step "$id" 2>&1 | tee "$transcript" |
-        sed -unE '/^(Running |Checking accessibility for |Report: |Result: )/p' >&2 || check_status=$?
-    check_output=$(<"$transcript")
-    rm -f "$transcript"
+    local check_status=0 check_output dirty extra= passed report=
+    # Names the report of the last full check that passed on this commit with nothing uncommitted.
+    # It's in this worktree's Git folder, so a step that moves to another machine is checked again.
+    passed="$(git rev-parse --path-format=absolute --git-path sheet-checks)/$id/passed-$(git rev-parse HEAD)"
+    [[ ! -f "$passed" ]] || report=$(<"$passed")
+    if [[ -f "$report" ]]; then
+        printf 'Reusing the full check that passed on this commit: %s\n' "$report" >&2
+        check_output=$(<"$report")
+    else
+        # Stream progress to the terminal while keeping the summary for the next prompt.
+        local transcript
+        transcript=$(mktemp)
+        bin/check-step "$id" 2>&1 | tee "$transcript" |
+            sed -unE '/^(Running |Checking accessibility for |Report: |Result: )/p' >&2 || check_status=$?
+        check_output=$(<"$transcript")
+        rm -f "$transcript"
+    fi
     dirty=$(git status --porcelain)
     if [[ "$check_status" -ne 0 || -n "$dirty" ]]; then
         if [[ "$check_status" -ne 0 ]]; then
@@ -294,6 +322,8 @@ show_next() {
         fi
         offer_build "$extra"
     fi
+    report=$(sed -n 's/^Report: //p' <<< "$check_output")
+    [[ ! -f "$report" ]] || printf '%s\n' "$report" > "$passed"
 
     # After the gate, before a review. A failure sends the same round back to
     # build and does not use up a review round.
@@ -507,24 +537,22 @@ push_screenshots() {
             printf '100644 blob %s\t%s\n' "$(git hash-object -w "$file")" "${file##*/}"
         done | git mktree
     )
-    # The lock spans reading and pushing the ref, across this repository's worktrees.
-    pictures_commit=$(
-        local parent= commit existing
-        exec {lock}>"$(git rev-parse --path-format=absolute --git-common-dir)/sheet-screenshots.lock"
-        flock -w 900 "$lock" || die "Timed out waiting to publish screenshots."
+    # Another step can publish between the fetch and the push, here or on another machine. Git refuses
+    # the slower push, which then starts again on top of the other's pictures.
+    local attempt parent existing
+    for attempt in {1..5}; do
+        parent=
         existing=$(git ls-remote origin refs/heads/screenshots)
         if [[ -n "$existing" ]]; then
-            git fetch --quiet origin refs/heads/screenshots
+            git fetch --quiet origin refs/heads/screenshots || continue
             parent=$(git rev-parse FETCH_HEAD)
-            if [[ "$(git rev-parse "${parent}^{tree}")" == "$tree" ]]; then
-                printf '%s\n' "$parent"
-                exit 0
-            fi
+            pictures_commit=$parent
+            [[ "$(git rev-parse "${parent}^{tree}")" != "$tree" ]] || return 0
         fi
-        commit=$(git commit-tree "$tree" ${parent:+-p "$parent"} -m "Step ${id} screenshots")
-        git push --quiet origin "${commit}:refs/heads/screenshots"
-        printf '%s\n' "$commit"
-    )
+        pictures_commit=$(git commit-tree "$tree" ${parent:+-p "$parent"} -m "Step ${id} screenshots")
+        ! git push --quiet origin "${pictures_commit}:refs/heads/screenshots" || return 0
+    done
+    die "Could not publish the step's screenshots after ${attempt} tries. Run this again."
 }
 
 # One picture for the description. Takes the frame, and app or mockup.
@@ -819,6 +847,25 @@ remove_closed_worktrees() {
     done <<< "$removable"
 }
 
+# Lets one step at a time close into the milestone, across machines. GitHub checks that a pull
+# request's head hasn't moved before merging it, but not that its base hasn't. A second close is
+# refused instead of queued, because the first will move the milestone. Call this with the local close
+# lock held: a lock this machine left on origin must then be from a close that was killed.
+lock_milestone() {
+    local ref="refs/sheet-locks/$milestone" holder
+    local message="Closing step $id"$'\n\n'"Step: $id"$'\n'"Machine: $machine"
+    if ! put_record "$ref" '' "$message" 2> /dev/null; then
+        read_record "$ref"
+        holder=$(record_field Machine)
+        [[ -n "$holder" ]] || die "Could not lock $milestone on origin. Run this again."
+        [[ "$holder" == "$machine" ]] ||
+            die "Step $(record_field Step) is closing on $holder. Wait for it, merge origin/$milestone into this step and close again. If that close was interrupted, see 'Closing a step' in docs/sheet-build/chain.md."
+        put_record "$ref" "$record_commit" "$message" || die "Could not lock $milestone on origin. Run this again."
+    fi
+    # The ref and commit are filled in now, because later calls change them.
+    trap "git push --quiet --force-with-lease='$ref:$record_commit' origin ':$ref' || printf 'Could not release %s on origin.\\n' '$ref' >&2" EXIT
+}
+
 close_step() {
     local brief="docs/sheet-build/briefs/${id}.md"
     local log_path="docs/sheet-build/log/${id}.md"
@@ -837,6 +884,7 @@ close_step() {
 
     exec {lock}>"$(git rev-parse --path-format=absolute --git-common-dir)/sheet-close.lock"
     flock -w 900 "$lock" || die "Timed out waiting for another step to close."
+    lock_milestone
     git fetch --quiet origin "$milestone"
     milestone_tip=$(git rev-parse FETCH_HEAD)
     if is_closed HEAD "$step_branch"; then
@@ -861,7 +909,7 @@ close_step() {
     update_milestone
     printf '%s\n' "$pr_url"
     remove_closed_worktrees
-    git push origin --delete "$step_branch"
+    git push origin --delete "$step_branch" ${has_record:+"refs/sheet-steps/$id"}
     exit 0
 }
 
@@ -874,6 +922,7 @@ load_brief "docs/sheet-build/briefs/${id}.md"
 if [[ -f "docs/sheet-build/briefs/${id}.md" ]] && is_closed HEAD "$step_branch"; then
     die "The step on ${step_branch} is already closed."
 fi
+[[ ! -f "docs/sheet-build/briefs/${id}.md" ]] || check_owner
 
 if [[ "$close" -eq 1 ]]; then
     close_step
