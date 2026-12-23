@@ -574,7 +574,7 @@ Rolling dice:
 57. Roll in the app: spending hit dice
 58. A death save rolled inside the pad, with Lucky
 
-Sheet states, phone only until milestone 2:
+Sheet states, with tablet and desktop frames added in milestone 2:
 
 59. Loading
 60. Couldn't load
@@ -1039,6 +1039,9 @@ frame. The two-column layout was approved on 23 December 2026.
   Play stays beside it for hit points and slots, and Stats is one tap away.
 - In portrait the casting cards stack and the tabs put icons above labels.
 - Hints say tap. The pad drops its keyboard hint but keeps the amount field.
+- From 1280 to 1439 the desktop plate's gaps drop from 18 to 12 and its vitals
+  from 420 to 370. At 1280 that leaves 276 for the name, and Brenna Duskhollow
+  needs 261. The original spacing returns at 1440. Decided 23 December 2026.
 - The plate's row break holds whatever it carries, so the header variants
   wrap the same way: vitals with the rail or death saves on row two.
 - Use the app's window widths in points. Below 720 the sheet uses phone tabs.
@@ -1104,11 +1107,26 @@ differently is a second Add-a-spell panel on Brenna's sheet, not a
 nested replacement of Identify. Editing proficiencies stays in place in
 the Stats column, the same as abilities and carried items.
 
+### Request states and the sparse sheet, 23 December 2026
+
+Loading, couldn't load, not found and Kethra are drawn at 1440 by 900, 1180 by
+820 and 820 by 1180, each set after its phone frame.
+
+- Until the character is known the plate holds Back and the title "Character",
+  with no strip, because the tabs depend on the character.
+- The spinner and notices use the character list's wide sizes and line up with
+  the columns' cards.
+- Kethra's Character tab keeps the phone's draft card at every width. A column
+  is too narrow for the list's wide card.
+- Rules warnings sit at the top of the Play column and are as wide as it.
+- The two skill columns stay equal. At 720 "Animal handling" and "Sleight of
+  hand" wrap onto a second line inside their rows.
+
 ### Still open
 
 - Hover, still deferred in the design system.
-- The side panel waits for Milestone 3. Milestone 2 adds the wide plates,
-  strip and tablet layouts to the design system.
+- The side panel joins the design system in Milestone 3. The wide plates, strip
+  and column layouts are there now.
 
 ## Hit areas
 

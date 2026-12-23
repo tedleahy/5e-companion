@@ -62,7 +62,7 @@ body.gal-nav-open{padding-left:var(--gal-nav-w)}
 .resetbtn:hover{border-color:#6f7681;color:#fff}
 .resetbtn[aria-pressed=true]{border-color:#fff;color:#fff}
 /* Debug paint for hit areas. Gallery only, so it may use a colour outside the inks. */
-.show-hits .riso :is(.icnbtn,.restbtn,.tab,.act,.step,.quick button,.padtabs button,.castbtn,.disclose,.warn button,.vitals[role=button],.ac[role=button],.tile,.gobtn,.infobtn,.prep,.skill,.coin,.editbtn,.rankseg button,.dangerbtn,.grip,.rmbtn,.addrow,.menuitem,.addmark,button.mark,.condgrid button,.dyingbox[role=button],.minihp,.die,.facegrid button,.noteshow,.retry)::after,.show-hits .riso .pips i::after{background:rgba(255,196,0,.3);box-shadow:inset 0 0 0 1px rgba(255,170,0,.95)}
+.show-hits .riso :is(.icnbtn,.restbtn,.tab,.act,.step,.quick button,.padtabs button,.castbtn,.disclose,.warn button,.vitals[role=button],.ac[role=button],.tile,.gobtn,.infobtn,.prep,.skill,.coin,.editbtn,.rankseg button,.dangerbtn,.grip,.rmbtn,.addrow,.menuitem,.addmark,button.mark,.condgrid button,.dyingbox[role=button],.minihp,.die,.facegrid button,.noteshow,.retry,.resume)::after,.show-hits .riso .pips i::after{background:rgba(255,196,0,.3);box-shadow:inset 0 0 0 1px rgba(255,170,0,.95)}
 .gal-nav{position:fixed;inset:0 auto 0 0;width:var(--gal-nav-w);z-index:40;
   display:flex;flex-direction:column;background:#1c1e22;border-right:1px solid #3c4046;
   transform:translateX(-100%);visibility:hidden;pointer-events:none;
@@ -205,6 +205,7 @@ body.gal-nav-open{padding-left:var(--gal-nav-w)}
 .riso .vitals{background:var(--card);color:var(--text)}
 .riso .vitals .hpline{color:var(--dim)}
 .riso .vitals .hpline b{color:var(--structural)}
+.riso .vitals:has(.meter[data-hurt]) .hpline b:first-child{color:var(--accent-text)}
 .riso .shead > .hpline{color:var(--on-structural)}
 .riso .hpline b{font-weight:700}
 /* A structural token on a structural plate is invisible without a ring. */
@@ -825,6 +826,29 @@ button.mark{font-family:inherit;cursor:pointer}
 .riso .retry{background:var(--card);color:var(--structural);border:2px solid var(--structural);box-shadow:3px 3px 0 var(--accent)}
 .riso .retry:active{transform:translate(3px,3px);box-shadow:none}
 
+/* On wide screens the messages take the list's wide sizes and line up with the columns. */
+.dstate{padding:17px calc(34px + var(--edge)) 0}
+.desk.tablet .dstate{padding:17px 28px 0}
+.dstate .loading{gap:16px;padding-bottom:44px}
+.dstate .spinner{width:44px;height:44px}
+.dstate .quiet{font-size:14px}
+.dstate .notice{gap:13px;padding:22px 24px 24px 20px}
+.dstate .notice > svg{width:20px;height:20px;margin-top:3px}
+.dstate .notice h3{font-size:19px}
+.dstate .notice p{font-size:14px;max-width:64ch}
+
+/* ---- an unfinished level-up on the Character tab, carried over from the character list ----
+   A column is about as wide as a phone, so this is the phone's card at every width. */
+.draft{display:grid;grid-template-columns:56px 1fr auto;gap:13px;align-items:center;padding:11px 12px}
+.draft .name{margin:0;font-size:16.5px;font-weight:700;letter-spacing:-.02em}
+.draft .sub{margin:2px 0 0;font-size:12.5px}
+.resume{padding:8px 12px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap}
+.riso .draft{border:2px dashed var(--structural);background:var(--draft-fill)}
+.riso .draft .tok{background:var(--card);color:var(--structural);box-shadow:4px 4px 0 var(--rule),inset 0 0 0 2px var(--structural)}
+.riso .draft .sub{color:var(--dim)}
+.riso .resume{background:var(--card);color:var(--structural);border:2px solid var(--structural);box-shadow:3px 3px 0 var(--accent)}
+.riso .resume:active{transform:translate(3px,3px);box-shadow:none}
+
 /* ---- a value that can't be worked out, and a pool too big for pips ---- */
 .riso [data-unset]{color:var(--dim)}
 .pool{display:flex;align-items:center;gap:10px;flex:none}
@@ -839,8 +863,8 @@ button.mark{font-family:inherit;cursor:pointer}
    bigger. Where two controls sit closer than that, their areas meet at the
    midpoint of the gap instead of overlapping, and 24 is the floor in that
    direction. Native uses hitSlop with the same numbers. */
-:is(.icnbtn,.restbtn,.tab,.act,.step,.quick button,.padtabs button,.castbtn,.disclose,.warn button,.vitals[role=button],.ac[role=button],.tile,.gobtn,.infobtn,.prep,.skill,.coin,.editbtn,.rankseg button,.dangerbtn,.grip,.rmbtn,.addrow,.menuitem,.addmark,button.mark,.condgrid button,.dyingbox[role=button],.minihp,.die,.facegrid button,.noteshow,.retry){position:relative}
-:is(.icnbtn,.restbtn,.tab,.act,.step,.quick button,.padtabs button,.castbtn,.disclose,.warn button,.vitals[role=button],.ac[role=button],.tile,.gobtn,.infobtn,.prep,.skill,.coin,.editbtn,.rankseg button,.dangerbtn,.grip,.rmbtn,.addrow,.menuitem,.addmark,button.mark,.condgrid button,.dyingbox[role=button],.minihp,.die,.facegrid button,.noteshow,.retry)::after{content:"";position:absolute;
+:is(.icnbtn,.restbtn,.tab,.act,.step,.quick button,.padtabs button,.castbtn,.disclose,.warn button,.vitals[role=button],.ac[role=button],.tile,.gobtn,.infobtn,.prep,.skill,.coin,.editbtn,.rankseg button,.dangerbtn,.grip,.rmbtn,.addrow,.menuitem,.addmark,button.mark,.condgrid button,.dyingbox[role=button],.minihp,.die,.facegrid button,.noteshow,.retry,.resume){position:relative}
+:is(.icnbtn,.restbtn,.tab,.act,.step,.quick button,.padtabs button,.castbtn,.disclose,.warn button,.vitals[role=button],.ac[role=button],.tile,.gobtn,.infobtn,.prep,.skill,.coin,.editbtn,.rankseg button,.dangerbtn,.grip,.rmbtn,.addrow,.menuitem,.addmark,button.mark,.condgrid button,.dyingbox[role=button],.minihp,.die,.facegrid button,.noteshow,.retry,.resume)::after{content:"";position:absolute;
   top:min(0px,calc((100% - 44px) / 2));bottom:min(0px,calc((100% - 44px) / 2));
   left:min(0px,calc((100% - 44px) / 2));right:min(0px,calc((100% - 44px) / 2))}
 /* Pips sit 4px apart: 44 tall, and 26 or 24 wide, meeting mid-gap. Rows are
@@ -856,17 +880,19 @@ button.mark{font-family:inherit;cursor:pointer}
 .riso .anno{border-top:2px dashed var(--accent);color:var(--dim)}
 
 /* =========================================================
-   DESKTOP, 1440 by 900.
+   DESKTOP, 1440 by 900, from 1280 wide.
    The plate runs the full width and never shrinks. A structural strip hangs
    off it with a head per column, and three columns scroll on their own: Play
    and Stats always, Spells, Gear or Character by tab. Detail screens and the
    hit point pad open in a side panel over the third column, so the first two
    stay live beside it.
    ========================================================= */
-.desk{height:100%;display:flex;flex-direction:column}
+.desk{height:100%;display:flex;flex-direction:column;container:desk / inline-size;
+  /* Past 1440 the contents stay centred while the plate, strip and paper fill the window. */
+  --edge:max(0px,(100% - 1440px) / 2)}
 
 /* ---- plate: one row ---- */
-.dplate{display:flex;align-items:center;gap:18px;padding:16px 34px 16px 22px}
+.dplate{display:flex;align-items:center;gap:18px;padding:16px calc(34px + var(--edge)) 16px calc(22px + var(--edge))}
 .dplate .tok{width:64px;height:64px;font-size:23px}
 .dplate .who{flex:1 1 auto;min-width:0}
 .dplate .sname{font-size:30px;letter-spacing:-.03em;line-height:1.1}
@@ -877,10 +903,16 @@ button.mark{font-family:inherit;cursor:pointer}
 .dplate .tile{flex:none;width:86px}
 .dplate .restbtn{margin:0}
 .dplate .dyingbox{flex:0 0 360px;margin:0}
+/* Below 1440 the plate gives up 86 points of spacing and meter, so a name the length of Brenna
+   Duskhollow's still fits at 1280. */
+@container desk (width < 1440px){
+  .desk:not(.tablet) .dplate{gap:12px}
+  .desk:not(.tablet) .dplate .vitals{flex-basis:370px}
+}
 
 /* ---- strip: column heads, tabs over the third ---- */
 .dmain{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
-.dstrip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:48px;padding:2px 34px 9px;position:relative;z-index:2}
+.dstrip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:48px;padding:2px calc(34px + var(--edge)) 9px;position:relative;z-index:2}
 .dhead{display:flex;align-items:center;gap:8px;min-height:40px;font-size:13px;font-weight:700}
 .dhead svg{width:16px;height:16px;flex:none}
 .dtabs{display:flex;gap:5px}
@@ -890,10 +922,14 @@ button.mark{font-family:inherit;cursor:pointer}
 .riso .dstrip :focus-visible{outline-color:var(--on-structural)}
 
 /* ---- columns ---- */
-.dcols{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:minmax(0,1fr);column-gap:24px;padding:0 22px}
+.dcols{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:minmax(0,1fr);column-gap:24px;padding:0 calc(22px + var(--edge))}
 .dcol{position:relative;min-height:0;overflow-y:auto;scrollbar-width:none}
 .dcol::-webkit-scrollbar{display:none}
 .dcasts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+/* Both halves stay equal, and at 720 "Animal handling" wraps inside its 44-point row instead of
+   pushing the bonuses past the card's padding. */
+.desk .skills{grid-template-columns:repeat(2,minmax(0,1fr))}
+.desk .skill .lbl{white-space:normal}
 
 /* ---- side panel ----
    The desktop form of both the full-screen push and the bottom sheet. It lies
@@ -924,11 +960,12 @@ button.mark{font-family:inherit;cursor:pointer}
 /* ---- header variants: plates on bare paper ---- */
 .dvar{padding:26px 34px}
 .dvar .dplate{padding-left:34px}
-.dvar .warn{margin-top:10px}
+/* A warning is as wide as the Play column it sits in on the sheet. */
+.dvar .warn{margin-top:10px;width:calc((100% - 96px) / 3)}
 .dvar .anno:first-child{margin-top:0}
 
 /* =========================================================
-   TABLET, a first check at 1180 by 820 and 820 by 1180.
+   TABLET, 1180 by 820 from 1024 wide, and 820 by 1180 from 720 wide.
    Two columns: Play, and Stats, Spells, Gear and Character as tabs. The plate
    wraps into two rows, and the side panel takes the right column's width.
    ========================================================= */
@@ -944,6 +981,7 @@ button.mark{font-family:inherit;cursor:pointer}
 .desk.tablet:not(.portrait) .dplate .rail{order:0;margin-top:0}
 .desk.tablet .dvar{padding:20px 16px}
 .desk.tablet .dvar .dplate{padding-left:24px}
+.desk.tablet .dvar .warn{width:calc((100% - 64px) / 2)}
 .desk.tablet .dstrip{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:40px;padding:2px 28px 9px}
 .desk.tablet .dcols{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px;padding:0 16px}
 /* The panel starts below the strip so the tabs stay in reach, and choosing one
@@ -999,7 +1037,7 @@ button.mark{font-family:inherit;cursor:pointer}
     in the Stats column.</p>
     <p>The seventh section covers <b>adding a feature from the catalog</b> and the screens the sheet menu opens.</p>
     <p>The last section, <b>Sheet states</b>, covers loading, couldn&rsquo;t load, not found and a sheet with hardly anything
-    filled in.</p>
+    filled in, on every size.</p>
     <p>Contents lists each section and the sets inside it, and jumps to a frame.</p>
     <p>Every control answers taps across at least 44 by 44, with an invisible extension where it looks smaller.
     <b>Show hit areas</b> in the ink bar paints them.</p>
@@ -1124,7 +1162,7 @@ button.mark{font-family:inherit;cursor:pointer}
       <div class="atk">
         <div><b>Eldritch blast</b><small>120 ft, two beams, pushes 10 ft</small></div>
         <div class="hit">+7</div>
-        <div class="dmg">1d10+4<em>force, each beam</em></div>
+        <div class="dmg">1d10+4<em>force</em></div>
       </div>
       <div class="atk">
         <div><b>Chill touch</b><small>120 ft, no healing for a turn</small></div>
@@ -1220,7 +1258,7 @@ button.mark{font-family:inherit;cursor:pointer}
       <div class="atk">
         <div><b>Eldritch blast</b><small>120 ft, two beams, pushes 10 ft</small></div>
         <div class="hit">+7</div>
-        <div class="dmg">1d10+4<em>force, each beam</em></div>
+        <div class="dmg">1d10+4<em>force</em></div>
       </div>
       <div class="atk">
         <div><b>Chill touch</b><small>120 ft, no healing for a turn</small></div>
@@ -1643,7 +1681,7 @@ button.mark{font-family:inherit;cursor:pointer}
       <div class="atk">
         <div><b>Eldritch blast</b><small>120 ft, two beams, pushes 10 ft</small></div>
         <div class="hit">+7</div>
-        <div class="dmg">1d10+4<em>force, each beam</em></div>
+        <div class="dmg">1d10+4<em>force</em></div>
       </div>
       <div class="atk">
         <div><b>Chill touch</b><small>120 ft, no healing for a turn</small></div>
@@ -2317,7 +2355,7 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
       <button class="restbtn">Rest</button>
     </div>
 
-    <p class="anno">Rules warnings. On desktop they sit between the strip and the columns at full width, one line each, and never block.</p>
+    <p class="anno">Rules warnings. They sit at the top of Play, as wide as its cards, so changing tab never hides them. They never block.</p>
     <div class="warn" role="note">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 2.2 14.4 13.6H1.6z"/><path d="M8 6.4v3.4M8 11.1v1.1"/></svg>
       <div><b>Three slots marked spent, two exist.</b> Pact magic went from three slots to two when you rebuilt level 6.</div>
@@ -2402,7 +2440,7 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
       <button class="restbtn">Rest</button>
     </div>
 
-    <p class="anno">Rules warnings. On a tablet they sit between the strip and the columns at full width, and never block.</p>
+    <p class="anno">Rules warnings. They sit at the top of Play, as wide as its cards, so changing tab never hides them. They never block.</p>
     <div class="warn" role="note">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 2.2 14.4 13.6H1.6z"/><path d="M8 6.4v3.4M8 11.1v1.1"/></svg>
       <div><b>Three slots marked spent, two exist.</b> Pact magic went from three slots to two when you rebuilt level 6.</div>
@@ -2780,7 +2818,7 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
     <section class="block">
       <h3 class="bhead">Proficiencies and languages <button class="editbtn">Edit</button></h3>
       <dl class="kv">
-        <dt>Armor</dt><dd>Light, medium and heavy armor, shields</dd>
+        <dt>Armor</dt><dd>Light armor, medium armor, heavy armor, shields</dd>
         <dt>Weapons</dt><dd>Simple weapons</dd>
         <dt>Tools</dt><dd>None</dd>
         <dt>Languages</dt><dd>Common, Celestial, Dwarvish, Infernal</dd>
@@ -3063,7 +3101,7 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
     <section class="block">
       <h3 class="bhead">Proficiencies and languages <button class="editbtn">Edit</button></h3>
       <dl class="kv">
-        <dt>Armor</dt><dd>Light, medium and heavy armor, shields</dd>
+        <dt>Armor</dt><dd>Light armor, medium armor, heavy armor, shields</dd>
         <dt>Weapons</dt><dd>Simple weapons</dd>
         <dt>Tools</dt><dd>None</dd>
         <dt>Languages</dt><dd>Common, Celestial, Dwarvish, Infernal</dd>
@@ -3850,7 +3888,7 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
     <section class="block">
       <h3 class="bhead">Proficiencies and languages <button class="editbtn" disabled>Edit</button></h3>
       <dl class="kv">
-        <dt>Armor</dt><dd>Light, medium and heavy armor, shields</dd>
+        <dt>Armor</dt><dd>Light armor, medium armor, heavy armor, shields</dd>
         <dt>Weapons</dt><dd>Simple weapons</dd>
         <dt>Tools</dt><dd>None</dd>
         <dt>Languages</dt><dd>Common, Celestial, Dwarvish, Infernal</dd>
@@ -6047,7 +6085,7 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
       <div class="atk">
         <div><b>Eldritch blast</b><small>120 ft, two beams, pushes 10 ft</small></div>
         <div class="hit">+7</div>
-        <div class="dmg">1d10+4<em>force, each beam</em></div>
+        <div class="dmg">1d10+4<em>force</em></div>
       </div>
       <div class="atk">
         <div><b>Chill touch</b><small>120 ft, no healing for a turn</small></div>
@@ -7544,7 +7582,7 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
       <h3 class="bhead">Proficiencies and languages <button class="editbtn">Edit</button></h3>
       <dl class="kv">
         <dt>Armor</dt><dd>All armor, shields</dd>
-        <dt>Weapons</dt><dd>Simple and martial weapons</dd>
+        <dt>Weapons</dt><dd>Simple weapons, martial weapons</dd>
         <dt>Tools</dt><dd>Smith&rsquo;s tools, brewer&rsquo;s supplies</dd>
         <dt>Languages</dt><dd>Common, Dwarvish</dd>
       </dl>
@@ -7564,6 +7602,9 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
       </div>
     </section>
 
+    <label class="findp"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="7" cy="7" r="4.6"/><path d="M10.5 10.5 14 14"/></svg>
+      <input placeholder="Find an item" aria-label="Find an item"></label>
+
     <section class="block">
       <h3 class="bhead">Equipped <button class="editbtn">Edit</button></h3>
       <button class="act"><div class="actl"><b>Chain mail</b><span>Heavy armor, AC 16, Strength 13</span></div><span class="mark">Worn</span><i class="chev"></i></button>
@@ -7573,7 +7614,7 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
 
     <section class="block">
       <h3 class="bhead">Carried <button class="editbtn">Edit</button></h3>
-      <button class="act"><div class="actl"><b>Handaxe</b><span>1d6 slashing, light, thrown 20/60 ft</span></div><span class="mark">2</span><i class="chev"></i></button>
+      <button class="act"><div class="actl"><b>Handaxe <small class="qty">&times;2</small></b><span>1d6 slashing, light, thrown 20/60 ft</span></div><i class="chev"></i></button>
       <button class="act"><div class="actl"><b>Explorer&rsquo;s pack</b><span>Bedroll, rations, rope and the rest</span></div><i class="chev"></i></button>
       <button class="act"><div class="actl"><b>Smith&rsquo;s tools</b><span>Mend and make metal</span></div><i class="chev"></i></button>
     </section>
@@ -9847,7 +9888,7 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
 
 <!-- ============================================================
      SHEET STATES
-     Phone only. Milestone 2 draws the wide layouts.
+     The wide layouts follow the phone frames.
      ============================================================ -->
 <template id="tpl-sheet-loading">
 <div class="sheet">
@@ -9962,6 +10003,303 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
       <p class="grp">Action</p>
       <button class="act" data-k="common"><div class="actl"><b>Common actions</b><span>Dash, Disengage, Dodge, Help, Hide, Ready, Search</span></div><i class="chev"></i></button>
     </section>
+  </div>
+</div>
+</template>
+
+<!-- ============================================================
+     SHEET STATES, DESKTOP AND TABLET
+     The request states share one plate and have no strip, because
+     the tabs depend on the character. Kethra has no Spells tab, so
+     her frames use Thorn's strips.
+     ============================================================ -->
+<template id="tpl-part-state-plate">
+  <button class="icnbtn" aria-label="Back to characters"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 3 5 8l5 5"/></svg></button>
+  <div class="who"><h2 class="sname">Character</h2></div>
+</template>
+<template id="tpl-part-state-loading">
+  <div class="loading">
+    <svg class="spinner" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15"/><path d="M18 3a15 15 0 0 1 15 15"/></svg>
+    <p class="quiet" role="status">Loading character&hellip;</p>
+  </div>
+</template>
+<template id="tpl-part-state-failed">
+  <div class="notice" role="alert">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 2.2 14.4 13.6H1.6z"/><path d="M8 6.4v3.4M8 11.1v1.1"/></svg>
+    <div>
+      <h3>Couldn&rsquo;t load this character</h3>
+      <p>Check your connection and try again. If that doesn&rsquo;t work, the server may be having trouble.</p>
+      <button class="retry">Try again</button>
+    </div>
+  </div>
+</template>
+<template id="tpl-part-state-missing">
+  <div class="notice" role="alert">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 2.2 14.4 13.6H1.6z"/><path d="M8 6.4v3.4M8 11.1v1.1"/></svg>
+    <div>
+      <h3>Character not found</h3>
+      <p>The link may be wrong, or the character may have been deleted or belong to another account.</p>
+      <a class="retry" href="character-list.html">Back to characters</a>
+    </div>
+  </div>
+</template>
+<template id="tpl-part-kethra-plate">
+  <button class="icnbtn" aria-label="Back to characters"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 3 5 8l5 5"/></svg></button>
+  <div class="tok" style="--tok:var(--overprint);--on-tok:var(--on-overprint)">K<b>3</b></div>
+  <div class="who">
+    <h2 class="sname">Kethra Ironsong</h2>
+    <p class="ssub">Hill dwarf paladin 3, Oath of devotion</p>
+    <div class="hmarks">
+      <button class="addmark" aria-label="Condition. Open status: inspiration, conditions and exhaustion" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Condition</button>
+    </div>
+  </div>
+  <div class="vitals" role="button" tabindex="0" aria-haspopup="dialog" aria-expanded="false">
+    <div class="hprow">
+      <div class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+    <p class="hpline"><b>28</b>/28 hit points. Click to heal or damage.</p>
+  </div>
+  <div class="rail">
+    <div class="ac has-ovr" role="button" tabindex="0" aria-label="18 AC, armor class set by you"><span>18 <em>AC</em></span><span class="ovr" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 13l.8-3.2L10.5 3 13 5.5l-6.7 6.7z"/></svg></span></div>
+    <button class="tile"><b>+1</b><em>Initiative</em></button>
+    <button class="tile" aria-label="Speed not set"><b data-unset>&ndash;</b><em>Speed</em></button>
+    <button class="tile"><b>+2</b><em>Proficiency</em></button>
+  </div>
+  <button class="restbtn">Rest</button>
+  <button class="icnbtn" aria-label="Sheet menu" aria-haspopup="dialog" aria-expanded="false"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="3.2" r="1.1"/><circle cx="8" cy="8" r="1.1"/><circle cx="8" cy="12.8" r="1.1"/></svg></button>
+</template>
+<template id="tpl-part-kethra-play">
+  <div class="body pad-bottom">
+    <section class="block">
+      <h3 class="bhead">Resources</h3>
+      <div class="res">
+        <div class="resl"><b>Lay on hands</b><span>Long rest</span></div>
+        <div class="pool">
+          <button class="step" aria-label="Spend 1 from Lay on hands">&minus;</button>
+          <p><b>15</b>/15</p>
+          <button class="step" aria-label="Restore 1 to Lay on hands">+</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="block">
+      <h3 class="bhead">Actions</h3>
+      <p class="grp">Action</p>
+      <button class="act" data-k="common"><div class="actl"><b>Common actions</b><span>Dash, Disengage, Dodge, Help, Hide, Ready, Search</span></div><i class="chev"></i></button>
+    </section>
+  </div>
+</template>
+<template id="tpl-part-kethra-stats">
+  <div class="body pad-bottom">
+    <section class="block">
+      <h3 class="bhead">Abilities <span>Proficiency +2</span><button class="editbtn">Edit</button></h3>
+      <div class="abil">
+        <div><em>Strength</em><b>+3</b><span>16</span></div>
+        <div><em>Dexterity</em><b>+1</b><span>12</span></div>
+        <div><em>Constitution</em><b>+2</b><span>14</span></div>
+        <div><em>Intelligence</em><b>&minus;1</b><span>8</span></div>
+        <div><em>Wisdom</em><b>+0</b><span>10</span></div>
+        <div><em>Charisma</em><b>+2</b><span>14</span></div>
+      </div>
+    </section>
+
+    <section class="block">
+      <h3 class="bhead">Saving throws</h3>
+      <div class="skills">
+        <button class="skill"><i class="rank"></i><span class="lbl">Strength</span><b>+3</b></button>
+        <button class="skill"><i class="rank"></i><span class="lbl">Dexterity</span><b>+1</b></button>
+        <button class="skill"><i class="rank"></i><span class="lbl">Constitution</span><b>+2</b></button>
+        <button class="skill"><i class="rank"></i><span class="lbl">Intelligence</span><b>&minus;1</b></button>
+        <button class="skill"><i class="rank"></i><span class="lbl">Wisdom</span><b>+0</b></button>
+        <button class="skill"><i class="rank"></i><span class="lbl">Charisma</span><b>+2</b></button>
+      </div>
+    </section>
+
+    <section class="block">
+      <h3 class="bhead">Skills <button class="editbtn">Edit</button></h3>
+      <p class="legend">
+        <span><i class="rank"></i>None</span><span><i class="rank" data-r="half"></i>Half</span>
+        <span><i class="rank" data-r="prof"></i>Proficient</span><span><i class="rank" data-r="exp"></i>Expertise</span>
+      </p>
+      <div class="skills">
+        <button class="skill"><i class="rank"></i><span class="lbl">Acrobatics</span><b>+1</b></button>
+        <button class="skill"><i class="rank"></i><span class="lbl">Animal handling</span><b>+0</b></button>
+        <button class="skill"><i class="rank"></i><span class="lbl">Arcana</span><b>&minus;1</b></button>
+        <button class="skill"><i class="rank"></i><span class="lbl">Athletics</span><b>+3</b></button>
+        <button class="skill"><i class="rank"></i><span class="lbl">Deception</span><b>+2</b></button>
+        <button class="skill"><i class="rank"></i><span class="lbl">History</span><b>&minus;1</b></button>
+        <button class="skill"><i class="rank"></i><span class="lbl">Insight</span><b>+0</b></button>
+        <button class="skill"><i class="rank"></i><span class="lbl">Intimidation</span><b>+2</b></button>
+        <button class="skill"><i class="rank"></i><span class="lbl">Investigation</span><b>&minus;1</b></button>
+        <button class="skill"><i class="rank"></i><span class="lbl">Medicine</span><b>+0</b></button>
+        <button class="skill"><i class="rank"></i><span class="lbl">Nature</span><b>&minus;1</b></button>
+        <button class="skill"><i class="rank"></i><span class="lbl">Perception</span><b>+0</b></button>
+        <button class="skill"><i class="rank"></i><span class="lbl">Performance</span><b>+2</b></button>
+        <button class="skill"><i class="rank"></i><span class="lbl">Persuasion</span><b>+2</b></button>
+        <button class="skill"><i class="rank"></i><span class="lbl">Religion</span><b>&minus;1</b></button>
+        <button class="skill"><i class="rank"></i><span class="lbl">Sleight of hand</span><b>+1</b></button>
+        <button class="skill"><i class="rank"></i><span class="lbl">Stealth</span><b>+1</b></button>
+        <button class="skill"><i class="rank"></i><span class="lbl">Survival</span><b>+0</b></button>
+      </div>
+    </section>
+
+    <section class="block">
+      <h3 class="bhead">Passive scores</h3>
+      <div class="caststats" style="margin-top:0">
+        <div><b>10</b><em>Perception</em></div>
+        <div><b>9</b><em>Investigation</em></div>
+        <div><b>10</b><em>Insight</em></div>
+      </div>
+    </section>
+
+    <section class="block">
+      <h3 class="bhead">Proficiencies and languages <button class="editbtn">Edit</button></h3>
+      <dl class="kv">
+        <dt>Armor</dt><dd>None</dd>
+        <dt>Weapons</dt><dd>None</dd>
+        <dt>Tools</dt><dd>None</dd>
+        <dt>Languages</dt><dd>None</dd>
+      </dl>
+    </section>
+  </div>
+</template>
+<template id="tpl-part-kethra-gear">
+  <div class="body pad-bottom">
+    <section class="block">
+      <h3 class="bhead">Money <span>Click to change</span></h3>
+      <div class="coins">
+        <button class="coin"><b>0</b><em>Copper</em></button>
+        <button class="coin"><b>0</b><em>Silver</em></button>
+        <button class="coin"><b>0</b><em>Electrum</em></button>
+        <button class="coin"><b>0</b><em>Gold</em></button>
+        <button class="coin"><b>0</b><em>Platinum</em></button>
+      </div>
+    </section>
+  </div>
+</template>
+<template id="tpl-part-kethra-character">
+  <div class="body pad-bottom">
+    <article class="draft">
+      <div class="tok">K</div>
+      <div>
+        <h3 class="name">Kethra Ironsong</h3>
+        <p class="sub">Level 3 to 4, three of five choices made. Nothing changes on the sheet until you confirm.</p>
+      </div>
+      <button class="resume">Resume</button>
+    </article>
+  </div>
+</template>
+
+<template id="tpl-d-sheet-loading">
+<div class="desk">
+  <div class="shead dplate" data-part="state-plate"></div>
+  <div class="body dstate" data-part="state-loading"></div>
+</div>
+</template>
+
+<template id="tpl-t-sheet-loading-landscape" data-size="1180x820">
+<div class="desk tablet">
+  <div class="shead dplate" data-part="state-plate"></div>
+  <div class="body dstate" data-part="state-loading"></div>
+</div>
+</template>
+
+<template id="tpl-t-sheet-loading-portrait" data-size="820x1180">
+<div class="desk tablet portrait">
+  <div class="shead dplate" data-part="state-plate"></div>
+  <div class="body dstate" data-part="state-loading"></div>
+</div>
+</template>
+
+<template id="tpl-d-sheet-failed">
+<div class="desk">
+  <div class="shead dplate" data-part="state-plate"></div>
+  <div class="body dstate" data-part="state-failed"></div>
+</div>
+</template>
+
+<template id="tpl-t-sheet-failed-landscape" data-size="1180x820">
+<div class="desk tablet">
+  <div class="shead dplate" data-part="state-plate"></div>
+  <div class="body dstate" data-part="state-failed"></div>
+</div>
+</template>
+
+<template id="tpl-t-sheet-failed-portrait" data-size="820x1180">
+<div class="desk tablet portrait">
+  <div class="shead dplate" data-part="state-plate"></div>
+  <div class="body dstate" data-part="state-failed"></div>
+</div>
+</template>
+
+<template id="tpl-d-sheet-missing">
+<div class="desk">
+  <div class="shead dplate" data-part="state-plate"></div>
+  <div class="body dstate" data-part="state-missing"></div>
+</div>
+</template>
+
+<template id="tpl-t-sheet-missing-landscape" data-size="1180x820">
+<div class="desk tablet">
+  <div class="shead dplate" data-part="state-plate"></div>
+  <div class="body dstate" data-part="state-missing"></div>
+</div>
+</template>
+
+<template id="tpl-t-sheet-missing-portrait" data-size="820x1180">
+<div class="desk tablet portrait">
+  <div class="shead dplate" data-part="state-plate"></div>
+  <div class="body dstate" data-part="state-missing"></div>
+</div>
+</template>
+
+<template id="tpl-d-sheet-sparse">
+<div class="desk">
+  <div class="shead attached dplate" data-part="kethra-plate"></div>
+  <div class="dmain">
+    <div class="dstrip" data-part="thorn-strip" data-tab="0"></div>
+    <div class="dcols">
+      <section class="dcol" aria-label="Play" data-part="kethra-play"></section>
+      <section class="dcol" aria-label="Stats" data-part="kethra-stats"></section>
+      <section class="dcol" aria-label="Gear and character">
+        <div role="tabpanel" aria-label="Gear" data-part="kethra-gear"></div>
+        <div role="tabpanel" aria-label="Character" data-part="kethra-character"></div>
+      </section>
+    </div>
+  </div>
+</div>
+</template>
+
+<template id="tpl-t-sheet-sparse-landscape" data-size="1180x820">
+<div class="desk tablet">
+  <div class="shead attached dplate" data-part="kethra-plate"></div>
+  <div class="dmain">
+    <div class="dstrip" data-part="thorn-strip-tablet" data-tab="0"></div>
+    <div class="dcols">
+      <section class="dcol" aria-label="Play" data-part="kethra-play"></section>
+      <section class="dcol" aria-label="Stats, gear and character">
+        <div role="tabpanel" aria-label="Stats" data-part="kethra-stats"></div>
+        <div role="tabpanel" aria-label="Gear" data-part="kethra-gear"></div>
+        <div role="tabpanel" aria-label="Character" data-part="kethra-character"></div>
+      </section>
+    </div>
+  </div>
+</div>
+</template>
+
+<template id="tpl-t-sheet-sparse-portrait" data-size="820x1180">
+<div class="desk tablet portrait">
+  <div class="shead attached dplate" data-part="kethra-plate"></div>
+  <div class="dmain">
+    <div class="dstrip" data-part="thorn-strip-tablet" data-tab="0"></div>
+    <div class="dcols">
+      <section class="dcol" aria-label="Play" data-part="kethra-play"></section>
+      <section class="dcol" aria-label="Stats, gear and character">
+        <div role="tabpanel" aria-label="Stats" data-part="kethra-stats"></div>
+        <div role="tabpanel" aria-label="Gear" data-part="kethra-gear"></div>
+        <div role="tabpanel" aria-label="Character" data-part="kethra-character"></div>
+      </section>
+    </div>
   </div>
 </div>
 </template>
@@ -10334,15 +10672,39 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
     {id:'t-roll-death', tablet:true, label:'A death save rolled inside the pad, in the side panel, portrait',
      note:'The roll takes the right column from below the strip, still inside the pad. The death-saves box stays in view on the dying plate, ringed as the opener. Play stays at the top. There is no scrim, because the plate stays visible.'},
     {section:'Sheet states',
-     text:'Opening a sheet before its data arrives, when it can&rsquo;t arrive, and when the character has hardly been filled in. Phone only until milestone 2 draws the wide layouts.'},
+     text:'Opening a sheet before its data arrives, when it can&rsquo;t arrive, and when the character has hardly been filled in.'},
     {id:'sheet-loading', label:'Loading',
      note:'The plate is in place with Back, so a slow load can be left. The name, the numbers and the tabs all arrive together, because whether Spells is a tab depends on the character. The spinner is the list&rsquo;s, holds still with reduced motion, and sits in the middle of the space the sheet will fill.'},
+    {id:'d-sheet-loading', desktop:true, label:'Loading',
+     note:'The plate keeps Back and one row, and there is no strip, for the phone&rsquo;s reason: the tabs depend on the character. The spinner is the list&rsquo;s wide one, in the middle of the space the columns will fill.'},
+    {id:'t-sheet-loading-landscape', tablet:true, label:'Loading, landscape',
+     note:'The same single-row plate. It has no vitals or rail to fill a second row.'},
+    {id:'t-sheet-loading-portrait', tablet:true, label:'Loading, portrait',
+     note:'The same again at 820.'},
     {id:'sheet-failed', label:'Couldn&rsquo;t load',
      note:'A network error or any other error status. Try again repeats the request, and while it runs the spinner takes the notice&rsquo;s place. Not signed in and API settings missing reuse the list&rsquo;s development notices on this plate.'},
+    {id:'d-sheet-failed', desktop:true, label:'Couldn&rsquo;t load',
+     note:'The notice runs the width of the columns, in the list&rsquo;s wide size, with its text held to 64 characters. Try again swaps it for the spinner.'},
+    {id:'t-sheet-failed-landscape', tablet:true, label:'Couldn&rsquo;t load, landscape',
+     note:'The same notice across both columns&rsquo; width.'},
+    {id:'t-sheet-failed-portrait', tablet:true, label:'Couldn&rsquo;t load, portrait',
+     note:'The same notice at 820.'},
     {id:'sheet-missing', label:'Character not found',
      note:'A 404. The API answers the same way for a character that never existed, was deleted or belongs to someone else, so the copy names every case and confirms none. Trying again can&rsquo;t help, so the button goes back to the list.'},
+    {id:'d-sheet-missing', desktop:true, label:'Character not found',
+     note:'The same notice, with the link back to the list in place of Try again.'},
+    {id:'t-sheet-missing-landscape', tablet:true, label:'Character not found, landscape',
+     note:'The same notice across both columns&rsquo; width.'},
+    {id:'t-sheet-missing-portrait', tablet:true, label:'Character not found, portrait',
+     note:'The same notice at 820. The copy keeps its measure, so it wraps where it does on the wider screens.'},
     {id:'sheet-sparse', label:'Sparse sheet, Kethra Ironsong',
-     note:'A character made in a hurry: what&rsquo;s stored, and a dim dash for each value that can&rsquo;t be worked out. Her class and race are names with no rules behind them, so speed is a dash too, there is no Spells tab, and the third tile is her proficiency bonus. Armor class is the value the player set. Blocks with nothing in them don&rsquo;t show, so there are no Attacks. Lay on hands is a pool of 15, too many for pips, so it gets minus and plus. Her Dexterity of 12 gives +1 initiative.'}
+     note:'A character made in a hurry: what&rsquo;s stored, and a dim dash for each value that can&rsquo;t be worked out. Her class and race are names with no rules behind them, so speed is a dash too, there is no Spells tab, and the third tile is her proficiency bonus. Armor class is the value the player set. Blocks with nothing in them don&rsquo;t show, so there are no Attacks. Lay on hands is a pool of 15, too many for pips, so it gets minus and plus. Her Dexterity of 12 gives +1 initiative.'},
+    {id:'d-sheet-sparse', desktop:true, label:'Sparse sheet, Kethra Ironsong',
+     note:'Without Spells the third column opens on Gear, which is only her money because she carries nothing. Stats shows None for each empty list. Her Character tab holds the level-up she left unfinished.'},
+    {id:'t-sheet-sparse-landscape', tablet:true, label:'Sparse sheet, Kethra Ironsong, landscape',
+     note:'Without Spells the right column opens on Stats. The two short columns leave bare paper under them, and nothing stretches to fill it.'},
+    {id:'t-sheet-sparse-portrait', tablet:true, label:'Sparse sheet, Kethra Ironsong, portrait',
+     note:'The same two columns. Her four tabs drop to three beside Play&rsquo;s heading, so each is wider than Brenna&rsquo;s.'}
   ];
 
   /**
