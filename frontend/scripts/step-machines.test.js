@@ -641,6 +641,18 @@ describe('publishing and closing from two machines', () => {
         expect(originRefs('refs/sheet-locks')).toBe('');
     });
 
+    it('merges on retry, even when another branch already has the closing commit', () => {
+        launch(`9.1 --on ${tsm} --owns mockups`);
+        approveStep(tsm, '9.1');
+        next(tsm, '9.1', '--close', { MERGE_FAILS: '1' });
+        on(tsm, worktree(tsm, '9.1'), 'git push --quiet origin HEAD:refs/heads/backup-step');
+        expect(next(tsm, '9.1', '--close').status).toBe(0);
+
+        const closing = on(tsm, worktree(tsm, '9.1'), 'git rev-parse HEAD');
+        shell(root, `git --git-dir=origin.git merge-base --is-ancestor ${closing} ${milestone}`);
+        expect(originRefs(`refs/sheet-steps refs/heads/${branchOf('9.1')}`)).toBe('');
+    });
+
     it('lets the machine whose close was killed finish it, and nobody else', () => {
         approveStep(thinkpad, '9.0');
         approveStep(tsm, '9.1');

@@ -886,7 +886,9 @@ close_step() {
     lock_milestone
     git fetch --quiet origin "$milestone"
     milestone_tip=$(git rev-parse FETCH_HEAD)
-    if is_closed HEAD "$step_branch"; then
+    # is_closed accepts any other branch that has the closing commit, such as a backup. Cleaning up
+    # deletes the step branch, so the milestone itself has to have it.
+    if is_closed HEAD "$step_branch" && git merge-base --is-ancestor HEAD "$milestone_tip"; then
         leftovers=$(close_leftovers)
         [[ -n "$leftovers" ]] || die "The step on ${step_branch} is already closed."
         printf 'The pull request has already merged. Finishing the close.\n'
