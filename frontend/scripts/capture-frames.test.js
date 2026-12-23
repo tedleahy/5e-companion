@@ -1,0 +1,199 @@
+/** @jest-environment node */
+
+const { once } = require('node:events');
+const { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } = require('node:fs');
+const { createServer } = require('node:http');
+const { tmpdir } = require('node:os');
+const path = require('node:path');
+
+const { captureFrames } = require('./capture-frames');
+const { smokeTest } = require('./sheet-smoke');
+const { withWebBuild } = require('./web-build');
+
+jest.mock('./web-build', () => ({ withWebBuild: jest.fn() }));
+jest.mock('./sheet-smoke', () => ({
+    ...jest.requireActual('./sheet-smoke'),
+    smokeTest: jest.fn(),
+}));
+jest.setTimeout(30000);
+
+/**
+ * Stands in for the app. Requests the character in its path and writes what it got, along with the
+ * window it was given. Scrolling collapses its plate at the same offset as the real one.
+ */
+const APP = (api) => `<!doctype html>
+    <div data-testid="sheet-scroll" style="height: 100vh; overflow-y: auto">
+        <div data-testid="sheet-plate-tall">Plate</div>
+        <p id="result">Loading</p>
+        <div style="height: 3000px"></div>
+    </div>
+    <script>
+        const scroller = document.querySelector('[data-testid="sheet-scroll"]');
+        scroller.addEventListener('scroll', () => {
+            const compact = scroller.scrollTop > 16;
+            scroller.firstElementChild.dataset.testid =
+                compact ? 'sheet-plate-compact' : 'sheet-plate-tall';
+            document.body.style.background = compact ? 'black' : 'white';
+        });
+        const write = (text) => {
+            const scrollbar = scroller.offsetWidth - scroller.clientWidth;
+            document.getElementById('result').textContent =
+                text + ' at ' + innerWidth + 'x' + innerHeight + ', scrollbar ' + scrollbar;
+        };
+        fetch('${api}/api/v1' + location.pathname, { headers: { Authorization: 'Bearer token' } })
+            .then(async (response) => write(response.ok ? (await response.json()).name : response.status))
+            .catch(() => write('Offline'));
+    </script>`;
+
+const sheet = { viewport: '390x812', route: '/characters/4', data: 'seeded', shows: 'Seeded' };
+let output;
+let railsRequests;
+let servers;
+let api;
+
+beforeEach(async () => {
+    output = mkdtempSync(path.join(tmpdir(), 'capture-frames-'));
+    railsRequests = [];
+    const rails = await listen((request, response) => {
+        response.setHeader('Access-Control-Allow-Origin', '*');
+        response.setHeader('Access-Control-Allow-Headers', 'Authorization');
+        if (request.method === 'GET') railsRequests.push(request.url);
+        response.end(JSON.stringify({ name: 'Seeded' }));
+    });
+    api = rails.origin;
+    const app = await listen((_request, response) => {
+        response.setHeader('Content-Type', 'text/html');
+        response.end(APP(api));
+    });
+    servers = [rails.server, app.server];
+    jest.spyOn(console, 'log').mockImplementation(() => {});
+    withWebBuild.mockReset().mockImplementation((_options, check) => check(app.origin));
+    smokeTest.mockReset();
+});
+
+afterEach(() => {
+    jest.restoreAllMocks();
+    for (const server of servers) {
+        server.close();
+        server.closeAllConnections();
+    }
+    rmSync(output, { recursive: true, force: true });
+});
+
+async function listen(handler) {
+    const server = createServer(handler);
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    return { server, origin: `http://127.0.0.1:${server.address().port}` };
+}
+
+function capture(entries) {
+    return captureFrames({ entries, output, api });
+}
+
+function shot(frame) {
+    return readFileSync(path.join(output, `${frame}-app.png`));
+}
+
+it('captures each entry at its own viewport, at 2x and without scrollbars', async () => {
+    await capture([
+        { ...sheet, frame: '1', shows: 'Seeded at 390x812, scrollbar 0' },
+        {
+            ...sheet,
+            frame: 'd1',
+            viewport: '1440x900',
+            shows: 'Seeded at 1440x900, scrollbar 0',
+        },
+    ]);
+    // A PNG's width and height are four big-endian bytes each, from offset 16.
+    const size = (png) => [png.readUInt32BE(16), png.readUInt32BE(20)];
+
+    expect(size(shot('1'))).toEqual([780, 1624]);
+
+    expect(size(shot('d1'))).toEqual([2880, 1800]);
+});
+
+it('gives each entry its own data and request state, and clears it for the next', async () => {
+    // Each seeded entry asks for its own id, so the requests that reach Rails show which got through.
+    const seeded = (frame) => ({ ...sheet, frame, route: `/characters/${frame}` });
+    const fixture = { ...sheet, data: 'fixtures' };
+    await capture([
+        { ...seeded('1'), state: 'loading', shows: 'Loading' },
+        seeded('2'),
+        { ...seeded('3'), state: 'failed', shows: 'Offline' },
+        seeded('4'),
+        { ...seeded('5'), state: 'unauthorized', shows: '401' },
+        seeded('6'),
+        { ...fixture, frame: '7', route: '/characters/alarra', shows: 'Alarra Vane' },
+        { ...fixture, frame: '8', route: '/characters/missing', shows: '404' },
+        seeded('9'),
+    ]);
+
+    // The held request goes through once the next entry clears its state, after its page has gone.
+    const reached = railsRequests.map((url) => url.at(-1)).filter((id) => id !== '1');
+    expect(reached).toEqual(['2', '4', '6', '9']);
+});
+
+it('collapses the plate for a compact entry alone', async () => {
+    await capture([
+        { ...sheet, frame: '1' },
+        { ...sheet, frame: '2', state: 'compact' },
+        { ...sheet, frame: '3' },
+    ]);
+
+    expect(shot('2').equals(shot('1'))).toBe(false);
+
+    expect(shot('3').equals(shot('1'))).toBe(true);
+});
+
+it('names the frame whose text never appears', async () => {
+    await expect(capture([{ ...sheet, frame: 't3', shows: 'Prayer book' }])).rejects.toThrow(
+        'Frame t3: "Prayer book" never appeared',
+    );
+});
+
+it.each([
+    ['no text to wait for', { shows: undefined }, 'Frame 2: add "shows"'],
+    ['an unknown state', { state: 'compacted' }, 'Frame 2: unknown state "compacted"'],
+])('refuses an entry with %s before building anything', async (_case, mistake, message) => {
+    await expect(capture([{ ...sheet, frame: '2', ...mistake }])).rejects.toThrow(message);
+
+    expect(withWebBuild).not.toHaveBeenCalled();
+});
+
+it('shares one release build, and makes a development one only for the component library', async () => {
+    const fixtures = { ...sheet, data: 'fixtures', route: '/characters/thorn', shows: 'Thorn' };
+    await capture([
+        { ...fixtures, frame: '44' },
+        { ...sheet, frame: '6', data: undefined, route: '/component-library', shows: '404' },
+        { ...sheet, frame: '61', data: 'fixtures', route: '/characters/missing', shows: '404' },
+    ]);
+    const builds = withWebBuild.mock.calls.map(([options]) => options);
+
+    expect(builds).toEqual([{ dev: false }, { dev: true }]);
+
+    expect(readdirSync(output).sort()).toEqual(['44-app.png', '6-app.png', '61-app.png']);
+
+    expect(smokeTest).not.toHaveBeenCalled();
+
+    withWebBuild.mockClear();
+    await capture([{ ...fixtures, frame: '44' }]);
+
+    expect(withWebBuild).toHaveBeenCalledTimes(1);
+});
+
+it('runs the seeded smoke test first at phone size, and stops if it fails', async () => {
+    let size;
+    smokeTest.mockImplementation(async (tab) => {
+        size = await tab.evaluate('innerWidth + "x" + innerHeight');
+        throw new Error('Stats must stay selected');
+    });
+
+    await expect(capture([{ ...sheet, frame: 'd1', viewport: '1440x900' }])).rejects.toThrow(
+        'Stats must stay selected',
+    );
+
+    expect(size).toBe('390x812');
+
+    expect(existsSync(path.join(output, 'd1-app.png'))).toBe(false);
+});

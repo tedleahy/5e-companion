@@ -140,18 +140,34 @@ async function openTab(browser) {
             }
             return result.value;
         },
-        /** Answers the page's API requests from `reply`, until the next page sets its own. */
+        /**
+         * Answers the page's API requests from `reply`, until the next page sets its own or
+         * `Fetch.disable` lets them through.
+         *
+         * @param origin - The API's origin, which can differ from the page's.
+         * @param reply - Given the request's `URL`, returns `{ status, body }`, or
+         *   `{ networkError }` with a DevTools `Network.ErrorReason`, or null to never answer.
+         */
         async answerApi(origin, reply) {
             browser.onRequest = ({ requestId, request }) => {
                 const answer = reply(new URL(request.url));
                 if (!answer) return;
 
-                send('Fetch.fulfillRequest', {
-                    requestId,
-                    responseCode: answer.status,
-                    responseHeaders: [{ name: 'Content-Type', value: 'application/json' }],
-                    body: Buffer.from(JSON.stringify(answer.body)).toString('base64'),
-                }).catch(() => {
+                const sent = answer.networkError
+                    ? send('Fetch.failRequest', { requestId, errorReason: answer.networkError })
+                    : send('Fetch.fulfillRequest', {
+                          requestId,
+                          // A page on another origin asks permission first, and gives up unless
+                          // that succeeds, even when the reply is an error.
+                          responseCode: request.method === 'OPTIONS' ? 200 : answer.status,
+                          responseHeaders: [
+                              { name: 'Content-Type', value: 'application/json' },
+                              { name: 'Access-Control-Allow-Origin', value: '*' },
+                              { name: 'Access-Control-Allow-Headers', value: 'Authorization' },
+                          ],
+                          body: Buffer.from(JSON.stringify(answer.body)).toString('base64'),
+                      });
+                sent.catch(() => {
                     // The page canceled the request, as a new search does to the last one.
                 });
             };
