@@ -4,7 +4,7 @@ Reviewed `8e215934247c8ffad19df4472cef8a9477770b09` against `feature/sheet-m1`.
 
 ## Brief against the plan
 
-The brief covers the plate, tabs, pinned scrolling, compact snap, sparse warnings and centered column called for by the plan. Git history confirms that the brief stayed as first committed. The 390-point width and the scroll thresholds are reasonable choices within milestone 1. I found no choice requiring the plan owner's decision. [Plan](../../character-sheet-build-plan.html#m1-steps), [milestone scope](../../character-sheet-build-plan.html#m1), [brief](../briefs/F4.md)
+The brief covers the plate, tabs, pinned scrolling, compact snap, sparse warnings and centered column called for by the plan. Git history confirms that the brief stayed as first committed. The 390-point width and the scroll thresholds are reasonable choices within milestone 1. I found no choice requiring the plan owner's decision. [Plan](../milestone-1.html#m1-steps), [milestone scope](../milestone-1.html#m1), [brief](../briefs/F4.md)
 
 1. **must-fix. Register the frames changed by the shell.** The brief cites the tall and compact headers, four-tab bar and sparse warning, but omits the visual comparison required by the chain. For example, Brenna's loaded header and the sparse sheet now render a tab bar, but neither frame 1 nor frame 62 has an F4 entry. The comparison step has no inputs for F4, so the owner receives no app and mockup pairs when the step goes to review. Confirmed against the manifest and worktree. Register the affected frames and use the manifest's mockup-only form where the corresponding app state cannot be captured in F4. [Building](../chain.md#building), [frame manifest](../frames.json)
 

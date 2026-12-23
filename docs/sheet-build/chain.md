@@ -157,7 +157,8 @@ They review the step on its pull request. The thread they ask in does this:
    say so in the last review file, update its `## Review summary`, and update its
    `Open must-fix findings:` line when must-fix findings changed.
 4. If they answered a question, record the answer where the work that needs it will look: the brief when
-   it's this step, or the later step's section of `docs/character-sheet-build-plan.html`. Then take the
+   it's this step, or the later step's section in its [milestone plan](../character-sheet-build-plan.html#map).
+   If that plan doesn't exist yet, use [open questions](../character-sheet-build-plan.html#open). Then take the
    question out of the last review's `## Questions for you`, leaving `None.` if it was the only one. A
    step can close with a question still open when nothing in it waits on the answer. Add that question to
    the plan first, under the step that needs it, because nobody reads a merged pull request again.

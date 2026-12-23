@@ -1,7 +1,7 @@
 /**
  * The contract for `GET /api/v1/characters/:id`, the read behind the whole character sheet. The
  * fixtures in `contracts/character-sheet/` are examples of it, which both the app and the API are
- * tested against. `docs/character-sheet-build-plan.html` has the rules they follow.
+ * tested against. `docs/sheet-build/milestone-1.html#rules` has the rules they follow.
  *
  * Conventions match `GET /api/v1/characters`: snake_case keys, ids as strings, and every key
  * always present, with null for "none". Lists arrive in display order, so the app never sorts.

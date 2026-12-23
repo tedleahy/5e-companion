@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Milestone 0 · Review tooling · Character sheet build plan</title>
+  <link rel="stylesheet" href="plan.css">
+</head>
+<body>
+  <div class="page">
+    <header class="hero">
+      <p class="eyebrow">Character sheet · Milestone 0</p>
+      <h1>Review tooling</h1>
+      <p class="lede">
+        The checks, comparison page and review process that support every sheet milestone.
+        See the <a href="../character-sheet-build-plan.html#workflow">current workflow</a> for later changes.
+      </p>
+      <div class="status" aria-label="Plan status">
+        <span class="done">Merged</span>
+      </div>
+    </header>
+
+    <div class="layout">
+      <nav aria-label="Plan contents">
+        <h2>Character sheet</h2>
+        <ol class="plans">
+          <li><a href="../character-sheet-build-plan.html">Build plan</a></li>
+          <li><span aria-current="page">0. Review tooling</span></li>
+          <li><a href="milestone-1.html">1. Read-only phone sheet</a></li>
+          <li><a href="milestone-2.html">2. Wide layouts</a></li>
+        </ol>
+        <p class="part">On this page</p>
+        <ol>
+          <li><a href="#m0">Review tooling</a></li>
+        </ol>
+      </nav>
+
+      <main>
+        <!-- ============================================================ M0 -->
+        <section id="m0">
+          <h2><span class="step-no">0</span>Milestone 0: review tooling</h2>
+          <p class="outcome">Build the checks before the code they check. Each step here is small, and the
+            whole milestone doubles as the trial run for the agent workflow. Finished on 14 December. The
+            steps below describe what each one built at the time, and the chain has been
+            <a href="../character-sheet-build-plan.html#workflow">simplified</a> since.</p>
+
+          <h3>0.1 Spelling and style rules <span class="tag grok">Grok 4.7</span></h3>
+          <ul>
+            <li>cspell on the frontend and the backend's user-facing strings, with an en-US dictionary, a
+              project word list for game terms, and a flagged list of British spellings
+              (<code>colour</code>, <code>armour</code>, <code>levelling</code>, <code>grey</code> and so
+              on) that fails in code and copy. Plans and the design system are excluded.</li>
+            <li>ESLint: no colour literals in styles, no <code>fontWeight</code> anywhere.</li>
+            <li>A script that fails when <code>src/app/</code> holds anything but routes.</li>
+            <li><code>npm run check</code> runs format check, lint, typecheck, tests, spelling and the routes
+              check.</li>
+            <li>Each rule has a test that proves it fails on a bad example.</li>
+          </ul>
+
+          <h3>0.2a One entry point, scope and the Stop hook <span class="tag grok">Grok 4.7</span></h3>
+          <ul>
+            <li><code>bin/check-step &lt;id&gt;</code> at the repository root runs <code>npm run
+              check</code>, <code>backend/bin/ci</code> when the diff touches <code>backend/</code>, and the
+              scope check against the brief's <code>allowed</code> block. It prints the diff's size against
+              the milestone branch, not counting tests, beside the brief's expected size. <code>--quick</code>
+              skips the slow parts for use while iterating.</li>
+            <li>A Claude Code Stop hook in the committed <code>.claude/settings.json</code> runs
+              <code>bin/check-step --quick</code>, but only in a worktree that holds a
+              <code>.sheet-step</code> marker file, so ordinary sessions aren't affected. It blocks each stop
+              only once, so a check that keeps failing can't keep an unattended agent running.</li>
+            <li><code>docs/sheet-build/</code> with the templates, a <code>log/</code> folder with one
+              file per step, so step branches don't conflict over a shared log, and the review
+              checklist.</li>
+            <li>The spelling tests run cspell once over a folder of example files, rather than once per
+              case. They take 72 seconds now, and every check run pays that. Tests come from Sol, so the
+              tests stage rewrites them.</li>
+          </ul>
+
+          <h3>0.2b The next-step script <span class="tag grok">Grok 4.7</span></h3>
+          <ul>
+            <li><code>bin/step-next &lt;id&gt;</code> reads the step's files and branch, reruns
+              <code>bin/check-step</code> when a review would come next, and prints the next agent, its model
+              and its prompt filled in from the templates. After a second round with must-fix findings, it
+              offers the escalation.</li>
+            <li>When that check fails, the next stage is build again, not review, and its prompt includes the
+              check's output. The failed check doesn't use up a review round. This gate works the same for
+              every provider. Until step 0.2c removes it, the Stop hook from step 0.2a also checks Claude Code
+              sessions before they stop, but the gate is what decides whether a step goes to review.</li>
+            <li>Once the test writer has finished, it confirms the new tests fail, then commits them. That
+              commit marks where the tests were finished, and it flags any later edit to those files.</li>
+            <li>The reviewer runs as <code>codex exec -s read-only -o &lt;file&gt;</code>, so Sol stays read-only
+              and the review file appears only if the round finished. The script commits that file.</li>
+            <li>It writes the usage lines of the step's log entry. Codex's session files under
+              <code>~/.codex/sessions</code> give Sol's tokens and its 5-hour and weekly percentages.
+              Claude Code's transcripts under <code>~/.claude/projects</code> give Opus 5.5's tokens. A
+              message's usage repeats on several lines there, so it counts each message ID once. <code>claude
+              -p "/usage"</code> gives Claude's two percentages.</li>
+            <li><code>bin/step-next &lt;id&gt; --close</code> does what <code>docs/sheet-build/chain.md</code>
+              lists under "Closing a step": the log entry, the push, merging the pull request, and
+              removing the worktrees of steps that closed earlier once their T3 threads are settled,
+              archived or deleted. The step's own worktree stays, so you can still reply in its threads.
+              The pull request is already open by then, because the script opens it when the step
+              reaches you.</li>
+          </ul>
+
+          <h3>0.2c Unattended running <span class="tag strong">Opus 5.5</span></h3>
+          <p>Built, used for step 0.3, then removed. <code>bin/step-next --run</code> started each agent from a
+            timer, and it retried after a usage limit. But the agents couldn't be seen or steered in T3, a
+            finished agent hung for 45 minutes unnoticed, and Cursor's sandbox blocked Docker. Being able to
+            watch each stage was worth more than recovering from limits without you, so the T3 threads are
+            back. Step 0.2a's Stop hook went in this step and stays gone, since <code>bin/step-next</code>
+            runs the check before every review.</p>
+
+          <h3>0.3 The comparison page <span class="tag grok">Grok 4.7</span></h3>
+          <ul>
+            <li>A script that pairs app screenshots with mockup frames from a mapping file,
+              <code>docs/sheet-build/frames.json</code>: route, fixture or seeded character, viewport, and
+              the frame it should match.</li>
+            <li>It renders both sides with the existing <code>shoot.sh</code> scripts and writes one dark
+              page: each pair side by side at the same scale, with a toggle that overlays them and an
+              opacity slider.</li>
+            <li><code>bin/step-next</code> runs it before each review round on a step with frames. The page
+              and its images go in the git-ignored <code>docs/sheet-build/comparison/&lt;id&gt;/</code>, marked
+              with the commit they came from. A step's handoff links the page.</li>
+            <li>A trial of who reads the images: make a copy of the character list's screenshots with
+              a missing element, wrong copy and wrong spacing added, and run Sol and Grok on it. Log what
+              each one catches. Sol does it as part of the review. Grok would be a separate run, if Cursor
+              passes it images at all. If neither catches enough, you're left with the comparison page and
+              no agent reads the images.</li>
+          </ul>
+
+          <h3>0.4 Accessibility and hit-area checks <span class="tag strong">Opus 5.5</span></h3>
+          <ul>
+            <li>A script that loads routes from the web build in headless Chromium over DevTools, injects
+              axe-core (a JavaScript-only dev dependency), and fails on violations.</li>
+            <li>A hit-area check over the same pages: every element with an interactive role answers across
+              44 by 44, or carries a declared hit slop that makes it so, and no two areas overlap.</li>
+            <li>Confirm first how hit slop reaches the DOM on the web. If react-native-web drops it, the
+              shared pressable exposes it as a data attribute for the check to read. This is why the step
+              goes to Opus 5.5.</li>
+          </ul>
+
+          <h3>Done when</h3>
+          <ul class="checks">
+            <li>Each check fails on a seeded bad example and passes on the current
+              <code>main</code>, or the step lists every existing violation it
+              found.</li>
+            <li>The comparison page works for the character list against its mockup.</li>
+            <li>The log has an entry for each step, with its usage.</li>
+            <li>You've decided on Grok for milestone 1, on who reads the screenshots, and on whether to
+              upgrade a subscription.</li>
+          </ul>
+        </section>
+      </main>
+    </div>
+
+    <footer>5e Companion · <a href="../character-sheet-build-plan.html#map">Milestone map</a> · <a href="../character-sheet-build-plan.html#ground">Ground rules</a></footer>
+  </div>
+</body>
+</html>

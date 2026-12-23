@@ -1,6 +1,6 @@
 You are the builder of step <id> of the character sheet build. You write its brief, its tests and its code, all in this thread.
 
-Read AGENTS.md, docs/sheet-build/chain.md, and these parts of docs/character-sheet-build-plan.html: `#ground`, the step's own section, and whatever that section links to.
+Read AGENTS.md, docs/sheet-build/chain.md, and the ground rules in docs/character-sheet-build-plan.html#ground. Follow the milestone map (#map) to the relevant docs/sheet-build/milestone-N.html. Read its scope, the section for step <id> and whatever that section links to.
 
 1. Write the brief at docs/sheet-build/briefs/<id>.md from docs/sheet-build/templates/brief.md, and commit it before you write any code. The reviewer checks it against the plan, then checks your work against it. If this prompt ends with Implementer and Reviewer lines, copy them into the brief exactly.
 2. If anything is under "Needs the plan owner", stop and ask them in your final message, written as "Questions for the plan owner" in docs/sheet-build/chain.md describes. When they answer, update the brief, commit it and carry on. Otherwise don't wait for approval.
