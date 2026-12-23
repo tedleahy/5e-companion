@@ -280,7 +280,7 @@ show_next() {
     local transcript
     transcript=$(mktemp)
     bin/check-step "$id" 2>&1 | tee "$transcript" |
-        sed -unE '/^(Running |Report: |Result: )/p' >&2 || check_status=$?
+        sed -unE '/^(Running |Checking accessibility for |Report: |Result: )/p' >&2 || check_status=$?
     check_output=$(<"$transcript")
     rm -f "$transcript"
     dirty=$(git status --porcelain)
