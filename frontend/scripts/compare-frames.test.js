@@ -6,6 +6,7 @@ const {
     mkdirSync,
     mkdtempSync,
     readFileSync,
+    readdirSync,
     rmSync,
     writeFileSync,
 } = require('node:fs');
@@ -475,8 +476,16 @@ it('keeps an original for changed frames in a step manifest across repeated capt
 
     expect(compare({}, id, ['--before']).status).toBe(0);
 
+    const before = path.join(fixture.root, `${comparison}-before`);
+    // Only the marked frames, since a new one may not exist on the original code.
+    expect(readdirSync(before).filter((file) => file.endsWith('.png'))).toEqual([
+        '1-app.png',
+        '1-mockup.png',
+        '59-mockup.png',
+    ]);
+
     // The original of a frame with a route is the app, not its mockup.
-    const original = readFileSync(path.join(fixture.root, `${comparison}-before/1-app.png`));
+    const original = readFileSync(path.join(before, '1-app.png'));
     expect(original.toString('base64')).toBe(images.app);
 
     write('images/app.png', Buffer.from(images.mockup, 'base64'));
