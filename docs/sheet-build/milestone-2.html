@@ -16,7 +16,7 @@
       </p>
       <div class="status" aria-label="Plan status">
         <span class="draft">Planning</span>
-        <span>10 steps</span>
+        <span>5 stages · 10 steps</span>
         <span>3 concurrent builds to start</span>
       </div>
     </header>
@@ -131,28 +131,33 @@
 
         <section id="m2-steps">
           <h2>Build order</h2>
-          <p class="outcome">Start 2.0, 2.1 and 2.0b together. After each merge into
-            <code>feature/sheet-m2</code>, start any step whose listed prerequisites have merged
-            as soon as a builder is free. Steps grouped together can run in parallel.</p>
+          <p class="outcome">Start the three steps in Stage 1 together. A stage is fully merged
+            when all its steps have merged into <code>feature/sheet-m2</code>. Stages can overlap.
+            Start each step as soon as its listed prerequisites have merged and a builder is free.</p>
           <ol class="schedule" aria-label="Parallel builds and their prerequisites">
             <li>
+              <h3 id="stage-1">Stage 1 · Tooling and design</h3>
               <a href="#step-2-0">2.0 Capture script<small>ThinkPad · Start now</small></a>
               <a href="#step-2-1">2.1 Design references<small>ThinkPad · Start now</small></a>
               <a href="#step-2-0b">2.0b Coordination<small>ted-tsm · Start now</small></a>
             </li>
             <li>
+              <h3 id="stage-2">Stage 2 · Plates and tabs</h3>
               <a href="#step-2-2">2.2 Wide plates<small>ThinkPad · After 2.0 and 2.1</small></a>
               <a href="#step-2-3a">2.3a Headings and tabs<small>ThinkPad · After 2.1</small></a>
             </li>
             <li>
+              <h3 id="stage-3">Stage 3 · Sheet assembly</h3>
               <a href="#step-2-3b">2.3b Assemble the sheet<small>ThinkPad · After 2.2 and 2.3a</small></a>
             </li>
             <li>
+              <h3 id="stage-4">Stage 4 · Content, resizing and focus</h3>
               <a href="#step-2-4a">2.4a Play and Spells<small>ThinkPad · After 2.3b</small></a>
               <a href="#step-2-4b">2.4b Stats, Gear and Character<small>ThinkPad · After 2.3b</small></a>
               <a href="#step-2-5">2.5 Resize and focus<small>ted-tsm · After 2.3b</small></a>
             </li>
             <li>
+              <h3 id="stage-5">Stage 5 · Integration and verification</h3>
               <a href="#step-2-6">2.6 Integration<small>ThinkPad · After 2.0b, 2.4a, 2.4b and 2.5</small></a>
             </li>
           </ol>

@@ -279,6 +279,11 @@ th { background: #2d3138; }
   padding-top: .8rem;
   border-top: 1px dashed var(--line);
 }
+.schedule h3 {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 1rem;
+}
 .schedule a {
   flex: 1 1 12rem;
   padding: .8rem;
@@ -288,7 +293,7 @@ th { background: #2d3138; }
   font-weight: 700;
   text-decoration: none;
 }
-.schedule a:only-child { background: var(--note); }
+.schedule a:only-of-type { background: var(--note); }
 .schedule a:is(:hover, :focus-visible) { border-color: currentColor; }
 .schedule small {
   display: block;
