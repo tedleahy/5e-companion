@@ -396,7 +396,25 @@ describe('SpellsTab', () => {
         ]);
     });
 
-    it('shows unknown, unlimited and zero spell slots, and stacks slot rows at large text sizes', async () => {
+    it('omits zero-maximum pools from cards, slot blocks and spell level notes', async () => {
+        const sheet = loadSheetFixture('brenna');
+        const resources = sheet.resources.map((row) => ({ ...row, maximum: 0 }));
+        await render(<SpellsTab sheet={{ ...sheet, resources }} />);
+
+        expect(screen.queryByTestId('resource-row')).toBeNull();
+
+        expect(screen.queryByText('Cast at 3rd')).toBeNull();
+
+        const cleric = loadSheetFixture('alarra');
+        cleric.resources = cleric.resources.map((row) => ({ ...row, maximum: 0 }));
+        await screen.rerender(<SpellsTab sheet={cleric} />);
+
+        expect(screen.queryByText('Spell slots')).toBeNull();
+
+        expect(screen.queryByText(/slots? left/)).toBeNull();
+    });
+
+    it('shows unknown, unlimited and spent spell slots, and stacks slot rows at large text sizes', async () => {
         const sheet = loadSheetFixture('alarra');
         const [first, second, third] = sheet.resources.filter(({ kind }) => kind === 'spell_slots');
         sheet.resources = [

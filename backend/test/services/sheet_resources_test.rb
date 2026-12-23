@@ -23,7 +23,6 @@ class SheetResourcesTest < ActiveSupport::TestCase
     expected = [
       [ "Wizard hit dice", "hit_dice", 5, "long_rest", nil, "d6, half recovered on a long rest" ],
       [ "Rogue hit dice", "hit_dice", 2, "long_rest", nil, "d8, half recovered on a long rest" ],
-      [ "Overridden hit dice", "hit_dice", 0, "long_rest", nil, "d8, half recovered on a long rest" ],
       [ "Scout hit dice", "hit_dice", 4, "long_rest", nil, "Half recovered on a long rest" ],
     ]
     actual = SheetResources.new(CharacterSheet.new(character)).resources.map do |row|
@@ -70,18 +69,18 @@ class SheetResourcesTest < ActiveSupport::TestCase
 
   test "spell slots derive from a single casting class or the multiclass caster table" do
     cases = {
-      "cleric 7" => [ [ [ "cleric", 7 ] ], [ 4, 3, 3, 1, 0, 0, 0, 0, 0 ] ],
+      "cleric 7" => [ [ [ "cleric", 7 ] ], [ 4, 3, 3, 1 ] ],
       "wizard 17" => [ [ [ "wizard", 17 ] ], [ 4, 3, 3, 3, 2, 1, 1, 1, 1 ] ],
       "cleric 20" => [ [ [ "cleric", 20 ] ], [ 4, 3, 3, 3, 3, 2, 2, 1, 1 ] ],
-      "wizard 5 / rogue 2" => [ [ [ "wizard", 5 ], [ "rogue", 2 ] ], [ 4, 3, 2, 0, 0, 0, 0, 0, 0 ] ],
-      "paladin 1" => [ [ [ "paladin", 1 ] ], [ 0, 0, 0, 0, 0, 0, 0, 0, 0 ] ],
-      "paladin 2" => [ [ [ "paladin", 2 ] ], [ 2, 0, 0, 0, 0, 0, 0, 0, 0 ] ],
-      "paladin 3" => [ [ [ "paladin", 3 ] ], [ 3, 0, 0, 0, 0, 0, 0, 0, 0 ] ],
-      "paladin 3 / ranger 1" => [ [ [ "paladin", 3 ], [ "ranger", 1 ] ], [ 3, 0, 0, 0, 0, 0, 0, 0, 0 ] ],
-      "paladin 5" => [ [ [ "paladin", 5 ] ], [ 4, 2, 0, 0, 0, 0, 0, 0, 0 ] ],
-      "cleric 3 / paladin 3" => [ [ [ "cleric", 3 ], [ "paladin", 3 ] ], [ 4, 3, 0, 0, 0, 0, 0, 0, 0 ] ],
-      "wizard 5 / cleric 2" => [ [ [ "wizard", 5 ], [ "cleric", 2 ] ], [ 4, 3, 3, 1, 0, 0, 0, 0, 0 ] ],
-      "cleric 5 / warlock 3" => [ [ [ "cleric", 5 ], [ "warlock", 3 ] ], [ 4, 3, 2, 0, 0, 0, 0, 0, 0 ] ],
+      "wizard 5 / rogue 2" => [ [ [ "wizard", 5 ], [ "rogue", 2 ] ], [ 4, 3, 2 ] ],
+      "paladin 1" => [ [ [ "paladin", 1 ] ], [] ],
+      "paladin 2" => [ [ [ "paladin", 2 ] ], [ 2 ] ],
+      "paladin 3" => [ [ [ "paladin", 3 ] ], [ 3 ] ],
+      "paladin 3 / ranger 1" => [ [ [ "paladin", 3 ], [ "ranger", 1 ] ], [ 3 ] ],
+      "paladin 5" => [ [ [ "paladin", 5 ] ], [ 4, 2 ] ],
+      "cleric 3 / paladin 3" => [ [ [ "cleric", 3 ], [ "paladin", 3 ] ], [ 4, 3 ] ],
+      "wizard 5 / cleric 2" => [ [ [ "wizard", 5 ], [ "cleric", 2 ] ], [ 4, 3, 3, 1 ] ],
+      "cleric 5 / warlock 3" => [ [ [ "cleric", 5 ], [ "warlock", 3 ] ], [ 4, 3, 2 ] ],
       "wizard 10 / cleric 9" => [ [ [ "wizard", 10 ], [ "cleric", 9 ] ], [ 4, 3, 3, 3, 3, 2, 1, 1, 1 ] ],
       "wizard 12 / cleric 10" => [ [ [ "wizard", 12 ], [ "cleric", 10 ] ], [ 4, 3, 3, 3, 3, 2, 2, 1, 1 ] ],
     }
@@ -110,14 +109,15 @@ class SheetResourcesTest < ActiveSupport::TestCase
   end
 
   test "class feature resources derive maximums and summaries across SRD bands" do
+    # A nil row means the class has no uses yet. An unknown or unlimited maximum still has a row.
     expected = {
-      [ "cleric", 1, "channel_divinity", "short_rest" ] => [ 0, nil ],
+      [ "cleric", 1, "channel_divinity", "short_rest" ] => nil,
       [ "cleric", 2, "channel_divinity", "short_rest" ] => [ 1, "One use, short rest" ],
       [ "cleric", 6, "channel_divinity", "short_rest" ] => [ 2, "Two uses, short rest" ],
       [ "cleric", 18, "channel_divinity", "short_rest" ] => [ 3, "Three uses, short rest" ],
-      [ "paladin", 2, "channel_divinity", "short_rest" ] => [ 0, nil ],
+      [ "paladin", 2, "channel_divinity", "short_rest" ] => nil,
       [ "paladin", 3, "channel_divinity", "short_rest" ] => [ 1, "One use, short rest" ],
-      [ "fighter", 1, "action_surge", "short_rest" ] => [ 0, nil ],
+      [ "fighter", 1, "action_surge", "short_rest" ] => nil,
       [ "fighter", 8, "action_surge", "short_rest" ] => [ 1, "One extra action, short rest" ],
       [ "fighter", 17, "action_surge", "short_rest" ] => [ 2, "Two extra actions, short rest" ],
       [ "fighter", 8, "second_wind", "short_rest" ] => [ 1, "Heal 1d10+8, short rest" ],
@@ -132,18 +132,18 @@ class SheetResourcesTest < ActiveSupport::TestCase
       # Unlimited at level 20.
       [ "barbarian", 20, "rage", "long_rest" ] => [ nil, nil ],
       [ "sorcerer", 6, "sorcery_points", "long_rest" ] => [ 6, nil ],
-      [ "druid", 1, "wild_shape", "short_rest" ] => [ 0, nil ],
+      [ "druid", 1, "wild_shape", "short_rest" ] => nil,
       [ "druid", 2, "wild_shape", "short_rest" ] => [ 2, nil ],
       # Scales with the Charisma score in the last column.
       [ "bard", 5, "bardic_inspiration", "short_rest", 16 ] => [ 3, nil ],
       [ "bard", 5, "bardic_inspiration", "short_rest", 8 ] => [ 1, nil ],
-      [ "warlock", 10, "mystic_arcanum_6", "long_rest" ] => [ 0, nil ],
+      [ "warlock", 10, "mystic_arcanum_6", "long_rest" ] => nil,
       [ "warlock", 11, "mystic_arcanum_6", "long_rest" ] => [ 1, nil ],
-      [ "warlock", 12, "mystic_arcanum_7", "long_rest" ] => [ 0, nil ],
+      [ "warlock", 12, "mystic_arcanum_7", "long_rest" ] => nil,
       [ "warlock", 13, "mystic_arcanum_7", "long_rest" ] => [ 1, nil ],
-      [ "warlock", 14, "mystic_arcanum_8", "long_rest" ] => [ 0, nil ],
+      [ "warlock", 14, "mystic_arcanum_8", "long_rest" ] => nil,
       [ "warlock", 15, "mystic_arcanum_8", "long_rest" ] => [ 1, nil ],
-      [ "warlock", 16, "mystic_arcanum_9", "long_rest" ] => [ 0, nil ],
+      [ "warlock", 16, "mystic_arcanum_9", "long_rest" ] => nil,
       [ "warlock", 17, "mystic_arcanum_9", "long_rest" ] => [ 1, nil ],
     }
 
@@ -153,7 +153,7 @@ class SheetResourcesTest < ActiveSupport::TestCase
       character.character_resources.build(id: 1, key: key, name: key.humanize, current: 0,
         reset_on: reset_on, character_class: klass)
       row = SheetResources.new(CharacterSheet.new(character)).resources.first
-      [ row[:maximum], row[:summary] ]
+      row&.values_at(:maximum, :summary)
     end
 
     assert_equal expected, actual

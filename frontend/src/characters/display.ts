@@ -164,6 +164,11 @@ export function restLabel(resetOn: ResetOn): string {
     return REST_LABELS[resetOn];
 }
 
+/** Older sheets can still include unavailable pools. Keep spent, unknown and unlimited ones. */
+export function visibleResources(sheet: CharacterSheet): Resource[] {
+    return sheet.resources.filter(({ maximum }) => maximum !== 0);
+}
+
 /** The line under a resource's name: the API's summary, or when the uses come back. */
 export function resourceSummary({ summary, reset_on }: Resource): string {
     return summary ?? restLabel(reset_on);

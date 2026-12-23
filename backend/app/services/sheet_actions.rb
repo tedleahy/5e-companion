@@ -133,7 +133,7 @@ class SheetActions
         key = "portent"
         action_type = "no_action"
       end
-      next unless action_type && seen.add?(key)
+      next unless action_type && !rules.disabled?(key, row) && seen.add?(key)
 
       name = key == "channel-divinity-turn-undead" ? "Turn undead" : row.name
       marks = key.start_with?("channel-divinity-") ? [ { label: "Channel", tone: "ok" } ] : []

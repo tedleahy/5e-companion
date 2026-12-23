@@ -21,6 +21,16 @@ class SheetActions
       @sheet.resources.pool(key, @features.owner(row))
     end
 
+    # Several different actions can spend the same class pool.
+    def disabled?(key, row)
+      pool_key = case key
+      when "action-surge-1-use" then "action_surge"
+      when "second-wind" then "second_wind"
+      when "channel-divinity-turn-undead", "channel-divinity-preserve-life" then "channel_divinity"
+      end
+      pool_key && @sheet.resources.disabled_pool?(pool_key, @features.owner(row))
+    end
+
     # @param key [String] - SRD feature key. SheetActions maps older tiers onto one key first, such as
     #   channel-divinity-2-rest onto channel-divinity-turn-undead.
     # @param row [CharacterFeature] - The feature row the action comes from.

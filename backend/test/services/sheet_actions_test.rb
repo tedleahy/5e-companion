@@ -82,6 +82,35 @@ class SheetActionsTest < ActiveSupport::TestCase
     assert_not_includes actions_for(@brenna.reload).pluck(:name), "Cure wounds"
   end
 
+  test "a disabled ring leaves only the feat path, even when the feat is spent" do
+    @brenna.character_resources.find_by!(key: "ring_of_spell_storing").update!(maximum_override: 0)
+    feat = @brenna.character_resources.find_by!(key: "magic_initiate")
+    feat.update!(current: 0)
+    sheet = CharacterSheet.new(@brenna.reload).to_h
+    action = sheet[:actions].find { |row| row[:name] == "Cure wounds" }
+    spell = sheet[:spells].find { |row| row[:name] == "Cure wounds" }
+
+    assert_equal "Touch, heals 1d8+1", action.fetch(:summary)
+
+    assert_empty action.fetch(:marks)
+
+    assert_equal feat.id.to_s, spell.fetch(:paths).sole.fetch(:uses_resource_id)
+  end
+
+  test "a level correction hides actions that spend a disabled class pool" do
+    @alarra.character_classes.first.update!(level: 1)
+    sheet = CharacterSheet.new(@alarra.reload).to_h
+    slots = sheet[:resources].select { |row| row[:kind] == "spell_slots" }
+
+    assert_equal [ 1 ], slots.pluck(:slot_level)
+
+    assert_equal [ slots.sole.fetch(:id) ], sheet[:spellcasting].first.fetch(:resource_ids)
+
+    assert_not_includes sheet[:actions].pluck(:name), "Turn undead"
+
+    assert_not_includes sheet[:actions].pluck(:name), "Preserve life"
+  end
+
   test "recurring spell actions follow the active path and its repeat cost" do
     vesper = Character.find_by!(name: "Vesper Quill")
     sphere = vesper.character_spells.find_by!(name: "Flaming sphere")

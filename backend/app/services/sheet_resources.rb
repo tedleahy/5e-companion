@@ -40,7 +40,7 @@ class SheetResources
     @resources ||= ordered_resources.map do |resource|
       kind = resource_kind(resource)
       level = slot_level(resource)
-      maximum = resource.maximum_override || derived_maximum(resource)
+      maximum = maximums.fetch(resource)
       unlimited = resource.key == "rage" && resource.maximum_override.nil? && maximum == UNLIMITED
       maximum = nil if unlimited
       { id: resource.id.to_s, kind: kind, name: resource.name, current: resource.current, maximum: maximum,
@@ -55,8 +55,13 @@ class SheetResources
   # @param owner [CharacterClass, nil] - The class that owns the pool, or nil for a pool without a class.
   # @return [Hash, nil] - That pool's row from `resources`, or nil when the owner has none.
   def pool(key, owner)
-    resource = @character.character_resources.find { |row| row.key == key && row.character_class == owner }
+    resource = ordered_resources.find { |row| row.key == key && row.character_class == owner }
     resources.find { |row| row[:id] == resource.id.to_s } if resource
+  end
+
+  # A feature can be saved without a tracker. Only a known zero rules out its action.
+  def disabled_pool?(key, owner)
+    maximums.any? { |row, maximum| maximum == 0 && row.key == key && row.character_class == owner }
   end
 
   # @param character_class [CharacterClass] - A casting class row.
@@ -76,6 +81,15 @@ class SheetResources
     return [] unless identity
 
     ordered_resources.select { |row| origin_matches?(row, identity) }.map { |row| row.id.to_s }
+  end
+
+  # A grant with no pool is different from one whose only pools have been disabled.
+  def disabled_origin?(origins)
+    identity = origin_identity(origins.first)
+    return false unless identity
+
+    maximums.any? { |row, maximum| maximum == 0 && origin_matches?(row, identity) } &&
+      resource_ids_for_origin(origins).empty?
   end
 
   # @param origin [Hash, nil] - One origin entry from a spell or resource row.
@@ -126,8 +140,17 @@ class SheetResources
 
   private
 
+  # Filter before building resource links and summaries so a saved count can't leak into another
+  # tab after a level change. Spent pools and pools with an unknown maximum still belong on the sheet.
   def ordered_resources
-    @ordered_resources ||= @character.character_resources.sort_by { |resource| [ *order_key(resource), resource.id ] }
+    @ordered_resources ||= maximums.reject { |_, maximum| maximum == 0 }.keys
+      .sort_by { |resource| [ *order_key(resource), resource.id ] }
+  end
+
+  def maximums
+    @maximums ||= @character.character_resources.index_with do |resource|
+      resource.maximum_override || derived_maximum(resource)
+    end
   end
 
   def order_key(resource)

@@ -184,11 +184,23 @@ describe('PlayTab', () => {
         expect(screen.getByText('Tap a box to spend')).toBeOnTheScreen();
     });
 
+    it('omits the Resources block when every maximum is zero, even with saved uses', async () => {
+        const sheet = loadSheetFixture('thorn');
+        const resources = sheet.resources.map((row, index) => ({
+            ...row,
+            maximum: 0,
+            current: index === 0 ? 0 : 5,
+        }));
+        await render(<PlayTab sheet={{ ...sheet, resources }} />);
+
+        expect(Object.keys(blocks())).toEqual(['Attacks', 'Actions']);
+
+        expect(screen.queryByText('Tap a box to spend')).toBeNull();
+    });
+
     it.each([
         { current: 2, maximum: null, unlimited: false, shown: '2/?' },
         { current: 2, maximum: null, unlimited: true, shown: '∞' },
-        { current: 0, maximum: 0, unlimited: false, shown: '0/0' },
-        { current: 1, maximum: 0, unlimited: false, shown: '1/0' },
         { current: 5, maximum: 2, unlimited: false, shown: '5/2' },
     ])('shows $shown without pips or a tap hint', async ({ shown, ...uses }) => {
         const sheet = loadSheetFixture('thorn');
