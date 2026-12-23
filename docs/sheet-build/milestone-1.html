@@ -1,0 +1,610 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Milestone 1 · Read-only phone sheet · Character sheet build plan</title>
+  <link rel="stylesheet" href="plan.css">
+</head>
+<body>
+  <div class="page">
+    <header class="hero">
+      <p class="eyebrow">Character sheet · Milestone 1</p>
+      <h1>Read-only phone sheet</h1>
+      <p class="lede">
+        Open a character from the list and read the whole sheet on a phone. This page records the
+        original scope, the API contract, the fixture rules and the steps that shipped.
+      </p>
+      <div class="status" aria-label="Plan status">
+        <span class="done">Merged</span>
+      </div>
+    </header>
+
+    <div class="layout">
+      <nav aria-label="Plan contents">
+        <h2>Character sheet</h2>
+        <ol class="plans">
+          <li><a href="../character-sheet-build-plan.html">Build plan</a></li>
+          <li><a href="milestone-0.html">0. Review tooling</a></li>
+          <li><span aria-current="page">1. Read-only phone sheet</span></li>
+          <li><a href="milestone-2.html">2. Wide layouts</a></li>
+        </ol>
+        <p class="part">On this page</p>
+        <ol>
+          <li><a href="#m1">Scope</a></li>
+          <li><a href="#contract">The contract</a></li>
+          <li><a href="#fixtures">Fixtures</a></li>
+          <li><a href="#rules">Rules the fixtures follow</a></li>
+          <li><a href="#differences">Corrections to the mockup</a></li>
+          <li><a href="#gaps">Data model gaps</a></li>
+          <li><a href="#m1-steps">Steps</a></li>
+          <li><a href="#m1-done">Definition of done</a></li>
+        </ol>
+      </nav>
+
+      <main>
+        <!-- ============================================================ M1 SCOPE -->
+        <section id="m1">
+          <h2><span class="step-no">1</span>Milestone 1: scope</h2>
+          <p class="outcome">Tap a character in the list and their sheet opens on a phone, every tab
+            filled from <code>GET /api/v1/characters/:id</code>, read-only.</p>
+
+          <h3>In</h3>
+          <ul>
+            <li>The route <code>src/app/characters/[id].tsx</code>. Card taps and Open sheet on the list get
+              an <code>href</code>, as the list plan's navigation decision asks, and the sheet's back button
+              returns to the list.</li>
+            <li>Loading, couldn't load and not found, and the sparse sheet, as four new frames drawn
+              first.</li>
+            <li>The tall plate and the compact plate, switching at a scroll threshold without animation.
+              Milestone 5 adds the continuous shrink.</li>
+            <li>The attached tab bar. Spells is absent for a character without spellcasting.</li>
+            <li>Every block on Play, Stats, Spells, Gear and Character, read-only: resources with pips,
+              attacks, actions, casting cards, the slot grid, spells by level, abilities, saves, skills with
+              rank shapes, passives, proficiencies and languages, money, items grouped with containers
+              expanded in place, feature groups, the profile, notes with Show all, and the level-up
+              card.</li>
+            <li>Override badges and marks, displayed.</li>
+            <li>Every pressable renders its press and focus states with no handler, as the list did, ready for
+              later milestones.</li>
+            <li>On screens wider than a phone, the phone layout in a centred column until milestone 2.</li>
+          </ul>
+
+          <h3>Out</h3>
+          <ul>
+            <li>Anything that writes, including spending a pip, dismissing a warning and typing in
+              notes.</li>
+            <li>Detail screens, bottom sheets, the rest screen and the level-up wizard.</li>
+            <li>Tablet and desktop layouts.</li>
+            <li>Wild shape and zero hit point plates.</li>
+          </ul>
+
+          <h3>Backend</h3>
+          <ul>
+            <li><b>Character tables.</b> Bring Characters, CharacterClasses, CharacterResources,
+              CharacterFeatures and CharacterEffects up to <a href="../data-model.md">data-model.md</a>, and add
+              CharacterProficiencies, CharacterLanguages, CharacterSpells, CharacterItems and
+              CharacterActions. CharacterGrantSuppressions waits for milestone 6.</li>
+            <li><b>Catalog.</b> ContentSources with a private homebrew source per user, then Classes,
+              Subclasses, Features, Races, Subraces, Traits, RaceTraits, SubraceTraits, Spells, ClassSpells,
+              SubclassSpells, Equipment, EquipmentCategories, EquipmentCategoryMembers, Proficiencies and
+              Languages. Backgrounds, Conditions and Monsters wait for the milestones that need them.</li>
+            <li><b>Importer.</b> The SRD importer for those tables, with the correction manifest, sentence
+              casing and the proper-noun list.</li>
+            <li><b>Derivation.</b> Ability modifiers, proficiency bonus, saves, skills, passives, armour
+              class, initiative, speed, casting statistics and resource maximums, then the rule handlers and
+              summaries the fixtures need.</li>
+            <li><b>Endpoint.</b> <code>GET /api/v1/characters/:id</code>: 200 with the sheet, 404 with
+              <code>{"error":{"code":"not_found"}}</code> for a missing character or one that belongs to
+              someone else, so the response never reveals that it exists. Authentication as the list
+              does it.</li>
+            <li><b>Seeds.</b> Brenna, Alarra, Thorn and Vesper as full sheets matching the fixtures, with Hex
+              and Armor of Agathys in the demo user's homebrew source. Mudge, Kethra and Orik stay as they
+              are until B5d adds their ability scores, and the list's tests keep passing.</li>
+          </ul>
+        </section>
+
+        <!-- ============================================================ CONTRACT -->
+        <section id="contract">
+          <h2>The contract</h2>
+          <p class="outcome">The types are in
+            <a href="../../frontend/src/api/character-sheet.ts"><code>frontend/src/api/character-sheet.ts</code></a>,
+            with JSDoc on every field that needs it. This section explains the shape; the file is the
+            reference.</p>
+
+          <h3>Principles</h3>
+          <ul>
+            <li>Conventions match the list: snake_case keys, ids as strings, every key present, null for
+              none.</li>
+            <li>Lists arrive in display order. The app groups, but never sorts.</li>
+            <li>Facts plus display lines, as decided above. A display line is written for the place it
+              appears, so the same fact can have two lines, such as a resource's summary on Play and a
+              casting card's row built by the app.</li>
+            <li>A value the player can replace is a <code>DerivedValue</code>: <code>value</code>,
+              <code>calculated</code> and <code>override</code>. The override badge shows whenever
+              <code>override</code> isn't null.</li>
+            <li>Lean for milestone 1, additive afterwards.</li>
+          </ul>
+
+          <h3>Top-level fields</h3>
+          <table class="compact">
+            <tr><th>Fields</th><th>Feeds</th></tr>
+            <tr><td><code>name</code>, <code>token_ink</code>, <code>ancestry</code>, <code>classes</code>,
+              <code>total_level</code></td><td>The plate's token and subtitle, built with the list's
+              existing display helpers.</td></tr>
+            <tr><td><code>hit_points</code>, <code>death_saves</code>, <code>armor_class</code>,
+              <code>initiative</code>, <code>speed</code>, <code>proficiency_bonus</code></td><td>The vitals
+              cutout and the stat rail. Its third tile is the first casting card's save DC, or the
+              proficiency bonus for a character with no spellcasting.</td></tr>
+            <tr><td><code>concentration</code>, <code>inspiration</code>, <code>conditions</code>,
+              <code>exhaustion_level</code></td><td>The plate's marks.</td></tr>
+            <tr><td><code>resources</code>, <code>attacks</code>, <code>actions</code></td><td>Play.</td></tr>
+            <tr><td><code>abilities</code>, <code>saving_throws</code>, <code>skills</code>,
+              <code>skills_note</code>, <code>passives</code>, <code>proficiencies</code>, <code>languages</code></td><td>Stats.</td></tr>
+            <tr><td><code>spellcasting</code>, <code>spells</code></td><td>Spells, and whether the tab
+              exists.</td></tr>
+            <tr><td><code>items</code>, <code>money</code></td><td>Gear. The app groups items into
+              equipped, attuned (whatever is attuned, even if worn), carried, and each container's
+              contents.</td></tr>
+            <tr><td><code>feature_groups</code>, <code>profile</code>, <code>notes</code>,
+              <code>level_up_draft</code></td><td>Character.</td></tr>
+            <tr><td><code>warnings</code></td><td>Strips under the plate, worked out on every read.
+              Empty in all four fixtures.</td></tr>
+            <tr><td><code>lock_version</code></td><td>Unused until milestone 3 sends it back with every
+              write.</td></tr>
+          </table>
+
+          <h3>The golden test</h3>
+          <p>The Rails request test fetches each seeded character and compares the body with its fixture
+            after normalising both:</p>
+          <ul>
+            <li>Every string under a key named <code>id</code>, ending in <code>_id</code>, or inside an
+              array under a key ending in <code>_ids</code>, becomes a placeholder numbered by first
+              appearance in the list it belongs to, such as <code>items-2</code>. Numbering per list
+              matters because Rails numbers every table from 1, so a class and an item can share an id.
+              Fixture ids can stay readable, like <code>brenna-res-pact</code>, and references
+              still have to point at the right thing.</li>
+            <li><code>lock_version</code> only has to be a non-negative integer.</li>
+            <li>Everything else, list order included, must match exactly. The order of an object's keys
+              doesn't matter.</li>
+          </ul>
+          <p>Jest uses the same files, without normalising, to render each tab. They're in
+            <code>contracts/character-sheet/</code>, so both sides read one copy. Rails normalises with
+            <code>backend/test/support/sheet_normalizer.rb</code>, and Jest loads a fixture with
+            <code>loadSheetFixture</code> in <code>frontend/src/test-utils/sheet-fixtures.ts</code>.</p>
+        </section>
+
+        <!-- ============================================================ FIXTURES -->
+        <section id="fixtures">
+          <h2>Fixtures</h2>
+          <p class="outcome">Four characters, chosen so that between them every milestone 1 block has
+            something to show. Jest checks all four against the types.</p>
+
+          <table>
+            <tr><th>Fixture</th><th>Character</th><th>What it covers</th></tr>
+            <tr>
+              <td><a href="../../contracts/character-sheet/brenna.json"><code>brenna.json</code></a></td>
+              <td>Brenna Duskhollow, half-elf warlock 6, the Fiend</td>
+              <td>A pact caster with two casting cards, one from a feat. A spell with two paths, one through
+                an item with its own uses. Two homebrew spells. Concentration, inspiration and temporary hit
+                points. A manual attack action. An attuned item, a container with five things inside, a
+                manual resource, invocations as children, and a feat group.</td>
+            </tr>
+            <tr>
+              <td><a href="../../contracts/character-sheet/alarra.json"><code>alarra.json</code></a></td>
+              <td>Alarra Vane, human cleric 7, Life domain</td>
+              <td>A preparing caster at 11 of 11 with 7 domain spells. Spell slots at four levels for the
+                slot grid. An armour class override of 19 over a calculated 18, and a Medicine override of
+                +9 over +7. Channel marks on actions. The Acolyte background.</td>
+            </tr>
+            <tr>
+              <td><a href="../../contracts/character-sheet/thorn.json"><code>thorn.json</code></a></td>
+              <td>Thorn Grimsby, mountain dwarf fighter 8, Champion</td>
+              <td>No spellcasting, so four tabs and a proficiency tile on the rail. Extra attack, half ranks,
+                tool proficiencies with a rank, and a subrace.</td>
+            </tr>
+            <tr>
+              <td><a href="../../contracts/character-sheet/vesper.json"><code>vesper.json</code></a></td>
+              <td>Vesper Quill, rock gnome wizard 5 and rogue 2, Divination</td>
+              <td>Two classes on the plate. The casting card says Wizard, level 5, and spell slots come from
+                the wizard levels alone, since rogue 2 doesn't cast. Two classes' feature groups, expertise ranks, Portent as a class
+                resource and Cunning action as a bonus action. Her armour class is derived, and frame 6's
+                two-class plate changes to match her numbers wherever they differ.</td>
+            </tr>
+          </table>
+
+          <p>Since the <a href="#differences">corrections</a> of 25 and 30 October, every fixture matches
+            its frames: abilities, saves, skills, passives, hit points, armour class, save DCs, attack
+            bonuses, damage, pips, coins, item and feature lines and profile text.</p>
+          <p>Alarra is the one character with an armour class override, 19 over a calculated 18, so the
+            fixtures show the badge once. Brenna's and Thorn's armour class is derived. Their current
+            seeds carry overrides equal to the calculated value, which step B4 removes.</p>
+
+          <div class="warning">
+            <h3>Hex and Armor of Agathys aren't SRD 5.1</h3>
+            <p>Neither is Hunger of Hadar, which the warning variant names. The fixtures treat Brenna's two
+              as spells in the demo user's homebrew source, which the data model already supports, so the
+              seeds have to create that source and the two spell rows. See <a href="#gaps">data model
+              gaps</a> for why they can't be custom spell rows.</p>
+          </div>
+        </section>
+
+        <!-- ============================================================ RULES -->
+        <section id="rules">
+          <h2>Rules the fixtures follow</h2>
+          <p class="outcome">The mockup was drawn by hand, so some blocks have no rule behind them. The
+            backend needs one it can apply to any character. Agreed on 24 October; changing one changes the
+            fixtures.</p>
+
+          <table class="compact">
+            <tr><th>Topic</th><th>Rule</th></tr>
+            <tr><td>Attack table</td><td>Manual attack actions first, because the player added them on
+              purpose. Then every weapon the character has outside a container, equipped first, in item
+              order. Then cantrips that make an attack roll or force a save and deal damage, in the order
+              they were added. One the character has from several sources goes by the oldest source they
+              still have. Then levelled
+              spells that keep attacking after the turn they're cast, by level and then name: Spiritual
+              weapon, Flaming sphere, Moonbeam, Heat metal and Arcane sword in the SRD. The summary
+              manifest flags these with <code>attacks_after_casting</code> on Spells, because the SRD
+              data can't pick them out. A spell needs a path that
+              can cast it now, prepared or always prepared. Its damage is at the level that path casts it:
+              a fixed level, the Pact magic level, or else the spell's own level. A row cast above the
+              spell's own level says so in its summary, such as <code>at 3rd</code>. Every other levelled
+              spell stays on the Spells tab.</td></tr>
+            <tr><td>Actions</td><td>Grouped as action, bonus action, reaction and no action needed. Within
+              Action: the Attack row when the character makes more than one attack per Attack action, then
+              spells, then Cast a spell when the character has a levelled spell, then features, then Common
+              actions. Features follow the order of the Character tab's groups, and Turn undead takes
+              Channel divinity's place. A spell gets a row only when one of its paths has its own uses, like Brenna's Cure
+              wounds, or when it's the spell being concentrated on and its rules give it a recurring action,
+              like Hex. Features get a row when the summary manifest gives them an action type.
+              Opportunity attack names the first melee attack.</td></tr>
+            <tr><td>Attack lines</td><td>The app writes the line under an attack's name: what the attack
+              takes when it isn't an action, then the thrown range if there is one, such as <code>20/60 ft
+              thrown</code>, or else the melee reach, such as <code>Melee, 5 ft</code>, or the range. Then
+              the properties that change the roll, such as finesse and versatile, and then the API's
+              <code>summary</code>. Light and thrown don't show, because the range already says
+              thrown. A rule that changes the roll but isn't one of those properties goes in the
+              <code>summary</code>, so a lance reads <code>Melee, 10 ft, disadvantage within 5 ft</code>.</td></tr>
+            <tr><td>Spell order</td><td>By level, then always-prepared spells, then by name.</td></tr>
+            <tr><td>Spell summary</td><td>Casting time and range, then the first of: concentration, the
+              save with its DC, the healing dice, the duration unless instantaneous. A spell that deals
+              damage skips the duration and ends with its damage dice and type, at the level the attack
+              table rule gives, such as <code>Action, 150 ft, Dex save 15, 8d6 fire</code>. Beam and ray
+              handlers write the damage part themselves, such as <code>two beams, 1d10+4 force
+              each</code>. Damage another attack carries, such as Hex's, isn't the spell's own and stays
+              out. A spell with several paths at different levels says which path casts at which
+              level.</td></tr>
+            <tr><td>Resource order</td><td>Slots or Pact magic, then class and subclass feature resources in
+              feature order, then hit dice, then everything else in the order it was added.</td></tr>
+            <tr><td>Feature groups</td><td>Class, subclass, race with its subrace, background, each feat
+              with the level it was taken at, then anything added by hand.</td></tr>
+            <tr><td>Item lines</td><td>Weapons: damage, then properties, such as <code>1d4 piercing,
+              finesse, light, thrown 20/60 ft</code>. Armour: category, AC and any Strength minimum, such as
+              <code>Heavy armor, AC 16, Strength 13</code>. Shields: <code>+2 AC</code>. Containers: how
+              many things are inside. Everything else: the summary manifest, or the grant it came with, such
+              as <code>From the Acolyte background</code>.</td></tr>
+            <tr><td>Hit dice</td><td><code>reset_on</code> is <code>long_rest</code>, because a long rest
+              recovers half. Some current seeds say <code>short_rest</code>.</td></tr>
+            <tr><td>Rests</td><td><code>reset_on</code> is the shortest rest that brings a resource back.
+              A feature the SRD restores on "a short or long rest", such as Second wind or Dark One's own
+              luck, is <code>short_rest</code>, and its lines say "short rest".</td></tr>
+            <tr><td>Summaries</td><td>Static lines come from a maintained manifest keyed by catalog type and
+              key, like the correction manifest. Lines that depend on the character, such as
+              <code>Heal 1d10+8</code> or <code>Two 3rd-level slots</code>, come from rule handlers.</td></tr>
+          </table>
+
+          <h3>Rule handlers the fixtures need</h3>
+          <p>Each is a small class keyed on a catalog feature or spell, with its own test table:</p>
+          <ul>
+            <li>Brenna: Agonizing blast (Charisma to Eldritch blast damage), Repelling blast (the push note),
+              Eldritch blast beams by level, Scorching ray rays by slot level, Pact magic slots, Dark One's
+              blessing and Dark One's own luck.</li>
+            <li>Alarra: Channel divinity uses, Preserve life's pool, Destroy undead's CR, Disciple of life on
+              healing dice, Turn undead's save, and Spirit guardians' damage type, which is radiant unless
+              the caster is evil.</li>
+            <li>Thorn: Dueling, Extra attack, Remarkable athlete, Second wind's healing and Action surge
+              uses.</li>
+            <li>Everyone: cantrip damage by character level and spell damage by slot level, which the SRD
+              data already holds, with the spellcasting modifier in place of the data's <code>MOD</code>.</li>
+          </ul>
+        </section>
+
+        <!-- ============================================================ DIFFERENCES -->
+        <section id="differences">
+          <h2>Corrections to the mockup</h2>
+          <p class="outcome">Made on 25 October, rows 16 to 19 on 30 October, row 20 on 1 November, rows 21 to 23 on 15 December and row 24 on 16 December, so
+            each fixture and its frames agree. The mockup changed
+            in every copy of a frame, phone, desktop and tablet. Where a row says the fixture changed, the
+            mockup's version won.</p>
+
+          <table>
+            <tr><th>#</th><th>Where</th><th>Change</th><th>Why</th></tr>
+            <tr><td>1</td><td>Brenna's attacks</td><td>A Dagger row: 20/60 ft thrown, finesse, +5, 1d4+2
+              piercing</td><td>The attack rule lists every weapon outside a container, and her daggers are
+              on her belt.</td></tr>
+            <tr><td>2</td><td>Alarra's Actions</td><td>The Bonus action group is gone, with Healing word
+              and Spiritual weapon</td><td>Neither has its own uses or is being concentrated on. Spiritual
+              weapon's attack is in the attack table.</td></tr>
+            <tr><td>3</td><td>Thorn's skills</td><td>Half on Acrobatics, Sleight of hand and Stealth at +3.
+              Animal handling and Medicine +1 with no rank. The Stats note now states the SRD
+              rule.</td><td>Remarkable athlete rounds up and covers only Strength, Dexterity and
+              Constitution checks.</td></tr>
+            <tr><td>4</td><td>Thorn's initiative</td><td>+1 became +3</td><td>Initiative is a Dexterity
+              check.</td></tr>
+            <tr><td>5</td><td>Item lines on Gear</td><td>Weapons give damage then properties, armour gives
+              category, AC and Strength, and shields give <code>+2 AC</code>. Thorn's handaxe and warhammer
+              lose "martial melee"; the handaxe is simple anyway.</td><td>One formula.</td></tr>
+            <tr><td>6</td><td>Brenna's spell order</td><td>By name within a level</td><td>The spell order
+              rule.</td></tr>
+            <tr><td>7</td><td>Spell summaries</td><td>Revivify loses "300 gp diamond", Armor of Agathys
+              loses "15 temporary hit points", and Prestidigitation's "up to 1 hour" became "1
+              hour"</td><td>The spell summary formula. Homebrew rows have no structured temporary hit
+              points.</td></tr>
+            <tr><td>8</td><td>Damaging spells' summaries</td><td>Damage dice added, such as Fireball's
+              "Dex save 15, 8d6 fire". Chill touch drops "1 round".</td><td>So the read-only sheet shows
+              the damage somewhere.</td></tr>
+            <tr><td>9</td><td>Feature lines and the level-up note</td><td>"after dropping a foe", "in
+              hand", "can't cause sleep", "the faith", "Healing another also heals", "Nothing on the
+              sheet"</td><td>No pronouns in display copy.</td></tr>
+            <tr><td>10</td><td>Hit dice</td><td>"half recovered on a long rest" for everyone. The
+              fixtures changed.</td><td>One line per fact. At 390 wide, Alarra's line wraps to two lines
+              beside her seven pips.</td></tr>
+            <tr><td>11</td><td>Brenna's darkvision</td><td>"See 60 ft in dim light"</td><td>One manifest
+              line per trait.</td></tr>
+            <tr><td>12</td><td>Brenna's Magic initiate card</td><td>"Feat"</td><td>A manual feat has no
+              stored class list.</td></tr>
+            <tr><td>13</td><td>Brenna's Magic initiate resource</td><td>The fixture changed to "Cure
+              wounds once, long rest"</td><td>Every resource line ends with its rest.</td></tr>
+            <tr><td>14</td><td>Allies and enemies</td><td>Two headings. Brother Tamsin became Brenna's
+              enemy, and Alarra gained one: "The Duskhollow pact's patron, who wants the ring back." The
+              fixtures changed.</td><td>The model has two fields, and a heading with no text doesn't
+              show.</td></tr>
+            <tr><td>15</td><td>Armour class overrides</td><td>No mockup change. The plan names Alarra as
+              the one override, and Brenna's and Thorn's seeds lose theirs.</td><td>An override equal to
+              the calculated value would show a badge that says nothing.</td></tr>
+            <tr><td>16</td><td>Alarra's and Thorn's plates</td><td>"Channel divinity 1 of 2" and "Second
+              wind ready" are gone</td><td>No resource marks on the plate.</td></tr>
+            <tr><td>17</td><td>Brenna's phone Play</td><td>Magic initiate joins Resources</td><td>Every
+              resource shows in Resources on every layout.</td></tr>
+            <tr><td>18</td><td>Brenna's resource order, every layout</td><td>Pact magic, Dark One's own
+              luck, Hit dice, Magic initiate, Ring of spell storing. The fixture changed too.</td><td>The
+              resource order rule puts the feat, taken at level 4, before the ring she borrowed in session
+              12. The desktop had Magic initiate second.</td></tr>
+            <tr><td>19</td><td>Alarra's Character tab</td><td>An Acolyte background group with Shelter of
+              the faithful, and Human's extra language reads Dwarvish. The fixture changed too.</td><td>She
+              has the Acolyte background, and the proficiency editing frame already gave Celestial and
+              Infernal to it.</td></tr>
+            <tr><td>20</td><td>Every later frame</td><td>Character pronouns gone from the rest, spell,
+              item, feature, concentration and editing frames: "Kept Hex" and "Lost Hex", "After waking",
+              "How it's cast", "Brenna reaches the maximum of 44", and so on. Appearance, bonds, flaws,
+              notes and the typed text of a custom feature keep theirs, as the player wrote them.</td>
+              <td>The pronoun decision covers every screen, so later milestones start from frames that
+              already follow it.</td></tr>
+            <tr><td>21</td><td>Alarra's Sanctuary</td><td>"1 minute" became "Wis save 15". The fixture
+              changed too.</td><td>The spell summary formula puts a save before the duration, and the
+              correction manifest adds the save the SRD data omits.</td></tr>
+            <tr><td>22</td><td>Alarra's Actions</td><td>Turn undead comes before Preserve life. The
+              fixture changed too.</td><td>Features in Actions follow the Character tab's groups, class
+              before subclass, as Brenna's and Vesper's already did.</td></tr>
+            <tr><td>23</td><td>Alarra's cantrips</td><td>Guidance comes before Sacred
+              flame</td><td>The spell order rule, which the fixture already followed.</td></tr>
+            <tr><td>24</td><td>Brenna's Dark One's own luck</td><td>"long rest" became "short rest", and
+              the row under "Not on a short rest" is gone from the short rest frames. The fixture changed
+              too.</td><td>The SRD brings it back on a short or long rest.</td></tr>
+          </table>
+        </section>
+
+        <!-- ============================================================ GAPS -->
+        <section id="gaps">
+          <h2>Data model gaps</h2>
+          <p class="outcome">Things the mockup shows that data-model.md can't store or derive yet. Decided on
+            29 October, and data-model.md describes each decision as of 30 October. Each lands in the step
+            in the last column.</p>
+
+          <table>
+            <tr><th>#</th><th>Gap</th><th>Decision</th><th>Lands in</th></tr>
+            <tr><td>1</td><td>A custom CharacterSpells row has no columns for casting time, range, duration or
+              concentration, so a custom Hex couldn't say "Bonus action, 90 ft, concentration".</td>
+              <td>Spells outside the SRD are homebrew catalog rows in the player's own source. Only one-off
+              spells with no details stay as custom character rows.</td><td>1.B2, 1.B4</td></tr>
+            <tr><td>2</td><td>A path can't store the slot level it always casts at, such as the 2nd-level
+              Cure wounds stored in Brenna's ring. Pact magic's level derives; a ring's doesn't.</td>
+              <td>A nullable <code>cast_at_level</code> on CharacterSpells.</td><td>1.B1</td></tr>
+            <tr><td>3</td><td>A ring path needs the original caster's numbers. The model stores a fixed save DC
+              and attack bonus, but not the modifier that healing and damage add.</td><td>Leave it for
+              milestone 4, where the ring's detail needs it. The fixture shows no healing for the ring
+              path.</td><td>Milestone 4</td></tr>
+            <tr><td>4</td><td><code>overrides</code> has keys for armour class and speed, but the sheet plan
+              says initiative is overridable too.</td><td>Add <code>initiative</code> to
+              <code>overrides</code> when milestone 4 builds its detail. The contract already sends it as a
+              <code>DerivedValue</code>.</td><td>Milestone 4</td></tr>
+            <tr><td>5</td><td>A <code>half</code> rank can't say whether it rounds up, as Remarkable athlete
+              does, or down, as Jack of all trades does.</td><td>The rule handler that grants the rank
+              computes the bonus. The contract shows only the rank.</td><td>1.B5a</td></tr>
+            <tr><td>6</td><td>The catalog has no short lines, so nothing can produce "Sleeps one" or
+              "Advantage against poison, resistance to it".</td><td>A maintained summary manifest, applied by
+              the importer into a nullable <code>summary</code> column on Features, Traits, Spells and
+              Equipment, with rule handlers for lines that depend on the character. Milestone 1 writes only
+              the entries the fixtures need, and the rest fill in over time. A row with no summary shows no
+              second line.</td><td>1.B2, 1.B3, 1.B6a to 1.B6c</td></tr>
+            <tr><td>7</td><td>No pronouns.</td><td>Neutral display copy, decided on 25 October.</td><td>None</td></tr>
+            <tr><td>8</td><td>SRD feature names carry prefixes and suffixes that the sheet never shows:
+              "Eldritch Invocation: Agonizing Blast", "Channel Divinity (2/rest)", "Action Surge (1
+              use)".</td><td>Character rows keep their saved names, as the model intends. The seeds write
+              clean names by hand. Advancement needs a rule for writing them, which belongs with the
+              level-up wizard.</td><td>None in milestone 1</td></tr>
+            <tr><td>9</td><td>The SRD tags several weapons with a <code>monk</code> property, which isn't a
+              property.</td><td>The importer drops it from the embedded properties.</td><td>1.B3</td></tr>
+            <tr><td>10</td><td>Aid's <code>heal_at_slot_level</code> is a hit point maximum increase, not
+              healing. Sanctuary and Spirit guardians force saves their data doesn't record, and Spirit
+              guardians has no damage either. Scorching ray has no attack roll and Flaming sphere no save.
+              Some spells record damage and a save that aren't an attack, such as Dream and Control
+              water.</td><td>Correction manifest entries, so the spell summary formula reads the right
+              thing. The attack table reads the summary manifest's flag, not this data.</td><td>1.B3</td></tr>
+            <tr><td>11</td><td>The SRD files Thieves' tools, Navigator's tools, and the disguise, herbalism
+              and poisoner's kits under "Other", so the importer stores them as <code>other</code>. The rules
+              treat all five as tools, and Vesper's fixture says <code>tool</code>.</td><td>The importer maps
+              "Other" to <code>tool</code>, and data-model.md's mapping changes with it. Decided on 18
+              December.</td><td>1.B5a</td></tr>
+            <tr><td>12</td><td>Divination and Magic initiate aren't in the SRD. The seeds' origins name them in
+              the demo user's homebrew source, where neither record exists, so an
+              <code>unresolved_reference</code> check would warn on Vesper's and Brenna's
+              sheets.</td><td>The seeds gain a homebrew Divination subclass, and Vesper's wizard row links to
+              it. Feats have no catalog table, so a feat's origin no longer needs a catalog
+              <code>source</code>, and data-model.md says so. Decided on 18 December.</td><td>The step that
+              adds <code>unresolved_reference</code></td></tr>
+          </table>
+        </section>
+
+        <!-- ============================================================ M1 STEPS -->
+        <section id="m1-steps">
+          <h2>Milestone 1 steps</h2>
+          <p class="outcome">An outline. Each step's builder writes its brief from this list and the
+            sections above. After 1.0 and 1.1, the backend and frontend run as two streams that meet in
+            1.9.</p>
+
+          <h3>1.0 The missing frames and Vesper <span class="tag strong">Opus 5.5</span></h3>
+          <p>Draw loading, couldn't load, not found and the sparse sheet in
+            <code>mockups/character-sheet.html</code>, the sparse one from Kethra's seed, with a strip
+            reading "<b>No ability scores yet.</b> Anything that needs them shows a dash until they're
+            entered." Write
+            <code>vesper.json</code> by the <a href="#rules">rules</a>, typecheck it, and correct frame 6's
+            two-class plate to it. Her tabs get no frames of their own: the golden test checks her data,
+            and her tabs use the same blocks as the other three. The
+            <a href="#differences">corrections</a> are already made. Touches the mockup, the contract
+            folder and the sheet plan only.</p>
+
+          <h3>1.1 Approve the contract <span class="tag you">You</span></h3>
+          <p>Read the contract and fixtures once more, then move the types to
+            <code>frontend/src/api/character-sheet.ts</code> and the fixtures to
+            <code>contracts/character-sheet/</code>. Add the id normaliser on the Rails side and a fixture
+            loader on the Jest side. Nothing else starts until this merges.</p>
+
+          <div class="streams">
+            <div>
+              <h4>Backend stream <span class="tag sol">GPT-6.2 Sol</span></h4>
+              <ul>
+                <li><b>B1 Character tables.</b> Migrations and models for the character tables listed in
+                  scope, with validations for every JSONB payload they write, and
+                  <code>cast_at_level</code> on CharacterSpells.</li>
+                <li><b>B2 Catalog tables.</b> ContentSources, the homebrew source per user, and the catalog
+                  tables in scope, with a nullable <code>summary</code> on Features, Traits, Spells and
+                  Equipment, and <code>attacks_after_casting</code> on Spells.</li>
+                <li><b>B3 SRD importer.</b> Those tables, the correction manifest, sentence casing with the
+                  proper-noun list, dropping the <code>monk</code> property, the summary manifest's first
+                  entries, and the ATTRIBUTION.md note.</li>
+                <li><b>B4 Seeds.</b> Brenna, Alarra, Thorn and Vesper in full, the homebrew spells, casing
+                  fixes, Brenna's, Thorn's and Vesper's armour class overrides removed, Alarra's Acolyte background with its
+                  origins, and the list's tests still passing.</li>
+                <li><b>B5a Abilities and proficiency.</b> Modifiers, proficiency, saves, skills and
+                  passives, each with a rule table test. A value that can't be worked out is null. The
+                  importer also starts storing the SRD's "Other" proficiencies as tools, as in
+                  <a href="#gaps">data model gap</a> 11, so its brief allows the importer, its test and
+                  data-model.md.</li>
+                <li><b>B5b Armour class, initiative and speed.</b> After B5a. Each with a rule table test.
+                  <code>Character#effective_armor_class</code> falls back to the calculated value once
+                  there's no override.</li>
+                <li><b>B5c Casting and resources.</b> After B5a. Casting statistics and resource maximums,
+                  each with a rule table test.</li>
+                <li><b>B6a Attacks and actions.</b> After both B5b and B5c. The attack table and action rows.
+                  Each of B6a to B6c builds the handlers listed in <a href="#rules">rules</a> that it's the first to need.</li>
+                <li><b>B5d Required scores and manual action numbers.</b> After B6a, and before B6b and B6c. Settles
+                  findings 9 and 10 of B6a's first review.
+                  <ul>
+                    <li><b>Scores.</b> Make the six score columns <code>NOT NULL</code> with no default, and
+                      give Mudge, Kethra and Orik scores in the seeds. Update data-model.md, which now says
+                      not to enforce missing scores in the database. Drop the null-score cases from B5a to
+                      B6a, and <code>missing_ability_scores</code> with its strip from the API types, the sparse
+                      frame, the contract test, the shell's tests and the accessibility pages.</li>
+                    <li><b>Manual actions.</b> Replace the <code>range</code> text in
+                      <code>CharacterActions.state</code> with the whole numbers <code>reach</code>,
+                      <code>range_normal</code> and <code>range_long</code>, in the validation, data-model.md,
+                      Pact blade's seed and the attack table. Other manual actions build their line from the
+                      saved numbers, such as "+7 to hit, 1d6 slashing, 5 ft", followed by the player's text. The
+                      sheet contract doesn't change for either kind.</li>
+                  </ul></li>
+                <li><b>B6b Spell summaries.</b> After B5d. The spell lines, with damage by level and the
+                  spellcasting modifier.</li>
+                <li><b>B6c Feature and item lines.</b> After B5d. Those lines. No warning checks, because
+                  milestone 1 sends no warnings once B5d is in. Neither B6b nor B6c needs the other, so after
+                  B5d merges they can run in parallel. In <code>backend/config/srd/summaries.yml</code>, B6b
+                  adds to <code>spell</code>, and B6c to <code>feature</code>, <code>trait</code> and
+                  <code>equipment</code>. A new rule handler that both need belongs to B6b. If B6c needs it
+                  before B6b merges, B6c stops and asks.</li>
+                <li><b>B7 Endpoint.</b> After B6b and B6c. The show action, the 404, the serializer, the golden test against all four fixtures,
+                  and a request test that Kethra's sparse sheet has her scores, null for what can't be worked
+                  out, and no warnings. Delete
+                  <code>contracts/character-sheet/contract.test.mjs</code>, which the golden test
+                  replaces.</li>
+              </ul>
+            </div>
+            <div>
+              <h4>Frontend stream, on fixtures <span class="tag strong">Opus 5.5</span></h4>
+              <ul>
+                <li><b>F1 Data and navigation.</b> The fetch and query hook, a development fixture mode so
+                  screens work before the endpoint exists, the route, the list's hrefs, and the three state
+                  screens.</li>
+                <li><b>F2 Plate and tabs.</b> The tall and compact plates, the vitals cutout, the armour ring
+                  with its override badge, the rail tiles, marks, and the tab bar with icons, each on
+                  <code>/component-library</code> in every state.</li>
+                <li><b>F3 Blocks and rows.</b> The block card, pip row, attack row, action row, rank shape,
+                  skill row, coin tile, item row with container nesting, labelled values and the warning
+                  strip, each on <code>/component-library</code>. The strip's button is optional, and its
+                  stories draw frame 6's two strips with their buttons.</li>
+                <li><b>F4 Sheet shell.</b> The screen: plate, tabs, scrolling, the compact snap, four tabs
+                  without spells, and the centred column on wide screens.</li>
+                <li><b>F5 Play tab.</b> Establish the tab wiring and exercise the shell with real scrollable
+                  content. Use the F2 and F3 primitives.</li>
+                <li><b>F6 to F9 Tabs.</b> Stats, Spells, Gear and Character, one step each, built from
+                  F2 and F3. After F5 merges, these steps can run in parallel.
+                  F8 can move the Find field and its tests from Spells into shared components for Gear
+                  and Spells to reuse, updating the Spells import.</li>
+              </ul>
+            </div>
+          </div>
+          <p class="join">1.9 waits for B7 and all five tab steps, F5 to F9.</p>
+
+          <h3>1.9 Integration <span class="tag strong">Opus 5.5</span></h3>
+          <p>Switch from fixtures to the endpoint, take the comparison page against the seeded API for every
+            frame in scope, and run the sheet in Expo Go on a phone and in the phone's browser over
+            Tailscale, as the list's README describes. Add a whole-sheet smoke test that switches tabs
+            from scrolled Play and checks that the tall plate returns, scroll resets to the top and
+            keyboard focus stays on the newly selected tab.</p>
+
+          <div class="decision">
+            <h3>Why F2 and F3 come before the tabs</h3>
+            <p>If agents build tabs before the primitives exist, each invents its own stat tile
+              and pip row, and review time goes on merging them. The tab steps' allowed paths exclude
+              <code>src/components/</code>, so a tab that needs a new primitive stops and asks.</p>
+          </div>
+        </section>
+
+        <!-- ============================================================ M1 DONE -->
+        <section id="m1-done">
+          <h2>Milestone 1 definition of done</h2>
+          <ul class="checks">
+            <li>Tapping a card or Open sheet on the list opens that character's sheet, by mouse, touch and
+              keyboard, and back returns to the list.</li>
+            <li>The endpoint returns each fixture for its seeded character, after normalising ids, and 404
+              for another user's character.</li>
+            <li>Every tab renders each fixture as the mockup frames draw it at 390 wide. The comparison page shows every pair.</li>
+            <li>The compact plate replaces the tall one past the threshold and back again.</li>
+            <li>Thorn's sheet has four tabs and a proficiency tile.</li>
+            <li>Loading, couldn't load, not found and Kethra's sparse sheet match their
+              frames.</li>
+            <li>The accessibility and hit-area checks pass on every tab of every fixture.</li>
+            <li>The app calculates nothing the API sends. The screens contain no character data of their
+              own.</li>
+            <li>It runs in Expo Go and the phone's browser over Tailscale by following the README.</li>
+            <li><code>bin/check-step</code> passes on the milestone branch, and the log has an entry for
+              every step.</li>
+          </ul>
+        </section>
+      </main>
+    </div>
+
+    <footer>5e Companion · <a href="../character-sheet-build-plan.html#map">Milestone map</a> · <a href="../character-sheet-build-plan.html#ground">Ground rules</a></footer>
+  </div>
+</body>
+</html>

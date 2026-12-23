@@ -11,8 +11,15 @@ cd "$repo_root"
 
 jq=/usr/bin/jq
 id=${1:-}
-frames_file=docs/sheet-build/frames.json
+if [[ ! "$id" =~ ^[[:alnum:]][[:alnum:]._-]*$ || $# -gt 2 || ( $# -eq 2 && "$2" != --before ) ]]; then
+    echo 'Usage: bin/compare-frames <id> [--before]' >&2
+    exit 1
+fi
+frames_file="docs/sheet-build/frames/$id.json"
+[[ -f "$frames_file" ]] || frames_file=docs/sheet-build/frames.json
 out="docs/sheet-build/comparison/${id}"
+before="$out-before"
+if [[ "${2:-}" == --before ]]; then out=$before; fi
 
 # Set before anything starts so a failure mid-run still stops Rails.
 server_pid=
@@ -254,7 +261,7 @@ shoot_apps() (
     if [[ "$id" == 1.9 ]]; then
         cd frontend
         export EXPO_PUBLIC_FIXTURES=false
-        exec env mise exec -- node scripts/compare-sheets.js "$repo_root/$out" "$id"
+        exec env mise exec -- node scripts/compare-sheets.js "$repo_root/$out" "$id" "$repo_root/$frames_file"
     fi
     while IFS= read -r entry; do
         key=$(group_key "$entry")
@@ -269,10 +276,17 @@ mockup_shot() {
         "$(base64 -w 0 "${out}/${1}-mockup.png")" "${1}-mockup.png"
 }
 
+# The original is captured once before editing, so subsequent fix rounds keep the same baseline.
+before_picture() {
+    local frame=$1 change=$2
+    [[ -f "$out/$frame-before.png" ]] || return 0
+    printf '<p>%s</p><div class="shot"><p>Before (%s)</p><img src="data:image/png;base64,%s" alt="Frame %s before"></div>\n' \
+        "$(html_escape "$change")" "$(< "$before/commit")" "$(base64 -w 0 "$out/$frame-before.png")" "$(html_escape "$frame")"
+}
+
 write_page() {
-    local commit entry frame viewport env_text heading app_px mock_px shot_px
+    local commit entry frame viewport env_text heading app_px mock_px shot_px change side
     commit=$(git rev-parse HEAD)
-    printf '%s\n' "$commit" > "${out}/commit"
 
     cat > "${out}/index.html" <<EOF
 <!DOCTYPE html>
@@ -304,10 +318,21 @@ EOF
 
     while IFS= read -r entry; do
         frame=$("$jq" -r '.frame' <<< "$entry")
+        side=mockup
+        change=$("$jq" -r '.change // empty' <<< "$entry")
+        if [[ -n "$change" ]]; then
+            [[ ! -f "$out/$frame-app.png" ]] || side=app
+            if [[ ! -f "$before/commit" || ! -f "$before/$frame-$side.png" ]]; then
+                echo "Missing original for frame $frame. Run bin/compare-frames $id --before on the original version." >&2
+                return 1
+            fi
+            cp "$before/$frame-$side.png" "$out/$frame-before.png"
+        fi
         if [[ ! -f "${out}/${frame}-app.png" ]]; then
             cat >> "${out}/index.html" <<EOF
 <section style="--shot: $(png_width "${out}/${frame}-mockup.png")px">
 <h2>Frame $(html_escape "$frame")</h2>
+$(before_picture "$frame" "$change")
 <div class="pair">
 $(mockup_shot "$frame")
 </div>
@@ -332,6 +357,7 @@ EOF
         cat >> "${out}/index.html" <<EOF
 <section style="--shot: ${shot_px}px">
 <h2>${heading}</h2>
+$(before_picture "$frame" "$change")
 <div class="controls">
 <label><input type="checkbox"> Overlay</label>
 <label>Opacity <input type="range" min="0" max="100" value="100"></label>
@@ -370,6 +396,10 @@ if [[ ! -f "$frames_file" ]]; then
     exit 0
 fi
 
+if [[ "$frames_file" == "docs/sheet-build/frames/$id.json" ]]; then
+    "$jq" -e --arg id "$id" 'keys == [$id] and (.[$id] | type == "array")' "$frames_file" >/dev/null ||
+        { echo "Expected one array keyed by $id in $frames_file." >&2; exit 1; }
+fi
 count=$("$jq" --arg id "$id" '.[$id] // [] | length' "$frames_file")
 if [[ "$count" -eq 0 ]]; then
     printf '%s\n' 'No frames to compare for this step.'
@@ -377,6 +407,15 @@ if [[ "$count" -eq 0 ]]; then
 fi
 
 trap cleanup EXIT
+rm -rf "$out"
+mkdir -p "$out"
+if [[ "$out" == "$before" ]]; then
+    # New frames need not exist yet on the old version.
+    "$jq" --arg id "$id" '.[$id] |= map(select(.change))' "$frames_file" > "$out/frames.json"
+    frames_file="$out/frames.json"
+    "$jq" -e --arg id "$id" '.[$id] | length > 0' "$frames_file" >/dev/null ||
+        { echo 'No entries have a change description.' >&2; exit 1; }
+fi
 
 if [[ "$("$jq" --arg id "$id" '.[$id] | any(.[]; .data == "seeded")' "$frames_file")" == true ]]; then
     mkdir -p "$HOME/.cache"
@@ -385,10 +424,14 @@ if [[ "$("$jq" --arg id "$id" '.[$id] | any(.[]; .data == "seeded")' "$frames_fi
     start_api
 fi
 
-rm -rf "$out"
-mkdir -p "$out"
 redirect_chromium_shots
 shoot_mockups
 shoot_apps
+if [[ "$out" == "$before" ]]; then
+    git rev-parse HEAD > "$out/commit"
+    echo "Saved original frames in $before"
+    exit 0
+fi
 write_page
+git rev-parse HEAD > "$out/commit"
 printf '%s\n' "${out}/index.html"

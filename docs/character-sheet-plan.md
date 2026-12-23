@@ -1018,11 +1018,11 @@ Wisdom 12 for the feat's DC 12. Skills are Arcana and Deception from warlock,
 Insight and Religion from Acolyte, and Perception and Persuasion from Skill
 versatility.
 
-### Tablet, a first check
+### Tablet
 
 Drawn 14 September 2026 for Brenna's Play screen at 1180 by 820 and 820 by
 1180, and on 15 September for the rest of her section, each after its desktop
-frame. Not decided yet.
+frame. The two-column layout was approved on 23 December 2026.
 
 - Three columns fit from about 1280 wide. At 1180 a card would be about 340
   wide, under the phone's 366, and the one-row plate leaves the name no room.
@@ -1041,8 +1041,14 @@ frame. Not decided yet.
 - Hints say tap. The pad drops its keyboard hint but keeps the amount field.
 - The plate's row break holds whatever it carries, so the header variants
   wrap the same way: vitals with the rail or death saves on row two.
-- Proposed breakpoints: phone below about 700, two columns to 1279, three
-  from 1280. A narrow laptop window takes the two-column layout.
+- Use the app's window widths in points. Below 720 the sheet uses phone tabs.
+  At 720 and 1024 the two tablet layouts start, and at 1280 the third
+  column appears. Centre the content up to 1440, with the blue background
+  and paper grid extending to the window edges.
+- Both tablet layouts keep the plate tall. Without Spells, open Stats on
+  tablet and Gear on desktop. Rotation keeps the selected section and
+  the scroll positions of sections that remain visible. See the
+  [Milestone 2 plan](sheet-build/milestone-2.html#layouts) for the full rules.
 
 ### Alarra, 15 September 2026
 
@@ -1101,9 +1107,8 @@ the Stats column, the same as abilities and carried items.
 ### Still open
 
 - Hover, still deferred in the design system.
-- The tablet breakpoints above, and tablet past this section.
-- The one-row plate, the strip and the side panel are candidates for the
-  design system. None is in v0.4.
+- The side panel waits for Milestone 3. Milestone 2 adds the wide plates,
+  strip and tablet layouts to the design system.
 
 ## Hit areas
 

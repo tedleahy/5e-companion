@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Milestone 2 · Wide layouts · Character sheet build plan</title>
+  <link rel="stylesheet" href="plan.css">
+</head>
+<body>
+  <div class="page">
+    <header class="hero">
+      <p class="eyebrow">Character sheet · Milestone 2</p>
+      <h1>Wide layouts</h1>
+      <p class="lede">
+        Keep Play visible alongside one other section on tablet or two on desktop. Start from the <a href="milestone-1.html#m1-done">merged phone sheet</a>.
+      </p>
+      <div class="status" aria-label="Plan status">
+        <span class="draft">Planning</span>
+        <span>5 stages · 10 steps</span>
+        <span>3 concurrent builds to start</span>
+      </div>
+    </header>
+
+    <div class="layout">
+      <nav aria-label="Plan contents">
+        <h2>Character sheet</h2>
+        <ol class="plans">
+          <li><a href="../character-sheet-build-plan.html">Build plan</a></li>
+          <li><a href="milestone-0.html">0. Review tooling</a></li>
+          <li><a href="milestone-1.html">1. Read-only phone sheet</a></li>
+          <li><span aria-current="page">2. Wide layouts</span></li>
+        </ol>
+        <p class="part">On this page</p>
+        <ol>
+          <li><a href="#m2">Scope</a></li>
+          <li><a href="#layouts">Layout decisions</a></li>
+          <li><a href="#frames">Frame coverage</a></li>
+          <li><a href="#m2-steps">Build order</a></li>
+          <li><a href="#coordination">Two-machine workflow</a></li>
+          <li><a href="#m2-done">Definition of done</a></li>
+        </ol>
+        <p class="part">Steps</p>
+        <ol class="plans">
+          <li><a href="#step-2-0">2.0 Capture script</a></li>
+          <li><a href="#step-2-0b">2.0b Coordination</a></li>
+          <li><a href="#step-2-1">2.1 Design references</a></li>
+          <li><a href="#step-2-2">2.2 Wide plates</a></li>
+          <li><a href="#step-2-3a">2.3a Headings and tabs</a></li>
+          <li><a href="#step-2-3b">2.3b Assemble the sheet</a></li>
+          <li><a href="#step-2-4a">2.4a Play and Spells</a></li>
+          <li><a href="#step-2-4b">2.4b Stats, Gear and Character</a></li>
+          <li><a href="#step-2-5">2.5 Resize and focus</a></li>
+          <li><a href="#step-2-6">2.6 Integration</a></li>
+        </ol>
+      </nav>
+
+      <main>
+        <section id="m2">
+          <h2>Scope</h2>
+          <p class="outcome">A player can check a spell, a skill or an item without losing sight of
+            hit points, resources or attacks. On desktop they can keep Stats in view too.</p>
+          <p>Replace the temporary 390-point column on wide screens. Reuse the
+            <a href="milestone-1.html#contract">sheet response</a>, the existing route and all five
+            read-only sections. Keep Back, retry, filtering, Show all, focus and press feedback
+            working. Cover slow requests, failures, missing characters and sparse sheets.</p>
+          <p>No new API fields, writes, menus, pads, detail views or side panels. The first side panel
+            belongs to <a href="../character-sheet-build-plan.html#map">milestone 3</a>. Motion,
+            death saves and form changes wait for milestone 5.</p>
+        </section>
+
+        <section id="layouts">
+          <h2>Layout decisions</h2>
+          <p class="outcome">Agreed on 23 December 2026. Use <code>useBreakpoint()</code> and the
+            <a href="../../frontend/src/theme/index.ts">existing width tokens</a>. Window width in
+            points determines the layout, including in split screen or a narrow desktop window.</p>
+          <table>
+            <thead>
+              <tr><th>Width</th><th>Always visible</th><th>Tabs in order</th><th>Plate and tab icons</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Below 720</td><td>One tab at a time</td><td>Play, Stats, Spells, Gear, Character</td>
+                <td>Tall or compact. Icons above labels.</td></tr>
+              <tr><td>720–1023</td><td>Play</td><td>Stats, Spells, Gear, Character</td>
+                <td>Two rows. Rail beside the vitals on row two. Icons above labels.</td></tr>
+              <tr><td>1024–1279</td><td>Play</td><td>Stats, Spells, Gear, Character</td>
+                <td>Two rows. Rail by the name, vitals alone on row two. Icons beside labels.</td></tr>
+              <tr><td>1280 and up</td><td>Play, Stats</td><td>Spells, Gear, Character</td>
+                <td>One row. Icons beside labels.</td></tr>
+            </tbody>
+          </table>
+          <ul>
+            <li><b>Opening a sheet.</b> Phones open on Play. Wide layouts open Spells if available.
+              Otherwise omit Spells and open Stats on tablet or Gear on desktop.</li>
+            <li><b>Width.</b> Centre the plate contents, strip and columns together at a maximum of
+              1440 points. Extend the blue background and paper grid to the window edges.</li>
+            <li><b>Scrolling.</b> Keep the tall wide plate and strip pinned. Each column scrolls
+              independently. Choosing a different tab starts its content at the top and leaves the
+              other columns alone. Only the phone plate can collapse.</li>
+            <li><b>Resizing.</b> Keep the selected section in view and preserve the scroll positions
+              of sections that stay visible, within their new scroll ranges. Rotation is a resize.
+              See <a href="#step-2-5">2.5</a> for examples.</li>
+          </ul>
+        </section>
+
+        <section id="frames">
+          <h2>Frame coverage</h2>
+          <p class="outcome">The <a href="../../mockups/character-sheet.html">mockup</a> numbers phone,
+            desktop (<code>d</code>) and tablet (<code>t</code>) frames separately. A wide frame often
+            covers several phone tabs.</p>
+          <table>
+            <thead><tr><th>Sheet</th><th>Phone</th><th>Desktop</th><th>Tablet</th><th>What to compare</th></tr></thead>
+            <tbody>
+              <tr><td>Brenna</td><td>1, 3, 14, 15</td><td>d1, d2, d12</td><td>t1, t2, t3, t14, t15</td>
+                <td>Pact magic, two casting cards, Gear and Character. In d2, Gear is open while
+                  Stats is at Skills. In t3, Stats is the selected tab.</td></tr>
+              <tr><td>Alarra</td><td>7, 8, 10</td><td>d6, d8</td><td>t7, t8, t10</td>
+                <td>Slot grid, prepared count and overrides. Scroll Stats to Skills in d8 and t10.</td></tr>
+              <tr><td>Vesper</td><td>6</td><td>d5</td><td>t6</td>
+                <td>Two-class plate only. Review warning examples separately in the component library.</td></tr>
+              <tr><td>Thorn</td><td>44</td><td>d41</td><td>t44</td>
+                <td>Compare the visible plate and strip only. Check the non-caster defaults in the
+                  running app. The menu overlay is out of scope.</td></tr>
+              <tr><td>Request states and Kethra</td><td>59–62</td><td colspan="2">New in
+                <a href="#step-2-1">2.1</a></td><td>Loading, failed request, 404 and sparse content.</td></tr>
+            </tbody>
+          </table>
+          <p>Keep frame 2 and the other compact phone captures in
+            <a href="frames.json">1.9's comparison</a>. Scrolling a wide column never produces a
+            compact reference. Retain the phone checks even when a wide frame covers the same data.</p>
+        </section>
+
+        <section id="m2-steps">
+          <h2>Build order</h2>
+          <p class="outcome">Start the three steps in Stage 1 together. A stage is fully merged
+            when all its steps have merged into <code>feature/sheet-m2</code>. Stages can overlap.
+            Check shared decisions and ownership before each launch. Stage 5 starts with a combined review.</p>
+          <ol class="schedule" aria-label="Parallel builds and their prerequisites">
+            <li>
+              <h3 id="stage-1">Stage 1 · Tooling and design</h3>
+              <a href="#step-2-0">2.0 Capture script<small>ThinkPad · Start now</small></a>
+              <a href="#step-2-1">2.1 Design references<small>ThinkPad · Start now</small></a>
+              <a href="#step-2-0b">2.0b Coordination<small>ted-tsm · Start now</small></a>
+            </li>
+            <li>
+              <h3 id="stage-2">Stage 2 · Plates and tabs</h3>
+              <a href="#step-2-2">2.2 Wide plates<small>ThinkPad · After 2.0 and 2.1</small></a>
+              <a href="#step-2-3a">2.3a Headings and tabs<small>ThinkPad · After 2.1</small></a>
+            </li>
+            <li>
+              <h3 id="stage-3">Stage 3 · Sheet assembly</h3>
+              <a href="#step-2-3b">2.3b Assemble the sheet<small>ThinkPad · After 2.2 and 2.3a</small></a>
+            </li>
+            <li>
+              <h3 id="stage-4">Stage 4 · Content, resizing and focus</h3>
+              <a href="#step-2-4a">2.4a Play and Spells<small>ThinkPad · After 2.3b</small></a>
+              <a href="#step-2-4b">2.4b Stats, Gear and Character<small>ThinkPad · After 2.3b</small></a>
+              <a href="#step-2-5">2.5 Resize and focus<small>ted-tsm · After 2.3b</small></a>
+            </li>
+            <li>
+              <h3 id="stage-5">Stage 5 · Integration and verification</h3>
+              <a href="#step-2-6">2.6 Integration<small>ThinkPad · After 2.0b, 2.4a, 2.4b, 2.5 and the simplification review</small></a>
+            </li>
+          </ol>
+          <p>For example, if 2.1 merges first, start 2.3a while the capture script is still
+            being built. The layout work can continue while 2.0b is open. Integration waits
+            for all three changes to the assembled sheet and the coordination work.</p>
+
+          <h3>Before each launch</h3>
+          <p><b>All ten steps</b> default to Opus 5.6 on Claude at high effort for the build and
+            GPT-6.3 Astra on Codex at medium effort for review. Check availability on the assigned
+            machine. Apply any launch overrides with <code>--implementer</code> or
+            <code>--reviewer</code> and record both assignments in the brief.</p>
+          <p>Check shared decisions, components and open questions against active siblings.
+            Give the spelling dictionary, shared fixtures, route registration and shared controls
+            one owner each when needed. Record the split in the briefs. Only hold work that depends
+            on an unresolved choice.</p>
+
+          <h3 id="coordination">Two-machine workflow</h3>
+          <p>Start with two builds on <code>ted-thinkpad-L15</code> and one on <code>ted-tsm</code>.
+            The assignments above are defaults. If 2.0b is still running when 2.3b merges,
+            a second build on <code>ted-tsm</code> can take 2.5 alongside the two content builds
+            on the ThinkPad. Use that fourth slot only if checks, reviews and shared subscription
+            limits leave room.</p>
+          <ul>
+            <li><b>One coordinator.</b> From the first launch, the ThinkPad creates the milestone
+              branch once and assigns each step to one machine. Check the fetched milestone log,
+              branches and both machines' existing assignments before launching. The builder
+              and reviewer use the same step worktree on the assigned machine. On completion,
+              report newly eligible steps to the coordinator.</li>
+            <li><b>One publisher at a time.</b> The locks in <code>bin/step-next</code> are local
+              to each machine's repository. Until <a href="#step-2-0b">2.0b</a> lands, the coordinator manually
+              schedules operations that publish screenshots or close approved PRs one at a time
+              across both machines. Builds, captures and reviews can continue elsewhere.</li>
+            <li><b>Offline fallback.</b> Check the tools needed for the assigned step before
+              starting it remotely. If <code>ted-tsm</code> is unavailable, use the two ThinkPad
+              slots. Prioritise 2.2 and 2.3a so 2.3b can start promptly. Run 2.0b alongside
+              2.3b if still pending. Give 2.5 the first free slot during the content work.
+              For an interrupted step, confirm the original run has stopped and recover its
+              latest work before resuming on the same branch.</li>
+          </ul>
+          <p>Each step has its own branch, brief, tests where behaviour changes, handoff and review.
+            Follow the <a href="../character-sheet-build-plan.html#ground">ground rules</a> and
+            <a href="chain.md">chain</a>. Each step owns <code>frames/&lt;id&gt;.json</code>
+            and its own cases under <code>frontend/scripts/a11y/pages/</code>. After a sibling lands,
+            take in the latest milestone, rerun the checks and return any changed behaviour to
+            review before closing.</p>
+
+          <h3>Evidence for each step</h3>
+          <ul>
+            <li>Run targeted tests and quick checks while building. Commit the handoff, then let
+              <code>bin/step-next</code> run the full checks. Reviewers read the retained report
+              and test independently. Repeat the full checks for changed code or base, or unreliable evidence.
+              Fix valid low-risk findings even when no must-fix remains. Stop after three reviews.</li>
+            <li>For each behaviour change, temporarily break a few representative cases. Record
+              the failing test and restored pass. Try changing the tablet default in 2.3a, removing
+              a scroll reset in 2.3b, duplicating spell counters in 2.4a, losing item nesting in
+              2.4b or dropping focus on resize in 2.5.</li>
+            <li>For affected flows, both agents try touch during momentum, the first tap after a
+              switch, keyboard dismissal and rotation in Expo Go. Record the device, actions,
+              observations and gaps. Include before and after images for changed visuals.</li>
+            <li>Collect cross-step simplifications in each handoff with their source, benefit and
+              rough size. Leave shared changes for the agreed owner.</li>
+          </ul>
+        </section>
+
+        <section id="step-details">
+          <h2>Step details</h2>
+          <h3 id="step-2-0">2.0 One capture script</h3>
+          <p>After milestone 1. <a href="reviews/1.9-round-1.md">Review finding 3</a> identified
+            two app capture paths. Only step 1.9 can scroll or control a request, and it uses the
+            first entry's viewport throughout. Measure its runtime before changing it. This step
+            owns capture tooling and the existing manifest entries. Leave publication to 2.0b.</p>
+          <ul>
+            <li>Have <code>bin/compare-frames</code> use one Node script over DevTools for every
+              step. Set the viewport per entry. Observe <code>shows</code> and the optional
+              <code>state</code> values <code>compact</code>, <code>loading</code> and
+              <code>failed</code>. Preserve mockup-only entries and <code>mockupScroll</code>.</li>
+            <li>Preserve per-step manifests and the legacy fallback. Keep
+              <code>bin/compare-frames &lt;id&gt; --before</code> working for existing app and
+              mockup frames marked with <code>change</code>. Carry the original, updated image
+              and explanation through to the comparison page and PR across fix rounds.</li>
+            <li>Choose fixture replies, seeded Rails or a blocked API at runtime. Migrate the
+              <code>env</code> entries, including 0.3's unauthorised and offline list states and
+              F1's loading and missing routes. Clear request overrides between captures.</li>
+            <li>Use at most one release export and one development export for
+              <code>/component-library</code>. Keep the seeded smoke test first at 390 × 812,
+              regardless of the first frame. Keep the <a href="../../frontend/README.md">manual
+              screenshot command</a> available, directly or as a wrapper.</li>
+          </ul>
+          <ul class="checks">
+            <li>Run <code>bin/compare-frames &lt;id&gt;</code> for every merged step with frames.
+              The pairs match the baseline apart from the spinner angle in 59. The mixed sizes
+              in 0.3 have their own dimensions.</li>
+            <li>Capture a compact phone on fixtures and seeded data. Confirm 1.9 takes no longer
+              than the baseline under the same conditions.</li>
+          </ul>
+
+          <h3 id="step-2-0b">2.0b Coordinate builds across machines</h3>
+          <p>After milestone 1. Work alongside 2.0 and 2.1 to make the
+            <a href="#coordination">two-machine workflow</a> repeatable in <code>chain.md</code>.
+            Own any changes to <code>bin/step-next</code> and its tests. Keep capture code in 2.0.</p>
+          <ul>
+            <li>Record which machine owns each active step and how to resume it. Route follow-up
+              launches through the ThinkPad even when the last prerequisite closes remotely.</li>
+            <li>Coordinate pushes to the shared <code>screenshots</code> branch, including PR
+              refreshes, and closes against the milestone branch. Preserve per-step approval,
+              the latest-tip check and the single-machine workflow.</li>
+          </ul>
+          <ul class="checks">
+            <li>Test the pre-launch check for conflicting ownership, unresolved shared decisions
+              and model overrides. Transfer a failed run and verify the report is available or
+              rerun the checks. Avoid repeating a trusted full run on unchanged work.</li>
+            <li>Exercise two simultaneous completions that unlock one step. Verify one launch,
+              both sets of screenshots reachable from their PRs and one approved close at a time.</li>
+            <li>Rehearse an unavailable worker and a retry after the milestone advances. Use
+              isolated test remotes for races. Record any checks still to run on real hardware.</li>
+          </ul>
+
+          <h3 id="step-2-1">2.1 Complete the design references</h3>
+          <p>After milestone 1. Own the mockup, design system and new reference entries.
+            Mockup-only captures already work, so this step can start alongside 2.0 and 2.0b.</p>
+          <ul>
+            <li>Add desktop and both tablet sizes for 59–62. Keep Back available while loading.
+              Show retry on failure, a way back to the list on 404 and Kethra's stored values on
+              the sparse sheet. Leave tabs off until the character is known.</li>
+            <li>Preserve existing frame numbers. Record the new IDs in the
+              <a href="#frames">coverage table</a> and register mockup-only entries in
+              <code>frames/2.1.json</code>. Capture originals before editing existing mockups.
+              Check each existing wide example against the fixtures
+              and the <a href="milestone-1.html#differences">phone corrections</a>.</li>
+            <li>Add the wide plates, attached strip and column arrangements to the
+              <a href="../design-system.html#sheet-header">design system</a>. Include the
+              <a href="../design-system.html#tabs">tab variants</a>, spacing, wrapping and
+              behaviour at the narrow end of each range. Leave the side panel for milestone 3.</li>
+          </ul>
+          <ul class="checks">
+            <li>Review the new frames at 820 × 1180, 1180 × 820 and 1440 × 900. Check the layouts
+              at 720, 1024 and 1280 too. At 720 the mockup leaves just 336 points per column
+              before card padding, so check the longest labels and crowded rows there.</li>
+            <li>Fit Brenna's full name at 1280 with standard text. Scaling down d1 with fixed
+              spacing leaves 190 points for a 261-point name. In Chromium, reducing the gaps
+              from 18 to 12 and the vitals width from 420 to 370 freed enough room. Use that
+              as a starting point and keep the original spacing at 1440.</li>
+          </ul>
+
+          <h3 id="step-2-2">2.2 Build the wide plates</h3>
+          <p>After 2.0 and 2.1. Build the loaded plates in the component library and use the wide
+            request-state plate on the sheet route. The new capture script lets the review show the
+            request states at each width. The loaded sheet switches over in 2.3b.</p>
+          <ul>
+            <li>Own <code>components/sheet-plate/</code>, the request states in
+              <code>screens/character-sheet/</code> and the plate examples in the component
+              library. Leave the tab examples to 2.3a.</li>
+            <li>Reuse the phone plate's data, controls, marks, vitals and rail. Arrange them
+              according to the <a href="#layouts">width table</a>. Keep the name, class lines,
+              override badge and Back, Rest and menu controls legible and reachable.</li>
+            <li>Give loading, failure and missing sheets the same full-width background and
+              centred contents. Preserve signed-out and missing-settings messages, retry and
+              Back. A failed refresh leaves the loaded sheet in place.</li>
+          </ul>
+          <ul class="checks">
+            <li>Compare Brenna, Alarra's override, Vesper's two classes, Thorn's proficiency
+              tile and Kethra's sparse plate. Check the three request states on the route.
+              Try large Android text as well as the standard size.</li>
+          </ul>
+
+          <h3 id="step-2-3a">2.3a Build the column headings and tabs</h3>
+          <p>After 2.1. Own the strip, <code>components/sheet-tabs.tsx</code>, selection rules
+            and the tab examples in the component library. Use fixtures to review the strip
+            independently of the plate. Leave the sheet route to 2.2 and 2.3b.</p>
+          <ul>
+            <li>Follow the <a href="#layouts">layout table</a> for permanent headings, tab order,
+              icons and defaults. Select a requested tab when available. If the section is
+              permanent or unavailable, select the layout's default for that character.</li>
+            <li>Keep the phone tab bar working. On wide screens only selectable tabs participate
+              in arrow, Home and End navigation. Expose the selected state and visible focus.</li>
+          </ul>
+          <ul class="checks">
+            <li>Try Brenna and Thorn at both tablet sizes and desktop. Check tab order, default
+              and requested selections, keyboard movement and touch targets. Verify that Stats
+              is selectable on tablet and a permanent heading on desktop.</li>
+          </ul>
+
+          <h3 id="step-2-3b">2.3b Assemble the sheet</h3>
+          <p>After 2.2 and 2.3a. Own the sheet screen, its tests and the accessibility checks.
+            Replace the centred phone fallback with the wide plates, strip and
+            <a href="#layouts">column layouts</a>. Use the existing five sections.</p>
+          <ul>
+            <li>Wire the strip to <code>?tab=</code>, the existing spell access check and the
+              current character. Apply 2.3a's fallback if Spells disappears on refresh. Name
+              each scrollable region and associate the active tab with its panel.</li>
+            <li>Show warnings once, in API order. Use the top of Play on wide screens so a tab
+              switch cannot hide them. Exercise this with the component examples, since the
+              seeded sheets have no warnings.</li>
+            <li>Keep the plate and strip still while scrolling either column on tablet or any
+              of the three on desktop. Reset only the newly selected tab on a deliberate switch.</li>
+            <li>Add cases in <code>frontend/scripts/a11y/pages/2.3b.js</code> and update the runner for these
+              layouts in this step. Check permanent sections directly, exercise the remaining
+              tabs, and run the compact case only at phone widths. Make sure the checks reach
+              content below the fold in each independent column.</li>
+            <li>Agree ownership of any shared block changes in the handoff before 2.4a and
+              2.4b start. Give each shared file to one step. Leave screen-level scroll and
+              focus changes to 2.5.</li>
+          </ul>
+          <ul class="checks">
+            <li>Open Brenna and Thorn at each width, follow a Gear link and try a Spells link
+              without spell access. Scroll Play, switch tabs and confirm Play stays put. Verify
+              desktop Stats keeps its own position. Recheck the phone snap and tab reset.</li>
+          </ul>
+
+          <h3 id="step-2-4a">2.4a Fit Play and Spells</h3>
+          <p>After 2.3b. Own <code>play/</code>, <code>spells/</code> and their attack and
+            resource blocks. Keeping these together gives one step responsibility for every
+            counter shared between the two sections.</p>
+          <ul>
+            <li>When Play and Spells share the screen, keep slot and use counters in Resources
+              alone, including Magic initiate. Retain casting statistics, prepared totals and
+              spell paths. Stack casting cards on portrait tablets and place them side by side
+              on landscape tablets and desktop. Keep phone counters as they are.</li>
+            <li>Fit attacks, resource pips and the slot grid to the available width. Preserve
+              spell filtering, the API's ordering and the phone blocks. Use "Tap" on tablet and
+              "Click" on desktop for the Resources hint.</li>
+          </ul>
+          <ul class="checks">
+            <li>Compare the <a href="#frames">caster frames</a> for Brenna and Alarra. Check
+              Thorn and Kethra without Spells. Test narrow columns, large text and visible web
+              scrollbars for clipped controls, overlapping rows and horizontal page scrolling.</li>
+          </ul>
+
+          <h3 id="step-2-4b">2.4b Fit Stats, Gear and Character</h3>
+          <p>After 2.3b. Own <code>stats/</code>, <code>gear/</code>, <code>character/</code>
+            and their skill, coin and item rows. Keep the API's ordering and reuse the phone blocks.</p>
+          <ul>
+            <li>Fit skill ranks, overrides, money, nested items and notes. Keep containers open,
+              Find local to Gear and Show all local to Character. Use "Tap" on tablet and "Click"
+              on desktop for the Money hint.</li>
+          </ul>
+          <ul class="checks">
+            <li>Compare <a href="#frames">Alarra's Stats and Brenna's Gear and Character</a>.
+              Try long labels, large text and visible web scrollbars in the narrowest columns.
+              Check for clipped controls, overlapping rows and horizontal page scrolling.</li>
+          </ul>
+
+          <h3 id="step-2-5">2.5 Keep the player's place and focus</h3>
+          <p>After 2.3b. Own the sheet screen's selection, focus, scroll state and transition
+            tests. Run alongside 2.4a and 2.4b using the content already in 2.3b. Track the
+            selected section by name because its position in the tab list can change.</p>
+          <ul>
+            <li>Rotate with Gear selected and both tablet columns scrolled. Keep Gear selected
+              and both positions within their new ranges. Widen to desktop and back. Play and
+              Gear keep their places while Stats gains and loses its own column.</li>
+            <li>When the selected section becomes permanent, keep it visible and use the
+              <a href="#layouts">default</a> for the remaining tabs. Restore that section as a
+              tab on narrowing again unless the player chose a different tab in between.
+              Opening a different character starts fresh.</li>
+            <li>Keep keyboard focus on the same control when it survives. If a focused tab
+              becomes a permanent section, move focus to its heading. If a section is hidden,
+              move focus to the selected tab. Keep focus rings visible below the pinned strip.</li>
+          </ul>
+          <ul class="checks">
+            <li>Cross 719/720, 1023/1024 and 1279/1280 in both directions. Include Stats moving
+              between tab and column, a compact phone expanding to tablet and a non-caster.
+              Switch with keys, mouse and touch. Check focus, scroll and the first tap after a switch.</li>
+          </ul>
+
+          <h3 id="step-2-6">2.6 Verify the integrated sheet</h3>
+          <p><b>Before 2.6.</b> Once 2.0b, 2.4a, 2.4b and 2.5 merge, a fresh reviewer compares
+            the whole milestone against <code>origin/main</code>. Combine handoff ideas with a search
+            for repeated layout logic, inconsistent behaviour, unnecessary abstractions and redundant
+            tests. You select the changes to make. Merge those through reviewed PRs first and record
+            decisions and deferrals in the 2.6 handoff.</p>
+          <p><b>Integration.</b> Use the seeded Rails API with fixture mode off.
+            Recheck scroll and focus with the final content heights. Open each character from
+            the list and return with Back. Check every <a href="#frames">wide reference</a> against
+            the running app.</p>
+          <ul>
+            <li>Register the seeded pairs in <code>frames/2.6.json</code>. Extend the shared capture
+              script to scroll just the Stats column or panel to Skills for d2, t3, d8 and t10.
+              Use the actual tab and scroll controls. Keep Play at the top and confirm the
+              intended content is visible before taking each shot.</li>
+            <li>Hold and block the request for the loading and failure captures. Use a real
+              404 for the missing sheet. Retry a failed request, then open Kethra and check
+              the sparse sheet. Document any deliberate differences in the handoff.</li>
+            <li>Extend the browser smoke test with a tablet tab switch and a desktop resize
+              that preserves an independently scrolled column and keyboard focus. Run it with
+              fixtures in <code>npm run check:smoke</code> and with the seeded comparison.
+              Retain the phone checks from <a href="handoffs/1.9.md">1.9</a>.</li>
+          </ul>
+          <ul class="checks">
+            <li>Review <code>bin/compare-frames 2.6</code> and rerun
+              <code>bin/compare-frames 1.9</code>. Try the sheet in a desktop browser and
+              Expo Go, including tablet rotation and a phone regression pass. Record devices,
+              text sizes and any gaps in the handoff.</li>
+          </ul>
+          <p><b>After 2.6 merges.</b> Fetch the milestone and main. Run
+            <code>bin/check-milestone</code> at the clean milestone tip. A fresh independent reviewer
+            examines <code>git diff origin/main...origin/feature/sheet-m2</code>, tracing interactions
+            across steps. Include caster and non-caster defaults, shared counters, request recovery
+            and focus during resize with fully populated columns. Record both revisions, results,
+            findings and gaps in the milestone PR. Recheck fixes on the new tip before approval.</p>
+        </section>
+
+        <section id="m2-done">
+          <h2>Definition of done</h2>
+          <ul class="checks">
+            <li>Every seeded sheet opens from the list and returns to it. Each section is
+              reachable, including on a sparse sheet or a character without spells.</li>
+            <li>The <a href="#frames">frame comparisons</a> cover the desktop and both tablet
+              layouts, request states and phone regressions. Only phones have a compact plate.</li>
+            <li>At each breakpoint the plate, strip and columns align. At 1920 the content
+              stays centred at 1440 while the backgrounds fill the window.</li>
+            <li>Changing tabs, rotating and resizing preserve the expected selection, focus
+              and scroll positions. Counters appear once when Play and Spells are both visible.</li>
+            <li>The simplification decisions and independent final review are recorded.
+              <code>bin/check-milestone</code> passes frontend, accessibility, hit areas, smoke
+              tests and Rails CI at the final commit.
+              All ten steps have a review and a <a href="log/">log entry</a> before
+              <code>feature/sheet-m2</code> merges into <code>main</code>.</li>
+          </ul>
+        </section>
+      </main>
+    </div>
+
+    <footer>5e Companion · <a href="../character-sheet-build-plan.html#map">Milestone map</a> · <a href="../character-sheet-build-plan.html#ground">Ground rules</a></footer>
+  </div>
+</body>
+</html>

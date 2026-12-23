@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Character sheet, first pass</title>
+<title>Character sheet</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -962,20 +962,20 @@ button.mark{font-family:inherit;cursor:pointer}
     <button class="mixer-navbtn js-gal-nav-toggle" type="button" id="gal-nav-toggle-top" aria-expanded="false" aria-controls="gal-nav" aria-label="Contents"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg></button>
   </div>
   <div class="gal-intro">
-    <h1>Character sheet, first pass</h1>
+    <h1>Character sheet</h1>
     <p>Navigation is a persistent header with the <b>tabs attached underneath it</b>. Spell details are
     <b>sheet led</b>, one card per way to cast. Both were picked on 12 September 2026 from two drawn options,
     and the dropped options are gone from this file. The plan doc keeps the record.</p>
     <p>Brenna Duskhollow, level 6 Fiend warlock, is the example. She carries Pact magic, a second casting stat block
     from a Magic initiate feat, an attuned Ring of spell storing, and concentration running on Hex. Cure wounds reaches
     her twice, through the feat and through the ring, so its detail screen has two cards.</p>
-    <p>The header has two sizes, tall and a one-line bar. It should <b>animate between them as you scroll</b>, shrinking
+    <p>On phones the header has two sizes, tall and a one-line bar. It should <b>animate between them as you scroll</b>, shrinking
     continuously rather than snapping. That is the one place the system allows motion, and it is not implemented here.
     Frames 2 and 3 show the shrunk state.</p>
     <p>The first section also has <b>desktop frames at 1440 by 900</b>, each after its phone frame. The plate stays tall,
     Play and Stats sit side by side with Spells, Gear and Character tabbed in a third column, and details open in a
     <b>side panel</b> over that column. The scrolled frame has no desktop version, because the plate never shrinks.
-    <b>Tablet frames</b> follow each desktop frame, trying the sheet in two columns.</p>
+    <b>Tablet frames</b> show two columns with Play on the left. The plate stays tall here too.</p>
     <p>The second section is <b>Alarra Vane, a Life cleric</b>. She prepares spells, which a warlock cannot show, and two of
     her values are replaced by the player, which introduces the override badge. She has the same desktop and tablet
     frames. Prepare spells opens in the side panel, with Save on its bottom edge. The Spells tab has no desktop

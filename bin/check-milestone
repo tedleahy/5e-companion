@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Run every layer on a clean, committed tip, even when the milestone-relative diff is empty.
+set -euo pipefail
+exec "$(dirname -- "$0")/check-step" --milestone "$@"

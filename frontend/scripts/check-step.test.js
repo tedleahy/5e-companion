@@ -65,7 +65,12 @@ process.exit(Number(status || 0));
     // Track the checker in the base so the fixture only measures each test's changes.
     // A missing implementation must throw, rather than look like a rejected diff.
     copyFileSync(path.join(repository, 'bin/check-step'), path.join(directory, 'bin/check-step'));
+    copyFileSync(
+        path.join(repository, 'bin/check-milestone'),
+        path.join(directory, 'bin/check-milestone'),
+    );
     commit('Fixture base');
+    git('branch', 'main');
     git('switch', '-c', 'step');
 });
 
@@ -109,8 +114,8 @@ function writeBrief(allowed, expected = 140) {
 }
 
 /** Runs only the copied checker and fixture npm scripts, never this repo's Jest suite. */
-function check(args = ['0.2a'], environment = {}) {
-    const result = spawnSync('bash', [path.join(directory, 'bin/check-step'), ...args], {
+function check(args = ['0.2a'], environment = {}, command = 'check-step') {
+    const result = spawnSync('bash', [path.join(directory, 'bin', command), ...args], {
         cwd: path.join(directory, 'frontend'),
         env: {
             ...process.env,
@@ -461,5 +466,40 @@ describe('added line reporting', () => {
         expect(result.status).toBe(0);
 
         expect(result.output).toMatch(/no expected size/i);
+    });
+});
+
+describe('whole milestone checks', () => {
+    it('checks every layer even with an empty diff and retains failure evidence', () => {
+        const result = check([], { SMOKE_STATUS: '1' }, 'check-milestone');
+        expect(result.status).toBe(1);
+
+        for (const phase of [
+            'frontend full',
+            'frontend accessibility',
+            'frontend smoke',
+            'backend ',
+        ]) {
+            expect(result.calls).toContain(phase);
+        }
+
+        const report = readFileSync(result.output.match(/^Report: (.+)$/m)[1], 'utf8');
+        expect(report).toContain(`Commit: ${git('rev-parse', 'HEAD').trim()}`);
+
+        expect(report).toContain('Base: main');
+
+        expect(report).toContain('Smoke test: failed');
+
+        expect(report).toMatch(/Result: failed in \d+s/);
+
+        expect(git('status', '--porcelain')).toBe('');
+    });
+
+    it('refuses to certify an uncommitted tree', () => {
+        write('outside.txt', 'changed');
+        const result = check([], {}, 'check-milestone');
+        expect(result.status).not.toBe(0);
+
+        expect(result.calls).toBe('');
     });
 });

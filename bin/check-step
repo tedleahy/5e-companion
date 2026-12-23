@@ -6,88 +6,106 @@ repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo_root"
 
 quick=0
+whole=0
 id=
 for arg in "$@"; do
-    if [[ "$arg" == --quick ]]; then
-        quick=1
-    else
-        id=$arg
-    fi
+    case "$arg" in
+        --quick) quick=1 ;;
+        --milestone) whole=1 ;;
+        *) id=$arg ;;
+    esac
 done
 
-brief="docs/sheet-build/briefs/${id}.md"
-if [[ ! -f "$brief" ]]; then
-    echo "No brief at ${brief}" >&2
+if ((whole)); then
+    [[ -z "$id" && "$quick" == 0 ]] || { echo 'Usage: bin/check-milestone' >&2; exit 1; }
+    id=milestone
+elif [[ ! "$id" =~ ^[[:alnum:]][[:alnum:]._-]*$ ]]; then
+    echo 'Usage: bin/check-step [--quick] <id>' >&2
     exit 1
 fi
 
-milestone=$(sed -n 's/^Milestone branch:[[:space:]]*\([^[:space:]]*\).*/\1/p' "$brief")
-milestone=${milestone%%$'\n'*}
-expected=$(sed -n 's/^Expected size: about \([0-9][0-9]*\) lines.*/\1/p' "$brief")
-expected=${expected%%$'\n'*}
-
-# Commits that land on the milestone branch after the fork are not this step.
-comparison_branch=$milestone
-if git show-ref --verify --quiet "refs/remotes/origin/$milestone"; then
-    comparison_branch="origin/$milestone"
-fi
-base=$(git merge-base "$comparison_branch" HEAD)
-
-globs=()
-in_allowed=0
-while IFS= read -r line; do
-    if [[ "$line" == '```allowed' ]]; then
-        in_allowed=1
-        continue
+step_scope() {
+    brief="docs/sheet-build/briefs/${id}.md"
+    if [[ ! -f "$brief" ]]; then
+        echo "No brief at ${brief}" >&2
+        exit 1
     fi
-    if [[ "$in_allowed" -eq 1 && "$line" == '```' ]]; then
-        break
-    fi
-    if [[ "$in_allowed" -eq 1 && -n "$line" ]]; then
-        # :(glob) keeps * inside one directory. Git's default * matches across /.
-        globs+=(":(glob)${line}")
-    fi
-done < "$brief"
 
-declare -A allowed_hit=()
-if ((${#globs[@]} > 0)); then
+    milestone=$(sed -n 's/^Milestone branch:[[:space:]]*\([^[:space:]]*\).*/\1/p' "$brief")
+    milestone=${milestone%%$'\n'*}
+    expected=$(sed -n 's/^Expected size: about \([0-9][0-9]*\) lines.*/\1/p' "$brief")
+    expected=${expected%%$'\n'*}
+
+    # Commits that land on the milestone branch after the fork are not this step.
+    comparison_branch=$milestone
+    if git show-ref --verify --quiet "refs/remotes/origin/$milestone"; then
+        comparison_branch="origin/$milestone"
+    fi
+    base=$(git merge-base "$comparison_branch" HEAD)
+
+    globs=()
+    in_allowed=0
+    while IFS= read -r line; do
+        if [[ "$line" == '```allowed' ]]; then
+            in_allowed=1
+            continue
+        fi
+        if [[ "$in_allowed" -eq 1 && "$line" == '```' ]]; then
+            break
+        fi
+        if [[ "$in_allowed" -eq 1 && -n "$line" ]]; then
+            # :(glob) keeps * inside one directory. Git's default * matches across /.
+            globs+=(":(glob)${line}")
+        fi
+    done < "$brief"
+
+    declare -A allowed_hit=()
+    if ((${#globs[@]} > 0)); then
+        while IFS= read -r path; do
+            [[ -n "$path" ]] && allowed_hit["$path"]=1
+        done < <(git diff --name-only --no-renames "$base" -- "${globs[@]}")
+        while IFS= read -r path; do
+            [[ -n "$path" ]] && allowed_hit["$path"]=1
+        done < <(git ls-files --others --exclude-standard -- "${globs[@]}")
+    fi
+
+    scope_status=0
+    backend_touched=0
+    frontend_touched=0
+    outside=()
+    # --no-renames lists a rename's old path as well as its new one. Untracked files
+    # are absent from git diff, so they are listed on their own.
     while IFS= read -r path; do
-        [[ -n "$path" ]] && allowed_hit["$path"]=1
-    done < <(git diff --name-only --no-renames "$base" -- "${globs[@]}")
-    while IFS= read -r path; do
-        [[ -n "$path" ]] && allowed_hit["$path"]=1
-    done < <(git ls-files --others --exclude-standard -- "${globs[@]}")
-fi
+        [[ -z "$path" ]] && continue
+        [[ "$path" == backend/* ]] && backend_touched=1
+        [[ "$path" == frontend/* ]] && frontend_touched=1
+        if [[ -z "${allowed_hit[$path]+x}" ]]; then
+            outside+=("$path")
+            scope_status=1
+        fi
+    done < <(
+        git diff --name-only --no-renames "$base"
+        git ls-files --others --exclude-standard
+    )
 
-scope_status=0
-backend_touched=0
-frontend_touched=0
-outside=()
-# --no-renames lists a rename's old path as well as its new one. Untracked files
-# are absent from git diff, so they are listed on their own.
-while IFS= read -r path; do
-    [[ -z "$path" ]] && continue
-    [[ "$path" == backend/* ]] && backend_touched=1
-    [[ "$path" == frontend/* ]] && frontend_touched=1
-    if [[ -z "${allowed_hit[$path]+x}" ]]; then
-        outside+=("$path")
-        scope_status=1
+    if ((${#outside[@]} > 0)); then
+        echo "Outside the brief's allowed paths:"
+        printf '%s\n' "${outside[@]}"
     fi
-done < <(
-    git diff --name-only --no-renames "$base"
-    git ls-files --others --exclude-standard
-)
+}
 
-if ((${#outside[@]} > 0)); then
-    echo "Outside the brief's allowed paths:"
-    printf '%s\n' "${outside[@]}"
-fi
-
-frontend_status=0
-frontend_script=check
-[[ "$quick" -eq 1 ]] && frontend_script=check:quick
-# mise has to run inside frontend so it selects the Node version pinned there.
-(cd frontend && env mise exec -- npm run "$frontend_script") || frontend_status=1
+milestone_scope() {
+    [[ -z "$(git status --porcelain)" ]] || { echo 'Commit or clear pending changes first.' >&2; exit 1; }
+    comparison_branch=main
+    if git show-ref --verify --quiet refs/remotes/origin/main; then
+        comparison_branch=origin/main
+    fi
+    base=$(git merge-base "$comparison_branch" HEAD)
+    printf 'Base: %s %s (merge base %s)\n' "$comparison_branch" "$(git rev-parse "$comparison_branch")" "$base"
+    git diff --shortstat "$base" HEAD
+    frontend_touched=1
+    backend_touched=1
+}
 
 # Runs an npm script that builds the web app and drives it in Chromium, and sets the variable
 # named by $1 to its result. Quick mode and backend-only steps skip the build.
@@ -98,41 +116,69 @@ run_browser_check() {
         label="skipped, quick mode"
     elif [[ "$frontend_touched" -eq 0 ]]; then
         label="skipped, no frontend changes"
-    elif (cd frontend && env mise exec -- npm run "$script"); then
-        label=passed
     else
-        label=failed
+        echo "Running npm run $script"
+        if (cd frontend && env mise exec -- npm run "$script"); then
+            label=passed
+        else
+            label=failed
+        fi
     fi
 }
 
-run_browser_check accessibility_label check:a11y
-run_browser_check smoke_label check:smoke
+run_checks() {
+    if ((whole)); then milestone_scope; else step_scope; fi
+    frontend_status=0
+    frontend_script=check
+    [[ "$quick" -eq 1 ]] && frontend_script=check:quick
+    echo "Running npm run $frontend_script"
+    # mise has to run inside frontend so it selects the Node version pinned there.
+    (cd frontend && env mise exec -- npm run "$frontend_script") || frontend_status=1
 
-backend_status=0
-if [[ "$quick" -eq 1 ]]; then
-    backend_label="skipped, quick mode"
-elif [[ "$backend_touched" -eq 0 ]]; then
-    backend_label="skipped, no backend changes"
-else
-    backend_label=passed
-    docker compose up -d --wait postgres || backend_status=1
-    (cd backend && env mise exec -- bin/ci) || backend_status=1
-    [[ "$backend_status" -eq 0 ]] || backend_label=failed
-fi
+    run_browser_check accessibility_label check:a11y
+    run_browser_check smoke_label check:smoke
 
-if [[ "$scope_status" -eq 0 ]]; then
-    echo "Scope: passed"
-else
-    echo "Scope: warning"
-fi
-if [[ "$frontend_status" -eq 0 ]]; then
-    echo "Frontend: passed"
-else
-    echo "Frontend: failed"
-fi
-echo "Accessibility: ${accessibility_label}"
-echo "Smoke test: ${smoke_label}"
-echo "Backend: ${backend_label}"
+    backend_status=0
+    if [[ "$quick" -eq 1 ]]; then
+        backend_label="skipped, quick mode"
+    elif [[ "$backend_touched" -eq 0 ]]; then
+        backend_label="skipped, no backend changes"
+    else
+        backend_label=passed
+        echo "Running backend CI"
+        docker compose up -d --wait postgres || backend_status=1
+        (cd backend && env mise exec -- bin/ci) || backend_status=1
+        [[ "$backend_status" -eq 0 ]] || backend_label=failed
+    fi
+
+    if ((whole)); then
+        echo "Scope: entire milestone"
+    elif [[ "$scope_status" -eq 0 ]]; then
+        echo "Scope: passed"
+    else
+        echo "Scope: warning"
+    fi
+    if [[ "$frontend_status" -eq 0 ]]; then
+        echo "Frontend: passed"
+    else
+        echo "Frontend: failed"
+    fi
+    echo "Accessibility: ${accessibility_label}"
+    echo "Smoke test: ${smoke_label}"
+    echo "Backend: ${backend_label}"
+
+    if ((whole)); then
+        if [[ "$(git rev-parse HEAD)" != "$tip" || -n "$(git status --porcelain)" ]]; then
+            echo 'The milestone changed during checks. Check the clean final commit again.' >&2
+            return 1
+        fi
+    else
+        report_size
+    fi
+    # Scope warnings and size never fail the run. Exit 0 when every check that ran passed.
+    [[ "$frontend_status" -eq 0 && "$accessibility_label" != failed && "$smoke_label" != failed &&
+        "$backend_status" -eq 0 ]]
+}
 
 # Tests, docs and lockfiles stay out of the count. The size is reported, never failed.
 skip_size() {
@@ -145,34 +191,51 @@ skip_size() {
     return 1
 }
 
-added=0
-while IFS=$'\t' read -r plus _minus path; do
-    [[ -z "${path:-}" ]] && continue
-    if skip_size "$path"; then
-        continue
-    fi
-    # git diff --numstat prints "-" for a binary. Adding that aborts this loop,
-    # so every text file after the binary would be left out of the size.
-    case "$plus" in
-        ''|*[!0-9]*) continue ;;
-    esac
-    added=$((added + plus))
-done < <(git diff --numstat --no-renames "$base")
-while IFS= read -r path; do
-    [[ -z "$path" ]] && continue
-    if skip_size "$path"; then
-        continue
-    fi
-    # awk counts a last line with no newline, as git's numstat does. wc -l doesn't.
-    added=$((added + $(awk 'END { print NR }' "$path")))
-done < <(git ls-files --others --exclude-standard)
+report_size() {
+    added=0
+    while IFS=$'\t' read -r plus _minus path; do
+        [[ -z "${path:-}" ]] && continue
+        if skip_size "$path"; then
+            continue
+        fi
+        # git diff --numstat prints "-" for a binary. Adding that aborts this loop,
+        # so every text file after the binary would be left out of the size.
+        case "$plus" in
+            ''|*[!0-9]*) continue ;;
+        esac
+        added=$((added + plus))
+    done < <(git diff --numstat --no-renames "$base")
+    while IFS= read -r path; do
+        [[ -z "$path" ]] && continue
+        if skip_size "$path"; then
+            continue
+        fi
+        # awk counts a last line with no newline, as git's numstat does. wc -l doesn't.
+        added=$((added + $(awk 'END { print NR }' "$path")))
+    done < <(git ls-files --others --exclude-standard)
 
-if [[ -n "$expected" ]]; then
-    echo "Size: ${added} lines added, not counting tests, docs or lockfiles. The brief expects about ${expected}."
-else
-    echo "Size: ${added} lines added, not counting tests, docs or lockfiles. The brief gives no expected size."
-fi
+    if [[ -n "$expected" ]]; then
+        echo "Size: ${added} lines added, not counting tests, docs or lockfiles. The brief expects about ${expected}."
+    else
+        echo "Size: ${added} lines added, not counting tests, docs or lockfiles. The brief gives no expected size."
+    fi
+}
 
-# Scope warnings and size never fail the run. Exit 0 when every check that ran passed.
-[[ "$frontend_status" -eq 0 && "$accessibility_label" != failed && "$smoke_label" != failed &&
-    "$backend_status" -eq 0 ]]
+# Separate reports per worktree, even for simultaneous runs or failed commands.
+tip=$(git rev-parse HEAD)
+reports="$(git rev-parse --path-format=absolute --git-path sheet-checks)/$id"
+mkdir -p "$reports"
+mode=full
+((quick == 0)) || mode=quick
+report=$(mktemp "$reports/$mode-XXXXXXXX.log")
+start=$SECONDS
+printf 'Report: %s\nCommit: %s\nMode: %s\n' "$report" "$tip" "$mode" | tee "$report"
+# Keep errexit inside the checker, but always record the pipeline result, including early failures.
+set +e
+(set -e; run_checks) 2>&1 | tee -a "$report"
+status=$?
+set -e
+result=passed
+((status == 0)) || result=failed
+printf 'Result: %s in %ss\n' "$result" "$((SECONDS - start))" | tee -a "$report"
+exit "$status"

@@ -1,12 +1,12 @@
 const { writeFileSync } = require('node:fs');
 const path = require('node:path');
 
-const frames = require('../../docs/sheet-build/frames.json');
 const { withBrowser, waitForText } = require('./a11y/check-pages');
 const { smokeTest, collapsePlate } = require('./sheet-smoke');
 const { withWebBuild } = require('./web-build');
 
-const [output, step] = process.argv.slice(2);
+const [output, step, manifest = '../../docs/sheet-build/frames.json'] = process.argv.slice(2);
+const frames = require(manifest);
 
 /** Use one release build and the same phone viewport for the smoke test and every pair. */
 withWebBuild({ dev: false }, (origin) =>

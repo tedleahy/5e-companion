@@ -340,3 +340,17 @@ PATH="\${PATH#*:}" exec chromium "$@"
         rmSync(directory, { recursive: true, force: true });
     }
 });
+
+it('retries a text probe interrupted by navigation without hiding other browser errors', async () => {
+    const { waitForText } = require('./check-pages');
+    const evaluate = jest
+        .fn()
+        .mockRejectedValueOnce(new Error('Runtime.evaluate: Inspected target navigated or closed'))
+        .mockResolvedValueOnce(true)
+        .mockRejectedValueOnce(new Error('Chromium closed'));
+    await waitForText({ evaluate }, 'SecondaryButton');
+
+    expect(evaluate).toHaveBeenCalledTimes(2);
+
+    await expect(waitForText({ evaluate }, 'SecondaryButton')).rejects.toThrow('Chromium closed');
+});

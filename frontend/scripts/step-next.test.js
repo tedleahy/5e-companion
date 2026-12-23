@@ -15,6 +15,8 @@ const { DatabaseSync } = require('node:sqlite');
 
 const repository = path.resolve(__dirname, '../..');
 const id = '0.2b';
+const defaultBuilder = 'Opus 5.6 on Claude, high effort';
+const defaultReviewer = 'GPT-6.3 Astra on Codex, medium effort';
 const title = 'The next-step script';
 const milestone = 'feature/sheet-m0';
 const branch = 'sheet-m0/0.2b-next-step-script';
@@ -209,10 +211,8 @@ function commit(subject, files) {
     git('commit', '-m', subject, '--', ...files);
 }
 
-function writeBrief(
-    implementer = 'Opus 5.5',
-    reviewer = implementer === 'Opus 5.5' ? 'GPT-6.2 Sol' : 'Opus 5.5',
-) {
+// Existing briefs keep the pair they recorded even after the launch defaults change.
+function writeBrief(implementer = 'Opus 5.5', reviewer = 'GPT-6.2 Sol') {
     write(
         brief,
         `# Step ${id}: ${title}\n\nMilestone branch: ${milestone}     Step branch: ${branch}\nImplementer: ${implementer}\nReviewer: ${reviewer}\nDepends on: none\n`,
@@ -223,7 +223,7 @@ function writeBrief(
 function recordBuild(round = 1) {
     write(
         handoff,
-        `# Handoff\n\n## What changed\n\nBuilt round ${round}.\n\n## Choices the plan left open\n\nChose a dash.\n\n## Tried for real\n\nOpened the sheet.\n\n## Checks\n\nChecks passed.\n`,
+        `# Handoff\n\n## Context\n\nPlayers need the sheet.\n\n## Changes\n\nBuilt round ${round}.\n\n## Choices the plan left open\n\nChose a dash.\n\n## Verification\n\nOpened the sheet.\n\n## Checks\n\nChecks passed.\n`,
     );
     commit(`Fixture build round ${round}`, [handoff]);
 }
@@ -296,16 +296,16 @@ function lastCommitFiles() {
 }
 
 describe('the build', () => {
-    it.each([
-        ['B5a', 'GPT-6.2 Sol'],
-        ['F2', 'Opus 5.5'],
-        ['1.9', 'Opus 5.5'],
-    ])('offers step %s to %s before it has a brief', (step, model) => {
+    it.each(['B5a', 'F2', '1.9', '2.0b'])('offers the default pair for new step %s', (step) => {
         const result = next([step]);
         expect(result.status).toBe(0);
 
         expect(result.output).toContain(
-            `Step ${step}\nNext: build\nModel: ${model}\nThread: Step ${step} build\nPrompt:\n`,
+            `Step ${step}\nNext: build\nModel: ${defaultBuilder}\nThread: Step ${step} build\nPrompt:\n`,
+        );
+
+        expect(promptOf(result)).toContain(
+            `Implementer: ${defaultBuilder}\nReviewer: ${defaultReviewer}\n`,
         );
 
         expect(promptOf(result)).toContain(`${sheet}/briefs/${step}.md`);
@@ -329,10 +329,10 @@ describe('the build', () => {
 
         expect(promptOf(result)).toContain('Implementer: Gemini 4 Neon on Cursor');
 
-        expect(promptOf(result)).toContain('Reviewer: GPT-6.2 Sol');
+        expect(promptOf(result)).toContain(`Reviewer: ${defaultReviewer}`);
     });
 
-    it('keeps the backend reviewer when only the implementer is named', () => {
+    it('keeps the default reviewer on backend steps too', () => {
         const result = next(['B5a', '--implementer', 'Gemini 4 Neon']);
         expect(result.status).toBe(0);
 
@@ -340,22 +340,22 @@ describe('the build', () => {
 
         expect(result.output).not.toContain('Provider:');
 
-        expect(promptOf(result)).toContain('Reviewer: Opus 5.5');
+        expect(promptOf(result)).toContain(`Reviewer: ${defaultReviewer}`);
     });
 
     it('tells the builder where a named reviewer runs', () => {
         const result = next(['F2', '--reviewer', 'Gemini 4 Neon on Cursor']);
         expect(result.status).toBe(0);
 
-        expect(result.output).toContain('Model: Opus 5.5\nThread: Step F2 build\n');
+        expect(result.output).toContain(`Model: ${defaultBuilder}\nThread: Step F2 build\n`);
 
         expect(promptOf(result)).toContain('Reviewer: Gemini 4 Neon on Cursor');
     });
 
     it.each([
-        ['F2', 'GPT-6.2 Sol', 'Opus 5.5'],
-        ['F2', 'GPT-6.2 Sol on Cursor', 'Opus 5.5'],
-        ['B5a', 'Opus 5.5, max effort', 'GPT-6.2 Sol'],
+        ['F2', 'GPT-6.3 Astra', defaultBuilder],
+        ['F2', 'GPT-6.3 Astra on Cursor', defaultBuilder],
+        ['B5a', 'GPT-6.3 Astra, high effort', defaultBuilder],
     ])('swaps the pair when step %s is built by %s', (step, implementer, reviewer) => {
         const result = next([step, '--implementer', implementer]);
         expect(result.status).toBe(0);
@@ -364,7 +364,7 @@ describe('the build', () => {
     });
 
     it.each([
-        [['--reviewer', 'Opus 5.5']],
+        [['--reviewer', 'Opus 5.6']],
         [['--implementer', 'Gemini 4 Neon on Cursor', '--reviewer', 'Gemini 4 Neon']],
     ])('refuses a model reviewing its own work: %j', (flags) => {
         const result = next(['F2', ...flags]);
@@ -427,10 +427,11 @@ describe('the build', () => {
     });
 
     it.each([
+        [defaultBuilder, defaultReviewer],
         ['Opus 5.5', 'GPT-6.2 Sol'],
         ['GPT-6.2 Sol', 'Opus 5.5'],
     ])('checks what %s built, then offers the review to %s', (implementer, reviewer) => {
-        writeBrief(implementer);
+        writeBrief(implementer, reviewer);
         recordBuild();
         const result = next();
         expectStage(result, 'review', reviewer);
@@ -628,7 +629,7 @@ describe('finished reviews', () => {
         );
 
         expect(pullRequestBody()).toContain(
-            '## What changed\n\nBuilt round 1.\n\n## Choices the plan left open\n\nChose a dash.\n\n## Tried for real\n\nOpened the sheet.\n',
+            '## Changes\n\nBuilt round 1.\n\n## Choices the plan left open\n\nChose a dash.\n\n## Verification\n\nOpened the sheet.\n',
         );
 
         expect(pullRequestBody()).not.toContain('Checks passed.');
@@ -733,7 +734,7 @@ describe('finished reviews', () => {
         expectStage(next(), 'you');
 
         expect(pullRequestBody()).toMatch(
-            /^## Questions for you\n\n### Which dash\?\n\n- \*\*A\.\*\* Long\.\n- \*\*B\.\*\* Short\.\n\n## What changed\n/,
+            /^## Context\n\nPlayers need the sheet\.\n\n## Questions for you\n\n### Which dash\?\n\n- \*\*A\.\*\* Long\.\n- \*\*B\.\*\* Short\.\n\n## Changes\n/,
         );
 
         expect(pullRequestBody().match(/Which dash/g)).toHaveLength(1);
@@ -742,7 +743,9 @@ describe('finished reviews', () => {
         write(reviewPath(2), review(2, 'None.'));
         expectStage(next(), 'you');
 
-        expect(pullRequestBody()).toMatch(/^## Questions for you\n\nNone\.\n\n## What changed\n/);
+        expect(pullRequestBody()).toMatch(
+            /^## Context\n\nPlayers need the sheet\.\n\n## Questions for you\n\nNone\.\n\n## Changes\n/,
+        );
 
         expect(pullRequestBody()).not.toContain('Which dash');
     });
@@ -819,13 +822,41 @@ describe('finished reviews', () => {
         recordBuild();
         recordReview(1, 2);
         recordBuild(2);
-        writeReview(2, open);
+        recordReview(2, 1);
+        const secondFix = next();
+        expectStage(secondFix, 'fixes', 'Opus 5.5');
+
+        expect(promptOf(secondFix)).toContain(reviewPath(2));
+
+        const previousReview = git('rev-parse', 'HEAD');
+        recordBuild(3);
+        const recheck = next();
+        expectStage(recheck, 'fix check', 'GPT-6.2 Sol');
+
+        expect(promptOf(recheck)).toContain(`git diff ${previousReview}...${branch}`);
+
+        expect(promptOf(recheck)).toContain(reviewPath(3));
+
+        writeReview(3, open);
         const result = next();
         expectStage(result, 'you');
 
         expect(result.output).toMatch(why);
 
         expect(result.output).toContain(`Pull request: ${pullRequest}\n`);
+    });
+
+    it('routes safe improvements alone to fixes and blocks early close', () => {
+        writeBrief();
+        recordBuild();
+        write(
+            reviewPath(1),
+            '## Questions for you\nNone.\n\n## Review summary\n- [safe] should-fix (round 1) Remove duplication.\n\nOpen must-fix findings: 0\n',
+        );
+        expectStage(next(), 'fixes', 'Opus 5.5');
+
+        writeLog();
+        expect(next([id, '--close']).status).not.toBe(0);
     });
 
     it('names a review whose must-fix count is missing', () => {
@@ -1054,6 +1085,19 @@ describe('screenshots in the pull request', () => {
         expect(git('status', '--porcelain')).toBe('');
     });
 
+    it('publishes explained before and after pairs from a step manifest', () => {
+        recordReviewedStep([]);
+        const manifest = `${sheet}/frames/${id}.json`;
+        write(manifest, JSON.stringify({ [id]: [{ frame: '59', change: 'Fit labels' }] }));
+        commit('Add a changed frame', [manifest]);
+        writeScreenshot('59-before.png', 780);
+        writeScreenshot('59-mockup.png', 780);
+        write(`${comparison}/commit`, 'abc\n');
+        expectStage(next(), 'you');
+
+        expect(pullRequestBody()).toMatch(/59 · Fit labels .*59-before.png.*59-mockup.png/);
+    });
+
     it('keeps earlier pictures reachable, and adds no commit when they have not changed', () => {
         recordReviewedStep([{ frame: '59', mockup: 'character-sheet' }]);
         writeScreenshot('59-mockup.png', 780, 'first');
@@ -1127,6 +1171,7 @@ describe('closing an approved step', () => {
             'Codex usage when it reached you: 6% window, 1% week',
             'Claude usage at closing: 25% window, 2% week',
             'Agent tokens: claude-opus-5-5 1.5M (1.2M cached); gpt-6.2-astra 920 (100 cached); gpt-6.2-sol 310k (200k cached)',
+            expect.stringMatching(/^Build: \d+s .*Review rounds: 2 .*Decision wait: \d+s$/),
         ]);
 
         const create = calls().find((call) => call.startsWith('gh pr create '));
@@ -1218,6 +1263,10 @@ describe('closing an approved step', () => {
 
         const pushedHead = readFileSync(path.join(fixture.root, 'pushed-head'), 'utf8').trim();
         expect(pullRequestBody()).toContain(`${repositoryUrl}/blob/${pushedHead}/${log}`);
+
+        expect(git('show', `HEAD:${log}`)).toMatch(
+            /Build: \d+s .*Review rounds: 1 .*Decision wait: \d+s/,
+        );
 
         expect(calls().some((call) => call.startsWith(`gh pr merge ${pullRequest} `))).toBe(true);
     });
@@ -1637,21 +1686,24 @@ describe('closing an approved step', () => {
         writeLog();
         expect(next([id, '--close']).status).toBe(0);
 
-        expect(next(['B2']).output).toContain('Next: build\nModel: GPT-6.2 Sol\n');
+        expect(next(['B2']).output).toContain(`Next: build\nModel: ${defaultBuilder}\n`);
     });
 
-    it.each([[1], [2]])('closes with findings open only after the fix check: round %i', (round) => {
-        writeBrief();
-        recordBuild();
-        recordReview(1, 1);
-        if (round === 2) {
-            recordBuild(2);
-            recordReview(2, 1);
-        }
-        writeLog();
+    it.each([[1], [2], [3]])(
+        'closes with findings open only after the fix check: round %i',
+        (round) => {
+            writeBrief();
+            recordBuild();
+            recordReview(1, 1);
+            for (let index = 2; index <= round; index++) {
+                recordBuild(index);
+                recordReview(index, 1);
+            }
+            writeLog();
 
-        expect(next([id, '--close']).status === 0).toBe(round === 2);
-    });
+            expect(next([id, '--close']).status === 0).toBe(round === 3);
+        },
+    );
 
     it.each([[[id]], [[id, '--close']]])('does nothing more for a closed step: %j', (args) => {
         writeBrief();

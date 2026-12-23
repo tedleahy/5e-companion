@@ -8,7 +8,12 @@ const { PAGES, WIDTHS } = require('./a11y/pages');
  */
 async function main() {
     await withWebBuild({ dev: true }, async (origin) => {
-        const violations = await checkPages({ origin, pages: PAGES, widths: WIDTHS });
+        const violations = await checkPages({
+            origin,
+            pages: PAGES,
+            widths: WIDTHS,
+            onPage: (name) => console.log(`Checking accessibility for ${name}`),
+        });
         for (const { page, width, rule, name, detail } of violations) {
             console.log(`${page} at ${width}: ${rule}: "${name}" ${detail}`);
         }

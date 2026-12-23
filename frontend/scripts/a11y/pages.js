@@ -1,3 +1,5 @@
+const { readdirSync } = require('node:fs');
+const path = require('node:path');
 const alarra = require('../../../contracts/character-sheet/alarra.json');
 const brenna = require('../../../contracts/character-sheet/brenna.json');
 const thorn = require('../../../contracts/character-sheet/thorn.json');
@@ -367,7 +369,10 @@ const PAGES = [
         shows: 'API settings missing',
         unset: 'EXPO_PUBLIC_API_TOKEN',
     },
-    { name: 'component library', route: '/component-library', shows: 'SecondaryButton' },
+    ...readdirSync(path.join(__dirname, 'pages'))
+        .filter((name) => name.endsWith('.js'))
+        .sort()
+        .flatMap((name) => require(`./pages/${name}`)),
 ];
 
 module.exports = { WIDTHS, PAGES };
