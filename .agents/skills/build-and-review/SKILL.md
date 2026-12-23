@@ -1,13 +1,14 @@
 ---
 name: build-and-review
-description: Build a change in a T3 Code thread, open a pull request, then have a model from another provider review it and fix what it finds. Use only when the user asks for it, by name or by asking for a build with an independent review. Not for steps of the character sheet build plan, which follow docs/sheet-build/chain.md.
+description: Build a change in a T3 Code thread, have a model from another provider review it, fix what it finds, then open a pull request. Use only when the user asks for it, by name or by asking for a build with an independent review. Not for steps of the character sheet build plan, which follow docs/sheet-build/chain.md.
 ---
 
 # Build and review
 
-One model builds a change and opens a pull request. A second model reviews it, the first fixes what the
-review finds, and the user approves and merges. Don't commit briefs, handoffs, review files or log
-entries. The threads and the pull request are the record.
+One model builds a change. A second model reviews it, and the first fixes what the review finds. Then the
+first opens a pull request for the user to approve and merge, so an open one means the reviews are over.
+Don't commit briefs, handoffs, review files or log entries. The threads and the pull request are the
+record.
 
 If the work is already built, start at [Review](#3-review).
 
@@ -18,12 +19,15 @@ If the work is already built, start at [Review](#3-review).
 | Implementer | Opus 5.6, high effort | `{"providerInstanceId":"claudeAgent","model":"claude-opus-5-6","options":{"effort":"high"}}` |
 | Reviewer | GPT-6.3 Astra, medium effort | `{"providerInstanceId":"codex","model":"gpt-6.3-astra","options":{"reasoningEffort":"medium"}}` |
 
-- Models the user names in the prompt replace these. Keep the default for a role they don't mention.
-- If that puts both roles on models from the same company and the user didn't choose both, change the
-  reviewer. Use Opus 5.6 high to review GPT's work. Say so when you report back.
+- Models the user names in the prompt replace these. Keep the default for a role they don't mention, with
+  one exception. If they name a GPT model as the implementer and don't name a reviewer, use Opus 5.6 high
+  as the reviewer, so GPT doesn't review its own work. A reviewer the user names always stands.
+- If several providers offer a model, use its official one: `claudeAgent` for Claude models, `codex` for
+  GPT and `antigravity` for Gemini. Don't use a third-party provider, such as Cursor or OpenRouter, unless
+  the user asks for it. If it's unclear which provider to use, stop and ask.
 - Call `orchestrator_capabilities` before you start. It lists the models and options available, and gives
   this thread's own model and effort as `inheritedModel` and `inheritedOptions`.
-- If a model is unavailable, stop and tell the user. Never pick a substitute.
+- If a model isn't available from its official provider, stop and tell the user. Never pick a substitute.
 
 ## 1. Set up
 
@@ -64,9 +68,7 @@ only when they won't change the same files. Otherwise start the next once the on
    `bin/ci`. Skip any the base branch doesn't have yet.
 4. Try the change for real, in the running app, API or script. If it changes how something looks, take
    Android screenshots at normal and double text size with `bin/android-shot`, if the branch has it.
-5. Commit, staging files by name.
-6. Open the pull request with `pull_request_create`, passing the base branch and `stack: false`. In the
-   description, say what changed and why, which choices you made, and what you checked.
+5. Commit, staging files by name. Don't open a pull request yet.
 
 ## 3. Review
 
@@ -77,10 +79,11 @@ arrives, because the reviewer is reading them.
 The reviewer sees none of this conversation. Fill in this brief:
 
 ```
-Review a pull request. Don't edit files, commit, push, comment on GitHub or start subagents.
+Review a branch before its pull request opens. Don't edit files, commit, push, comment on GitHub or
+start subagents.
 
 Worktree: <absolute path>
-Pull request: <URL>
+Branch: <name>
 Diff: git diff origin/<base>...HEAD, at commit <sha>
 Task: <the original task in full, with the user's requirements and decisions>
 Out of scope: <what the task leaves alone>
@@ -103,32 +106,46 @@ For each finding give an ID, the label, file:line, the problem, the evidence and
 "Open must-fix findings: <n>".
 ```
 
-If the review fails or stops early, say so. Don't review your own work in its place.
+If a review fails or stops early, don't review your own work in its place or open the pull request. Tell
+the user what happened and ask how to carry on.
 
 ## 4. Fix and recheck
+
+There are up to three review rounds. Round 2 checks the fixes, and round 3 only happens if round 2 leaves a
+must-fix finding open.
+
+After round 1:
 
 1. Check each finding against the code before acting on it. Reviewers get things wrong.
 2. Fix every valid must-fix finding, with a test where one could have caught it. Fix a should-fix finding
    when the fix is small and safe. Leave the rest for the user.
 3. If you disagree with a finding, leave the code alone and write down your evidence.
 4. If the fixes would make the change much bigger, stop and ask the user.
-5. Rerun the affected checks, commit and push.
+5. Rerun the affected checks and commit.
 
-Ask for a recheck if you changed code or tests, or disputed a must-fix finding. Start a new
-`delegate_task` with the same reviewer. Send the original brief, the first review's findings, what you did
-about each one, and the diff since the reviewed commit. Ask it to check only whether those findings are
+Skip round 2 if you changed no code or tests and disputed no must-fix finding. Otherwise start a new
+`delegate_task` with the same reviewer. Send the original brief, every finding so far, what you did about
+each one, and the diff since the last reviewed commit. Ask it to check only whether those findings are
 settled and whether the fixes broke anything.
 
-Stop after the recheck. If it finds another must-fix problem with a clear fix, fix it, and tell the user
-that no other model has checked that fix. Leave anything else open for them.
+If round 2 leaves a must-fix finding open, old or new, fix it or answer it as above, then run round 3 the
+same way. Leave round 2's should-fix findings for the user, so round 3 has less new code to check.
 
-## 5. Hand over
+Stop after round 3, whatever it finds. Don't fix anything else, because no other model would check it.
 
-Add a "Review" section to the pull request description with `pull_request_update`. Give the reviewer's
-model, the number of rounds, what was fixed, and every finding still open or disputed.
+## 5. Open the pull request
+
+Call `pull_request_create` with the base branch and `stack: false`. If the branch already has an open pull
+request, push to it and update its description instead. The description says:
+
+- What changed and why, which choices you made, and what you checked.
+- Under "Review", the reviewer's model, the number of rounds, and what was fixed.
+- Every finding still open or disputed. Put must-fix findings first, at the top of the description, and
+  say what goes wrong in each.
+- Any question for the user.
 
 Don't merge. Finish with a message that gives the pull request's URL, what changed, the check results, the
-review's outcome and any questions for the user.
+review's outcome, any must-fix finding still open, and any questions.
 
 If the user later asks for another review, use the same reviewer and brief, covering the commits since the
-last one.
+last one. Then update the pull request.
