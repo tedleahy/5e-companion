@@ -136,11 +136,11 @@
               visible. Both keep the plate tall. See the <a href="sheet-build/milestone-2.html#layouts">layout
               decisions</a> of 23 December 2026. Milestone 3 adds the side panel.</td></tr>
             <tr><td>Agents</td><td>One agent writes a step's brief, tests and code, and a different model
-              reviews it. Opus 5.5 builds the frontend and GPT-6.2 Sol reviews it, including the screenshots.
-              Sol builds the backend and Opus reviews it. You can name another implementer or reviewer, and
-              a provider such as Cursor, when a step starts. The brief records that choice. You approve
-              every step. Changed on 15 December, after <a href="#m0-results">milestone 0</a>, and the model
-              choice on 16 December. See <a href="#workflow">agent workflow</a>.</td></tr>
+              reviews it. The defaults are Opus 5.6 on Claude at high effort for implementation and
+              GPT-6.3 Astra on Codex at medium effort for review. You can override either assignment
+              when a step starts. The brief records the choice. You approve every step.
+              See the <a href="#workflow">agent workflow</a> and
+              <a href="#m0-results">milestone 0 findings</a>.</td></tr>
             <tr><td>Subscription limits</td><td>The workflow is written for the £20 Claude and ChatGPT plans.
               B5 and B6 are split and stopping at a limit is routine. No subscription is upgraded yet. See
               <a href="#limits">working within the limits</a>.</td></tr>
@@ -312,10 +312,9 @@
           <h3>Roles</h3>
           <table class="compact">
             <tr><th>Role</th><th>Model</th><th>Does</th></tr>
-            <tr><td>Builder</td><td>Opus 5.5 on the frontend and on steps outside the two streams, GPT-6.2
-              Sol on the backend, or the implementer named when the step starts</td><td>Writes a one-page brief, then the tests, then the code. Tries the
+            <tr><td>Builder</td><td>Opus 5.6 on Claude, high effort</td><td>Writes a one-page brief, then the tests, then the code. Tries the
               result for real, writes the handoff, and fixes what the review finds.</td></tr>
-            <tr><td>Reviewer</td><td>The other of those two, or the reviewer named when the step starts</td><td>Checks the brief against this plan, the tests
+            <tr><td>Reviewer</td><td>GPT-6.3 Astra on Codex, medium effort</td><td>Checks the brief against this plan, the tests
               against the brief, and the code by running it. On UI steps, compares each screenshot with its
               frame. Checks the fixes afterwards. Changes nothing.</td></tr>
             <tr><td>You</td><td></td><td>Answer the questions a step can't settle, decide which differences
@@ -401,9 +400,8 @@
               it closes. A step that wouldn't fit in one window on those numbers gets split before it
               starts.</li>
             <li><b>If one of them runs out,</b> wait, or name another implementer when the step starts. Partway
-              through, ask for the brief's implementer or reviewer to be changed. Sol has more
-              room: the highest Codex readings in milestone 0 were 34% of its 5-hour window and 11% of its
-              week.</li>
+              through, ask for the brief's implementer or reviewer to be changed. Use recent logs to judge
+              available capacity for the current models.</li>
           </ul>
         </section>
 

@@ -21,11 +21,11 @@ flowchart TD
     close --> coordinator["Coordinator checks prerequisites"]
 ```
 
-- **Who does what:** Opus 5.5 builds the frontend steps and any step outside the two streams, and GPT-6.2
-  Sol reviews them. GPT-6.2 Sol builds the backend steps, whose ids start with B, and Opus 5.5 reviews
-  them. To use someone else, pass `--implementer` or `--reviewer` when the step starts. Leave a flag off
-  to keep that role's default. `--implementer` with the usual reviewer's name swaps the two. A model never
-  reviews its own work. The brief records the names, and later stages follow the brief.
+- **Who does what.** Opus 5.6 on Claude implements each new step at high effort. GPT-6.3 Astra on
+  Codex reviews it at medium effort. To use someone else, pass `--implementer` or `--reviewer` when
+  the step starts. Leave a flag off to keep that role's default. Naming Astra as the implementer
+  swaps the pair unless you also name a reviewer. A model never reviews its own work. Later stages
+  use the assignments recorded in the brief.
 - **Changing models partway through:** once the brief exists, the flags are refused. When the plan owner
   asks for a different model, edit the brief's `Implementer:` or `Reviewer:` line, commit it, and run
   `bin/step-next <id>` again.
@@ -71,10 +71,10 @@ here with the printed prompt. That happens when the check fails after a build.
 
 **Otherwise,** hand the printed prompt to the thread on the `Thread:` line, then finish:
 
-1. Look for that title with `t3_thread_list`. If this step already has that thread, and it runs the model
-   and provider on the `Model:` line, send it the prompt with `t3_thread_send`. It still has the context
-   from its last stage. If several threads have the title, use the newest.
-2. If not, or if the models were changed since that thread started, call `t3_thread_launch` once, with:
+1. Look for that title with `t3_thread_list`. Reuse the newest matching thread for this step when
+   the model, provider and effort match the `Model:` line. Send the prompt with `t3_thread_send` so
+   the thread keeps its context.
+2. If no thread matches, call `t3_thread_launch` once, with:
    - `title`: the `Thread:` value.
    - `message`: the prompt.
    - `workspaceStrategy`:
@@ -86,12 +86,13 @@ here with the printed prompt. That happens when the check fails after a build.
 If neither works, say in your final message that the handover failed and which stage comes next.
 
 The `Model:` line is who does this stage. It can also say where the model runs and at what effort, such as
-`Gemini 4 Neon on Cursor, xhigh effort`. Use high effort when it doesn't say.
+`Gemini 4 Neon on Cursor, xhigh effort`. Honor explicit overrides. When effort is omitted,
+use medium for GPT-6.3 Astra and high for other models.
 
-- Opus 5.5 on Claude (also the default provider):
-  `{"instanceId":"claudeAgent","model":"claude-opus-5-5","options":[{"id":"effort","value":"high"},{"id":"fastMode","value":false}]}`
-- GPT-6.2 Sol on Codex (also the default provider):
-  `{"instanceId":"codex","model":"gpt-6.2-sol","options":[{"id":"reasoningEffort","value":"high"}]}`
+- Opus 5.6 on Claude, high effort
+  `{"instanceId":"claudeAgent","model":"claude-opus-5-6","options":[{"id":"effort","value":"high"},{"id":"fastMode","value":false}]}`
+- GPT-6.3 Astra on Codex, medium effort
+  `{"instanceId":"codex","model":"gpt-6.3-astra","options":[{"id":"reasoningEffort","value":"medium"}]}`
 - Anything else: find it in `orchestrator_capabilities`, under the named provider if there is one. If
   nothing matches, or several providers have it and the line doesn't say which, stop and ask the plan
   owner.

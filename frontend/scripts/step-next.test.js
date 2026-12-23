@@ -15,6 +15,8 @@ const { DatabaseSync } = require('node:sqlite');
 
 const repository = path.resolve(__dirname, '../..');
 const id = '0.2b';
+const defaultBuilder = 'Opus 5.6 on Claude, high effort';
+const defaultReviewer = 'GPT-6.3 Astra on Codex, medium effort';
 const title = 'The next-step script';
 const milestone = 'feature/sheet-m0';
 const branch = 'sheet-m0/0.2b-next-step-script';
@@ -209,10 +211,8 @@ function commit(subject, files) {
     git('commit', '-m', subject, '--', ...files);
 }
 
-function writeBrief(
-    implementer = 'Opus 5.5',
-    reviewer = implementer === 'Opus 5.5' ? 'GPT-6.2 Sol' : 'Opus 5.5',
-) {
+// Existing briefs keep the pair they recorded even after the launch defaults change.
+function writeBrief(implementer = 'Opus 5.5', reviewer = 'GPT-6.2 Sol') {
     write(
         brief,
         `# Step ${id}: ${title}\n\nMilestone branch: ${milestone}     Step branch: ${branch}\nImplementer: ${implementer}\nReviewer: ${reviewer}\nDepends on: none\n`,
@@ -296,17 +296,16 @@ function lastCommitFiles() {
 }
 
 describe('the build', () => {
-    it.each([
-        ['B5a', 'GPT-6.2 Sol'],
-        ['F2', 'Opus 5.5'],
-        ['1.9', 'Opus 5.5'],
-        ['2.0b', 'Opus 5.5 on Claude, high effort'],
-    ])('offers step %s to %s before it has a brief', (step, model) => {
+    it.each(['B5a', 'F2', '1.9', '2.0b'])('offers the default pair for new step %s', (step) => {
         const result = next([step]);
         expect(result.status).toBe(0);
 
         expect(result.output).toContain(
-            `Step ${step}\nNext: build\nModel: ${model}\nThread: Step ${step} build\nPrompt:\n`,
+            `Step ${step}\nNext: build\nModel: ${defaultBuilder}\nThread: Step ${step} build\nPrompt:\n`,
+        );
+
+        expect(promptOf(result)).toContain(
+            `Implementer: ${defaultBuilder}\nReviewer: ${defaultReviewer}\n`,
         );
 
         expect(promptOf(result)).toContain(`${sheet}/briefs/${step}.md`);
@@ -330,10 +329,10 @@ describe('the build', () => {
 
         expect(promptOf(result)).toContain('Implementer: Gemini 4 Neon on Cursor');
 
-        expect(promptOf(result)).toContain('Reviewer: GPT-6.2 Sol');
+        expect(promptOf(result)).toContain(`Reviewer: ${defaultReviewer}`);
     });
 
-    it('keeps the backend reviewer when only the implementer is named', () => {
+    it('keeps the default reviewer on backend steps too', () => {
         const result = next(['B5a', '--implementer', 'Gemini 4 Neon']);
         expect(result.status).toBe(0);
 
@@ -341,22 +340,22 @@ describe('the build', () => {
 
         expect(result.output).not.toContain('Provider:');
 
-        expect(promptOf(result)).toContain('Reviewer: Opus 5.5');
+        expect(promptOf(result)).toContain(`Reviewer: ${defaultReviewer}`);
     });
 
     it('tells the builder where a named reviewer runs', () => {
         const result = next(['F2', '--reviewer', 'Gemini 4 Neon on Cursor']);
         expect(result.status).toBe(0);
 
-        expect(result.output).toContain('Model: Opus 5.5\nThread: Step F2 build\n');
+        expect(result.output).toContain(`Model: ${defaultBuilder}\nThread: Step F2 build\n`);
 
         expect(promptOf(result)).toContain('Reviewer: Gemini 4 Neon on Cursor');
     });
 
     it.each([
-        ['F2', 'GPT-6.2 Sol', 'Opus 5.5'],
-        ['F2', 'GPT-6.2 Sol on Cursor', 'Opus 5.5'],
-        ['B5a', 'Opus 5.5, max effort', 'GPT-6.2 Sol'],
+        ['F2', 'GPT-6.3 Astra', defaultBuilder],
+        ['F2', 'GPT-6.3 Astra on Cursor', defaultBuilder],
+        ['B5a', 'GPT-6.3 Astra, high effort', defaultBuilder],
     ])('swaps the pair when step %s is built by %s', (step, implementer, reviewer) => {
         const result = next([step, '--implementer', implementer]);
         expect(result.status).toBe(0);
@@ -365,7 +364,7 @@ describe('the build', () => {
     });
 
     it.each([
-        [['--reviewer', 'Opus 5.5']],
+        [['--reviewer', 'Opus 5.6']],
         [['--implementer', 'Gemini 4 Neon on Cursor', '--reviewer', 'Gemini 4 Neon']],
     ])('refuses a model reviewing its own work: %j', (flags) => {
         const result = next(['F2', ...flags]);
@@ -428,10 +427,11 @@ describe('the build', () => {
     });
 
     it.each([
+        [defaultBuilder, defaultReviewer],
         ['Opus 5.5', 'GPT-6.2 Sol'],
         ['GPT-6.2 Sol', 'Opus 5.5'],
     ])('checks what %s built, then offers the review to %s', (implementer, reviewer) => {
-        writeBrief(implementer);
+        writeBrief(implementer, reviewer);
         recordBuild();
         const result = next();
         expectStage(result, 'review', reviewer);
@@ -1686,7 +1686,7 @@ describe('closing an approved step', () => {
         writeLog();
         expect(next([id, '--close']).status).toBe(0);
 
-        expect(next(['B2']).output).toContain('Next: build\nModel: GPT-6.2 Sol\n');
+        expect(next(['B2']).output).toContain(`Next: build\nModel: ${defaultBuilder}\n`);
     });
 
     it.each([[1], [2], [3]])(
