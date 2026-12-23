@@ -10,15 +10,23 @@ machine=$(uname -n)
 record=
 record_commit=
 
+# Fetches a ref from origin and prints its commit, or prints nothing when it doesn't exist. FETCH_HEAD
+# and the origin/ branches are left alone, because two launches can run in one checkout at once and
+# would read or lock each other's.
+fetch_ref() {
+    local commit
+    commit=$(git ls-remote origin "$1" | cut -f 1) || return 1
+    [[ -n "$commit" ]] || return 0
+    git fetch --quiet --no-write-fetch-head --refmap= origin "$1" && git cat-file -e "$commit" || return 1
+    printf '%s' "$commit"
+}
+
 # Sets record and record_commit to what the ref holds, or to nothing when it doesn't exist. Fails when
 # origin can't be read.
 read_record() {
-    record= record_commit=
-    record_commit=$(git ls-remote origin "$1") || return 1
-    [[ -n "$record_commit" ]] || return 0
-    git fetch --quiet origin "$1" || return 1
-    record_commit=$(git rev-parse FETCH_HEAD)
-    record=$(git log -1 --format=%B "$record_commit")
+    record=
+    record_commit=$(fetch_ref "$1") || return 1
+    [[ -z "$record_commit" ]] || record=$(git log -1 --format=%B "$record_commit")
 }
 
 # Prints every value of one field of the record last read.

@@ -139,7 +139,7 @@ check_active_steps() {
             done
         done <<< "$(record_field Owns)"
         read -r branch commit <<< "$(pushed_branch "$step")"
-        [[ -z "$branch" ]] || git fetch --quiet origin "refs/heads/$branch"
+        [[ -z "$branch" ]] || commit=$(fetch_ref "refs/heads/$branch")
         document=$(newest_document "$commit" "$step")
         [[ -n "$document" ]] ||
             printf 'Step %s on %s has pushed no brief. Ask it about open decisions.\n' "$step" "$owner" >&2
@@ -158,8 +158,8 @@ print_resume() {
 launch() {
     # check_plan and check_active_steps read these too.
     local tip plan= plan_file="$sheet/milestone-${id%%.*}.html" waiting branch commit brief= prompt= message
-    git fetch --quiet origin "feature/sheet-m${id%%.*}"
-    tip=$(git rev-parse FETCH_HEAD)
+    tip=$(fetch_ref "refs/heads/feature/sheet-m${id%%.*}")
+    [[ -n "$tip" ]] || die "origin has no feature/sheet-m${id%%.*} branch."
     check_plan
     waiting=$(git show "$tip:$plan_file" | questions_for_step)
     [[ -z "$waiting" ]] || die "The plan has an open question that holds $id:$waiting"
@@ -168,7 +168,7 @@ launch() {
     read -r branch commit <<< "$(pushed_branch "$id")"
     if [[ -n "$branch" ]]; then
         # It started before records existed. Its brief already names the models.
-        git fetch --quiet origin "refs/heads/$branch"
+        commit=$(fetch_ref "refs/heads/$branch")
         brief=$(git show "$commit:$sheet/briefs/$id.md")
     else
         prompt=$(build_prompt "${models[@]}")

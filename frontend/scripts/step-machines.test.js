@@ -377,6 +377,9 @@ describe('launching a step', () => {
         const args = `9.1 --on ${tsm} --owns mockups`;
         const result = launch(args, {
             env: {
+                // The same second gives both launches the same commit, unless each record is unique.
+                GIT_AUTHOR_DATE: '2026-12-23T12:00:00Z',
+                GIT_COMMITTER_DATE: '2026-12-23T12:00:00Z',
                 RACE_PUSH: 'refs/sheet-steps/',
                 RACE_GIT: commandOn(thinkpad, clone(thinkpad), `bin/step-launch ${args}`),
             },
