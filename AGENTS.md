@@ -56,6 +56,19 @@
 - Separate adjacent assertions in tests with newlines.
 - Add JSDoc to any type, function, or exported variable unless it's already immediately obvious what it does without the JSDoc
 
+## Pull request descriptions
+
+Start every PR description with a `## Context` heading. In a few sentences, explain why the change
+was needed and how it helps, so someone can understand the PR without the original conversation.
+
+- For a bug fix, describe what went wrong, what caused it and how the fix works.
+- For a feature, describe what users couldn't do before and how they can do it now.
+- For a refactor, explain what made the code difficult to work with and what improved.
+- For documentation, explain what needed clarification and why it matters.
+
+Use `## Changes` for implementation details and the reasoning behind non-obvious decisions.
+Use `## Verification` for what you checked, the results and any gaps.
+
 ## Agent shell
 
 The agent shell's sandbox breaks direct execution of `mise` and its shims, and doesn't put `ruby` or
