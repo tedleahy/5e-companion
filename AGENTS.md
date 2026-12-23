@@ -58,7 +58,7 @@
 
 ## Pull request descriptions
 
-Start every PR description with a few sentences before the first heading. Explain why the change
+Start every PR description with a `## Context` heading. In a few sentences, explain why the change
 was needed and how it helps, so someone can understand the PR without the original conversation.
 
 - For a bug fix, describe what went wrong, what caused it and how the fix works.
