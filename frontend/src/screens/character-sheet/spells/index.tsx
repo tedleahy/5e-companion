@@ -1,5 +1,5 @@
 import type { CharacterSheet, Resource, Spell } from '@/api/character-sheet';
-import { ordinal } from '@/characters/display';
+import { ordinal, visibleResources } from '@/characters/display';
 import { ActionRow } from '@/components/sheet-blocks/action-row';
 import { FindField } from '@/components/find-field';
 import { Block } from '@/components/sheet-blocks/block';
@@ -22,7 +22,8 @@ export function SpellsTab({ sheet }: { sheet: CharacterSheet }) {
     const [search, setSearch] = useCharacterSearch(sheet.id);
 
     const prepares = sheet.spellcasting.some(({ preparation }) => preparation !== null);
-    const slotResources = sheet.resources.filter(({ kind }) => kind === 'spell_slots');
+    const resources = visibleResources(sheet);
+    const slotResources = resources.filter(({ kind }) => kind === 'spell_slots');
     const castableSpells = sheet.spells.filter(({ paths }) =>
         paths.some(({ prepared }) => prepared),
     );
@@ -45,7 +46,7 @@ export function SpellsTab({ sheet }: { sheet: CharacterSheet }) {
                     key={source.id}
                     source={source}
                     classes={sheet.classes}
-                    resources={sheet.resources}
+                    resources={resources}
                     spells={sheet.spells}
                 />
             ))}
@@ -63,7 +64,7 @@ export function SpellsTab({ sheet }: { sheet: CharacterSheet }) {
                         <Block
                             key={level === null ? 'other' : String(level)}
                             title={levelTitle(level)}
-                            note={levelNote(level, spells, sheet.resources)}
+                            note={levelNote(level, spells, resources)}
                         >
                             {spells.map((spell, index) => (
                                 <ActionRow

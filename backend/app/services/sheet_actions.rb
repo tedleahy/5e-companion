@@ -46,8 +46,9 @@ class SheetActions
         type = rule["recurring_action"] || rule["attack_action"] || casting_time(spell)
         action("spell", spell.name, recurring, type: type, id: "spell-#{spell.id}", marks: [ { label: "Active", tone: "conc" } ])
       else
-        path = paths.find { |grant| @casting.path_casting(grant)[:uses_resource_id] }
-        limited_spell(path, paths.size) if path
+        ready = paths.select(&:castable?)
+        path = ready.find { |grant| @casting.path_casting(grant)[:uses_resource_id] }
+        limited_spell(path, ready.size) if path
       end
     end
   end
@@ -132,7 +133,7 @@ class SheetActions
         key = "portent"
         action_type = "no_action"
       end
-      next unless action_type && seen.add?(key)
+      next unless action_type && !rules.disabled?(key, row) && seen.add?(key)
 
       name = key == "channel-divinity-turn-undead" ? "Turn undead" : row.name
       marks = key.start_with?("channel-divinity-") ? [ { label: "Channel", tone: "ok" } ] : []

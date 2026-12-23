@@ -1,7 +1,12 @@
 import { Fragment } from 'react';
 
 import type { CharacterSheet, Resource, SheetAction } from '@/api/character-sheet';
-import { ACTION_TYPE_LABELS, ordinal, resourceSummary } from '@/characters/display';
+import {
+    ACTION_TYPE_LABELS,
+    ordinal,
+    resourceSummary,
+    visibleResources,
+} from '@/characters/display';
 import { ActionRow } from '@/components/sheet-blocks/action-row';
 import { AttackTable } from '@/components/sheet-blocks/attack-table';
 import { Block, GroupLabel } from '@/components/sheet-blocks/block';
@@ -11,7 +16,9 @@ import { hasPips } from '@/components/sheet-blocks/resource-uses';
 import { SlotGrid } from './slot-grid';
 
 /** The Play tab: what a character can spend, attack with and do. Leaves out a block with no rows. */
-export function PlayTab({ sheet: { resources, attacks, actions } }: { sheet: CharacterSheet }) {
+export function PlayTab({ sheet }: { sheet: CharacterSheet }) {
+    const { attacks, actions } = sheet;
+    const resources = visibleResources(sheet);
     return (
         <>
             {resources.length > 0 && <Resources resources={resources} />}
@@ -27,7 +34,7 @@ export function PlayTab({ sheet: { resources, attacks, actions } }: { sheet: Cha
 
 function Resources({ resources }: { resources: Resource[] }) {
     const slots = resources.filter(({ kind }) => kind === 'spell_slots');
-    const hasBoxes = resources.some(({ maximum }) => hasPips(maximum));
+    const hasBoxes = resources.some(hasPips);
 
     return (
         <Block title="Resources" note={hasBoxes ? 'Tap a box to spend' : undefined}>

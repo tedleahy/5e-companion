@@ -32,7 +32,7 @@ class CharacterSheet
   #
   # @return [Hash{Spell, CharacterSpell => Array<CharacterSpell>}]
   def spell_groups
-    @spell_groups ||= @character.character_spells.sort_by(&:id).group_by { |path| path.spell || path }
+    @spell_groups ||= casting.spell_paths.group_by { |path| path.spell || path }
   end
 
   # @return [CharacterEffect, nil] - The effect anchoring the character's concentration, if any.

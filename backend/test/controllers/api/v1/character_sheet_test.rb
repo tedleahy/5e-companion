@@ -59,6 +59,35 @@ class Api::V1::CharacterSheetTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "zero maximums hide trackers and their counts without changing saved uses" do
+    brenna = Character.find_by!(name: "Brenna Duskhollow")
+    pact = brenna.character_resources.find_by!(key: "pact_magic")
+    pact.update!(current: 5, maximum_override: 0)
+    brenna.character_resources.find_by!(key: "ring_of_spell_storing").update!(maximum_override: 0)
+    brenna.character_resources.find_by!(key: "magic_initiate").update!(current: 0, maximum_override: 0)
+    sheet = get_sheet(brenna)
+    actions = sheet.fetch("actions").index_by { |row| row.fetch("name") }
+
+    assert_equal [ "Dark One's own luck", "Hit dice" ], sheet.fetch("resources").pluck("name")
+
+    assert_empty sheet.fetch("spellcasting").flat_map { |card| card.fetch("resource_ids") }
+
+    spells = sheet.fetch("spells").index_by { |spell| spell.fetch("name") }
+    assert_not spells.key?("Cure wounds")
+
+    # The feat's cantrip costs no uses.
+    assert spells.key?("Sacred flame")
+
+    assert_not actions.key?("Cure wounds")
+
+    assert_equal "Seven known, zero slots left", actions.fetch("Cast a spell").fetch("summary")
+
+    ring = sheet.fetch("items").find { |item| item.fetch("name") == "Ring of spell storing" }
+    assert_equal "Rare", ring.fetch("summary")
+
+    assert_equal 5, pact.reload.current
+  end
+
   test "Kethra keeps saved scores and progress with unknown speed and no warnings" do
     sheet = get_sheet(@kethra)
 

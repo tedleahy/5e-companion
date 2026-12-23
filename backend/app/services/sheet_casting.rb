@@ -10,10 +10,22 @@ class SheetCasting
 
   # @param sheet [CharacterSheet] - The sheet read whose classes, spells, abilities and resources to use.
   def initialize(sheet)
+    @sheet = sheet
     @character = sheet.character
     @abilities = sheet.abilities
     @classes = sheet.classes
     @resources = sheet.resources
+  end
+
+  # A disabled feat or item pool removes only the paths that spend it. Keep a spell already
+  # being sustained so concentration and recurring actions still point to its path.
+  def spell_paths
+    @spell_paths ||= begin
+      active = @sheet.concentration_effect&.source_character_spell_id
+      @character.character_spells.reject do |path|
+        !(active && path.id == active) && uses_origin_pool?(path) && @resources.disabled_origin?(path.origins)
+      end.sort_by(&:id)
+    end
   end
 
   # @return [Array<Hash>] - Casting cards in display order: class cards first, then non-class origins.
@@ -87,9 +99,9 @@ class SheetCasting
   end
 
   def non_class_cards
-    @non_class_cards ||= @character.character_spells
+    @non_class_cards ||= spell_paths
       .select { |spell| spell.character_class.nil? && own_ability(spell) }
-      .sort_by(&:id).group_by { |spell| origin_key(spell) }
+      .group_by { |spell| origin_key(spell) }
       .each_with_index.to_h { |(key, spells), index| [ key, build_non_class_card(spells, index) ] }
   end
 
@@ -134,9 +146,11 @@ class SheetCasting
   end
 
   def uses_resource_id(spell)
-    return nil unless spell.character_class.nil? && spell.effective_level.to_i.positive?
+    @resources.resource_ids_for_origin(spell.origins).first if uses_origin_pool?(spell)
+  end
 
-    @resources.resource_ids_for_origin(spell.origins).first
+  def uses_origin_pool?(spell)
+    spell.character_class.nil? && spell.effective_level.to_i.positive?
   end
 
   def spells_for_class(klass)
