@@ -1,0 +1,246 @@
+# Keys are catalog identities. A feature can have an action even when its line is calculated.
+feature:
+  pact-of-the-blade:
+    summary: Create a pact weapon in hand as an action
+  eldritch-invocation-devils-sight:
+    summary: See through magical darkness, 120 ft
+    action_type: no_action
+  dark-ones-blessing:
+    action_type: no_action
+  dark-ones-own-luck:
+    summary: Add 1d10 to a check or save, short rest
+  spellcasting-cleric:
+    summary: Wisdom, prepare after a long rest
+  channel-divinity-turn-undead:
+    action_type: action
+  channel-divinity-preserve-life:
+    action_type: action
+  disciple-of-life:
+    summary: Healing spells restore 2 + the spell's level more
+    action_type: no_action
+  blessed-healer:
+    summary: Healing another also heals 2 + the spell's level
+  fighter-fighting-style-dueling:
+    summary: +2 damage with a one-handed weapon
+  second-wind:
+    action_type: bonus_action
+  action-surge-1-use:
+    summary: One extra action, short rest
+    action_type: action
+  extra-attack-1:
+    summary: Attack twice with the Attack action
+  improved-critical:
+    summary: Critical hit on a 19 or 20
+  remarkable-athlete:
+    summary: Half proficiency to Str, Dex and Con checks
+  spellcasting-wizard:
+    summary: Intelligence, prepare after a long rest
+  thieves-cant:
+    summary: Secret signs and slang
+  cunning-action:
+    summary: Dash, Disengage or Hide as a bonus action
+    action_type: bonus_action
+  sneak-attack:
+    action_type: no_action
+trait:
+  darkvision:
+    summary: See 60 ft in dim light
+  fey-ancestry:
+    summary: Advantage against charm, and magic can't cause sleep
+  skill-versatility:
+    summary: Two extra skills
+  dwarven-resilience:
+    summary: Advantage against poison, resistance to it
+  gnome-cunning:
+    summary: Advantage on Int, Wis and Cha saves against magic
+  artificers-lore:
+    summary: Double proficiency on History checks about magic items
+  tinker:
+    summary: Build tiny clockwork devices
+spell:
+  produce-flame:
+    attack_range: 30
+  alter-self:
+    recurring_action: action
+    recurring_summary: Change form or appearance
+  animal-shapes:
+    recurring_action: action
+    recurring_summary: Give affected creatures new forms
+  animate-objects:
+    recurring_action: bonus_action
+    recurring_summary: Command the animated objects
+  arcane-eye:
+    recurring_action: action
+    recurring_summary: Move the eye up to 30 ft
+  arcane-hand:
+    recurring_action: bonus_action
+    recurring_summary: Move the hand and use one of its effects
+  call-lightning:
+    recurring_action: action
+    recurring_summary: Call down another lightning bolt
+  clairvoyance:
+    recurring_action: action
+    recurring_summary: Switch between seeing and hearing
+  compulsion:
+    recurring_action: bonus_action
+    recurring_summary: Choose a direction for the targets to move
+  control-water:
+    recurring_action: action
+    recurring_summary: Repeat the effect or choose another
+  dancing-lights:
+    recurring_action: bonus_action
+    recurring_summary: Move the lights up to 60 ft
+  detect-magic:
+    recurring_action: action
+    recurring_summary: See magical auras
+  detect-thoughts:
+    recurring_action: action
+    recurring_summary: Shift focus, probe deeper or search for thoughts
+  dominate-beast:
+    recurring_action: action
+    recurring_summary: Take direct control of the beast
+  dominate-monster:
+    recurring_action: action
+    recurring_summary: Take direct control of the creature
+  dominate-person:
+    recurring_action: action
+    recurring_summary: Take direct control of the humanoid
+  expeditious-retreat:
+    recurring_action: bonus_action
+    recurring_summary: Dash
+  eyebite:
+    recurring_action: action
+    recurring_summary: Target another creature
+  flame-blade:
+    recurring_action: action
+    recurring_summary: Attack with the blade, or summon it again as a bonus action
+  gust-of-wind:
+    recurring_action: bonus_action
+    recurring_summary: Change the direction of the wind
+  hunters-mark:
+    recurring_action: bonus_action
+    recurring_summary: Move the mark after the target drops to 0 hit points
+  levitate:
+    recurring_action: action
+    recurring_summary: Move another target up or down up to 20 ft
+  major-image:
+    recurring_action: action
+    recurring_summary: Move the illusion within range
+  mislead:
+    recurring_action: action
+    recurring_summary: Move the double, or switch senses as a bonus action
+  project-image:
+    recurring_action: action
+    recurring_summary: Move the image, or switch senses as a bonus action
+  shapechange:
+    recurring_action: action
+    recurring_summary: Assume a different form
+  silent-image:
+    recurring_action: action
+    recurring_summary: Move the image within range
+  sunbeam:
+    recurring_action: action
+    recurring_summary: Create another line of radiance
+  telekinesis:
+    recurring_action: action
+    recurring_summary: Move or hold a creature or object
+  vampiric-touch:
+    recurring_action: action
+    recurring_summary: Repeat the melee spell attack
+  sacred-flame:
+    summary: ignores cover
+  chill-touch:
+    summary: no healing for a turn
+  spiritual-weapon:
+    attack_action: bonus_action
+    attacks_after_casting: true
+  flaming-sphere:
+    recurring_summary: Move the sphere up to 30 ft
+    attack_action: bonus_action
+    attacks_after_casting: true
+  moonbeam:
+    recurring_summary: Move the beam up to 60 ft
+    attacks_after_casting: true
+  heat-metal:
+    recurring_summary: Deal the damage again
+    attack_action: bonus_action
+    attacks_after_casting: true
+  arcane-sword:
+    recurring_summary: Move the sword and attack again
+    attack_action: bonus_action
+    attacks_after_casting: true
+  branding-smite:
+    omit_summary_damage: true
+  dimension-door:
+    omit_summary_damage: true
+  divine-favor:
+    omit_summary_damage: true
+equipment:
+  equipment/lance:
+    attack_summary: disadvantage within 5 ft
+  equipment/crystal:
+    summary: Arcane focus
+  equipment/amulet:
+    summary: Holy symbol
+  magic-items/potion-of-healing-common:
+    summary: Action, heals 2d4+2
+  magic-items/ring-of-spell-storing:
+    resource_summary: Stored levels
+  equipment/healers-kit:
+    summary: 10 uses. Stabilize without a check.
+  equipment/bedroll:
+    summary: Sleeps one
+  equipment/blanket:
+    summary: Sleeps one
+  equipment/rations-1-day:
+    summary: Days of food
+  equipment/rope-hempen-50-feet:
+    summary: 50 ft
+  equipment/waterskin:
+    summary: Full
+  equipment/tinderbox:
+    summary: Lights a torch as an action
+  equipment/explorers-pack:
+    summary: Bedroll, rations, rope and the rest
+  equipment/smiths-tools:
+    summary: Mend and make metal
+  equipment/component-pouch:
+    summary: Spell materials
+  equipment/crossbow-bolt:
+    summary: Ammunition
+  equipment/spellbook:
+    summary: Holds a wizard's spells
+  equipment/thieves-tools:
+    summary: Pick locks, disarm traps
+  equipment/tinkers-tools:
+    summary: Mend and make small devices
+  equipment/backpack:
+    is_container: true
+  equipment/barrel:
+    is_container: true
+  equipment/basket:
+    is_container: true
+  equipment/bucket:
+    is_container: true
+  equipment/case-crossbow-bolt:
+    is_container: true
+  equipment/case-map-or-scroll:
+    is_container: true
+  equipment/chest:
+    is_container: true
+  equipment/pouch:
+    is_container: true
+  equipment/quiver:
+    is_container: true
+  equipment/sack:
+    is_container: true
+  equipment/saddlebags:
+    is_container: true
+  magic-items/bag-of-holding:
+    is_container: true
+  magic-items/handy-haversack:
+    is_container: true
+  magic-items/portable-hole:
+    is_container: true
+  magic-items/efficient-quiver:
+    is_container: true

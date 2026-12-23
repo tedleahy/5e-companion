@@ -1,13 +1,13 @@
 import type { TextStyle } from 'react-native';
 
-import { deriveColors, duskBlueDustyRose, type Colors } from './colors';
+import { contrast, deriveColors, duskBlueDustyRose, onInk, type Colors } from './colors';
 
 /**
  * Design tokens. `docs/design-system.html` describes what they are for; once
  * this module and the doc disagree, this module is the source of truth.
  */
 
-export type { Colors };
+export { contrast, onInk, type Colors };
 
 /** Color tokens for the current palette. */
 export const colors = deriveColors(duskBlueDustyRose);
@@ -41,6 +41,14 @@ export const typography = {
     status: { fontFamily: fonts.medium, fontSize: 13 },
     statusDesktop: { fontFamily: fonts.medium, fontSize: 14 },
     mark: { fontFamily: fonts.semiBold, fontSize: 11 },
+    /** The title of a block on the sheet, and the note at its right. */
+    blockTitle: { fontFamily: fonts.bold, fontSize: 15.5 },
+    blockNote: { fontFamily: fonts.medium, fontSize: 11 },
+    /** A label over a cluster of rows or a column of the attack table. */
+    groupLabel: { fontFamily: fonts.bold, fontSize: 10.5 },
+    /** A row's name in a block, and the line under it. */
+    rowName: { fontFamily: fonts.bold, fontSize: 13.5 },
+    rowSummary: { fontFamily: fonts.regular, fontSize: 11 },
     ringLabel: { fontFamily: fonts.bold, fontSize: 8 },
     initialPhone: { fontFamily: fonts.bold, fontSize: 20 },
     initialDesktop: { fontFamily: fonts.bold, fontSize: 23 },
@@ -69,7 +77,7 @@ export const typography = {
 } satisfies Record<string, TextStyle>;
 
 /** How far an offset shadow sits below and to the right of its surface, in points. */
-export type ShadowDepth = 3 | 4 | 5;
+export type ShadowDepth = 2 | 3 | 4 | 5;
 
 /**
  * A hard print shadow, offset `depth` points down and right with no blur, in the color token

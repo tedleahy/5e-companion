@@ -246,6 +246,63 @@ it('types into the named input and checks the content it reveals', async () => {
     );
 });
 
+it('clicks a matching control and checks the revealed state', async () => {
+    const violations = await check(
+        `<div role="tablist" aria-label="Sections">
+            <button role="tab" aria-selected="true" id="tab-a">One</button>
+            <button role="tab" aria-selected="false" id="tab-b">Two</button>
+        </div>
+        <div role="tabpanel" aria-label="One" id="panel"></div>
+        <script>
+            document.getElementById('tab-b').addEventListener('click', () => {
+                document.getElementById('tab-a').setAttribute('aria-selected', 'false');
+                document.getElementById('tab-b').setAttribute('aria-selected', 'true');
+                const panel = document.getElementById('panel');
+                panel.setAttribute('aria-label', 'Two');
+                panel.innerHTML = '<button></button>';
+            });
+        </script>`,
+        { click: { selector: '#tab-b', waitFor: '[role="tabpanel"][aria-label="Two"]' } },
+    );
+
+    expect(violations).toContainEqual(
+        expect.objectContaining({ page, width, rule: 'button-name' }),
+    );
+});
+
+it('scrolls a container into a scrolled state without growing it back out of view', async () => {
+    const violations = await check(
+        `<div id="scroller" style="height: 300px; overflow-y: auto">
+            <div id="header" style="position: sticky; top: 0">
+                <button id="tall">Tall</button>
+            </div>
+            <div id="body"></div>
+        </div>
+        <script>
+            const scroller = document.getElementById('scroller');
+            scroller.addEventListener('scroll', () => {
+                if (scroller.scrollTop >= 60) {
+                    document.getElementById('header').innerHTML =
+                        '<button id="compact" style="width: 40px; height: 40px">Back</button>';
+                }
+            });
+        </script>`,
+        {
+            scroll: {
+                selector: '#scroller',
+                y: 120,
+                fillSelector: '#body',
+                fillHeight: 1200,
+                waitFor: '#compact',
+            },
+        },
+    );
+
+    expect(violations).toContainEqual(
+        expect.objectContaining({ page, width, rule: 'hit-area', name: 'Back' }),
+    );
+});
+
 it('names a page and width when its expected text is missing and cleans up Chromium', async () => {
     const directory = mkdtempSync(path.join(tmpdir(), 'a11y-test-'));
     const profileFile = path.join(directory, 'profile');

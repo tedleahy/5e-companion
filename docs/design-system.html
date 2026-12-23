@@ -2122,7 +2122,7 @@ button.mark{font-family:inherit;cursor:pointer}
             <div class="pips" role="spinbutton" tabindex="0" aria-label="Pact magic" aria-valuemin="0" aria-valuemax="2" aria-valuenow="1" aria-valuetext="1 of 2 left"><i data-on></i><i></i></div>
           </div>
           <div class="res">
-            <div class="resl"><b>Dark One's own luck</b><span>Add 1d10, long rest</span></div>
+            <div class="resl"><b>Dark One's own luck</b><span>Add 1d10, short rest</span></div>
             <div class="pips" role="spinbutton" tabindex="0" aria-label="Dark One&#x27;s own luck" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1" aria-valuetext="1 of 1 left"><i data-on></i></div>
           </div>
           <div class="res">
@@ -2317,6 +2317,7 @@ button.mark{font-family:inherit;cursor:pointer}
       <tr><td>Pip</td><td>22px square, or 20 wide in a wide row of five or more. Filled is structural, empty is the rose tint <code>--track</code>. Pressed is the 2px inset ring.</td></tr>
       <tr><td>Hit area</td><td>44 tall and 24 or 26 wide, meeting at the midpoint of the 4px gap. Resource rows are 44 tall so stacked rows meet instead of overlapping.</td></tr>
       <tr><td>Semantics</td><td>The row is one <code>spinbutton</code>, named by the resource, with <code>aria-valuemin</code>, <code>aria-valuemax</code> and <code>aria-valuetext</code> such as "1 of 2 left". Arrow keys step it, Home spends every use, End restores them. The pips stay touch targets but are not announced one by one. Pools larger than about six get explicit plus and minus instead.</td></tr>
+      <tr><td>No known maximum</td><td>An unknown maximum shows "2/?" between minus and plus, announced as "2 left, maximum unknown". Unlimited uses show a bold 34px "∞" in structural with no buttons, announced as "Unlimited".</td></tr>
       <tr><td>Slot grid</td><td><code>.slotgrid</code>, two columns: a level label in dim ("1st") and its pip row, each cell 44 tall.</td></tr>
       <tr><td>Death saves</td><td>Successes are structural circles, failures <code>--accent-text</code> squares, drawn at pip size so they correct a mistake with the same rule. See <a href="#pads">the hit point pad</a>.</td></tr>
     </tbody>
@@ -2562,7 +2563,7 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
         <section class="block">
           <h3 class="bhead">Resources <span>Tap a box to spend</span></h3>
           <div class="res"><div class="resl"><b>Pact magic</b><span>Two 3rd-level slots, short rest</span></div><div class="pips" role="spinbutton" tabindex="0" aria-label="Pact magic" aria-valuemin="0" aria-valuemax="2" aria-valuenow="1" aria-valuetext="1 of 2 left"><i data-on></i><i></i></div></div>
-          <div class="res"><div class="resl"><b>Dark One's own luck</b><span>Add 1d10, long rest</span></div><div class="pips" role="spinbutton" tabindex="0" aria-label="Dark One&#x27;s own luck" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1" aria-valuetext="1 of 1 left"><i data-on></i></div></div>
+          <div class="res"><div class="resl"><b>Dark One's own luck</b><span>Add 1d10, short rest</span></div><div class="pips" role="spinbutton" tabindex="0" aria-label="Dark One&#x27;s own luck" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1" aria-valuetext="1 of 1 left"><i data-on></i></div></div>
         </section>
       </div>
       <div class="bscrim" aria-hidden="true"></div>

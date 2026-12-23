@@ -26,6 +26,7 @@ beforeEach(() => {
                 check: 'node check.cjs full',
                 'check:quick': 'node check.cjs quick',
                 'check:a11y': 'node check.cjs accessibility',
+                'check:smoke': 'node check.cjs smoke',
             },
         }),
     );
@@ -36,7 +37,8 @@ const { appendFileSync } = require('node:fs');
 const check = process.argv[2];
 appendFileSync(process.env.CALLS, 'frontend ' + check + ' ' + process.cwd() + '\\n');
 console.log('Frontend fixture ran');
-const status = check === 'accessibility' ? process.env.ACCESSIBILITY_STATUS : process.env.FRONTEND_STATUS;
+const statuses = { accessibility: 'ACCESSIBILITY_STATUS', smoke: 'SMOKE_STATUS' };
+const status = process.env[statuses[check] ?? 'FRONTEND_STATUS'];
 process.exit(Number(status || 0));
 `,
     );
@@ -149,7 +151,7 @@ describe('step scope', () => {
     });
 
     it.each(['committed', 'staged', 'unstaged', 'untracked', 'deleted', 'renamed'])(
-        'rejects and names an outside path when %s',
+        'warns and names an outside path without failing when %s',
         (state) => {
             if (state === 'untracked') write('untracked.txt', 'new\n');
             else if (state === 'deleted') rmSync(path.join(directory, 'outside.txt'));
@@ -160,22 +162,24 @@ describe('step scope', () => {
                 if (state === 'committed') commit('Outside change');
             }
             const result = check();
-            expect(result.status).not.toBe(0);
+            expect(result.status).toBe(0);
 
             expect(result.output).toContain(
                 state === 'untracked' ? 'untracked.txt' : 'outside.txt',
             );
 
-            expect(result.output).toMatch(/scope[^\n]*failed/i);
+            expect(result.output).toMatch(/scope[^\n]*warning/i);
         },
     );
 
     it('checks the destination of a rename too', () => {
         git('mv', 'frontend/src/existing.js', 'moved.js');
         const result = check();
-        expect(result.status).not.toBe(0);
+        expect(result.status).toBe(0);
 
         expect(result.output).toContain('moved.js');
+
+        expect(result.output).toMatch(/scope[^\n]*warning/i);
     });
 
     it('reports every outside path while ignoring git-ignored files', () => {
@@ -185,34 +189,60 @@ describe('step scope', () => {
         write('rogue.txt', 'untracked\n');
         write('ignored.txt', 'ignored\n');
         const result = check();
-        expect(result.status).not.toBe(0);
+        expect(result.status).toBe(0);
 
         expect(result.output).toContain('outside.txt');
 
         expect(result.output).toContain('rogue.txt');
 
         expect(result.output).not.toContain('ignored.txt');
+
+        expect(result.output).toMatch(/scope[^\n]*warning/i);
     });
 
     it.each([
-        ['frontend/src/*', 1],
-        ['frontend/src/**', 0],
-    ])('uses git glob semantics for %s', (allowed, status) => {
+        ['frontend/src/*', 'warning'],
+        ['frontend/src/**', 'passed'],
+    ])('uses git glob semantics for %s', (allowed, scope) => {
         // Allow the brief's own edit, so only the nested file decides the result.
         writeBrief([allowed, 'docs/sheet-build/briefs/0.2a.md']);
         commit('Set fixture scope');
         write('frontend/src/nested/file.js', 'new\n');
         const result = check();
-        expect(result.status === 0).toBe(status === 0);
+        expect(result.status).toBe(0);
+
+        expect(result.output).toMatch(new RegExp(`^Scope: ${scope}$`, 'm'));
     });
 
-    it('ignores milestone commits made after the step branched', () => {
+    it('uses the local milestone as the diff base in a repo without a remote', () => {
         git('switch', 'feature/sheet-m0');
-        write('milestone-only.txt', 'not part of the step\n');
+        write('milestone-only.txt', 'milestone change\n');
         commit('Advance milestone');
         git('switch', 'step');
+        git('merge', '--ff-only', 'feature/sheet-m0');
         write('frontend/src/existing.js', 'step change\n');
-        expect(check().status).toBe(0);
+        const result = check();
+        expect(result.status).toBe(0);
+
+        expect(result.output).toMatch(/Size: 1 lines added\b/);
+    });
+
+    it('excludes merged milestone changes from scope and size when the local branch is stale', () => {
+        write('frontend/src/existing.js', 'step change\n');
+        commit('Step change');
+        git('switch', '-c', 'upstream', 'feature/sheet-m0');
+        write('backend/config/ci.rb', 'milestone change\n');
+        commit('Advance milestone');
+        git('update-ref', 'refs/remotes/origin/feature/sheet-m0', 'HEAD');
+        git('switch', 'step');
+        git('merge', '--no-edit', 'origin/feature/sheet-m0');
+
+        const result = check();
+        expect(result.output).toMatch(/Scope: passed\n/);
+
+        expect(result.output).toMatch(/Size: 1 lines added\b/);
+
+        expect(result.status).toBe(0);
     });
 });
 
@@ -241,12 +271,38 @@ describe('check execution', () => {
         expect(result.status).not.toBe(0);
     });
 
+    it('runs the sheet smoke test from frontend after the accessibility check', () => {
+        write('frontend/src/existing.js', 'changed\n');
+        const result = check();
+        const accessibility = `frontend accessibility ${directory}/frontend`;
+        const smoke = `frontend smoke ${directory}/frontend`;
+
+        expect(result.calls.indexOf(smoke)).toBeGreaterThan(result.calls.indexOf(accessibility));
+
+        expect(result.output).toMatch(/^Accessibility: passed\nSmoke test: passed$/m);
+
+        expect(result.status).toBe(0);
+    });
+
+    it('fails the step when the smoke test fails, after running the accessibility check', () => {
+        write('frontend/src/existing.js', 'changed\n');
+        const result = check(['0.2a'], { SMOKE_STATUS: '1' });
+
+        expect(result.output).toMatch(/^Accessibility: passed\nSmoke test: failed$/m);
+
+        expect(result.status).not.toBe(0);
+    });
+
     it('skips the accessibility check without frontend changes', () => {
         const result = check();
 
-        expect(result.output).toMatch(/^Accessibility: skipped, no frontend changes$/m);
+        expect(result.output).toMatch(
+            /^Accessibility: skipped, no frontend changes\nSmoke test: skipped, no frontend changes$/m,
+        );
 
         expect(result.calls).not.toContain('frontend accessibility');
+
+        expect(result.calls).not.toContain('frontend smoke');
 
         expect(result.status).toBe(0);
     });
@@ -255,9 +311,13 @@ describe('check execution', () => {
         write('frontend/src/existing.js', 'changed\n');
         const result = check(['0.2a', '--quick']);
 
-        expect(result.output).toMatch(/^Accessibility: skipped, quick mode$/m);
+        expect(result.output).toMatch(
+            /^Accessibility: skipped, quick mode\nSmoke test: skipped, quick mode$/m,
+        );
 
         expect(result.calls).not.toContain('frontend accessibility');
+
+        expect(result.calls).not.toContain('frontend smoke');
 
         expect(result.status).toBe(0);
     });
@@ -344,7 +404,7 @@ describe('check execution', () => {
 
         expect(result.calls).toContain(`backend ${directory}/backend`);
 
-        expect(result.output).toMatch(/scope[^\n]*failed/i);
+        expect(result.output).toMatch(/scope[^\n]*warning/i);
 
         expect(result.output).toMatch(/frontend[^\n]*failed/i);
 

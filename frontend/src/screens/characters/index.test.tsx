@@ -1,6 +1,6 @@
 import { onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
-import { AccessibilityInfo } from 'react-native';
+import { AccessibilityInfo, StyleSheet } from 'react-native';
 
 import type { CharacterList, CharacterSummary, Draft } from '@/api/characters';
 import { SEARCH_DEBOUNCE_MS } from '@/hooks/use-character-list';
@@ -416,6 +416,26 @@ describe('Characters on a phone', () => {
                 name: 'Create character',
             }),
         ).toBeOnTheScreen();
+    });
+
+    it('keeps its scroll space while a sheet covers it, so the scroll position survives', async () => {
+        await renderScreen();
+        const layout = (height: number) =>
+            fireEvent(screen.getByTestId('create-footer'), 'layout', {
+                nativeEvent: { layout: { x: 0, y: 0, width: 390, height } },
+            });
+        await layout(96);
+        const padding = () =>
+            StyleSheet.flatten(screen.getByTestId('phone-list').props.contentContainerStyle)
+                .paddingBottom;
+        const shown = padding();
+
+        // The web hides a covered screen, which lays its footer out again with no size.
+        await layout(0);
+
+        expect(shown).toBeGreaterThan(96);
+
+        expect(padding()).toBe(shown);
     });
 
     it('labels every Resume button the same', async () => {

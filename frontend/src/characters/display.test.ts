@@ -1,6 +1,26 @@
+import type { Attack, CastingSource, Item, Resource } from '@/api/character-sheet';
 import type { CharacterSummary, CreationDraft, LevelUpDraft } from '@/api/characters';
+import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
 
-import { draftCopy, hitPoints, initial, subtitle, type HitPointDisplay } from './display';
+import {
+    attackLine,
+    castingTiles,
+    draftCopy,
+    firstName,
+    formatSigned,
+    hitPoints,
+    initial,
+    itemMark,
+    numberWord,
+    ordinal,
+    passiveTiles,
+    proficiencyValues,
+    resourceSummary,
+    savingThrowRows,
+    sheetSubtitle,
+    subtitle,
+    type HitPointDisplay,
+} from './display';
 
 /** Builds an API character with overrides for one display example. */
 function character(overrides: Partial<CharacterSummary> = {}): CharacterSummary {
@@ -252,6 +272,74 @@ describe('subtitle', () => {
     });
 });
 
+describe('sheetSubtitle', () => {
+    it('includes the level on single-class and multiclass sheets', () => {
+        expect(
+            sheetSubtitle(
+                character({
+                    ancestry: { race_name: 'Half-elf', subrace_name: null },
+                    classes: [{ name: 'Warlock', level: 6, subclass_name: 'the Fiend' }],
+                }),
+            ),
+        ).toBe('Half-elf warlock 6, the Fiend');
+
+        expect(
+            sheetSubtitle(
+                character({
+                    ancestry: { race_name: 'Gnome', subrace_name: 'Rock gnome' },
+                    classes: [
+                        { name: 'Wizard', level: 5, subclass_name: 'Divination' },
+                        { name: 'Rogue', level: 2, subclass_name: null },
+                    ],
+                }),
+            ),
+        ).toBe('Rock gnome wizard 5 / rogue 2, Divination');
+
+        expect(
+            sheetSubtitle(
+                character({
+                    ancestry: { race_name: null, subrace_name: null },
+                    classes: [],
+                }),
+            ),
+        ).toBe('Race and class not set');
+    });
+});
+
+describe('firstName', () => {
+    it('returns the first whitespace-separated word of a trimmed name', () => {
+        expect(firstName('Brenna Duskhollow')).toBe('Brenna');
+
+        expect(firstName('  Mudge  ')).toBe('Mudge');
+    });
+});
+
+describe('formatSigned', () => {
+    it('adds a plus to positive numbers and zero, keeps minus, and leaves null null', () => {
+        expect(formatSigned(2)).toBe('+2');
+
+        expect(formatSigned(0)).toBe('+0');
+
+        expect(formatSigned(-1)).toBe('-1');
+
+        expect(formatSigned(null)).toBeNull();
+    });
+});
+
+describe('ordinal', () => {
+    it('writes each spell level', () => {
+        const levels = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(ordinal);
+
+        expect(levels).toEqual(['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th']);
+    });
+});
+
+describe('numberWord', () => {
+    it('spells out counts up to ten and writes larger ones in digits', () => {
+        expect([0, 1, 10, 11].map(numberWord)).toEqual(['zero', 'one', 'ten', '11']);
+    });
+});
+
 describe('hitPoints', () => {
     it.each([
         [null, 20],
@@ -415,5 +503,238 @@ describe('draftCopy', () => {
         expect(detail).toBe(
             `${compact ? 'Creation, one' : 'One'} of one choice made. Nothing is added to your list until you confirm.`,
         );
+    });
+});
+
+describe('attackLine', () => {
+    it.each([
+        // The first three are what frames 1, 7 and d20 draw.
+        [
+            'brenna',
+            [
+                'Melee, 5 ft, finesse',
+                '20/60 ft thrown, finesse',
+                '120 ft, two beams, pushes 10 ft',
+                '120 ft, no healing for a turn',
+                '60 ft, ignores cover, from the feat',
+            ],
+        ],
+        ['alarra', ['Melee, 5 ft', '60 ft, ignores cover', 'Bonus action, 60 ft']],
+        ['thorn', ['Melee, 5 ft, versatile 1d10', '20/60 ft thrown']],
+        ['vesper', ['80/320 ft', '20/60 ft thrown, finesse', '120 ft', 'Bonus action, 60 ft']],
+    ] as const)("writes %s's lines", (name, lines) => {
+        expect(loadSheetFixture(name).attacks.map(attackLine)).toEqual(lines);
+    });
+
+    const bare: Attack = {
+        id: '1',
+        name: 'Tentacle',
+        action_type: 'action',
+        reach: null,
+        range: null,
+        attack_bonus: 5,
+        save: null,
+        damage: [],
+        properties: [],
+        summary: null,
+    };
+
+    it('capitalizes a summary that has nothing before it', () => {
+        expect(attackLine({ ...bare, summary: 'grapples on a hit' })).toBe('Grapples on a hit');
+    });
+
+    it('is null when the attack has nothing to say', () => {
+        expect(attackLine(bare)).toBeNull();
+    });
+});
+
+describe('resourceSummary', () => {
+    const resource: Resource = {
+        id: '1',
+        kind: 'other',
+        name: 'Lay on hands',
+        current: 15,
+        maximum: 15,
+        unlimited: false,
+        reset_on: 'long_rest',
+        slot_level: null,
+        summary: null,
+    };
+
+    it("uses the API's summary", () => {
+        expect(resourceSummary({ ...resource, summary: 'Heal 15, long rest' })).toBe(
+            'Heal 15, long rest',
+        );
+    });
+
+    it.each([
+        ['short_rest', 'Short rest'],
+        ['long_rest', 'Long rest'],
+        ['dawn', 'Dawn'],
+        ['manual', 'By hand'],
+    ] as const)('falls back to the rest for %s', (reset_on, label) => {
+        expect(resourceSummary({ ...resource, reset_on })).toBe(label);
+    });
+});
+
+describe('savingThrowRows', () => {
+    it('names each ability and turns proficiency into a rank, in order', () => {
+        const { saving_throws } = loadSheetFixture('thorn');
+        const rows = savingThrowRows(saving_throws);
+
+        expect(rows.map(({ name, rank }) => [name, rank])).toEqual([
+            ['Strength', 'proficient'],
+            ['Dexterity', null],
+            ['Constitution', 'proficient'],
+            ['Intelligence', null],
+            ['Wisdom', null],
+            ['Charisma', null],
+        ]);
+
+        expect(rows[0].bonus).toEqual(saving_throws[0].bonus);
+    });
+});
+
+describe('passiveTiles', () => {
+    it('captions each passive score, in order', () => {
+        expect(passiveTiles(loadSheetFixture('vesper').passives)).toEqual([
+            { label: 'Perception', value: '11' },
+            { label: 'Investigation', value: '19' },
+            { label: 'Insight', value: '11' },
+        ]);
+    });
+
+    it('has no value for a score the API cannot work out', () => {
+        expect(passiveTiles({ perception: null, investigation: 0, insight: null })).toEqual([
+            { label: 'Perception', value: null },
+            { label: 'Investigation', value: '0' },
+            { label: 'Insight', value: null },
+        ]);
+    });
+});
+
+describe('castingTiles', () => {
+    it('shortens the ability and signs the attack', () => {
+        const [pactMagic] = loadSheetFixture('brenna').spellcasting;
+
+        expect(castingTiles(pactMagic)).toEqual([
+            { label: 'Ability', value: 'Cha' },
+            { label: 'Save DC', value: '15' },
+            { label: 'Attack', value: '+7' },
+        ]);
+    });
+
+    it('shows what the sheet shows when the player replaced a number', () => {
+        const [cleric] = loadSheetFixture('alarra').spellcasting;
+        const source: CastingSource = {
+            ...cleric,
+            save_dc: { value: 17, calculated: 15, override: 17 },
+            attack_bonus: { value: -1, calculated: 7, override: -1 },
+        };
+
+        expect(castingTiles(source).map(({ value }) => value)).toEqual(['Wis', '17', '-1']);
+    });
+
+    it('has no values when the API cannot work them out', () => {
+        const [cleric] = loadSheetFixture('alarra').spellcasting;
+        const unknown = { value: null, calculated: null, override: null };
+
+        expect(
+            castingTiles({ ...cleric, ability: null, save_dc: unknown, attack_bonus: unknown }),
+        ).toEqual([
+            { label: 'Ability', value: null },
+            { label: 'Save DC', value: null },
+            { label: 'Attack', value: null },
+        ]);
+    });
+});
+
+describe('itemMark', () => {
+    const item: Item = {
+        id: '1',
+        name: 'Ring',
+        quantity: 1,
+        equipped: true,
+        equipped_slot: null,
+        attuned: false,
+        container_id: null,
+        is_container: false,
+        summary: null,
+    };
+
+    it.each([
+        ['worn', 'Worn'],
+        ['in_hand', 'In hand'],
+        ['belt', 'Belt'],
+        ['Left boot', 'Left boot'],
+        [null, null],
+    ])('shows the slot %s as %s', (equipped_slot, label) => {
+        expect(itemMark({ ...item, equipped_slot })).toBe(label);
+    });
+
+    it('says Attuned instead of the slot', () => {
+        expect(itemMark({ ...item, equipped_slot: 'worn', attuned: true })).toBe('Attuned');
+    });
+});
+
+describe('proficiencyValues', () => {
+    it('groups each fixture into Armor, Weapons, Tools and Languages in API order', () => {
+        const brenna = loadSheetFixture('brenna');
+        const alarra = loadSheetFixture('alarra');
+        const thorn = loadSheetFixture('thorn');
+        const vesper = loadSheetFixture('vesper');
+
+        expect(proficiencyValues(brenna.proficiencies, brenna.languages)).toEqual([
+            { label: 'Armor', value: 'Light armor' },
+            { label: 'Weapons', value: 'Simple weapons' },
+            { label: 'Tools', value: 'None' },
+            { label: 'Languages', value: 'Common, Elvish, Celestial, Infernal' },
+        ]);
+
+        expect(proficiencyValues(alarra.proficiencies, alarra.languages)).toEqual([
+            { label: 'Armor', value: 'Light armor, medium armor, heavy armor, shields' },
+            { label: 'Weapons', value: 'Simple weapons' },
+            { label: 'Tools', value: 'None' },
+            { label: 'Languages', value: 'Common, Celestial, Dwarvish, Infernal' },
+        ]);
+
+        expect(proficiencyValues(thorn.proficiencies, thorn.languages)).toEqual([
+            { label: 'Armor', value: 'All armor, shields' },
+            { label: 'Weapons', value: 'Simple weapons, martial weapons' },
+            { label: 'Tools', value: "Smith's tools, brewer's supplies" },
+            { label: 'Languages', value: 'Common, Dwarvish' },
+        ]);
+
+        expect(proficiencyValues(vesper.proficiencies, vesper.languages)).toEqual([
+            { label: 'Armor', value: 'Light armor' },
+            { label: 'Weapons', value: 'Daggers, darts, slings, quarterstaffs, light crossbows' },
+            { label: 'Tools', value: "Thieves' tools (expertise), tinker's tools" },
+            { label: 'Languages', value: "Common, Gnomish, Thieves' Cant" },
+        ]);
+    });
+
+    it('adds Other only when present, notes half proficiency, and shows None when empty', () => {
+        expect(proficiencyValues([], [])).toEqual([
+            { label: 'Armor', value: 'None' },
+            { label: 'Weapons', value: 'None' },
+            { label: 'Tools', value: 'None' },
+            { label: 'Languages', value: 'None' },
+        ]);
+
+        expect(
+            proficiencyValues(
+                [
+                    { id: '1', name: 'Land vehicles', category: 'other', rank: 'half' },
+                    { id: '2', name: 'Water vehicles', category: 'other', rank: 'proficient' },
+                ],
+                [{ id: '3', name: 'Common' }],
+            ),
+        ).toEqual([
+            { label: 'Armor', value: 'None' },
+            { label: 'Weapons', value: 'None' },
+            { label: 'Tools', value: 'None' },
+            { label: 'Other', value: 'Land vehicles (half proficient), water vehicles' },
+            { label: 'Languages', value: 'Common' },
+        ]);
     });
 });

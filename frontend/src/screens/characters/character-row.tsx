@@ -1,3 +1,4 @@
+import { Link } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 
 import type { CharacterSummary } from '@/api/characters';
@@ -22,19 +23,11 @@ export const ROW_SPACING = {
     paddingHorizontal: 22,
 } as const;
 
-type CharacterRowProps = {
-    character: CharacterSummary;
-    onOpen?: () => void;
-};
-
 /**
  * One character on the desktop list, in columns: token, name and subtitle, level, hit points, then
  * an Open sheet link. Only the link is pressable, not the row.
- *
- * @param props.character - The character whose summary to show in the desktop columns.
- * @param props.onOpen - Opens the character sheet. Leave unset until the sheet route exists.
  */
-export function CharacterRow({ character, onOpen }: CharacterRowProps) {
+export function CharacterRow({ character }: { character: CharacterSummary }) {
     const scale = useCardScale();
     const characterSubtitle = subtitle(character);
 
@@ -57,14 +50,15 @@ export function CharacterRow({ character, onOpen }: CharacterRowProps) {
             <View style={styles.hitPointColumn}>
                 <HitPoints display={hitPoints(character.hit_points)} />
             </View>
-            <SecondaryButton
-                label="Open sheet"
-                aria-label={`Open sheet for ${character.name}, ${characterSubtitle}`}
-                size="medium"
-                role="link"
-                onPress={onOpen}
-                style={styles.open}
-            />
+            <Link href={{ pathname: '/characters/[id]', params: { id: character.id } }} asChild>
+                <SecondaryButton
+                    label="Open sheet"
+                    aria-label={`Open sheet for ${character.name}, ${characterSubtitle}`}
+                    size="medium"
+                    role="link"
+                    style={styles.open}
+                />
+            </Link>
         </View>
     );
 }

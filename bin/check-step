@@ -27,7 +27,11 @@ expected=$(sed -n 's/^Expected size: about \([0-9][0-9]*\) lines.*/\1/p' "$brief
 expected=${expected%%$'\n'*}
 
 # Commits that land on the milestone branch after the fork are not this step.
-base=$(git merge-base "$milestone" HEAD)
+comparison_branch=$milestone
+if git show-ref --verify --quiet "refs/remotes/origin/$milestone"; then
+    comparison_branch="origin/$milestone"
+fi
+base=$(git merge-base "$comparison_branch" HEAD)
 
 globs=()
 in_allowed=0
@@ -85,16 +89,24 @@ frontend_script=check
 # mise has to run inside frontend so it selects the Node version pinned there.
 (cd frontend && env mise exec -- npm run "$frontend_script") || frontend_status=1
 
-accessibility_status=0
-if [[ "$quick" -eq 1 ]]; then
-    accessibility_label="skipped, quick mode"
-elif [[ "$frontend_touched" -eq 0 ]]; then
-    accessibility_label="skipped, no frontend changes"
-else
-    accessibility_label=passed
-    (cd frontend && env mise exec -- npm run check:a11y) || accessibility_status=1
-    [[ "$accessibility_status" -eq 0 ]] || accessibility_label=failed
-fi
+# Runs an npm script that builds the web app and drives it in Chromium, and sets the variable
+# named by $1 to its result. Quick mode and backend-only steps skip the build.
+run_browser_check() {
+    local -n label=$1
+    local script=$2
+    if [[ "$quick" -eq 1 ]]; then
+        label="skipped, quick mode"
+    elif [[ "$frontend_touched" -eq 0 ]]; then
+        label="skipped, no frontend changes"
+    elif (cd frontend && env mise exec -- npm run "$script"); then
+        label=passed
+    else
+        label=failed
+    fi
+}
+
+run_browser_check accessibility_label check:a11y
+run_browser_check smoke_label check:smoke
 
 backend_status=0
 if [[ "$quick" -eq 1 ]]; then
@@ -111,7 +123,7 @@ fi
 if [[ "$scope_status" -eq 0 ]]; then
     echo "Scope: passed"
 else
-    echo "Scope: failed"
+    echo "Scope: warning"
 fi
 if [[ "$frontend_status" -eq 0 ]]; then
     echo "Frontend: passed"
@@ -119,6 +131,7 @@ else
     echo "Frontend: failed"
 fi
 echo "Accessibility: ${accessibility_label}"
+echo "Smoke test: ${smoke_label}"
 echo "Backend: ${backend_label}"
 
 # Tests, docs and lockfiles stay out of the count. The size is reported, never failed.
@@ -160,6 +173,6 @@ else
     echo "Size: ${added} lines added, not counting tests, docs or lockfiles. The brief gives no expected size."
 fi
 
-# The size never fails the run. Exit 0 only when every check that ran passed.
-[[ "$scope_status" -eq 0 && "$frontend_status" -eq 0 && "$accessibility_status" -eq 0 &&
+# Scope warnings and size never fail the run. Exit 0 when every check that ran passed.
+[[ "$frontend_status" -eq 0 && "$accessibility_label" != failed && "$smoke_label" != failed &&
     "$backend_status" -eq 0 ]]

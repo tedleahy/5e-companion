@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# Screenshot each frames.json pair and write one dark comparison page.
-# Starts Postgres and Rails when a pair needs the seeded API, and stops
-# whatever this run started, including when a later step fails.
+# Screenshot each frames.json pair and write one dark comparison page. An
+# entry with no route is a mockup frame the app doesn't have yet, and gets
+# only its mockup shot.
+# Starts the shared Postgres service and a private Rails process for seeded frames.
+# Stops Rails even on failure. Other worktrees can still be using Postgres.
 set -euo pipefail
 
 repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -12,9 +14,7 @@ id=${1:-}
 frames_file=docs/sheet-build/frames.json
 out="docs/sheet-build/comparison/${id}"
 
-# Set before anything starts, so a failure mid-run still stops the server
-# and a Postgres this run started.
-started_postgres=0
+# Set before anything starts so a failure mid-run still stops Rails.
 server_pid=
 # Visible directory for screenshots. Snap Chromium cannot write into a
 # toplevel hidden directory, and this worktree lives under one.
@@ -22,22 +22,14 @@ shot_dir=
 
 cleanup() {
     local status=$?
-    local stop_status=0
     trap - EXIT
     cd "$repo_root"
     # This PID is Ruby: mise exec replaces itself.
     if [[ -n "$server_pid" ]]; then
         stop_server
     fi
-    if [[ "$started_postgres" -eq 1 ]]; then
-        # This run started the service, so a failed stop fails the run.
-        docker compose stop postgres || stop_status=$?
-    fi
     if [[ -n "$shot_dir" ]]; then
         rm -rf -- "$shot_dir"
-    fi
-    if [[ "$status" -eq 0 ]]; then
-        status=$stop_status
     fi
     exit "$status"
 }
@@ -102,12 +94,9 @@ wait_for_api() {
 }
 
 start_api() {
-    local running port
-    running=$(docker compose ps --status running --services)
-    if ! grep -qx postgres <<< "$running"; then
-        started_postgres=1
-        docker compose up -d --wait postgres
-    fi
+    local port
+    # Another worktree may have started the container before it was ready.
+    docker compose up -d --wait postgres
 
     # compose.yaml binds 127.0.0.1 and sets the user and password itself. An
     # exported POSTGRES_USER from another project must not change this URL.
@@ -184,22 +173,19 @@ check_shoot() {
 }
 
 shoot_mockups() {
-    local mockup frame src shoot_status missing
+    local mockup scroll frame_list frame src shoot_status missing
     local -a frames
-    while IFS= read -r mockup; do
-        [[ -n "$mockup" ]] || continue
-        frames=()
-        while IFS= read -r frame; do
-            frames+=("$frame")
-        done < <("$jq" -r --arg id "$id" --arg mockup "$mockup" \
-            '.[$id][] | select(.mockup == $mockup) | .frame' "$frames_file")
+    # One gallery invocation per scroll position. Frame 6 puts the two-class plate below the fold.
+    while read -r mockup scroll frame_list; do
+        read -ra frames <<< "$frame_list"
+        [[ "$scroll" != 0 ]] || scroll=
         # Drop the previous shots, so one shoot.sh leaves behind after
         # stopping early cannot stand in for a frame it never took.
         for frame in "${frames[@]}"; do
             rm -f -- "mockups/shots/${mockup}-${frame}.png"
         done
         shoot_status=0
-        mockups/shoot.sh "$mockup" "${frames[@]}" || shoot_status=$?
+        QUERY="${scroll:+scroll=$scroll}" mockups/shoot.sh "$mockup" "${frames[@]}" || shoot_status=$?
         missing=0
         for frame in "${frames[@]}"; do
             src="mockups/shots/${mockup}-${frame}.png"
@@ -211,7 +197,8 @@ shoot_mockups() {
             cp "$src" "${out}/${frame}-mockup.png"
         done
         check_shoot "$shoot_status" "$missing" mockups/shoot.sh
-    done < <("$jq" -r --arg id "$id" '[.[$id][].mockup] | unique | .[]' "$frames_file")
+    done < <("$jq" -r --arg id "$id" '.[$id] | group_by([.mockup, .mockupScroll])[] |
+        [.[0].mockup, (.[0].mockupScroll // 0), .[].frame] | @tsv' "$frames_file")
 }
 
 # One app export per route and env. Copy before the next export overwrites frontend/shots.
@@ -234,8 +221,6 @@ shoot_one_group() {
     # The subshell's status is shoot.sh's, the last command in it.
     if ! (
         cd frontend
-        export EXPO_PUBLIC_API_URL=http://127.0.0.1:3933
-        export EXPO_PUBLIC_API_TOKEN=dev-character-list-token
         while IFS= read -r assignment; do
             [[ -n "$assignment" ]] || continue
             export "$assignment"
@@ -261,14 +246,27 @@ shoot_one_group() {
     check_shoot "$shoot_status" "$missing" frontend/scripts/shoot.sh
 }
 
-shoot_apps() {
+shoot_apps() (
     local entry key seen=$'\n'
+    export EXPO_PUBLIC_API_URL=http://127.0.0.1:3933
+    export EXPO_PUBLIC_API_TOKEN=dev-character-list-token
+    # The integration comparison drives all phone states and the keyboard check in one browser.
+    if [[ "$id" == 1.9 ]]; then
+        cd frontend
+        export EXPO_PUBLIC_FIXTURES=false
+        exec env mise exec -- node scripts/compare-sheets.js "$repo_root/$out" "$id"
+    fi
     while IFS= read -r entry; do
         key=$(group_key "$entry")
         [[ "$seen" == *$'\n'"$key"$'\n'* ]] && continue
         seen+="${key}"$'\n'
         shoot_one_group "$entry"
-    done < <("$jq" -c --arg id "$id" '.[$id][]' "$frames_file")
+    done < <("$jq" -c --arg id "$id" '.[$id][] | select(.route)' "$frames_file")
+)
+
+mockup_shot() {
+    printf '<div class="shot mockup"><p>Mockup</p><img src="data:image/png;base64,%s" alt="Mockup" title="%s"></div>' \
+        "$(base64 -w 0 "${out}/${1}-mockup.png")" "${1}-mockup.png"
 }
 
 write_page() {
@@ -306,6 +304,17 @@ EOF
 
     while IFS= read -r entry; do
         frame=$("$jq" -r '.frame' <<< "$entry")
+        if [[ ! -f "${out}/${frame}-app.png" ]]; then
+            cat >> "${out}/index.html" <<EOF
+<section style="--shot: $(png_width "${out}/${frame}-mockup.png")px">
+<h2>Frame $(html_escape "$frame")</h2>
+<div class="pair">
+$(mockup_shot "$frame")
+</div>
+</section>
+EOF
+            continue
+        fi
         viewport=$("$jq" -r '.viewport' <<< "$entry")
         env_text=$("$jq" -r '(.env // {}) | to_entries | map("\(.key)=\(.value)") | join(", ")' <<< "$entry")
         app_px=$(png_width "${out}/${frame}-app.png")
@@ -329,7 +338,7 @@ EOF
 </div>
 <div class="pair">
 <div class="shot app"><p>App</p><img src="data:image/png;base64,$(base64 -w 0 "${out}/${frame}-app.png")" alt="App" title="${frame}-app.png"></div>
-<div class="shot mockup"><p>Mockup</p><img src="data:image/png;base64,$(base64 -w 0 "${out}/${frame}-mockup.png")" alt="Mockup" title="${frame}-mockup.png"></div>
+$(mockup_shot "$frame")
 </div>
 </section>
 EOF
@@ -337,7 +346,7 @@ EOF
 
     cat >> "${out}/index.html" <<'EOF'
 <script>
-document.querySelectorAll("section").forEach(function (section) {
+document.querySelectorAll("section:has(.controls)").forEach(function (section) {
   var pair = section.querySelector(".pair");
   var toggle = section.querySelector('input[type="checkbox"]');
   var slider = section.querySelector('input[type="range"]');
@@ -369,12 +378,15 @@ fi
 
 trap cleanup EXIT
 
-rm -rf "$out"
-mkdir -p "$out"
-
 if [[ "$("$jq" --arg id "$id" '.[$id] | any(.[]; .data == "seeded")' "$frames_file")" == true ]]; then
+    mkdir -p "$HOME/.cache"
+    exec {lock}>"$HOME/.cache/5e-compare-frames.lock"
+    flock -w 900 "$lock" || { echo 'Timed out waiting for another frame comparison.' >&2; exit 1; }
     start_api
 fi
+
+rm -rf "$out"
+mkdir -p "$out"
 redirect_chromium_shots
 shoot_mockups
 shoot_apps

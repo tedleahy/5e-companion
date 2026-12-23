@@ -61,13 +61,25 @@ class CharacterTest < ActiveSupport::TestCase
     assert_equal 0, character.reload.total_level
   end
 
-  test "effective_armor_class reads the armor_class override" do
+  test "effective_armor_class reads the armor_class override or falls back to calculated" do
     character = characters(:one)
 
-    assert_nil character.effective_armor_class
+    character.dexterity = 14
 
-    character.overrides = { "armor_class" => 18 }
-    assert_equal 18, character.effective_armor_class
+    assert_equal 12, character.effective_armor_class
+
+    character.update!(overrides: { "armor_class" => 18 })
+    reloaded = Character.find(character.id)
+
+    assert_no_queries do
+      assert_equal 18, reloaded.effective_armor_class
+    end
+
+    reloaded.overrides = { "armor_class" => 0 }
+
+    assert_no_queries do
+      assert_equal 0, reloaded.effective_armor_class
+    end
   end
 
   test "destroying a character destroys its owned rows" do

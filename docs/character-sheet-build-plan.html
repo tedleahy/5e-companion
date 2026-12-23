@@ -314,7 +314,7 @@
       </p>
       <div class="status" aria-label="Plan status and assumptions">
         <span class="draft">Draft for review, 20 October 2026</span>
-        <span>Expo SDK 57</span>
+        <span>Expo SDK 58</span>
         <span>Rails API</span>
         <span>TanStack Query</span>
         <span>Runs in Expo Go</span>
@@ -348,8 +348,12 @@
           <li><a href="#m1-steps">Steps</a></li>
           <li><a href="#m1-done">Definition of done</a></li>
         </ol>
-        <p class="part">Before starting</p>
+        <p class="part">Milestone 2</p>
         <ol start="15">
+          <li><a href="#m2-steps">Steps</a></li>
+        </ol>
+        <p class="part">Before starting</p>
+        <ol start="16">
           <li><a href="#open">Open questions</a></li>
         </ol>
       </nav>
@@ -419,7 +423,7 @@
         <!-- ============================================================ DECISIONS -->
         <section id="decisions">
           <h2>Decisions</h2>
-          <p class="outcome">Settled in conversation on 19, 20, 24, 25, 29 and 30 October, 1, 5 and 8 November and 14 and 15 December 2026.</p>
+          <p class="outcome">Settled in conversation on 19, 20, 24, 25, 29 and 30 October, 1, 5 and 8 November and 14, 15, 16, 18 and 20 December 2026.</p>
 
           <table class="compact">
             <tr><th>Topic</th><th>Decision</th></tr>
@@ -447,19 +451,29 @@
               once.</td></tr>
             <tr><td>Agents</td><td>One agent writes a step's brief, tests and code, and a different model
               reviews it. Opus 5.5 builds the frontend and GPT-6.2 Sol reviews it, including the screenshots.
-              Sol builds the backend and Opus reviews it. You approve every step. Changed on 15 December,
-              after <a href="#m0-results">milestone 0</a>. See <a href="#workflow">agent
-              workflow</a>.</td></tr>
+              Sol builds the backend and Opus reviews it. You can name another implementer or reviewer, and
+              a provider such as Cursor, when a step starts. The brief records that choice. You approve
+              every step. Changed on 15 December, after <a href="#m0-results">milestone 0</a>, and the model
+              choice on 16 December. See <a href="#workflow">agent workflow</a>.</td></tr>
             <tr><td>Subscription limits</td><td>The workflow is written for the £20 Claude and ChatGPT plans.
               B5 and B6 are split and stopping at a limit is routine. No subscription is upgraded yet. See
               <a href="#limits">working within the limits</a>.</td></tr>
             <tr><td>Fixture characters</td><td>Brenna, Alarra, Thorn and Vesper. Vesper is the only way to
               cover the two-class plate, and step 1.0 writes her fixture. The development seeds gain the
               same four full sheets. Mudge joins with death saves in milestone 5.</td></tr>
-            <tr><td>Sparse sheets</td><td>Mudge and Kethra keep their list seeds, with no ability scores,
-              spells or items, and open as a sparse sheet: what's stored, and a dash for every value that
-              can't be worked out. A character made in a hurry looks the same, so the frame is needed
-              anyway. Orik belongs to the other user and stays the 404 case.</td></tr>
+            <tr><td>Sparse sheets</td><td>Mudge and Kethra keep their list seeds, with no spells or items, and open as
+              a sparse sheet: what's stored, and a dash for every value that can't be worked out. A
+              character made in a hurry looks the same, so the frame is needed anyway. Orik belongs to the
+              other user and stays the 404 case. B5d gives all three ability scores.</td></tr>
+            <tr><td>Ability scores</td><td>Every character has all six, so nothing that depends on them can
+              be missing. The columns are <code>NOT NULL</code> with no database default, so code that forgets a
+              score fails instead of saving a 10 nobody chose. The creation form starts each score at 10,
+              where the player sees it and can change it. Unfinished characters stay in drafts, which can
+              still lack scores. Decided on 20 December.</td></tr>
+            <tr><td>Manual action numbers</td><td>A manual action stores its distances as numbers,
+              <code>reach</code>, <code>range_normal</code> and <code>range_long</code>, instead of free text
+              the API has to guess from. Shapes such as a 15 ft cone go in its description. Decided on
+              20 December.</td></tr>
             <tr><td>Display lines</td><td>The API sends facts plus the short lines that need rules
               knowledge to write: every <code>summary</code>, <code>label</code>, <code>detail</code> and
               <code>marks</code> field. The app formats everything else. Without this, the app would need
@@ -514,9 +528,8 @@
               code, and stores none, so fixing the cause clears the strip. Each has a <code>lead</code> and
               a <code>detail</code>, and <code>target_id</code> lets the app mark the affected row. The app
               picks the button from the code: Fix for <code>resource_over_maximum</code>, Open for
-              <code>unresolved_reference</code>, none for the rest. Milestone 1 sends only
-              <code>missing_ability_scores</code>, which Mudge's and Kethra's seeds produce, and shows no
-              buttons. Each other code arrives with the milestone that can cause it. Dismissing arrives
+              <code>unresolved_reference</code>, none for the rest. Milestone 1 sends none, now that
+              every character has ability scores. Each code arrives with the milestone that can cause it. Dismissing arrives
               with writes, stored on the character under the code, the target and the facts behind it, so
               the strip comes back if the facts change.</td></tr>
           </table>
@@ -553,7 +566,8 @@
               <td><b>2. Wide layouts</b></td>
               <td>The same sheet on a tablet or desktop, in two or three columns.</td>
               <td>None expected.</td>
-              <td>The one-row and two-row plates, the strip, the column layouts. No detail panel yet.</td>
+              <td>One capture script for the comparison page, then the one-row and two-row plates, the
+                strip, the column layouts. No detail panel yet.</td>
               <td>The <code>d</code> and <code>t</code> pairs of milestone 1's frames</td>
             </tr>
             <tr>
@@ -611,9 +625,9 @@
           <table class="compact">
             <tr><th>Role</th><th>Model</th><th>Does</th></tr>
             <tr><td>Builder</td><td>Opus 5.5 on the frontend and on steps outside the two streams, GPT-6.2
-              Sol on the backend</td><td>Writes a one-page brief, then the tests, then the code. Tries the
+              Sol on the backend, or the implementer named when the step starts</td><td>Writes a one-page brief, then the tests, then the code. Tries the
               result for real, writes the handoff, and fixes what the review finds.</td></tr>
-            <tr><td>Reviewer</td><td>The other one</td><td>Checks the brief against this plan, the tests
+            <tr><td>Reviewer</td><td>The other of those two, or the reviewer named when the step starts</td><td>Checks the brief against this plan, the tests
               against the brief, and the code by running it. On UI steps, compares each screenshot with its
               frame. Checks the fixes afterwards. Changes nothing.</td></tr>
             <tr><td>You</td><td></td><td>Answer the questions a step can't settle, decide which differences
@@ -640,20 +654,22 @@
             <li><b>You see choices on the pull request.</b> Its description lists what the plan left open and
               what the builder chose. You may sometimes disagree with one after it's built. That's the price
               of not approving every brief.</li>
+            <li><b>Questions come first on the pull request.</b> Each one has the context, options and
+              recommendation you need to answer it there. <code>bin/step-next</code> refuses a review that
+              doesn't list them or say there are none.</li>
             <li><b>Passing tests aren't enough.</b> Four of milestone 0's bugs got past tests that used
               made-up data or a simplified setup. The handoff says what was tried for real and what
               happened.</li>
             <li><b>Must-fix means broken.</b> Wrong behaviour, an accessibility failure, a missing requirement
-              or a failed check. Other problems are listed for you and don't cost a round. Style
-              preferences aren't findings at all.</li>
+              or a failed check. A missing test counts only when it's for app behaviour. Other problems are
+              listed for you and don't cost a round. Style preferences aren't findings at all.</li>
             <li><b>One round of fixes.</b> Whatever is still open after the fix check comes to you.</li>
             <li><b>Scope is enforced mechanically.</b> <code>bin/check-step</code> fails when the diff against
               the milestone branch leaves the brief's allowed paths.</li>
             <li><b>Nothing takes an agent's word for it.</b> <code>bin/step-next</code> reruns the checks and
               retakes the screenshots itself, and offers no review until they pass.</li>
-            <li><b>One step open per stream.</b> A backend and a frontend step can run side by side, so you
-              can review two in one sitting. No more than that, or output piles up and branches go
-              stale.</li>
+            <li><b>Independent steps can overlap.</b> Use the prerequisites in the step list and the
+              <a href="sheet-build/chain.md">chain</a> for worktrees, check scheduling and closing steps.</li>
             <li><b>State lives in files.</b> Briefs, handoffs, reviews and the log are committed to the step
               branch, so a fresh thread can pick up where the last one stopped.</li>
             <li><b>Your misses feed the loop.</b> Anything you find that the reviewer missed goes in the log,
@@ -688,7 +704,8 @@
               entry, with Codex's 5-hour and weekly percentages when the step reaches you and Claude's when
               it closes. A step that wouldn't fit in one window on those numbers gets split before it
               starts.</li>
-            <li><b>If one of them runs out,</b> wait, or ask for a step's builder to be swapped. Sol has more
+            <li><b>If one of them runs out,</b> wait, or name another implementer when the step starts. Partway
+              through, ask for the brief's implementer or reviewer to be changed. Sol has more
               room: the highest Codex readings in milestone 0 were 34% of its 5-hour window and 11% of its
               week.</li>
             <li><b>If Claude keeps running out,</b> move to the £100 plan for the month you build milestone
@@ -775,9 +792,10 @@
               -p "/usage"</code> gives Claude's two percentages.</li>
             <li><code>bin/step-next &lt;id&gt; --close</code> does what <code>docs/sheet-build/chain.md</code>
               lists under "Closing a step": the log entry, the push, merging the pull request, and
-              removing the worktrees of steps that closed earlier. The step's own worktree stays until a
-              later step closes, so you can still reply in its threads. The pull request is
-              already open by then, because the script opens it when the step reaches you.</li>
+              removing the worktrees of steps that closed earlier once their T3 threads are settled,
+              archived or deleted. The step's own worktree stays, so you can still reply in its threads.
+              The pull request is already open by then, because the script opens it when the step
+              reaches you.</li>
           </ul>
 
           <h3>0.2c Unattended running <span class="tag strong">Opus 5.5</span></h3>
@@ -850,8 +868,7 @@
               rank shapes, passives, proficiencies and languages, money, items grouped with containers
               expanded in place, feature groups, the profile, notes with Show all, and the level-up
               card.</li>
-            <li>Override badges and marks, displayed, and the missing ability scores strip with no
-              button.</li>
+            <li>Override badges and marks, displayed.</li>
             <li>Every pressable renders its press and focus states with no handler, as the list did, ready for
               later milestones.</li>
             <li>On screens wider than a phone, the phone layout in a centred column until milestone 2.</li>
@@ -887,16 +904,16 @@
               does it.</li>
             <li><b>Seeds.</b> Brenna, Alarra, Thorn and Vesper as full sheets matching the fixtures, with Hex
               and Armor of Agathys in the demo user's homebrew source. Mudge, Kethra and Orik stay as they
-              are, and the list's tests keep passing.</li>
+              are until B5d adds their ability scores, and the list's tests keep passing.</li>
           </ul>
         </section>
 
         <!-- ============================================================ CONTRACT -->
         <section id="contract">
           <h2>The contract</h2>
-          <p class="outcome">The draft types are in
-            <a href="character-sheet-contract/character-sheet.ts"><code>character-sheet-contract/character-sheet.ts</code></a>,
-            with a JSDoc line on every field. This section explains the shape; the file is the
+          <p class="outcome">The types are in
+            <a href="../frontend/src/api/character-sheet.ts"><code>frontend/src/api/character-sheet.ts</code></a>,
+            with JSDoc on every field that needs it. This section explains the shape; the file is the
             reference.</p>
 
           <h3>Principles</h3>
@@ -947,26 +964,30 @@
           <ul>
             <li>Every string under a key named <code>id</code>, ending in <code>_id</code>, or inside an
               array under a key ending in <code>_ids</code>, becomes a placeholder numbered by first
-              appearance. Fixture ids can stay readable, like <code>brenna-res-pact</code>, and references
+              appearance in the list it belongs to, such as <code>items-2</code>. Numbering per list
+              matters because Rails numbers every table from 1, so a class and an item can share an id.
+              Fixture ids can stay readable, like <code>brenna-res-pact</code>, and references
               still have to point at the right thing.</li>
             <li><code>lock_version</code> only has to be a non-negative integer.</li>
-            <li>Everything else, order included, must match exactly.</li>
+            <li>Everything else, list order included, must match exactly. The order of an object's keys
+              doesn't matter.</li>
           </ul>
-          <p>Jest uses the same files, without normalising, to render each tab. Step 1.1 moves the fixtures
-            to <code>contracts/character-sheet/</code> so both sides read one copy.</p>
+          <p>Jest uses the same files, without normalising, to render each tab. They're in
+            <code>contracts/character-sheet/</code>, so both sides read one copy. Rails normalises with
+            <code>backend/test/support/sheet_normalizer.rb</code>, and Jest loads a fixture with
+            <code>loadSheetFixture</code> in <code>frontend/src/test-utils/sheet-fixtures.ts</code>.</p>
         </section>
 
         <!-- ============================================================ FIXTURES -->
         <section id="fixtures">
           <h2>Fixtures</h2>
           <p class="outcome">Four characters, chosen so that between them every milestone 1 block has
-            something to show. The first three typecheck against the draft types. Step 1.0 writes the
-            fourth.</p>
+            something to show. Jest checks all four against the types.</p>
 
           <table>
             <tr><th>Fixture</th><th>Character</th><th>What it covers</th></tr>
             <tr>
-              <td><a href="character-sheet-contract/brenna.json"><code>brenna.json</code></a></td>
+              <td><a href="../contracts/character-sheet/brenna.json"><code>brenna.json</code></a></td>
               <td>Brenna Duskhollow, half-elf warlock 6, the Fiend</td>
               <td>A pact caster with two casting cards, one from a feat. A spell with two paths, one through
                 an item with its own uses. Two homebrew spells. Concentration, inspiration and temporary hit
@@ -974,23 +995,23 @@
                 manual resource, invocations as children, and a feat group.</td>
             </tr>
             <tr>
-              <td><a href="character-sheet-contract/alarra.json"><code>alarra.json</code></a></td>
+              <td><a href="../contracts/character-sheet/alarra.json"><code>alarra.json</code></a></td>
               <td>Alarra Vane, human cleric 7, Life domain</td>
               <td>A preparing caster at 11 of 11 with 7 domain spells. Spell slots at four levels for the
                 slot grid. An armour class override of 19 over a calculated 18, and a Medicine override of
                 +9 over +7. Channel marks on actions. The Acolyte background.</td>
             </tr>
             <tr>
-              <td><a href="character-sheet-contract/thorn.json"><code>thorn.json</code></a></td>
+              <td><a href="../contracts/character-sheet/thorn.json"><code>thorn.json</code></a></td>
               <td>Thorn Grimsby, mountain dwarf fighter 8, Champion</td>
               <td>No spellcasting, so four tabs and a proficiency tile on the rail. Extra attack, half ranks,
                 tool proficiencies with a rank, and a subrace.</td>
             </tr>
             <tr>
-              <td><code>vesper.json</code>, from step 1.0</td>
+              <td><a href="../contracts/character-sheet/vesper.json"><code>vesper.json</code></a></td>
               <td>Vesper Quill, rock gnome wizard 5 and rogue 2, Divination</td>
-              <td>Two classes on the plate and on the casting card. Spell slots from the wizard levels alone,
-                since rogue 2 doesn't cast. Two classes' feature groups, expertise ranks, Portent as a class
+              <td>Two classes on the plate. The casting card says Wizard, level 5, and spell slots come from
+                the wizard levels alone, since rogue 2 doesn't cast. Two classes' feature groups, expertise ranks, Portent as a class
                 resource and Cunning action as a bonus action. Her armour class is derived, and frame 6's
                 two-class plate changes to match her numbers wherever they differ.</td>
             </tr>
@@ -1023,7 +1044,9 @@
             <tr><th>Topic</th><th>Rule</th></tr>
             <tr><td>Attack table</td><td>Manual attack actions first, because the player added them on
               purpose. Then every weapon the character has outside a container, equipped first, in item
-              order. Then cantrips that make an attack roll or force a save and deal damage. Then levelled
+              order. Then cantrips that make an attack roll or force a save and deal damage, in the order
+              they were added. One the character has from several sources goes by the oldest source they
+              still have. Then levelled
               spells that keep attacking after the turn they're cast, by level and then name: Spiritual
               weapon, Flaming sphere, Moonbeam, Heat metal and Arcane sword in the SRD. The summary
               manifest flags these with <code>attacks_after_casting</code> on Spells, because the SRD
@@ -1035,7 +1058,8 @@
             <tr><td>Actions</td><td>Grouped as action, bonus action, reaction and no action needed. Within
               Action: the Attack row when the character makes more than one attack per Attack action, then
               spells, then Cast a spell when the character has a levelled spell, then features, then Common
-              actions. A spell gets a row only when one of its paths has its own uses, like Brenna's Cure
+              actions. Features follow the order of the Character tab's groups, and Turn undead takes
+              Channel divinity's place. A spell gets a row only when one of its paths has its own uses, like Brenna's Cure
               wounds, or when it's the spell being concentrated on and its rules give it a recurring action,
               like Hex. Features get a row when the summary manifest gives them an action type.
               Opportunity attack names the first melee attack.</td></tr>
@@ -1044,7 +1068,8 @@
               thrown</code>, or else the melee reach, such as <code>Melee, 5 ft</code>, or the range. Then
               the properties that change the roll, such as finesse and versatile, and then the API's
               <code>summary</code>. Light and thrown don't show, because the range already says
-              thrown.</td></tr>
+              thrown. A rule that changes the roll but isn't one of those properties goes in the
+              <code>summary</code>, so a lance reads <code>Melee, 10 ft, disadvantage within 5 ft</code>.</td></tr>
             <tr><td>Spell order</td><td>By level, then always-prepared spells, then by name.</td></tr>
             <tr><td>Spell summary</td><td>Casting time and range, then the first of: concentration, the
               save with its DC, the healing dice, the duration unless instantaneous. A spell that deals
@@ -1065,6 +1090,9 @@
               as <code>From the Acolyte background</code>.</td></tr>
             <tr><td>Hit dice</td><td><code>reset_on</code> is <code>long_rest</code>, because a long rest
               recovers half. Some current seeds say <code>short_rest</code>.</td></tr>
+            <tr><td>Rests</td><td><code>reset_on</code> is the shortest rest that brings a resource back.
+              A feature the SRD restores on "a short or long rest", such as Second wind or Dark One's own
+              luck, is <code>short_rest</code>, and its lines say "short rest".</td></tr>
             <tr><td>Summaries</td><td>Static lines come from a maintained manifest keyed by catalog type and
               key, like the correction manifest. Lines that depend on the character, such as
               <code>Heal 1d10+8</code> or <code>Two 3rd-level slots</code>, come from rule handlers.</td></tr>
@@ -1089,7 +1117,7 @@
         <!-- ============================================================ DIFFERENCES -->
         <section id="differences">
           <h2>Corrections to the mockup</h2>
-          <p class="outcome">Made on 25 October, rows 16 to 19 on 30 October and row 20 on 1 November, so
+          <p class="outcome">Made on 25 October, rows 16 to 19 on 30 October, row 20 on 1 November, rows 21 to 23 on 15 December and row 24 on 16 December, so
             each fixture and its frames agree. The mockup changed
             in every copy of a frame, phone, desktop and tablet. Where a row says the fixture changed, the
             mockup's version won.</p>
@@ -1157,6 +1185,17 @@
               notes and the typed text of a custom feature keep theirs, as the player wrote them.</td>
               <td>The pronoun decision covers every screen, so later milestones start from frames that
               already follow it.</td></tr>
+            <tr><td>21</td><td>Alarra's Sanctuary</td><td>"1 minute" became "Wis save 15". The fixture
+              changed too.</td><td>The spell summary formula puts a save before the duration, and the
+              correction manifest adds the save the SRD data omits.</td></tr>
+            <tr><td>22</td><td>Alarra's Actions</td><td>Turn undead comes before Preserve life. The
+              fixture changed too.</td><td>Features in Actions follow the Character tab's groups, class
+              before subclass, as Brenna's and Vesper's already did.</td></tr>
+            <tr><td>23</td><td>Alarra's cantrips</td><td>Guidance comes before Sacred
+              flame</td><td>The spell order rule, which the fixture already followed.</td></tr>
+            <tr><td>24</td><td>Brenna's Dark One's own luck</td><td>"long rest" became "short rest", and
+              the row under "Not on a short rest" is gone from the short rest frames. The fixture changed
+              too.</td><td>The SRD brings it back on a short or long rest.</td></tr>
           </table>
         </section>
 
@@ -1207,6 +1246,18 @@
               Some spells record damage and a save that aren't an attack, such as Dream and Control
               water.</td><td>Correction manifest entries, so the spell summary formula reads the right
               thing. The attack table reads the summary manifest's flag, not this data.</td><td>1.B3</td></tr>
+            <tr><td>11</td><td>The SRD files Thieves' tools, Navigator's tools, and the disguise, herbalism
+              and poisoner's kits under "Other", so the importer stores them as <code>other</code>. The rules
+              treat all five as tools, and Vesper's fixture says <code>tool</code>.</td><td>The importer maps
+              "Other" to <code>tool</code>, and data-model.md's mapping changes with it. Decided on 18
+              December.</td><td>1.B5a</td></tr>
+            <tr><td>12</td><td>Divination and Magic initiate aren't in the SRD. The seeds' origins name them in
+              the demo user's homebrew source, where neither record exists, so an
+              <code>unresolved_reference</code> check would warn on Vesper's and Brenna's
+              sheets.</td><td>The seeds gain a homebrew Divination subclass, and Vesper's wizard row links to
+              it. Feats have no catalog table, so a feat's origin no longer needs a catalog
+              <code>source</code>, and data-model.md says so. Decided on 18 December.</td><td>The step that
+              adds <code>unresolved_reference</code></td></tr>
           </table>
         </section>
 
@@ -1251,20 +1302,45 @@
                   fixes, Brenna's, Thorn's and Vesper's armour class overrides removed, Alarra's Acolyte background with its
                   origins, and the list's tests still passing.</li>
                 <li><b>B5a Abilities and proficiency.</b> Modifiers, proficiency, saves, skills and
-                  passives, each with a rule table test. A value that can't be worked out is null.</li>
-                <li><b>B5b Armour class, initiative and speed.</b> Each with a rule table test.
+                  passives, each with a rule table test. A value that can't be worked out is null. The
+                  importer also starts storing the SRD's "Other" proficiencies as tools, as in
+                  <a href="#gaps">data model gap</a> 11, so its brief allows the importer, its test and
+                  data-model.md.</li>
+                <li><b>B5b Armour class, initiative and speed.</b> After B5a. Each with a rule table test.
                   <code>Character#effective_armor_class</code> falls back to the calculated value once
                   there's no override.</li>
-                <li><b>B5c Casting and resources.</b> Casting statistics and resource maximums, each with a
-                  rule table test.</li>
-                <li><b>B6a Attacks and actions.</b> The attack table and action rows. Each of B6a to B6c
-                  builds the handlers listed in <a href="#rules">rules</a> that it's the first to need.</li>
-                <li><b>B6b Spell summaries.</b> The spell lines, with damage by level and the spellcasting
-                  modifier.</li>
-                <li><b>B6c Feature and item lines.</b> Those lines and the warning checks, with only
-                  <code>missing_ability_scores</code> for now.</li>
-                <li><b>B7 Endpoint.</b> The show action, the 404, the serializer, the golden test against all four fixtures,
-                  and a request test that Kethra's sheet has null scores and the one warning.</li>
+                <li><b>B5c Casting and resources.</b> After B5a. Casting statistics and resource maximums,
+                  each with a rule table test.</li>
+                <li><b>B6a Attacks and actions.</b> After both B5b and B5c. The attack table and action rows.
+                  Each of B6a to B6c builds the handlers listed in <a href="#rules">rules</a> that it's the first to need.</li>
+                <li><b>B5d Required scores and manual action numbers.</b> After B6a, and before B6b and B6c. Settles
+                  findings 9 and 10 of B6a's first review.
+                  <ul>
+                    <li><b>Scores.</b> Make the six score columns <code>NOT NULL</code> with no default, and
+                      give Mudge, Kethra and Orik scores in the seeds. Update data-model.md, which now says
+                      not to enforce missing scores in the database. Drop the null-score cases from B5a to
+                      B6a, and <code>missing_ability_scores</code> with its strip from the API types, the sparse
+                      frame, the contract test, the shell's tests and the accessibility pages.</li>
+                    <li><b>Manual actions.</b> Replace the <code>range</code> text in
+                      <code>CharacterActions.state</code> with the whole numbers <code>reach</code>,
+                      <code>range_normal</code> and <code>range_long</code>, in the validation, data-model.md,
+                      Pact blade's seed and the attack table. Other manual actions build their line from the
+                      saved numbers, such as "+7 to hit, 1d6 slashing, 5 ft", followed by the player's text. The
+                      sheet contract doesn't change for either kind.</li>
+                  </ul></li>
+                <li><b>B6b Spell summaries.</b> After B5d. The spell lines, with damage by level and the
+                  spellcasting modifier.</li>
+                <li><b>B6c Feature and item lines.</b> After B5d. Those lines. No warning checks, because
+                  milestone 1 sends no warnings once B5d is in. Neither B6b nor B6c needs the other, so after
+                  B5d merges they can run in parallel. In <code>backend/config/srd/summaries.yml</code>, B6b
+                  adds to <code>spell</code>, and B6c to <code>feature</code>, <code>trait</code> and
+                  <code>equipment</code>. A new rule handler that both need belongs to B6b. If B6c needs it
+                  before B6b merges, B6c stops and asks.</li>
+                <li><b>B7 Endpoint.</b> After B6b and B6c. The show action, the 404, the serializer, the golden test against all four fixtures,
+                  and a request test that Kethra's sparse sheet has her scores, null for what can't be worked
+                  out, and no warnings. Delete
+                  <code>contracts/character-sheet/contract.test.mjs</code>, which the golden test
+                  replaces.</li>
               </ul>
             </div>
             <div>
@@ -1282,17 +1358,23 @@
                   stories draw frame 6's two strips with their buttons.</li>
                 <li><b>F4 Sheet shell.</b> The screen: plate, tabs, scrolling, the compact snap, four tabs
                   without spells, and the centred column on wide screens.</li>
-                <li><b>F5 to F9 Tabs.</b> Play, Stats, Spells, Gear and Character, one step each, built from
-                  F2 and F3 only.</li>
+                <li><b>F5 Play tab.</b> Establish the tab wiring and exercise the shell with real scrollable
+                  content. Use the F2 and F3 primitives.</li>
+                <li><b>F6 to F9 Tabs.</b> Stats, Spells, Gear and Character, one step each, built from
+                  F2 and F3. After F5 merges, these steps can run in parallel.
+                  F8 can move the Find field and its tests from Spells into shared components for Gear
+                  and Spells to reuse, updating the Spells import.</li>
               </ul>
             </div>
           </div>
-          <p class="join">Both streams meet in 1.9.</p>
+          <p class="join">1.9 waits for B7 and all five tab steps, F5 to F9.</p>
 
           <h3>1.9 Integration <span class="tag strong">Opus 5.5</span></h3>
           <p>Switch from fixtures to the endpoint, take the comparison page against the seeded API for every
             frame in scope, and run the sheet in Expo Go on a phone and in the phone's browser over
-            Tailscale, as the list's README describes.</p>
+            Tailscale, as the list's README describes. Add a whole-sheet smoke test that switches tabs
+            from scrolled Play and checks that the tall plate returns, scroll resets to the top and
+            keyboard focus stays on the newly selected tab.</p>
 
           <div class="decision">
             <h3>Why F2 and F3 come before the tabs</h3>
@@ -1313,7 +1395,7 @@
             <li>Every tab renders each fixture as the mockup frames draw it at 390 wide. The comparison page shows every pair.</li>
             <li>The compact plate replaces the tall one past the threshold and back again.</li>
             <li>Thorn's sheet has four tabs and a proficiency tile.</li>
-            <li>Loading, couldn't load, not found and Kethra's sparse sheet, with its strip, match their
+            <li>Loading, couldn't load, not found and Kethra's sparse sheet match their
               frames.</li>
             <li>The accessibility and hit-area checks pass on every tab of every fixture.</li>
             <li>The app calculates nothing the API sends. The screens contain no character data of their
@@ -1321,6 +1403,46 @@
             <li>It runs in Expo Go and the phone's browser over Tailscale by following the README.</li>
             <li><code>bin/check-step</code> passes on the milestone branch, and the log has an entry for
               every step.</li>
+          </ul>
+        </section>
+
+        <!-- ============================================================ M2 STEPS -->
+        <section id="m2-steps">
+          <h2>Milestone 2 steps</h2>
+          <p class="outcome">Only the first step so far. The rest are written when milestone 2 starts.</p>
+
+          <h3>2.0 One capture script <span class="tag strong">Opus 5.5</span></h3>
+          <p>The comparison page takes app screenshots two ways. <code>shoot.sh</code> exports the app
+            once per route and lets Chromium's <code>--screenshot</code> flag load each size and save it, so
+            it can only show a page as it first loads. Step 1.9 added
+            <code>frontend/scripts/compare-sheets.js</code>, which drives Chromium over DevTools to scroll
+            the plate compact, hold or block the sheet request, and run the smoke test. But
+            <code>bin/compare-frames</code> only sends step id 1.9 through it, and it uses the first entry's
+            viewport for every frame. Milestone 2 compares the <code>d</code> and <code>t</code> pairs of
+            milestone 1's frames, including the compact plate and the three request states, so neither path
+            can take them. Deferred from should-fix 3 of 1.9's first review on 21 December.</p>
+          <ul>
+            <li>One Node script captures the app side of every <code>frames.json</code> entry over DevTools,
+              and <code>bin/compare-frames</code> uses it for every step. It sets the viewport per entry, and
+              understands <code>shows</code> and the optional <code>state</code> (<code>compact</code>,
+              <code>loading</code>, <code>failed</code>) whatever the data source.</li>
+            <li>The data source is chosen at runtime, not by build variables: fixtures answered from the
+              browser as <code>npm run check:smoke</code> does, the seeded Rails server, or a blocked API for
+              a network failure. That needs at most two exports, a release build and a development build for
+              <code>/component-library</code>, where today each route and set of variables gets its own.</li>
+            <li>Rewrite the merged steps' entries that pick data with <code>env</code>, such as F1's fixture
+              routes <code>/characters/loading</code> and <code>/characters/missing</code>, so
+              <code>bin/compare-frames &lt;id&gt;</code> still works for every step with frames. A seeded run
+              still starts with the smoke test.</li>
+            <li><code>shoot.sh</code> stays for screenshotting a route by hand, as
+              <code>frontend/README.md</code> describes, or becomes a wrapper around the new script.</li>
+          </ul>
+          <ul class="checks">
+            <li>Every merged step with frames gives the same pairs as before, apart from the spinner's angle
+              in frame 59.</li>
+            <li>A step whose entries mix phone, tablet and desktop sizes captures each at its own size.</li>
+            <li>A compact entry at a tablet size, on fixtures and on seeded data, shows the compact plate.</li>
+            <li><code>bin/compare-frames 1.9</code> takes no longer than it does now.</li>
           </ul>
         </section>
 
@@ -1335,7 +1457,7 @@
       </main>
     </div>
 
-    <footer>5e Companion. Character sheet build plan, draft of 15 December 2026.</footer>
+    <footer>5e Companion. Character sheet build plan, draft of 21 December 2026.</footer>
   </div>
 </body>
 </html>

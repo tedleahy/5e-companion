@@ -40,6 +40,10 @@
 - Don't add YARD documentation to `scope` declarations. YARD doesn't attach comments to them, so
   the docs never appear.
 - Separate adjacent assertions in tests with newlines.
+- In tests, assign a long expected array or hash to a named variable, with one entry per line, then pass
+  the variable to the assertion. If an array's values aren't clear without labels, use a hash. Short
+  one-line literals can stay inline, and so can hashes with one entry per line, such as expected JSON
+  responses.
 
 ### Front-end Expo code
 - Build UI from React Native primitives styled with `@/theme`, not `@expo/ui` or other native-look
@@ -50,6 +54,13 @@
 - Use `useBreakpoint()` for layout that depends on window width.
 - UI copy uses American spelling and sentence case.
 - Nothing but routes in `src/app/`. Every file there becomes a route, tests included.
+- Give each exported component its own file. Keep two together only when they're versions of one thing
+  that share styles, such as `PrimaryButton` and `SecondaryButton`, or when one only works inside the
+  other, such as `GroupLabel` in a `Block`. A helper used by one component stays in that component's file.
+- Group the components for one part of the app in a directory, such as `src/components/sheet-plate/`. Keep
+  general ones, such as `buttons.tsx`, directly in `src/components/`.
+- `bin/android-shot` screenshots a route on an Android emulator at any system text size. The web can't
+  show text scaling. See `frontend/README.md`.
 - The app runs in Expo Go. Say so before adding a package with native code that Expo Go lacks.
 - Run `npm run format:check`, `npm run lint`, `npm run typecheck` and `npm test` before finishing.
   `npm run format` fixes formatting.

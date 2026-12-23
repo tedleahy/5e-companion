@@ -24,6 +24,22 @@ const START_HEIGHT = 900;
  * @param options.widths - The window widths to open each page at, in points.
  */
 async function checkPages({ origin, pages, widths }) {
+    return withBrowser(async (tab) => {
+        const violations = [];
+        for (const page of pages) {
+            for (const width of widths) {
+                const found = await checkPage(tab, origin, page, width).catch((error) => {
+                    throw new Error(`${page.name} at ${width}: ${error.message}`, { cause: error });
+                });
+                violations.push(...found.map((one) => ({ page: page.name, width, ...one })));
+            }
+        }
+        return violations;
+    });
+}
+
+/** Runs a browser check in a fresh Chromium profile and cleans it up even on failure. */
+async function withBrowser(check) {
     // Chromium is a snap, which can't write to a hidden folder and has its own /tmp.
     const profile = mkdtempSync(path.join(homedir(), 'a11y-chromium-'));
     const chromium = spawn(
@@ -39,16 +55,7 @@ async function checkPages({ origin, pages, widths }) {
     try {
         browser = await connect(await devToolsAddress(chromium));
         const tab = await openTab(browser);
-        const violations = [];
-        for (const page of pages) {
-            for (const width of widths) {
-                const found = await checkPage(tab, origin, page, width).catch((error) => {
-                    throw new Error(`${page.name} at ${width}: ${error.message}`, { cause: error });
-                });
-                violations.push(...found.map((one) => ({ page: page.name, width, ...one })));
-            }
-        }
-        return violations;
+        return await check(tab);
     } finally {
         // Closing drops the connection, so this command's reply may never come.
         if (browser) browser.send('Browser.close').catch(() => {});
@@ -114,6 +121,8 @@ async function openTab(browser) {
     const { targetId } = await browser.send('Target.createTarget', { url: 'about:blank' });
     const { sessionId } = await browser.send('Target.attachToTarget', { targetId, flatten: true });
     const send = (method, params) => browser.send(method, params, sessionId);
+    // Scripts added for a new document only run once this is on.
+    await send('Page.enable');
 
     return {
         send,
@@ -149,11 +158,20 @@ async function openTab(browser) {
     };
 }
 
-async function checkPage(tab, origin, { route, shows, reply, type }, width) {
+async function checkPage(tab, origin, { route, shows, reply, type, click, scroll, unset }, width) {
     await resize(tab, width, START_HEIGHT);
     if (reply) await tab.answerApi(origin, reply);
+    // A development build defines each setting on process.env as it starts, so this drops one then.
+    const script = await tab.send('Page.addScriptToEvaluateOnNewDocument', {
+        source: `window.process = { env: new Proxy({}, {
+            defineProperty: (env, name, descriptor) =>
+                name === ${JSON.stringify(unset ?? null)} ||
+                Reflect.defineProperty(env, name, descriptor),
+        }) };`,
+    });
     await tab.send('Page.navigate', { url: origin + route });
     await waitForText(tab, shows);
+    await tab.send('Page.removeScriptToEvaluateOnNewDocument', script);
     if (type) {
         const input = JSON.stringify(`input[aria-label="${type.into}"]`);
         await tab.evaluate(`document.querySelector(${input}).focus()`);
@@ -161,9 +179,49 @@ async function checkPage(tab, origin, { route, shows, reply, type }, width) {
         await tab.send('Input.insertText', { text: type.text });
         await waitForText(tab, type.shows);
     }
+    if (click) {
+        const selector = JSON.stringify(click.selector);
+        const clicked = await tab.evaluate(`(() => {
+            const element = document.querySelector(${selector});
+            if (!element) return false;
+            element.click();
+            return true;
+        })()`);
+        if (!clicked) throw new Error(`${click.selector} not found`);
+        if (click.waitFor) await waitForSelector(tab, click.waitFor);
+        if (click.shows) await waitForText(tab, click.shows);
+    }
+    if (scroll) {
+        const scrollerSelector = JSON.stringify(scroll.selector);
+        const fillSelector = JSON.stringify(scroll.fillSelector ?? null);
+        const fillHeight = Number(scroll.fillHeight ?? 0);
+        const y = Number(scroll.y);
+        const scrolled = await tab.evaluate(`(() => {
+            if (${fillSelector} && ${fillHeight} > 0) {
+                const container = document.querySelector(${fillSelector});
+                if (!container) return false;
+                const filler = document.createElement('div');
+                filler.setAttribute('aria-hidden', 'true');
+                filler.style.height = '${fillHeight}px';
+                container.appendChild(filler);
+            }
+            const scroller = document.querySelector(${scrollerSelector});
+            if (!scroller) return false;
+            scroller.scrollTop = ${y};
+            scroller.dispatchEvent(new Event('scroll'));
+            return true;
+        })()`);
+        if (!scrolled) throw new Error(`could not scroll ${scroll.selector}`);
+        if (scroll.waitFor) await waitForSelector(tab, scroll.waitFor);
+    }
 
     await tab.evaluate(PAGE_SCRIPT);
-    await growToFit(tab, width);
+    // A scrolled state (such as a compact sticky header) would un-scroll if the window grew to fit.
+    if (!scroll) await growToFit(tab, width);
+    else
+        await tab.evaluate(
+            'new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))',
+        );
     return tab.evaluate('pageChecks.violations()');
 }
 
@@ -180,6 +238,14 @@ async function waitForText(tab, text) {
     const deadline = Date.now() + SHOWS_TIMEOUT;
     while (!(await tab.evaluate(`document.body?.innerText.includes(${JSON.stringify(text)})`))) {
         if (Date.now() > deadline) throw new Error(`"${text}" never appeared`);
+        await sleep(50);
+    }
+}
+
+async function waitForSelector(tab, selector) {
+    const deadline = Date.now() + SHOWS_TIMEOUT;
+    while (!(await tab.evaluate(`Boolean(document.querySelector(${JSON.stringify(selector)}))`))) {
+        if (Date.now() > deadline) throw new Error(`"${selector}" never appeared`);
         await sleep(50);
     }
 }
@@ -202,4 +268,4 @@ async function growToFit(tab, width) {
     throw new Error('something still scrolls however tall the window is');
 }
 
-module.exports = { checkPages };
+module.exports = { checkPages, withBrowser, waitForSelector, waitForText };

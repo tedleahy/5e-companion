@@ -1,0 +1,107 @@
+#!/usr/bin/python3 -I
+"""Prints the tokens Antigravity used in a worktree, for bin/step-next's log entry.
+
+Usage: bin/antigravity-usage <worktree>
+
+Prints one line per model: its name, total tokens and cached input tokens, separated by tabs. Prints
+nothing if Antigravity never ran there. T3 Code runs Antigravity, which saves each conversation as a
+SQLite database of protobuf messages. Google doesn't publish their layout. The field numbers below came
+from reading real conversations with Antigravity 1.3.0, so a later version could change them. A
+conversation that no longer fits is an error rather than a wrong count.
+"""
+
+import sqlite3
+import sys
+from pathlib import Path
+from urllib.parse import unquote
+
+CONVERSATIONS = '.t3/userdata/providers/antigravity/*/antigravity-acp/conversations/*.db'
+
+# In a conversation's own metadata, the folders it can use. The worktree it ran in is one of them.
+FOLDER = 7
+
+# In the record of one model call.
+CALL = 1
+USAGE = 4
+MODEL = 19
+
+# In a call's usage. Input leaves out the cached tokens, and output includes the thinking.
+INPUT = 2
+OUTPUT = 3
+CACHED = 5
+
+
+def read_varint(data, start):
+    value = shift = 0
+    for position in range(start, len(data)):
+        value |= (data[position] & 0x7F) << shift
+        if data[position] < 0x80:
+            return value, position + 1
+        shift += 7
+    raise ValueError('a number is cut short')
+
+
+def fields(data):
+    """Returns a protobuf message's values, listed by field number. Nested messages stay as bytes."""
+    found = {}
+    position = 0
+    while position < len(data):
+        key, position = read_varint(data, position)
+        wire_type = key & 7
+        if wire_type == 0:
+            value, position = read_varint(data, position)
+        else:
+            if wire_type == 2:
+                size, position = read_varint(data, position)
+            elif wire_type in (1, 5):
+                size = 8 if wire_type == 1 else 4
+            else:
+                raise ValueError(f'unknown wire type {wire_type}')
+            value = data[position : position + size]
+            position += size
+            if position > len(data):
+                raise ValueError('a value is cut short')
+        found.setdefault(key >> 3, []).append(value)
+    return found
+
+
+def add_conversation(path, worktree, totals):
+    # Read-only, because T3 may still have the conversation open.
+    database = sqlite3.connect(f'{path.as_uri()}?mode=ro', uri=True)
+    try:
+        folders = [
+            unquote(folder.decode())
+            for (data,) in database.execute('SELECT data FROM trajectory_metadata_blob')
+            for folder in fields(data).get(FOLDER, [])
+        ]
+        if f'file://{worktree}' not in folders:
+            return
+        for (data,) in database.execute('SELECT data FROM gen_metadata'):
+            call = fields(fields(data)[CALL][0])
+            # A call that failed before the model answered has no usage.
+            if USAGE not in call:
+                continue
+            usage = fields(call[USAGE][0])
+            # Protobuf leaves out a count of zero.
+            count = {field: usage.get(field, [0])[0] for field in (INPUT, OUTPUT, CACHED)}
+            total = totals.setdefault(call[MODEL][0].decode(), [0, 0])
+            total[0] += sum(count.values())
+            total[1] += count[CACHED]
+    finally:
+        database.close()
+
+
+def main():
+    if len(sys.argv) != 2:
+        sys.exit('Usage: bin/antigravity-usage <worktree>')
+    totals = {}
+    for path in Path.home().glob(CONVERSATIONS):
+        try:
+            add_conversation(path, sys.argv[1], totals)
+        except (sqlite3.Error, ValueError, LookupError, TypeError, AttributeError) as error:
+            sys.exit(f"Could not read Antigravity's usage from {path}: {error!r}")
+    for model, (total, cached) in sorted(totals.items()):
+        print(model, total, cached, sep='\t')
+
+
+main()

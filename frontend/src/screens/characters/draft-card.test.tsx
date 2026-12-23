@@ -41,6 +41,16 @@ describe('DraftCard', () => {
         expect(screen.getByText('Resume')).toBeOnTheScreen();
     });
 
+    it('takes the heading level of where it sits, and level 3 in the tray', async () => {
+        await render(<DraftCard draft={levelUp} />);
+
+        expect(screen.getByRole('heading')).toHaveProp('aria-level', 3);
+
+        await screen.rerender(<DraftCard draft={levelUp} headingLevel={2} />);
+
+        expect(screen.getByRole('heading')).toHaveProp('aria-level', 2);
+    });
+
     it('uses the long copy and names the kind of draft from tablet up', async () => {
         await render(
             <CardScaleProvider wide>

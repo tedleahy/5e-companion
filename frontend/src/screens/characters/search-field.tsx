@@ -1,10 +1,9 @@
 import { useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, StyleSheet, Text, TextInput, View, type TextInputInstance } from 'react-native';
 
 import { clampCharacterSearch } from '@/api/characters';
-import { ClearIcon } from '@/components/clear-icon';
-import { isFocusVisible } from '@/components/focus-visible';
-import { HitArea } from '@/components/hit-area';
+import { ClearSearchButton } from '@/components/clear-search-button';
+import { focusRings } from '@/components/focus-ring';
 import { SearchIcon } from '@/components/search-icon';
 import { Spinner } from '@/components/spinner';
 import { VisuallyHidden } from '@/components/visually-hidden';
@@ -46,28 +45,18 @@ export function SearchField({
     searching = false,
 }: SearchFieldProps) {
     const [focused, setFocused] = useState(false);
-    const inputRef = useRef<TextInput>(null);
+    const inputRef = useRef<TextInputInstance>(null);
     useAnnouncement(searching ? SEARCHING_STATUS : null);
     const hasText = value !== '';
     // Where the spinner's right edge sits, inside the border: at the text's edge, or beside the
     // clear button when that's showing.
     const spinnerRight = hasText ? SPINNER_RIGHT_BESIDE_CLEAR : TEXT_RIGHT;
 
-    const clear = () => {
-        onClear();
-        // On the web, pressing the button focuses it, and it goes once the field is empty.
-        inputRef.current?.focus();
-    };
-
     return (
         <View
             style={[
                 styles.field,
-                focused &&
-                    Platform.OS === 'web' && [
-                        styles.focusRing,
-                        { outlineColor: onPlate ? colors.onStructural : colors.structural },
-                    ],
+                focused && Platform.OS === 'web' && (onPlate ? focusRings.plate : focusRings.card),
             ]}
         >
             <View style={styles.icon}>
@@ -103,40 +92,15 @@ export function SearchField({
                     </>
                 )}
             </View>
-            {hasText && <ClearButton onPress={clear} />}
+            {hasText && (
+                <ClearSearchButton
+                    inputRef={inputRef}
+                    onClear={onClear}
+                    size={CLEAR_SIZE}
+                    inset={BORDER_WIDTH}
+                />
+            )}
         </View>
-    );
-}
-
-/**
- * The × at the field's right end. It isn't a printed surface, so it has no shadow and doesn't sink
- * when pressed. On the web, its keyboard focus ring sits inside the field's border.
- *
- * @param props.onPress - Empties the search.
- */
-function ClearButton({ onPress }: { onPress: () => void }) {
-    const [focusVisible, setFocusVisible] = useState(false);
-
-    return (
-        <Pressable
-            role="button"
-            aria-label="Clear search"
-            onPress={onPress}
-            onFocus={(event) => setFocusVisible(isFocusVisible(event))}
-            onBlur={() => setFocusVisible(false)}
-            // Out over the border to the field's edge, and as far on the left, so the target is 44
-            // points square.
-            hitSlop={{
-                top: BORDER_WIDTH,
-                right: BORDER_WIDTH,
-                bottom: BORDER_WIDTH,
-                left: BORDER_WIDTH,
-            }}
-            style={[styles.clear, focusVisible && styles.clearFocusRing]}
-        >
-            <HitArea hitSlop={BORDER_WIDTH} />
-            <ClearIcon color={colors.structural} />
-        </Pressable>
     );
 }
 
@@ -199,11 +163,6 @@ const styles = StyleSheet.create({
         backgroundColor: colors.card,
         boxShadow: offsetShadow(4, 'accent'),
     },
-    focusRing: {
-        outlineStyle: 'solid',
-        outlineWidth: 2,
-        outlineOffset: 3,
-    },
     icon: {
         position: 'absolute',
         top: 0,
@@ -233,20 +192,5 @@ const styles = StyleSheet.create({
         bottom: 0,
         justifyContent: 'center',
         pointerEvents: 'none',
-    },
-    clear: {
-        position: 'absolute',
-        top: BORDER_WIDTH,
-        right: BORDER_WIDTH,
-        width: CLEAR_SIZE,
-        height: CLEAR_SIZE,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    clearFocusRing: {
-        outlineStyle: 'solid',
-        outlineWidth: 2,
-        outlineOffset: -4,
-        outlineColor: colors.structural,
     },
 });

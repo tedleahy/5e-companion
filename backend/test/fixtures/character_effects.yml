@@ -4,12 +4,15 @@ one:
   character: one
   effect_key: hex
   name: Hex
+  source_kind: manual
   is_concentration: true
+  source_instance_key: fixture-hex
   state: {}
 
 two:
   character: two
   effect_key: poisoned
   name: Poisoned
+  source_kind: manual
   is_concentration: false
   state: {}

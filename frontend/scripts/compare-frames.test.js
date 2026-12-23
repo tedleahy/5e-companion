@@ -108,6 +108,7 @@ function installStubs() {
     stub(
         'mockups/shoot.sh',
         `printf 'mockup\\t%s\\n' "$*" >> "$CALLS"
+if [[ -n "\${QUERY:-}" ]]; then echo "$QUERY $*" >> "$CALLS"; fi
 shots="$FIXTURE_ROOT/mockups/shots"
 mkdir -p "$shots"
 mockup=$1
@@ -122,19 +123,21 @@ done`,
 image=seeded
 if [[ "$EXPO_PUBLIC_API_TOKEN" == '${wrongToken}' ]]; then image=signedOut; fi
 if [[ "$EXPO_PUBLIC_API_URL" == '${wrongUrl}' ]]; then image=unavailable; fi
+if [[ "$1" == *'?tab=stats' ]]; then image=signedOut; fi
+if [[ "$1" == *'?tab=spells' ]]; then image=unavailable; fi
+name="$(echo "$1" | tr -c 'a-z0-9-\n' '-' | sed 's/^-*//; s/-*$//')"
+name="\${name:-characters}"
 mkdir -p shots
 for size in 390x812 820x1180 1180x820 1440x900; do
     [[ "$size" == "\${OMIT_VIEWPORT:-}" ]] && continue
-    cp "$FIXTURE_ROOT/images/$image.png" "shots/characters-$size.png"
+    cp "$FIXTURE_ROOT/images/$image.png" "shots/$name-$size.png"
 done`,
     );
     stub(
         'stubs/docker',
         `printf 'docker\\t%s\\n' "$*" >> "$CALLS"
 case "$*" in
-    'compose ps --status running --services')
-        if [[ "\${POSTGRES_RUNNING:-0}" == 1 ]]; then echo postgres; fi ;;
-    'compose up -d --wait postgres'|'compose stop postgres') ;;
+    'compose up -d --wait postgres') ;;
     *) exit 98 ;;
 esac`,
     );
@@ -143,7 +146,7 @@ esac`,
         `printf 'mise\\t%s\\t%s\\n' "$PWD" "$*" >> "$CALLS"
 # compare-frames also runs the app shoot through mise. Reject anything else.
 case "$1 $2 $3" in
-    'exec -- bin/rails'|'exec -- ./scripts/shoot.sh') ;;
+    'exec -- bin/rails'|'exec -- node'|'exec -- ./scripts/shoot.sh') ;;
     *) exit 98 ;;
 esac
 shift 2
@@ -207,14 +210,14 @@ function writeFrames(entries, stepId = id) {
 }
 
 /** Runs the real comparison from a subdirectory with its service and screenshot commands stubbed. */
-function compare(environment = {}) {
+function compare(environment = {}, stepId = id) {
     const script = path.join(fixture.root, 'bin/compare-frames');
     mkdirSync(path.dirname(script), { recursive: true });
     // A missing CLI must fail even when the test expects a nonzero exit status.
     copyFileSync(path.join(repository, 'bin/compare-frames'), script);
     const pidFile = path.join(fixture.root, `server-${fixture.pidFiles.length}.pid`);
     fixture.pidFiles.push(pidFile);
-    const result = spawnSync('bash', [script, id], {
+    const result = spawnSync('bash', [script, stepId], {
         cwd: path.join(fixture.root, 'frontend'),
         env: { ...fixture.env, SERVER_PID_FILE: pidFile, ...environment },
         encoding: 'utf8',
@@ -270,9 +273,7 @@ it('starts and cleans up the seeded API and groups the mockup screenshots', asyn
     expect(result.status).toBe(0);
 
     expect(result.calls.filter((call) => call.startsWith('docker\t'))).toEqual([
-        'docker\tcompose ps --status running --services',
         'docker\tcompose up -d --wait postgres',
-        'docker\tcompose stop postgres',
     ]);
 
     const backend = path.join(fixture.root, 'backend');
@@ -309,16 +310,6 @@ it('starts and cleans up the seeded API and groups the mockup screenshots', asyn
     await expectServerStopped(result.pidFile);
 });
 
-it('leaves an already running Postgres service alone', () => {
-    writeFrames([phone]);
-    const result = compare({ POSTGRES_RUNNING: '1' });
-    expect(result.status).toBe(0);
-
-    expect(result.calls.filter((call) => call.startsWith('docker\t'))).toEqual([
-        'docker\tcompose ps --status running --services',
-    ]);
-});
-
 it('groups each route and environment and copies its shots before the next export overwrites them', () => {
     const signedOutDesktop = { ...signedOut, frame: 'd8', viewport: desktop.viewport };
     writeFrames([phone, signedOut, unavailable, signedOutDesktop]);
@@ -341,6 +332,27 @@ it('groups each route and environment and copies its shots before the next expor
     expect(readFileSync(comparisonFile('9-app.png')).toString('base64')).toBe(images.unavailable);
 
     expect(readFileSync(comparisonFile('d8-app.png')).toString('base64')).toBe(images.signedOut);
+});
+
+it('captures distinct tab query routes and groups sizes of the same tab', () => {
+    const stats = { ...phone, route: '/characters/brenna?tab=stats' };
+    const statsDesktop = { ...desktop, route: '/characters/brenna?tab=stats' };
+    const spells = { ...phone, frame: '7', route: '/characters/brenna?tab=spells' };
+    writeFrames([stats, statsDesktop, spells]);
+    const result = compare();
+    expect(result.status).toBe(0);
+
+    const frontend = path.join(fixture.root, 'frontend');
+    expect(result.calls.filter((call) => call.startsWith('app\t'))).toEqual([
+        `app\t${frontend}\t/characters/brenna?tab=stats\t${apiUrl}\t${apiToken}`,
+        `app\t${frontend}\t/characters/brenna?tab=spells\t${apiUrl}\t${apiToken}`,
+    ]);
+
+    expect(readFileSync(comparisonFile('1-app.png')).toString('base64')).toBe(images.signedOut);
+
+    expect(readFileSync(comparisonFile('d1-app.png')).toString('base64')).toBe(images.signedOut);
+
+    expect(readFileSync(comparisonFile('7-app.png')).toString('base64')).toBe(images.unavailable);
 });
 
 it('writes the commit, paired images, and controls in frame order', () => {
@@ -411,6 +423,39 @@ it('writes the commit, paired images, and controls in frame order', () => {
     });
 });
 
+it('shows a mockup-only frame on its own, without starting the API or exporting the app', () => {
+    writeFrames([{ frame: '59', mockup: 'character-sheet' }]);
+    const result = compare();
+    expect(result.status).toBe(0);
+
+    expect(result.calls).toEqual(['mockup\tcharacter-sheet 59']);
+
+    expect(existsSync(comparisonFile('commit'))).toBe(true);
+
+    expect(existsSync(comparisonFile('59-app.png'))).toBe(false);
+
+    const html = readFileSync(comparisonFile('index.html'), 'utf8');
+    expect(html).toContain('<h2>Frame 59</h2>');
+
+    const sources = [...html.matchAll(/<img\b[^>]*\bsrc="([^"]*)"/gi)].map((m) => m[1]);
+    expect(sources).toEqual([`data:image/png;base64,${images.mockup}`]);
+
+    // There is nothing to overlay the mockup on.
+    expect(html).not.toContain('<input');
+});
+
+it('exports the app only for the frames with a route', () => {
+    writeFrames([{ frame: '59', mockup: 'character-sheet' }, phone]);
+    const result = compare();
+    expect(result.status).toBe(0);
+
+    expect(result.calls.filter((call) => call.startsWith('app\t'))).toHaveLength(1);
+
+    expect(existsSync(comparisonFile('59-app.png'))).toBe(false);
+
+    expect(existsSync(comparisonFile('1-app.png'))).toBe(true);
+});
+
 it('replaces the previous comparison directory on a second run', () => {
     writeFrames([phone, desktop]);
     expect(compare().status).toBe(0);
@@ -435,7 +480,7 @@ it('names a missing app screenshot and still stops the server', async () => {
     await expectServerStopped(result.pidFile);
 });
 
-it('fails when the API never answers and still stops the services it started', async () => {
+it('fails when the API never answers, stops Rails and leaves Postgres running', async () => {
     writeFrames([phone]);
     const result = compare({ API_DOWN: '1' });
     expect(result.status).not.toBe(0);
@@ -446,7 +491,36 @@ it('fails when the API never answers and still stops the services it started', a
 
     expect(result.calls.some((call) => call.startsWith('app\t'))).toBe(false);
 
-    expect(result.calls).toContain('docker\tcompose stop postgres');
+    expect(result.calls).not.toContain('docker\tcompose stop postgres');
 
     await expectServerStopped(result.pidFile);
 }, 75000);
+
+it('runs the browser smoke test and uses distinct captures for seeded sheets on the same route', () => {
+    const play = { ...phone, mockup: 'character-sheet', route: '/characters/4' };
+    writeFrames([play, { ...play, frame: '2', state: 'compact' }], '1.9');
+    stub(
+        'stubs/node',
+        `[[ "$1" == scripts/compare-sheets.js ]]
+[[ "$EXPO_PUBLIC_API_URL" == '${apiUrl}' && "$EXPO_PUBLIC_API_TOKEN" == '${apiToken}' ]]
+[[ "$EXPO_PUBLIC_FIXTURES" == false ]]
+cp "$FIXTURE_ROOT/images/seeded.png" "$2/1-app.png"
+cp "$FIXTURE_ROOT/images/signedOut.png" "$2/2-app.png"`,
+    );
+    const result = compare({ EXPO_PUBLIC_FIXTURES: 'true' }, '1.9');
+    expect(result.status).toBe(0);
+
+    expect(readFileSync(path.join(fixture.root, sheet, 'comparison/1.9/2-app.png'), 'base64')).toBe(
+        images.signedOut,
+    );
+});
+
+it('scrolls just the variants mockup to the two-class plate', () => {
+    const mockup = 'character-sheet';
+    writeFrames([
+        { frame: '1', mockup },
+        { frame: '6', mockup, mockupScroll: 690 },
+    ]);
+    const result = compare();
+    expect(result.calls).toContain('scroll=690 character-sheet 6');
+});

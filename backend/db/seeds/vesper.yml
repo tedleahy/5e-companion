@@ -1,0 +1,104 @@
+name: Vesper Quill
+list:
+  strength: 8
+  dexterity: 16
+  constitution: 11
+  intelligence: 17
+  wisdom: 13
+  charisma: 12
+  token_ink: "#5c3d88"
+  race_name: "Gnome"
+  subrace_name: "Rock gnome"
+  maximum_hit_points: 26
+  current_hit_points: 12
+  overrides: {}
+  classes:
+    - {name: "Wizard", level: 5, subclass_name: "Divination"}
+    - {name: "Rogue", level: 2, subclass_name: null}
+  resources:
+    - {key: "spell_slot_1", name: "1st-level slots", current: 2, reset_on: "long_rest"}
+    - {key: "portent", name: "Portent", current: 1, maximum_override: 2, reset_on: "long_rest", class_name: "Wizard"}
+facts:
+  alignment: "chaotic_good"
+  inspiration: false
+  notes: "Foretold this morning: a 3 and a 17. The 17 is spent.\nThe observatory changes its locks at midwinter."
+  copper_pieces: 12
+  silver_pieces: 7
+  electrum_pieces: 3
+  gold_pieces: 48
+  platinum_pieces: 0
+  profile:
+    age: "64"
+    height: "3 ft 4 in"
+    appearance: "Ink to the elbows, and spectacles she only needs for small print"
+    personality_traits: "Answers the question you were about to ask."
+    ideals: "A locked door is a question."
+    bonds: "The observatory that expelled her, and the key she kept."
+    flaws: "Would rather be right than safe."
+proficiencies:
+  saving-throw-int: {"name": "INT", "category": "saving_throw", "ability": "int"}
+  saving-throw-wis: {"name": "WIS", "category": "saving_throw", "ability": "wis"}
+  skill-arcana: {"name": "Arcana", "category": "skill", "ability": "int"}
+  skill-investigation: {"name": "Investigation", "category": "skill", "ability": "int", "rank": "expertise"}
+  skill-stealth: {"name": "Stealth", "category": "skill", "ability": "dex"}
+  light-armor: {"name": "Light armor", "category": "armor"}
+  daggers: {"name": "Daggers", "category": "weapon"}
+  darts: {"name": "Darts", "category": "weapon"}
+  slings: {"name": "Slings", "category": "weapon"}
+  quarterstaffs: {"name": "Quarterstaffs", "category": "weapon"}
+  crossbows-light: {"name": "Light crossbows", "category": "weapon"}
+  thieves-tools: {"name": "Thieves' tools", "category": "tool", "rank": "expertise"}
+  tinkers-tools: {"name": "Tinker's tools", "category": "tool"}
+languages: ["Common", "Gnomish", "Thieves' Cant"]
+items:
+  - {"name": "Leather armor", "key": "equipment/leather-armor", "slot": "worn"}
+  - {"name": "Light crossbow", "key": "equipment/crossbow-light", "slot": "in_hand"}
+  - {"name": "Dagger", "key": "equipment/dagger", "slot": "belt"}
+  - {"name": "Component pouch", "key": "equipment/component-pouch", "slot": "belt"}
+  - {"name": "Crossbow bolt", "key": "equipment/crossbow-bolt", "quantity": 20}
+  - {"name": "Spellbook", "key": "equipment/spellbook"}
+  - {"name": "Thieves' tools", "key": "equipment/thieves-tools"}
+  - {"name": "Backpack", "key": "equipment/backpack"}
+  - {"name": "Rations", "key": "equipment/rations-1-day", "quantity": 3, "container": "Backpack"}
+  - {"name": "Waterskin", "key": "equipment/waterskin", "container": "Backpack"}
+  - {"name": "Tinker's tools", "key": "equipment/tinkers-tools", "container": "Backpack"}
+features:
+  - {"name": "Spellcasting", "kind": "class", "source": "wizard", "key": "spellcasting-wizard"}
+  - {"name": "Arcane recovery", "kind": "class", "source": "wizard", "key": "arcane-recovery"}
+  - {"name": "Divination savant", "kind": "subclass", "source": "divination", "description": "Copy divination spells for half the gold and time"}
+  - {"name": "Portent", "kind": "subclass", "source": "divination", "description": "Swap a roll for a foretold d20, long rest"}
+  - {"name": "Expertise", "kind": "class", "source": "rogue", "key": "rogue-expertise-1"}
+  - {"name": "Sneak attack", "kind": "class", "source": "rogue", "key": "sneak-attack"}
+  - {"name": "Thieves' cant", "kind": "class", "source": "rogue", "key": "thieves-cant"}
+  - {"name": "Cunning action", "kind": "class", "source": "rogue", "key": "cunning-action"}
+  - {"name": "Darkvision", "kind": "race", "source": "gnome", "key": "darkvision"}
+  - {"name": "Gnome cunning", "kind": "race", "source": "gnome", "key": "gnome-cunning"}
+  - {"name": "Artificer's lore", "kind": "subrace", "source": "rock-gnome", "key": "artificers-lore"}
+  - {"name": "Tinker", "kind": "subrace", "source": "rock-gnome", "key": "tinker"}
+resources:
+  - {"key": "spell_slot_1", "name": "1st-level slots", "current": 2, "reset_on": "long_rest", "slot_level": 1}
+  - {"key": "spell_slot_2", "name": "2nd-level slots", "current": 1, "reset_on": "long_rest", "slot_level": 2}
+  - {"key": "spell_slot_3", "name": "3rd-level slots", "current": 1, "reset_on": "long_rest", "slot_level": 3}
+  - {"key": "arcane_recovery", "name": "Arcane recovery", "current": 1, "reset_on": "long_rest", "class_name": "Wizard"}
+  - {"key": "portent", "name": "Portent", "current": 1, "reset_on": "long_rest", "maximum_override": 2, "class_name": "Wizard"}
+  - {"key": "hit_dice", "name": "Wizard hit dice", "current": 3, "reset_on": "long_rest", "class_name": "Wizard"}
+  - {"key": "hit_dice", "name": "Rogue hit dice", "current": 2, "reset_on": "long_rest", "class_name": "Rogue"}
+spells:
+  fire-bolt: prepared
+  mage-hand: prepared
+  message: prepared
+  minor-illusion: prepared
+  charm-person: prepared
+  comprehend-languages: unprepared
+  detect-magic: unprepared
+  disguise-self: unprepared
+  find-familiar: unprepared
+  identify: unprepared
+  mage-armor: prepared
+  shield: prepared
+  detect-thoughts: prepared
+  flaming-sphere: prepared
+  invisibility: unprepared
+  misty-step: prepared
+  clairvoyance: prepared
+  counterspell: prepared

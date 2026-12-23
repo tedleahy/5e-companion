@@ -1,0 +1,97 @@
+name: Brenna Duskhollow
+list:
+  strength: 10
+  dexterity: 14
+  constitution: 14
+  intelligence: 12
+  wisdom: 12
+  charisma: 18
+  token_ink: "#2560b0"
+  race_name: "Half-elf"
+  subrace_name: null
+  maximum_hit_points: 44
+  current_hit_points: 31
+  temporary_hit_points: 5
+  overrides: {}
+  classes:
+    - {name: "Warlock", level: 6, subclass_name: "the Fiend"}
+  resources:
+    - {key: "pact_magic", name: "Pact magic", current: 1, maximum_override: null, reset_on: "short_rest", class_name: "Warlock"}
+  effects:
+    - {effect_key: "hex", name: "Hex", is_concentration: true}
+facts:
+  alignment: "chaotic_neutral"
+  background_name: "Acolyte"
+  inspiration: true
+  notes: "Owes the Fiend one favor, unspecified.\nSunless Crown: the third door on the left is a mimic.\nSession 11: the ferryman takes silver, not gold.\nBrother Tamsin keeps a ledger of everyone who visits the shrine.\nSession 12: borrowed Alarra's ring of spell storing. Give it back.\nThe ogre chieftain wants the brand on her palm, not her.\nSession 13: the map in the chapel is upside down on purpose."
+  copper_pieces: 5
+  silver_pieces: 30
+  electrum_pieces: 0
+  gold_pieces: 112
+  platinum_pieces: 2
+  profile:
+    age: "27"
+    height: "5 ft 7 in"
+    appearance: "Ash-gray hair, and a brand on her left palm that warms near fiends"
+    personality_traits: "Quotes scripture at the worst moments, and means it less every year."
+    ideals: "Knowledge is owed to whoever will use it."
+    bonds: "The temple that raised her, and the thing that answered when the temple didn't."
+    flaws: "Trusts a bargain more than a friend."
+    allies: "Alarra Vane, who knows."
+    enemies: "Brother Tamsin, who suspects."
+proficiencies:
+  saving-throw-wis: {"name": "WIS", "category": "saving_throw", "ability": "wis"}
+  saving-throw-cha: {"name": "CHA", "category": "saving_throw", "ability": "cha"}
+  skill-arcana: {"name": "Arcana", "category": "skill", "ability": "int"}
+  skill-deception: {"name": "Deception", "category": "skill", "ability": "cha"}
+  skill-insight: {"name": "Insight", "category": "skill", "ability": "wis"}
+  skill-perception: {"name": "Perception", "category": "skill", "ability": "wis"}
+  skill-persuasion: {"name": "Persuasion", "category": "skill", "ability": "cha"}
+  skill-religion: {"name": "Religion", "category": "skill", "ability": "int"}
+  light-armor: {"name": "Light armor", "category": "armor"}
+  simple-weapons: {"name": "Simple weapons", "category": "weapon"}
+languages: ["Common", "Elvish", "Celestial", "Infernal"]
+items:
+  - {"name": "Leather armor", "key": "equipment/leather-armor", "slot": "worn"}
+  - {"name": "Crystal", "key": "equipment/crystal", "slot": "in_hand"}
+  - {"name": "Dagger", "key": "equipment/dagger", "slot": "belt", "quantity": 2}
+  - {"name": "Ring of spell storing", "key": "magic-items/ring-of-spell-storing", "slot": "worn", "attuned": true}
+  - {"name": "Potion of healing", "key": "magic-items/potion-of-healing-common", "quantity": 2}
+  - {"name": "Backpack", "key": "equipment/backpack"}
+  - {"name": "Bedroll", "key": "equipment/bedroll", "container": "Backpack"}
+  - {"name": "Rations", "key": "equipment/rations-1-day", "quantity": 5, "container": "Backpack"}
+  - {"name": "Hempen rope", "key": "equipment/rope-hempen-50-feet", "container": "Backpack"}
+  - {"name": "Waterskin", "key": "equipment/waterskin", "container": "Backpack"}
+  - {"name": "Tinderbox", "key": "equipment/tinderbox", "container": "Backpack"}
+  - {"name": "Prayer book"}
+features:
+  - {"name": "Pact magic", "kind": "class", "source": "warlock", "key": "pact-magic"}
+  - {"name": "Eldritch invocations", "kind": "class", "source": "warlock", "key": "eldritch-invocations"}
+  - {"name": "Agonizing blast", "kind": "class", "source": "warlock", "key": "eldritch-invocation-agonizing-blast"}
+  - {"name": "Devil's sight", "kind": "class", "source": "warlock", "key": "eldritch-invocation-devils-sight"}
+  - {"name": "Repelling blast", "kind": "class", "source": "warlock", "key": "eldritch-invocation-repelling-blast"}
+  - {"name": "Pact of the blade", "kind": "class", "source": "warlock", "key": "pact-of-the-blade"}
+  - {"name": "Dark One's blessing", "kind": "subclass", "source": "fiend", "key": "dark-ones-blessing"}
+  - {"name": "Dark One's own luck", "kind": "subclass", "source": "fiend", "key": "dark-ones-own-luck"}
+  - {"name": "Darkvision", "kind": "race", "source": "half-elf", "key": "darkvision"}
+  - {"name": "Fey ancestry", "kind": "race", "source": "half-elf", "key": "fey-ancestry"}
+  - {"name": "Skill versatility", "kind": "race", "source": "half-elf", "key": "skill-versatility"}
+  - {"name": "Shelter of the faithful", "kind": "background", "source": "acolyte", "description": "Care and healing at temples of the faith"}
+  - {"name": "Magic initiate", "kind": "feat", "source": "magic-initiate", "description": "Two cleric cantrips and cure wounds once a day", "level": 4}
+resources:
+  - {"key": "pact_magic", "name": "Pact magic", "current": 1, "reset_on": "short_rest", "class_name": "Warlock"}
+  - {"key": "dark_ones_own_luck", "name": "Dark One's own luck", "current": 1, "reset_on": "short_rest", "class_name": "Warlock"}
+  - {"key": "hit_dice", "name": "Hit dice", "current": 4, "reset_on": "long_rest", "class_name": "Warlock"}
+  - {"key": "magic_initiate", "name": "Magic initiate", "current": 1, "reset_on": "long_rest", "maximum_override": 1}
+  - {"key": "ring_of_spell_storing", "name": "Ring of spell storing", "current": 3, "reset_on": "manual", "maximum_override": 5}
+spells:
+  eldritch-blast: prepared
+  chill-touch: prepared
+  prestidigitation: prepared
+  armor-of-agathys: prepared
+  charm-person: prepared
+  hex: prepared
+  invisibility: prepared
+  mirror-image: prepared
+  scorching-ray: prepared
+  fireball: prepared

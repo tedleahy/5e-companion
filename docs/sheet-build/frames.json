@@ -60,5 +60,279 @@
       "viewport": "1440x900",
       "env": { "EXPO_PUBLIC_API_URL": "http://127.0.0.1:9" }
     }
+  ],
+  "1.0": [
+    { "frame": "59", "mockup": "character-sheet" },
+    { "frame": "60", "mockup": "character-sheet" },
+    { "frame": "61", "mockup": "character-sheet" },
+    { "frame": "62", "mockup": "character-sheet" },
+    { "frame": "d5", "mockup": "character-sheet" },
+    { "frame": "t6", "mockup": "character-sheet" }
+  ],
+  "1.1": [
+    { "frame": "1", "mockup": "character-sheet" },
+    { "frame": "7", "mockup": "character-sheet" },
+    { "frame": "8", "mockup": "character-sheet" },
+    { "frame": "9", "mockup": "character-sheet" },
+    { "frame": "12", "mockup": "character-sheet" },
+    { "frame": "15", "mockup": "character-sheet" },
+    { "frame": "d1", "mockup": "character-sheet" },
+    { "frame": "d2", "mockup": "character-sheet" },
+    { "frame": "d6", "mockup": "character-sheet" },
+    { "frame": "d7", "mockup": "character-sheet" },
+    { "frame": "d8", "mockup": "character-sheet" },
+    { "frame": "d9", "mockup": "character-sheet" },
+    { "frame": "d10", "mockup": "character-sheet" },
+    { "frame": "d11", "mockup": "character-sheet" },
+    { "frame": "d12", "mockup": "character-sheet" },
+    { "frame": "d20", "mockup": "character-sheet" },
+    { "frame": "t1", "mockup": "character-sheet" },
+    { "frame": "t2", "mockup": "character-sheet" },
+    { "frame": "t3", "mockup": "character-sheet" },
+    { "frame": "t7", "mockup": "character-sheet" },
+    { "frame": "t8", "mockup": "character-sheet" },
+    { "frame": "t10", "mockup": "character-sheet" },
+    { "frame": "t15", "mockup": "character-sheet" },
+    { "frame": "t23", "mockup": "character-sheet" }
+  ],
+  "F1": [
+    {
+      "frame": "59",
+      "mockup": "character-sheet",
+      "route": "/characters/loading",
+      "viewport": "390x812",
+      "env": { "EXPO_PUBLIC_FIXTURES": "true" }
+    },
+    {
+      "frame": "60",
+      "mockup": "character-sheet",
+      "route": "/characters/brenna",
+      "viewport": "390x812",
+      "env": { "EXPO_PUBLIC_API_URL": "http://127.0.0.1:9" }
+    },
+    {
+      "frame": "61",
+      "mockup": "character-sheet",
+      "route": "/characters/missing",
+      "viewport": "390x812",
+      "env": { "EXPO_PUBLIC_FIXTURES": "true" }
+    }
+  ],
+  "F4": [
+    {
+      "frame": "1",
+      "mockup": "character-sheet",
+      "route": "/characters/brenna",
+      "viewport": "390x812",
+      "env": { "EXPO_PUBLIC_FIXTURES": "true" }
+    },
+    { "frame": "2", "mockup": "character-sheet" },
+    { "frame": "6", "mockup": "character-sheet" },
+    {
+      "frame": "7",
+      "mockup": "character-sheet",
+      "route": "/characters/alarra",
+      "viewport": "390x812",
+      "env": { "EXPO_PUBLIC_FIXTURES": "true" }
+    },
+    {
+      "frame": "44",
+      "mockup": "character-sheet",
+      "route": "/characters/thorn",
+      "viewport": "390x812",
+      "env": { "EXPO_PUBLIC_FIXTURES": "true" }
+    },
+    { "frame": "62", "mockup": "character-sheet" }
+  ],
+  "F5": [
+    {
+      "frame": "1",
+      "mockup": "character-sheet",
+      "route": "/characters/brenna",
+      "viewport": "390x812",
+      "env": { "EXPO_PUBLIC_FIXTURES": "true" }
+    },
+    { "frame": "2", "mockup": "character-sheet" },
+    {
+      "frame": "7",
+      "mockup": "character-sheet",
+      "route": "/characters/alarra",
+      "viewport": "390x812",
+      "env": { "EXPO_PUBLIC_FIXTURES": "true" }
+    },
+    { "frame": "62", "mockup": "character-sheet" },
+    { "frame": "d41", "mockup": "character-sheet" }
+  ],
+  "F6": [
+    {
+      "frame": "10",
+      "mockup": "character-sheet",
+      "route": "/characters/alarra?tab=stats",
+      "viewport": "390x812",
+      "env": { "EXPO_PUBLIC_FIXTURES": "true" }
+    },
+    { "frame": "d1", "mockup": "character-sheet" },
+    { "frame": "d8", "mockup": "character-sheet" },
+    { "frame": "d41", "mockup": "character-sheet" }
+  ],
+  "B5d": [{ "frame": "62", "mockup": "character-sheet" }],
+  "F7": [
+    {
+      "frame": "3",
+      "mockup": "character-sheet",
+      "route": "/characters/brenna?tab=spells",
+      "viewport": "390x812",
+      "env": { "EXPO_PUBLIC_FIXTURES": "true" }
+    },
+    {
+      "frame": "8",
+      "mockup": "character-sheet",
+      "route": "/characters/alarra?tab=spells",
+      "viewport": "390x812",
+      "env": { "EXPO_PUBLIC_FIXTURES": "true" }
+    }
+  ],
+  "F9": [
+    {
+      "frame": "15",
+      "mockup": "character-sheet",
+      "route": "/characters/brenna?tab=character",
+      "viewport": "390x812",
+      "env": { "EXPO_PUBLIC_FIXTURES": "true" }
+    },
+    { "frame": "d12", "mockup": "character-sheet" }
+  ],
+  "F8": [
+    {
+      "frame": "14",
+      "mockup": "character-sheet",
+      "route": "/characters/brenna?tab=gear",
+      "viewport": "390x812",
+      "env": { "EXPO_PUBLIC_FIXTURES": "true" }
+    },
+    { "frame": "d16", "mockup": "character-sheet" },
+    { "frame": "d41", "mockup": "character-sheet" }
+  ],
+  "1.9": [
+    {
+      "frame": "1",
+      "mockup": "character-sheet",
+      "route": "/characters/4",
+      "data": "seeded",
+      "viewport": "390x812",
+      "shows": "Pact magic"
+    },
+    {
+      "frame": "2",
+      "mockup": "character-sheet",
+      "route": "/characters/4",
+      "data": "seeded",
+      "viewport": "390x812",
+      "shows": "Pact magic",
+      "state": "compact"
+    },
+    {
+      "frame": "3",
+      "mockup": "character-sheet",
+      "route": "/characters/4?tab=spells",
+      "data": "seeded",
+      "viewport": "390x812",
+      "shows": "Cantrips",
+      "state": "compact"
+    },
+    {
+      "frame": "6",
+      "mockup": "character-sheet",
+      "route": "/characters/3",
+      "data": "seeded",
+      "viewport": "390x812",
+      "shows": "Rogue hit dice",
+      "mockupScroll": 690
+    },
+    {
+      "frame": "7",
+      "mockup": "character-sheet",
+      "route": "/characters/2",
+      "data": "seeded",
+      "viewport": "390x812",
+      "shows": "Spell slots"
+    },
+    {
+      "frame": "8",
+      "mockup": "character-sheet",
+      "route": "/characters/2?tab=spells",
+      "data": "seeded",
+      "viewport": "390x812",
+      "shows": "11 of 11 prepared",
+      "state": "compact"
+    },
+    {
+      "frame": "10",
+      "mockup": "character-sheet",
+      "route": "/characters/2?tab=stats",
+      "data": "seeded",
+      "viewport": "390x812",
+      "shows": "Set by you"
+    },
+    {
+      "frame": "14",
+      "mockup": "character-sheet",
+      "route": "/characters/4?tab=gear",
+      "data": "seeded",
+      "viewport": "390x812",
+      "shows": "Prayer book",
+      "state": "compact"
+    },
+    {
+      "frame": "15",
+      "mockup": "character-sheet",
+      "route": "/characters/4?tab=character",
+      "data": "seeded",
+      "viewport": "390x812",
+      "shows": "Show all",
+      "state": "compact"
+    },
+    {
+      "frame": "44",
+      "mockup": "character-sheet",
+      "route": "/characters/1",
+      "data": "seeded",
+      "viewport": "390x812",
+      "shows": "Warhammer"
+    },
+    {
+      "frame": "59",
+      "mockup": "character-sheet",
+      "route": "/characters/4",
+      "data": "seeded",
+      "viewport": "390x812",
+      "shows": "Loading character…",
+      "state": "loading"
+    },
+    {
+      "frame": "60",
+      "mockup": "character-sheet",
+      "route": "/characters/4",
+      "data": "seeded",
+      "viewport": "390x812",
+      "shows": "Couldn't load this character",
+      "state": "failed"
+    },
+    {
+      "frame": "61",
+      "mockup": "character-sheet",
+      "route": "/characters/0",
+      "data": "seeded",
+      "viewport": "390x812",
+      "shows": "Character not found"
+    },
+    {
+      "frame": "62",
+      "mockup": "character-sheet",
+      "route": "/characters/6",
+      "data": "seeded",
+      "viewport": "390x812",
+      "shows": "Lay on hands"
+    }
   ]
 }

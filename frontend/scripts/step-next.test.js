@@ -1,4 +1,4 @@
-// cspell:words NOSYSTEM esac
+// cspell:words NOSYSTEM esac varint statev worktrees
 const { spawnSync } = require('node:child_process');
 const {
     copyFileSync,
@@ -11,6 +11,7 @@ const {
 } = require('node:fs');
 const { tmpdir } = require('node:os');
 const path = require('node:path');
+const { DatabaseSync } = require('node:sqlite');
 
 const repository = path.resolve(__dirname, '../..');
 const id = '0.2b';
@@ -58,6 +59,7 @@ beforeEach(() => {
         [
             'add',
             '--',
+            'backend/.gitkeep',
             'bin/check-step',
             'bin/compare-frames',
             'frontend/package.json',
@@ -83,7 +85,8 @@ function installFixtures() {
         `#!/usr/bin/env bash
 printf 'check-step %s %s\\n' "$*" "$PWD" >> "$CALLS"
 printf '%s\\n' 'Scope: passed' "Frontend: \${CHECK_FRONTEND:-passed}" \\
-    'Accessibility: passed' 'Backend: skipped, no backend changes' 'Size: 42 lines added.'
+    'Accessibility: passed' 'Smoke test: passed' 'Backend: skipped, no backend changes' \\
+    'Size: 42 lines added.'
 exit "\${CHECK_STATUS:-0}"
 `,
         0o755,
@@ -109,6 +112,14 @@ fi
         0o755,
     );
     writeFile(path.join(fixture.main, 'frontend/package.json'), '{}');
+    writeFile(path.join(fixture.main, 'backend/.gitkeep'), '');
+    stub(
+        'mise',
+        `[[ "$#" -eq 7 && "$*" == 'exec -- bundle exec ruby script/drop_worktree_test_databases.rb '* ]] || exit 98
+[[ ! -e "$7" && -z "\${DATABASE_URL:-}" ]] || exit 98
+exit "\${DROP_DATABASES_STATUS:-0}"
+`,
+    );
     stub('codex', 'exit 98');
     stub(
         'claude',
@@ -129,6 +140,7 @@ case "$1 $2" in
         cp "$2" "$FIXTURE_ROOT/pr-body"
         echo '${pullRequest}' ;;
     "pr merge")
+        [[ -z "\${PR_MERGE_FAILS:-}" ]] || exit 1
         git --git-dir="$FIXTURE_ROOT/origin.git" update-ref "refs/heads/${milestone}" "refs/heads/${branch}"
         # Deleting the remote branch makes the fetch that follows the merge fail.
         if [[ -n "\${MILESTONE_GONE:-}" ]]; then
@@ -154,6 +166,7 @@ ${body}
 function copyStepFiles() {
     return [
         'bin/step-next',
+        'bin/antigravity-usage',
         `${sheet}/templates/build-prompt.md`,
         `${sheet}/templates/reviewer-prompt.md`,
         `${sheet}/templates/fix-prompt.md`,
@@ -196,10 +209,13 @@ function commit(subject, files) {
     git('commit', '-m', subject, '--', ...files);
 }
 
-function writeBrief(implementer = 'Opus 5.5') {
+function writeBrief(
+    implementer = 'Opus 5.5',
+    reviewer = implementer === 'Opus 5.5' ? 'GPT-6.2 Sol' : 'Opus 5.5',
+) {
     write(
         brief,
-        `# Step ${id}: ${title}\n\nMilestone branch: ${milestone}     Step branch: ${branch}\nImplementer: ${implementer}     Depends on: none\n`,
+        `# Step ${id}: ${title}\n\nMilestone branch: ${milestone}     Step branch: ${branch}\nImplementer: ${implementer}\nReviewer: ${reviewer}\nDepends on: none\n`,
     );
     commit('Fixture brief', [brief]);
 }
@@ -218,7 +234,10 @@ function reviewPath(round) {
 
 function writeReview(round, findings) {
     const footer = findings === undefined ? '' : `\nOpen must-fix findings: ${findings}\n\n`;
-    write(reviewPath(round), `# Review round ${round}\n\nFinding from round ${round}.\n${footer}`);
+    write(
+        reviewPath(round),
+        `# Review round ${round}\n\n## Questions for you\n\nNone.\n\n## Findings\n\nFinding from round ${round}.\n${footer}`,
+    );
 }
 
 function recordReview(round, findings) {
@@ -302,12 +321,109 @@ describe('the build', () => {
         expect(calls()).toEqual([]);
     });
 
-    it('refuses a brief whose implementer it does not know', () => {
-        writeBrief('Grok 4.7');
+    it('offers a named implementer and keeps the default reviewer', () => {
+        const result = next(['F2', '--implementer', 'Gemini 4 Neon on Cursor']);
+        expect(result.status).toBe(0);
+
+        expect(result.output).toContain('Model: Gemini 4 Neon on Cursor\nThread: Step F2 build\n');
+
+        expect(promptOf(result)).toContain('Implementer: Gemini 4 Neon on Cursor');
+
+        expect(promptOf(result)).toContain('Reviewer: GPT-6.2 Sol');
+    });
+
+    it('keeps the backend reviewer when only the implementer is named', () => {
+        const result = next(['B5a', '--implementer', 'Gemini 4 Neon']);
+        expect(result.status).toBe(0);
+
+        expect(result.output).toContain('Model: Gemini 4 Neon\nThread: Step B5a build\n');
+
+        expect(result.output).not.toContain('Provider:');
+
+        expect(promptOf(result)).toContain('Reviewer: Opus 5.5');
+    });
+
+    it('tells the builder where a named reviewer runs', () => {
+        const result = next(['F2', '--reviewer', 'Gemini 4 Neon on Cursor']);
+        expect(result.status).toBe(0);
+
+        expect(result.output).toContain('Model: Opus 5.5\nThread: Step F2 build\n');
+
+        expect(promptOf(result)).toContain('Reviewer: Gemini 4 Neon on Cursor');
+    });
+
+    it.each([
+        ['F2', 'GPT-6.2 Sol', 'Opus 5.5'],
+        ['F2', 'GPT-6.2 Sol on Cursor', 'Opus 5.5'],
+        ['B5a', 'Opus 5.5, max effort', 'GPT-6.2 Sol'],
+    ])('swaps the pair when step %s is built by %s', (step, implementer, reviewer) => {
+        const result = next([step, '--implementer', implementer]);
+        expect(result.status).toBe(0);
+
+        expect(promptOf(result)).toContain(`Implementer: ${implementer}\nReviewer: ${reviewer}\n`);
+    });
+
+    it.each([
+        [['--reviewer', 'Opus 5.5']],
+        [['--implementer', 'Gemini 4 Neon on Cursor', '--reviewer', 'Gemini 4 Neon']],
+    ])('refuses a model reviewing its own work: %j', (flags) => {
+        const result = next(['F2', ...flags]);
+        expect(result.status).not.toBe(0);
+
+        expect(result.output).toContain("can't review its own work");
+    });
+
+    it('refuses a brief changed so that a model reviews its own work', () => {
+        writeBrief('GPT-6.2 Sol on Cursor', 'GPT-6.2 Sol');
         const result = next();
         expect(result.status).not.toBe(0);
 
-        expect(result.output).toContain('has to name Opus 5.5 or GPT-6.2 Sol');
+        expect(result.output).toContain("can't review its own work");
+    });
+
+    it('gives the model lines only to a builder who has no brief yet', () => {
+        expect(promptOf(next())).toContain('Copy these lines into the brief exactly');
+
+        writeBrief();
+        expect(promptOf(next())).not.toContain('Copy these lines into the brief exactly');
+    });
+
+    it('follows a brief whose implementer changed partway through', () => {
+        writeBrief();
+        recordBuild();
+        recordReview(1, 1);
+        writeBrief('Gemini 4 Neon on Cursor', 'GPT-6.2 Sol');
+        expectStage(next(), 'fixes', 'Gemini 4 Neon on Cursor');
+    });
+
+    it('asks for a reviewer when the brief names someone outside the usual pair', () => {
+        writeBrief('Gemini 4 Neon', '');
+        const result = next();
+        expect(result.status).not.toBe(0);
+
+        expect(result.output).toContain('needs an Implementer line and a Reviewer line');
+    });
+
+    it('follows a brief that names its own implementer, reviewer and provider', () => {
+        writeBrief('Gemini 4 Neon on Cursor', 'GPT-6.2 Sol');
+        const build = next();
+        expect(build.status).toBe(0);
+
+        expect(build.output).toContain('Model: Gemini 4 Neon on Cursor\nThread: Step 0.2b build\n');
+
+        recordBuild();
+        const review = next();
+        expectStage(review, 'review', 'GPT-6.2 Sol');
+
+        expect(review.output).not.toContain('Provider:');
+    });
+
+    it('refuses a command that names someone other than the brief', () => {
+        writeBrief('Opus 5.5', 'GPT-6.2 Sol');
+        const result = next([id, '--implementer', 'Gemini 4 Neon']);
+        expect(result.status).not.toBe(0);
+
+        expect(result.output).toContain('already recorded in');
     });
 
     it.each([
@@ -322,13 +438,43 @@ describe('the build', () => {
         expect(calls()).toEqual([`check-step ${id} ${fixture.worktree}`]);
 
         const prompt = promptOf(result);
-        expect(prompt).toContain(`git diff ${milestone}...${branch}`);
+        expect(prompt).toContain(`git diff origin/${milestone}...${branch}`);
 
         expect(prompt).toContain(reviewPath(1));
 
         expect(prompt).toContain(
-            'Scope: passed\nFrontend: passed\nAccessibility: passed\nBackend: skipped, no backend changes\nSize: 42 lines added.',
+            'Scope: passed\nFrontend: passed\nAccessibility: passed\nSmoke test: passed\nBackend: skipped, no backend changes\nSize: 42 lines added.',
         );
+
+        expect(prompt).toMatch(/Changes to the brief[^\n]*\n\nNone\.\n$/);
+    });
+
+    it('uses the local milestone for the review diff when there is no remote', () => {
+        git('remote', 'remove', 'origin');
+        writeBrief();
+        recordBuild();
+
+        const result = next();
+        expectStage(result, 'review', 'GPT-6.2 Sol');
+
+        expect(promptOf(result)).toContain(`git diff ${milestone}...${branch}`);
+    });
+
+    it('starts the review at the step changes after a newer milestone was merged in', () => {
+        git('switch', '-c', 'upstream', milestone);
+        writeBrief();
+        git('push', 'origin', `HEAD:${milestone}`);
+        git('switch', branch);
+        git('merge', '--ff-only', `origin/${milestone}`);
+        write(brief, `${readFileSync(path.join(fixture.worktree, brief), 'utf8')}\nStep detail.\n`);
+        commit('Start step work', [brief]);
+        recordBuild();
+
+        const result = next();
+        expectStage(result, 'review', 'GPT-6.2 Sol');
+
+        const prompt = promptOf(result);
+        expect(prompt).toContain(`git diff origin/${milestone}...${branch}`);
 
         expect(prompt).toMatch(/Changes to the brief[^\n]*\n\nNone\.\n$/);
     });
@@ -504,6 +650,145 @@ describe('finished reviews', () => {
         expect(calls().filter((call) => call.startsWith('gh pr create '))).toHaveLength(1);
     });
 
+    it('copies the latest review summary into the pull request description', () => {
+        writeBrief();
+        recordBuild();
+        write(
+            reviewPath(1),
+            [
+                '# Review round 1',
+                '',
+                '## Questions for you',
+                '',
+                'None.',
+                '',
+                '## Review summary',
+                '',
+                'Checked the rules. 1 must-fix, 1 should-fix.',
+                '- should-fix (round 1): collapse duplicate shield helper.',
+                '',
+                '## Details',
+                '',
+                'Long round-1 detail.',
+                '',
+                'Open must-fix findings: 0',
+                '',
+            ].join('\n'),
+        );
+
+        expectStage(next(), 'you');
+
+        expect(pullRequestBody()).toContain(
+            '## Review summary\n\nChecked the rules. 1 must-fix, 1 should-fix.\n- should-fix (round 1): collapse duplicate shield helper.\n',
+        );
+
+        expect(pullRequestBody()).not.toContain('Long round-1 detail.');
+
+        expect(pullRequestBody()).not.toContain('Open must-fix findings:');
+
+        recordBuild(2);
+        write(
+            reviewPath(2),
+            [
+                '# Review round 2',
+                '',
+                '## Questions for you',
+                '',
+                'None.',
+                '',
+                '## Details',
+                '',
+                'Closed the must-fix finding.',
+                '',
+                '## Review summary',
+                '',
+                'Round 1 must-fix closed; no regressions.',
+                '- should-fix (round 1): collapse duplicate shield helper.',
+                '- should-fix (round 2): drop unused test fixture.',
+                '',
+                'Open must-fix findings: 0',
+                '',
+            ].join('\n'),
+        );
+
+        expectStage(next(), 'you');
+
+        expect(pullRequestBody()).toContain(
+            '## Review summary\n\nRound 1 must-fix closed; no regressions.\n- should-fix (round 1): collapse duplicate shield helper.\n- should-fix (round 2): drop unused test fixture.\n',
+        );
+
+        expect(pullRequestBody()).not.toContain('Checked the rules.');
+
+        expect(pullRequestBody()).not.toContain('Closed the must-fix finding.');
+
+        expect(pullRequestBody()).not.toContain('Open must-fix findings:');
+    });
+
+    it('puts the latest review questions first in the pull request description', () => {
+        const review = (round, questions) =>
+            `# Review round ${round}\n\n## Review summary\n\nSummary.\n\n## Questions for you\n\n${questions}\n\nOpen must-fix findings: 0\n`;
+        writeBrief();
+        recordBuild();
+        write(reviewPath(1), review(1, '### Which dash?\n\n- **A.** Long.\n- **B.** Short.'));
+        expectStage(next(), 'you');
+
+        expect(pullRequestBody()).toMatch(
+            /^## Questions for you\n\n### Which dash\?\n\n- \*\*A\.\*\* Long\.\n- \*\*B\.\*\* Short\.\n\n## What changed\n/,
+        );
+
+        expect(pullRequestBody().match(/Which dash/g)).toHaveLength(1);
+
+        recordBuild(2);
+        write(reviewPath(2), review(2, 'None.'));
+        expectStage(next(), 'you');
+
+        expect(pullRequestBody()).toMatch(/^## Questions for you\n\nNone\.\n\n## What changed\n/);
+
+        expect(pullRequestBody()).not.toContain('Which dash');
+    });
+
+    it.each([
+        ['no questions section', ''],
+        ['an empty questions section', '## Questions for you\n\n'],
+    ])('refuses a review with %s before committing it', (_, questions) => {
+        writeBrief();
+        recordBuild();
+        write(reviewPath(1), `# Review\n\n${questions}## Findings\n\nOpen must-fix findings: 0\n`);
+        const head = git('rev-parse', 'HEAD');
+        const refused = next();
+        expect(refused.status).not.toBe(0);
+
+        expect(refused.output).toContain(reviewPath(1));
+
+        expect(refused.output).toContain('## Questions for you');
+
+        expect(git('rev-parse', 'HEAD')).toBe(head);
+
+        // The reviewer adds the section and runs the same command again.
+        writeReview(1, 0);
+        expectStage(next(), 'you');
+    });
+
+    it.each([[[id]], [[id, '--close']]])(
+        'refuses a committed review from before the questions section: %j',
+        (args) => {
+            writeBrief();
+            recordBuild();
+            write(reviewPath(1), '# Review\n\nOpen must-fix findings: 0\n');
+            commit('Older review', [reviewPath(1)]);
+            writeLog();
+            const head = git('rev-parse', 'HEAD');
+            const refused = next(args);
+            expect(refused.status).not.toBe(0);
+
+            expect(refused.output).toContain('## Questions for you');
+
+            expect(git('rev-parse', 'HEAD')).toBe(head);
+
+            expect(calls().filter((call) => call.startsWith('gh '))).toEqual([]);
+        },
+    );
+
     it('sends must-fix findings to the builder, then the fixes to the reviewer', () => {
         writeBrief();
         recordBuild();
@@ -634,6 +919,49 @@ function writeUsageRecords() {
     ]);
 }
 
+/**
+ * Writes a conversation the way Antigravity does: a SQLite database of protobuf messages.
+ *
+ * @param name - The database's file name, without its extension.
+ * @param folder - The folder the conversation ran in.
+ * @param calls - One entry per model call, each with the model and its token counts. Leave the counts
+ *   out for a call that failed.
+ */
+function writeAntigravityConversation(name, folder, calls) {
+    const file = path.join(
+        fixture.home,
+        '.t3/userdata/providers/antigravity/account/antigravity-acp/conversations',
+        `${name}.db`,
+    );
+    mkdirSync(path.dirname(file), { recursive: true });
+    const database = new DatabaseSync(file);
+    database.exec('CREATE TABLE trajectory_metadata_blob (id text, data blob)');
+    database.exec('CREATE TABLE gen_metadata (idx integer, data blob)');
+    database
+        .prepare('INSERT INTO trajectory_metadata_blob VALUES (?, ?)')
+        .run('main', Buffer.concat([field(7, `file://${folder}`), field(7, 'file:///skills')]));
+    calls.forEach(({ model, input, cached, output }, index) => {
+        const usage = Buffer.concat([field(2, input), field(3, output), field(5, cached)]);
+        const call = Buffer.concat([usage.length ? field(4, usage) : usage, field(19, model)]);
+        database.prepare('INSERT INTO gen_metadata VALUES (?, ?)').run(index, field(1, call));
+    });
+    database.close();
+}
+
+/** One protobuf field: a number, or a string or message. Zero and missing numbers are left out. */
+function field(number, value) {
+    if (!value) return Buffer.alloc(0);
+    if (typeof value === 'number') return Buffer.concat([varint(number << 3), varint(value)]);
+    const bytes = Buffer.from(value);
+    return Buffer.concat([varint((number << 3) | 2), varint(bytes.length), bytes]);
+}
+
+function varint(value) {
+    const bytes = [];
+    for (; value > 127; value = Math.floor(value / 128)) bytes.push((value % 128) | 128);
+    return Buffer.from([...bytes, value]);
+}
+
 function writeRecords(file, records) {
     writeFile(path.join(fixture.home, file), records.map(JSON.stringify).join('\n') + '\n');
 }
@@ -644,6 +972,131 @@ function writeLog() {
         'Approved by the plan owner.\nCodex usage when it reached you: TBD\nClaude usage at closing: TBD\nAgent tokens: TBD\n',
     );
 }
+
+describe('screenshots in the pull request', () => {
+    const comparison = `${sheet}/comparison/${id}`;
+    const phonePair = { frame: '1', mockup: 'character-list', route: '/', viewport: '390x812' };
+
+    /**
+     * Writes the start of a PNG, which is as much as the script reads.
+     * @param file - The file's name in the comparison folder.
+     * @param width - The image's width in pixels.
+     * @param content - Text that makes this image different from the others.
+     */
+    function writeScreenshot(file, width, content = file) {
+        const header = Buffer.alloc(24);
+        header.writeUInt32BE(width, 16);
+        write(`${comparison}/${file}`, Buffer.concat([header, Buffer.from(content)]));
+    }
+
+    /** Records a step that is ready for the plan owner, with these entries in frames.json. */
+    function recordReviewedStep(entries) {
+        writeBrief();
+        // The real repository ignores comparison pages too.
+        write('.gitignore', `${sheet}/comparison/\n`);
+        write(`${sheet}/frames.json`, JSON.stringify({ [id]: entries }));
+        commit('Set fixture comparison frames', ['.gitignore', `${sheet}/frames.json`]);
+        recordBuild();
+        recordReview(1, 0);
+    }
+
+    function originGit(...args) {
+        return runGit(args, { cwd: fixture.origin });
+    }
+
+    it('shows each app screenshot beside its mockup, and the mockup-only frames after them', () => {
+        recordReviewedStep([
+            { frame: '59', mockup: 'character-sheet' },
+            phonePair,
+            { ...phonePair, frame: 'd1', viewport: '1440x900' },
+            { frame: '60', mockup: 'character-sheet' },
+        ]);
+        for (const side of ['app', 'mockup']) {
+            writeScreenshot(`1-${side}.png`, 780);
+            writeScreenshot(`d1-${side}.png`, 2880);
+        }
+        writeScreenshot('59-mockup.png', 780);
+        writeScreenshot('60-mockup.png', 780);
+        write(`${comparison}/commit`, `${git('rev-parse', 'HEAD~1')}\n`);
+        expectStage(next(), 'you');
+
+        const pictures = originGit('rev-parse', 'screenshots');
+        const image = (file, alt, width) =>
+            `<img src="${repositoryUrl}/raw/${pictures}/${file}" alt="${alt}" width="${width}">`;
+        expect(pullRequestBody()).toContain(
+            [
+                '## Screenshots',
+                `Taken at ${git('rev-parse', 'HEAD~1')}.`,
+                '',
+                '| Frame | App | Mockup |',
+                '| --- | --- | --- |',
+                `| 1 | ${image('1-app.png', 'Frame 1, app', 250)} | ${image('1-mockup.png', 'Frame 1, mockup', 250)} |`,
+                `| d1 | ${image('d1-app.png', 'Frame d1, app', 400)} | ${image('d1-mockup.png', 'Frame d1, mockup', 400)} |`,
+                '',
+                'Mockup frames, in order: 59, 60',
+                '',
+                // On one line, because GitHub gives an image on its own line a paragraph of its own.
+                `${image('59-mockup.png', 'Frame 59, mockup', 250)} ${image('60-mockup.png', 'Frame 60, mockup', 250)}`,
+                '',
+            ].join('\n'),
+        );
+
+        // The branch holds the pictures and nothing of the repository's.
+        expect(originGit('ls-tree', '-r', '--name-only', 'screenshots').split('\n')).toEqual([
+            '1-app.png',
+            '1-mockup.png',
+            '59-mockup.png',
+            '60-mockup.png',
+            'd1-app.png',
+            'd1-mockup.png',
+        ]);
+
+        expect(git('status', '--porcelain')).toBe('');
+    });
+
+    it('keeps earlier pictures reachable, and adds no commit when they have not changed', () => {
+        recordReviewedStep([{ frame: '59', mockup: 'character-sheet' }]);
+        writeScreenshot('59-mockup.png', 780, 'first');
+        write(`${comparison}/commit`, 'abc\n');
+        expectStage(next(), 'you');
+        const first = originGit('rev-parse', 'screenshots');
+
+        expectStage(next(), 'you');
+        expect(originGit('rev-parse', 'screenshots')).toBe(first);
+
+        writeScreenshot('59-mockup.png', 780, 'second');
+        expectStage(next(), 'you');
+        const second = originGit('rev-parse', 'screenshots');
+        expect(originGit('rev-parse', `${second}^`)).toBe(first);
+
+        expect(pullRequestBody()).toContain(`/raw/${second}/59-mockup.png`);
+
+        expect(pullRequestBody()).not.toContain(first);
+    });
+
+    it('still shows them after the step closes', () => {
+        recordReviewedStep([{ frame: '59', mockup: 'character-sheet' }]);
+        writeScreenshot('59-mockup.png', 780);
+        write(`${comparison}/commit`, 'abc\n');
+        writeLog();
+        expect(next([id, '--close']).status).toBe(0);
+
+        expect(pullRequestBody()).toContain(
+            `/raw/${originGit('rev-parse', 'screenshots')}/59-mockup.png`,
+        );
+    });
+
+    it('has no section for a step without a finished comparison', () => {
+        recordReviewedStep([{ frame: '59', mockup: 'character-sheet' }]);
+        // A comparison that stopped early leaves pictures but no commit file.
+        writeScreenshot('59-mockup.png', 780);
+        expectStage(next(), 'you');
+
+        expect(pullRequestBody()).not.toContain('Screenshots');
+
+        expect(originGit('branch', '--list', 'screenshots')).toBe('');
+    });
+});
 
 describe('closing an approved step', () => {
     it('logs usage, pushes and merges the PR, and removes only the remote step branch', () => {
@@ -702,6 +1155,55 @@ describe('closing an approved step', () => {
         expect(mainGit('ls-remote', '--heads', 'origin', branch)).toBe('');
     });
 
+    it('requires the current remote milestone before closing even if the fetched ref is stale', () => {
+        writeBrief();
+        recordBuild();
+        recordReview(1, 0);
+        writeLog();
+        const head = git('rev-parse', 'HEAD');
+        const base = git('rev-parse', `origin/${milestone}`);
+        const advanced = git(
+            'commit-tree',
+            `${base}^{tree}`,
+            '-p',
+            base,
+            '-m',
+            'Another step merged',
+        );
+        git('push', 'origin', `${advanced}:refs/heads/another-step`);
+        git('--git-dir', fixture.origin, 'update-ref', `refs/heads/${milestone}`, advanced);
+        expect(git('rev-parse', `origin/${milestone}`)).toBe(base);
+
+        const result = next([id, '--close']);
+
+        expect(result.status).not.toBe(0);
+
+        expect(result.output).toContain(`origin/${milestone} has moved`);
+
+        expect(git('rev-parse', 'HEAD')).toBe(head);
+
+        expect(calls().some((call) => call.startsWith('gh pr merge '))).toBe(false);
+    });
+
+    it('can retry closing after a failed merge without duplicating the log commit', () => {
+        writeBrief();
+        recordBuild();
+        recordReview(1, 0);
+        writeLog();
+
+        const first = next([id, '--close'], { PR_MERGE_FAILS: '1' });
+
+        expect(first.status).not.toBe(0);
+
+        const committedLog = git('rev-parse', 'HEAD');
+
+        expect(next([id, '--close']).status).toBe(0);
+
+        expect(git('rev-parse', 'HEAD')).toBe(committedLog);
+
+        expect(calls().filter((call) => call.startsWith('gh pr merge '))).toHaveLength(2);
+    });
+
     it('merges the pull request that is already open, with the log entry in it', () => {
         writeBrief();
         recordBuild();
@@ -718,6 +1220,50 @@ describe('closing an approved step', () => {
         expect(pullRequestBody()).toContain(`${repositoryUrl}/blob/${pushedHead}/${log}`);
 
         expect(calls().some((call) => call.startsWith(`gh pr merge ${pullRequest} `))).toBe(true);
+    });
+
+    it("adds Antigravity's tokens for this worktree", () => {
+        writeBrief();
+        recordBuild();
+        recordReview(1, 0);
+        writeUsageRecords();
+        const neon = (input, cached, output) => ({ model: 'gemini-4-neon', input, cached, output });
+        writeAntigravityConversation('review', fixture.worktree, [
+            neon(18438, 0, 696),
+            neon(7138, 1218439, 427),
+            { model: 'gemini-4-neon' },
+        ]);
+        writeAntigravityConversation('check', fixture.worktree, [neon(50000, 5000, 4862)]);
+        writeAntigravityConversation('other', `${fixture.worktree}-2`, [neon(900000, 0, 0)]);
+        writeLog();
+
+        expect(next([id, '--close']).status).toBe(0);
+
+        expect(git('show', `HEAD:${log}`)).toContain(
+            'Agent tokens: claude-opus-5-5 1.5M (1.2M cached); gemini-4-neon 1.3M (1.2M cached); gpt-6.2-astra 920',
+        );
+    });
+
+    it("closes without Antigravity's tokens when its records can't be read", () => {
+        writeBrief();
+        recordBuild();
+        recordReview(1, 0);
+        writeUsageRecords();
+        writeFile(
+            path.join(
+                fixture.home,
+                '.t3/userdata/providers/antigravity/account/antigravity-acp/conversations/new.db',
+            ),
+            'Not a database',
+        );
+        writeLog();
+
+        const result = next([id, '--close']);
+        expect(result.status).toBe(0);
+
+        expect(result.output).toContain("Antigravity's tokens are missing from the log entry.");
+
+        expect(git('show', `HEAD:${log}`)).toContain('Agent tokens: claude-opus-5-5 1.5M');
     });
 
     it("closes without Claude's usage when its command fails", () => {
@@ -769,14 +1315,18 @@ describe('closing an approved step', () => {
         expect(mainGit('ls-remote', '--heads', 'origin', branch)).toBe('');
     });
 
-    it.each([
-        ['removes a closed and merged', {}, true],
-        ['keeps an unmerged', { unmerged: true }, false],
-        ['keeps a still open', { subject: 'docs(0.2a): record review round 1' }, false],
-        ['keeps a closed but dirty', { dirty: true }, false],
-    ])('%s earlier step worktree', (_case, setup, removed) => {
-        const earlier = path.join(fixture.root, 'earlier step');
-        const earlierBranch = 'sheet-m0/0.2a-earlier-step';
+    /**
+     * Creates an earlier step worktree and branch in the fixture repository.
+     *
+     * @param name - Directory name under the fixture root.
+     * @param earlierBranch - Branch name checked out in the worktree.
+     * @param setup - Optional flags controlling commit subject, merge state and dirty files.
+     * @param setup.subject - Commit message on the worktree HEAD.
+     * @param setup.unmerged - When true, skip merging the earlier branch into the milestone.
+     * @param setup.dirty - When true, leave an untracked file in the worktree.
+     */
+    function addEarlierStep(name, earlierBranch, setup = {}) {
+        const earlier = path.join(fixture.root, name);
         const mainGit = (...args) => runGit(args, { cwd: fixture.main });
         mainGit('worktree', 'add', '-b', earlierBranch, earlier, milestone);
         runGit(['commit', '--allow-empty', '-m', setup.subject ?? 'docs(0.2a): log the step'], {
@@ -786,24 +1336,298 @@ describe('closing an approved step', () => {
         mainGit('push', 'origin', earlierBranch);
         if (!setup.unmerged) {
             mainGit('push', 'origin', `${earlierBranch}:${milestone}`);
+            mainGit('fetch', '.', `${earlierBranch}:${milestone}`);
             git('merge', '--ff-only', earlierBranch);
         }
         if (setup.dirty) writeFile(path.join(earlier, 'notes.txt'), 'Keep me\n');
+        return earlier;
+    }
+
+    /**
+     * Stages an approved step ready to close and runs `bin/step-next <id> --close`.
+     */
+    function closeApprovedStep() {
         writeBrief();
         recordBuild();
         recordReview(1, 0);
         writeLog();
+        return next([id, '--close']);
+    }
 
-        const result = next([id, '--close']);
+    /**
+     * Writes T3's thread projection table so worktree cleanup can inspect thread state.
+     *
+     * @param threads - Thread rows to insert, each with its worktree path and optional state flags.
+     */
+    function writeT3Threads(threads = []) {
+        const file = path.join(fixture.home, '.t3/userdata/statev2.sqlite');
+        mkdirSync(path.dirname(file), { recursive: true });
+        const database = new DatabaseSync(file);
+        database.exec(
+            'CREATE TABLE orchestration_v2_projection_threads (thread_id TEXT PRIMARY KEY, archived_at TEXT, deleted_at TEXT, payload_json TEXT NOT NULL)',
+        );
+        const insert = database.prepare(
+            'INSERT INTO orchestration_v2_projection_threads VALUES (?, ?, ?, ?)',
+        );
+        threads.forEach((thread, index) => {
+            const payload = thread.payload ?? {
+                worktreePath: thread.worktreePath ?? null,
+                settledAt: thread.settledAt ?? null,
+                settledOverride: thread.settledOverride ?? null,
+                archivedAt: thread.archivedAt ?? null,
+                deletedAt: thread.deletedAt ?? null,
+                lineage: thread.subagent
+                    ? { relationshipToParent: 'subagent', parentThreadId: 'parent' }
+                    : { relationshipToParent: null, parentThreadId: null },
+            };
+            insert.run(
+                `thread-${index}`,
+                thread.archivedAtColumn !== undefined
+                    ? thread.archivedAtColumn
+                    : typeof thread.archivedAt === 'string'
+                      ? thread.archivedAt
+                      : null,
+                thread.deletedAtColumn !== undefined
+                    ? thread.deletedAtColumn
+                    : typeof thread.deletedAt === 'string'
+                      ? thread.deletedAt
+                      : null,
+                JSON.stringify(payload),
+            );
+        });
+        database.close();
+    }
+
+    it.each([
+        ['removes a closed and merged', {}, true],
+        ['keeps an unmerged', { unmerged: true }, false],
+        ['keeps a still open', { subject: 'docs(0.2a): record review round 1' }, false],
+        ['keeps a closed but dirty', { dirty: true }, false],
+    ])('%s earlier step worktree', (_case, setup, removed) => {
+        const earlierBranch = 'sheet-m0/0.2a-earlier-step';
+        const earlier = addEarlierStep('earlier step', earlierBranch, setup);
+        writeT3Threads();
+
+        const result = closeApprovedStep();
         expect(result.status).toBe(0);
 
         expect(existsSync(earlier)).toBe(!removed);
 
-        expect(mainGit('branch', '--list', earlierBranch) === '').toBe(removed);
+        expect(runGit(['branch', '--list', earlierBranch], { cwd: fixture.main }) === '').toBe(
+            removed,
+        );
 
         expect(result.output.includes(`Could not clean up ${earlier}`)).toBe(Boolean(setup.dirty));
 
         expect(existsSync(fixture.worktree)).toBe(true);
+
+        expect(calls().filter((call) => call.startsWith('mise '))).toEqual(
+            removed
+                ? [
+                      `mise exec -- bundle exec ruby script/drop_worktree_test_databases.rb ${earlier} ${fixture.worktree}/backend`,
+                  ]
+                : [],
+        );
+    });
+
+    it('still closes the step when dropping an earlier worktree database fails', () => {
+        const earlier = addEarlierStep('earlier step', 'sheet-m0/0.2a-earlier-step');
+        writeT3Threads();
+        fixture.env.DATABASE_URL = 'postgres://localhost/override';
+        fixture.env.DROP_DATABASES_STATUS = '1';
+
+        const result = closeApprovedStep();
+        expect(result.status).toBe(0);
+
+        expect(result.output).toContain(`Could not drop test databases for ${earlier}`);
+
+        expect(existsSync(earlier)).toBe(false);
+    });
+
+    it.each([
+        [
+            'removes an earlier worktree once its top-level T3 threads are settled, archived or deleted',
+            (earlier) => [
+                { worktreePath: earlier, settledAt: '2026-12-17T10:00:00.123Z' },
+                { worktreePath: earlier, archivedAt: '2026-12-17T10:01:00Z' },
+                { worktreePath: earlier, deletedAt: '2026-12-17T10:02:00+00:00' },
+            ],
+            true,
+        ],
+        [
+            'removes an earlier worktree when only a subagent thread is unsettled',
+            (earlier) => [
+                {
+                    worktreePath: earlier,
+                    settledAt: '2026-12-17T10:00:00Z',
+                    settledOverride: 'settled',
+                },
+                { worktreePath: earlier, subagent: true },
+            ],
+            true,
+        ],
+        [
+            'keeps an earlier worktree with an unsettled top-level T3 thread',
+            (earlier) => [{ worktreePath: earlier }],
+            false,
+        ],
+        [
+            'keeps an earlier worktree when settled and unsettled top-level threads both point at it',
+            (earlier) => [
+                {
+                    worktreePath: earlier,
+                    settledAt: '2026-12-17T10:00:00Z',
+                    settledOverride: 'settled',
+                },
+                { worktreePath: earlier },
+            ],
+            false,
+        ],
+        [
+            'keeps an earlier worktree when settledOverride marks a thread active',
+            (earlier) => [
+                {
+                    worktreePath: earlier,
+                    settledAt: '2026-12-17T10:00:00Z',
+                    settledOverride: 'active',
+                },
+            ],
+            false,
+        ],
+    ])('%s', (_case, makeThreads, removed) => {
+        const earlierBranch = 'sheet-m0/0.2a-earlier-step';
+        const earlier = addEarlierStep('earlier step', earlierBranch);
+        writeT3Threads(makeThreads(earlier));
+
+        const result = closeApprovedStep();
+        expect(result.status).toBe(0);
+
+        expect(existsSync(earlier)).toBe(!removed);
+
+        expect(runGit(['branch', '--list', earlierBranch], { cwd: fixture.main }) === '').toBe(
+            removed,
+        );
+
+        expect(result.output).not.toContain('T3 threads could not be checked');
+    });
+
+    it('removes a settled earlier worktree while keeping another with an unsettled T3 thread', () => {
+        const keptBranch = 'sheet-m0/0.2a-kept-step';
+        const settledBranch = 'sheet-m0/0.1-settled-step';
+        const kept = addEarlierStep('kept step', keptBranch, {
+            subject: 'docs(0.2a): log the step',
+        });
+        const settled = addEarlierStep('settled step', settledBranch, {
+            subject: 'docs(0.1): log the step',
+        });
+        writeT3Threads([
+            { worktreePath: kept },
+            { worktreePath: settled, settledAt: '2026-12-17T10:00:00Z' },
+        ]);
+
+        const result = closeApprovedStep();
+        expect(result.status).toBe(0);
+
+        expect(existsSync(kept)).toBe(true);
+
+        expect(existsSync(settled)).toBe(false);
+
+        expect(runGit(['branch', '--list', keptBranch], { cwd: fixture.main })).not.toBe('');
+
+        expect(runGit(['branch', '--list', settledBranch], { cwd: fixture.main })).toBe('');
+    });
+
+    it.each([
+        ['is missing', () => {}],
+        [
+            'is corrupt',
+            () => writeFile(path.join(fixture.home, '.t3/userdata/statev2.sqlite'), 'Not SQLite'),
+        ],
+        [
+            'has an unexpected payload shape',
+            () => writeT3Threads([{ payload: { workspacePath: '/tmp/other' } }]),
+        ],
+        [
+            'has a non-string settledAt',
+            (earlier) => writeT3Threads([{ worktreePath: earlier, settledAt: false }]),
+        ],
+        [
+            'has a malformed JSON settledAt timestamp',
+            (earlier) => writeT3Threads([{ worktreePath: earlier, settledAt: 'unknown' }]),
+        ],
+        [
+            'has a timezone-less settledAt timestamp',
+            (earlier) =>
+                writeT3Threads([{ worktreePath: earlier, settledAt: '2026-12-17T10:00:00' }]),
+        ],
+        [
+            'has a malformed JSON archivedAt timestamp',
+            (earlier) =>
+                writeT3Threads([
+                    { worktreePath: earlier, archivedAt: 'unknown', archivedAtColumn: null },
+                ]),
+        ],
+        [
+            'has a malformed JSON deletedAt timestamp',
+            (earlier) =>
+                writeT3Threads([
+                    { worktreePath: earlier, deletedAt: 'unknown', deletedAtColumn: null },
+                ]),
+        ],
+        [
+            'has a malformed SQL archived_at timestamp',
+            (earlier) => writeT3Threads([{ worktreePath: earlier, archivedAtColumn: 'unknown' }]),
+        ],
+        [
+            'has a malformed SQL deleted_at timestamp',
+            (earlier) => writeT3Threads([{ worktreePath: earlier, deletedAtColumn: 'unknown' }]),
+        ],
+        ['has an array worktreePath', (earlier) => writeT3Threads([{ worktreePath: [earlier] }])],
+        [
+            'has a non-string archivedAt',
+            (earlier) => writeT3Threads([{ worktreePath: earlier, archivedAt: false }]),
+        ],
+        [
+            'has an unknown settledOverride',
+            (earlier) =>
+                writeT3Threads([
+                    {
+                        worktreePath: earlier,
+                        settledAt: '2026-12-17T10:00:00Z',
+                        settledOverride: 'unsettled',
+                    },
+                ]),
+        ],
+        [
+            'has a malformed lineage',
+            (earlier) =>
+                writeT3Threads([
+                    {
+                        payload: {
+                            worktreePath: earlier,
+                            settledAt: null,
+                            lineage: 'subagent',
+                        },
+                    },
+                ]),
+        ],
+    ])('keeps earlier worktrees and warns when the T3 database %s', (_case, prepareDb) => {
+        const earlierBranch = 'sheet-m0/0.2a-earlier-step';
+        const earlier = addEarlierStep('earlier step', earlierBranch);
+        prepareDb(earlier);
+
+        const result = closeApprovedStep();
+        expect(result.status).toBe(0);
+
+        expect(existsSync(earlier)).toBe(true);
+
+        expect(runGit(['branch', '--list', earlierBranch], { cwd: fixture.main })).not.toBe('');
+
+        expect(result.output).toContain(
+            'Left earlier step worktrees in place because T3 threads could not be checked.',
+        );
+
+        expect(runGit(['ls-remote', '--heads', 'origin', branch], { cwd: fixture.main })).toBe('');
     });
 
     it('starts the next step from the worktree of one that closed', () => {

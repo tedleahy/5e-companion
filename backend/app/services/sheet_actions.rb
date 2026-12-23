@@ -1,0 +1,143 @@
+# Play actions, in the order each group appears on the sheet.
+class SheetActions
+  TYPES = %w[action bonus_action reaction no_action].freeze
+
+  # @param sheet [CharacterSheet] - The sheet read whose attacks, spells, features and resources to use.
+  def initialize(sheet)
+    @sheet = sheet
+    @character = sheet.character
+    @casting = sheet.casting
+  end
+
+  def actions
+    common = action("common_actions", "Common actions", "Dash, Disengage, Dodge, Help, Hide, Ready, Search")
+    rows = [ attack_action, *spell_actions, cast_action, *feature_actions, *manual_actions, common, opportunity_attack ].compact
+    groups = rows.group_by { |row| row[:type] }
+    TYPES.flat_map { |type| groups.fetch(type, []) }
+  end
+
+  private
+
+  def action(kind, name, summary, type: "action", id: kind, marks: [])
+    { id: id, type: type, kind: kind, name: name, summary: summary, marks: marks }
+  end
+
+  def attack_action
+    count = @sheet.classes.attack_count
+    if !count && @sheet.srd_feature_keys.include?("eldritch-invocation-thirsting-blade")
+      return action("attack", "Attack", "Two attacks with the pact weapon")
+    end
+    return unless count
+
+    action("attack", "Attack", "#{SheetText.count_word(count).capitalize} attacks, plus a special attack")
+  end
+
+  # Hex lives in the demo homebrew catalog, where the grant has a stable UUID.
+  HEX = "6a826117-428c-4c62-8a7b-8ce6d0f09f10"
+
+  def spell_actions
+    active = @sheet.concentration_effect&.source_character_spell_id
+    @sheet.spell_groups.filter_map do |spell, paths|
+      next unless spell.is_a?(Spell)
+
+      rule = Srd.manifest("spell", Srd.key(spell))
+      recurring = spell.external_key == HEX ? spell.summary : rule["recurring_summary"]
+      if recurring && active && paths.any? { |path| path.id == active }
+        type = rule["recurring_action"] || rule["attack_action"] || casting_time(spell)
+        action("spell", spell.name, recurring, type: type, id: "spell-#{spell.id}", marks: [ { label: "Active", tone: "conc" } ])
+      else
+        ready = paths.select(&:castable?)
+        path = ready.find { |grant| @casting.path_casting(grant)[:uses_resource_id] }
+        limited_spell(path, ready.size) if path
+      end
+    end
+  end
+
+  def casting_time(spell)
+    case spell.data["casting_time"]
+    when /bonus action/ then "bonus_action"
+    when /reaction/ then "reaction"
+    else "action"
+    end
+  end
+
+  def limited_spell(path, count)
+    spell = path.spell
+    range = spell.data["range"]&.sub(/ feet\z/, " ft")
+    time = spell.data["casting_time"]
+    duration = time if time&.match?(/minute|hour/)
+    text = [ duration, range, @sheet.spell_roll(path).hit_point_summary ].compact.join(", ")
+    marks = []
+    if count > 1
+      ways = SheetText.count_word(count)
+      text += ". #{ways.capitalize} ways to cast."
+      marks << { label: "#{count} paths", tone: "ok" }
+    end
+    action("spell", spell.name, text.presence, type: casting_time(spell), id: "spell-#{spell.id}", marks: marks)
+  end
+
+  def cast_action
+    leveled = @sheet.spell_groups.values.select { |paths| paths.first.effective_level.to_i.positive? }
+    return if leveled.empty?
+
+    count = leveled.count { |paths| paths.any?(&:castable?) }
+    label = @casting.spellcasting.any? { |card| card[:preparation] } ? "prepared" : "known"
+    slots = @sheet.resources.resources.select { |row| %w[pact_magic spell_slots].include?(row[:kind]) }.sum { |row| row[:current] }
+    known = SheetText.count_word(count)
+    # When the first count needs digits, keep both counts numeric (Alarra).
+    left = count > 10 ? slots.to_s : SheetText.count_word(slots)
+    action("cast_a_spell", "Cast a spell", "#{known.capitalize} #{label}, #{left} #{"slot".pluralize(slots)} left")
+  end
+
+  def manual_actions
+    @character.character_actions.sort_by(&:id).filter_map do |row|
+      next if row.action_type == "attack"
+
+      type = TYPES.include?(row.action_type) ? row.action_type : "no_action"
+      action("manual", row.name, manual_summary(row.state), type: type, id: "manual-#{row.id}")
+    end
+  end
+
+  def manual_summary(state)
+    parts = []
+    parts << format("%+d to hit", state["attack_bonus"]) if state["attack_bonus"]
+    parts << "DC #{state["save_dc"]}" if state["save_dc"]
+    parts << state.values_at("damage", "damage_type").compact.join(" ") if state["damage"]
+    parts << "#{state["reach"]} ft" if state["reach"]
+    if state["range_normal"]
+      parts << "#{state.values_at("range_normal", "range_long").compact.join("/")} ft"
+    end
+    parts << state["display_text"] if state["display_text"].present?
+    parts.join(", ").presence
+  end
+
+  def opportunity_attack
+    melee = @sheet.attacks.find { |attack| attack[:reach] && !attack[:id].start_with?("spell-") }
+    return unless melee
+
+    text = melee[:name]
+    text += format(", %+d to hit", melee[:attack_bonus]) if melee[:attack_bonus]
+    action("opportunity_attack", "Opportunity attack", text, type: "reaction")
+  end
+
+  def feature_actions
+    rules = FeatureRules.new(@sheet)
+    # A sheet may retain earlier grants when a class gains another use.
+    seen = Set.new
+    @character.character_features.sort_by { |row| rules.order(row) }.filter_map do |row|
+      key = Srd.key(row.feature)
+      key = "channel-divinity-turn-undead" if key&.match?(/\Achannel-divinity-[123]-rest\z/)
+      key = "action-surge-1-use" if key == "action-surge-2-uses"
+      action_type = Srd.manifest("feature", key)["action_type"]
+      if !row.feature && row.name == "Portent" && row.origins.first&.dig("kind") == "subclass" && rules.pool("portent", row)
+        key = "portent"
+        action_type = "no_action"
+      end
+      next unless action_type && !rules.disabled?(key, row) && seen.add?(key)
+
+      name = key == "channel-divinity-turn-undead" ? "Turn undead" : row.name
+      marks = key.start_with?("channel-divinity-") ? [ { label: "Channel", tone: "ok" } ] : []
+      action("feature", name, rules.summary(key, row), type: action_type, id: "feature-#{row.id}", marks: marks)
+    end
+  end
+end

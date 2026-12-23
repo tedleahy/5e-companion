@@ -1,6 +1,12 @@
 one:
   user: one
   name: Vesper
+  strength: 8
+  dexterity: 16
+  constitution: 11
+  intelligence: 17
+  wisdom: 13
+  charisma: 12
   token_ink: "#5c3d88"
   rules_version: "2014"
   maximum_hit_points: 24
@@ -11,6 +17,12 @@ one:
 two:
   user: two
   name: Kethra
+  strength: 16
+  dexterity: 12
+  constitution: 14
+  intelligence: 8
+  wisdom: 10
+  charisma: 14
   token_ink: "#2560b0"
   rules_version: "2014"
   maximum_hit_points: 31

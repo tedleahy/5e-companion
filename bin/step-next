@@ -12,13 +12,16 @@ id=
 close=0
 title=
 milestone=
+comparison_branch=
 implementer=
+reviewer=
 step_branch=
 base=
 R=0
 round=1
 round_start=
 pr_url=
+usage='Usage: bin/step-next <id> [--close] [--implementer NAME] [--reviewer NAME]'
 
 die() {
     printf '%s\n' "$*" >&2
@@ -26,43 +29,71 @@ die() {
 }
 
 parse_args() {
-    local arg
-    for arg in "$@"; do
-        case "$arg" in
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
             --close) close=1 ;;
-            --*) die "Unknown option: ${arg}" ;;
+            --implementer | --reviewer)
+                [[ -n "${2:-}" && "$2" != --* ]] || die "$usage"
+                if [[ "$1" == --implementer ]]; then implementer=$2; else reviewer=$2; fi
+                shift
+                ;;
+            --*) die "Unknown option: $1" ;;
             *)
-                [[ -z "$id" ]] || die "Unexpected argument: ${arg}"
-                id=$arg
+                [[ -z "$id" ]] || die "Unexpected argument: $1"
+                id=$1
                 ;;
         esac
+        shift
     done
-    [[ -n "$id" ]] || die "Usage: bin/step-next <id> [--close]"
+    [[ -n "$id" ]] || die "$usage"
 }
 
-# Before the builder has written the brief, the step's id says who builds it: ids starting with B are
-# the backend's. After that, the brief's Implementer line does, so the plan owner can switch a step.
+# Fills in whichever role wasn't named. Ids starting with B are the backend's, which Sol builds.
+choose_models() {
+    local builder="Opus 5.5" other="GPT-6.2 Sol"
+    [[ "$id" != B* ]] || { builder="GPT-6.2 Sol" other="Opus 5.5"; }
+    implementer=${implementer:-$builder}
+    # Naming the usual reviewer as the builder swaps the pair.
+    [[ "$(bare_name "$implementer")" != "$other" ]] || other=$builder
+    reviewer=${reviewer:-$other}
+}
+
+# Drops the provider and effort from a name such as 'Opus 5.5 on Cursor, max effort', because neither
+# makes it a different model.
+bare_name() {
+    local name=${1%%,*}
+    printf '%s' "${name%% on *}"
+}
+
+# Once the brief exists, its Implementer and Reviewer lines are the record of who does the work.
 load_brief() {
     local brief=$1 line
-    implementer="Opus 5.5"
-    [[ "$id" != B* ]] || implementer="GPT-6.2 Sol"
-    [[ -f "$brief" ]] || return 0
-    line=$(head -n 1 "$brief")
-    title=${line#"# Step ${id}: "}
-    line=$(grep -m 1 '^Milestone branch:' "$brief" || true)
-    milestone=${line#Milestone branch: }
-    milestone=${milestone%%[[:space:]]*}
-    line=$(grep -m 1 '^Implementer:' "$brief" || true)
-    case "$line" in
-        "Implementer: Opus 5.5"*) implementer="Opus 5.5" ;;
-        "Implementer: GPT-6.2 Sol"*) implementer="GPT-6.2 Sol" ;;
-        # The reviewer is whichever of the two didn't build, so it can't be worked out from another name.
-        *) die "The Implementer line in ${brief} has to name Opus 5.5 or GPT-6.2 Sol." ;;
-    esac
+    if [[ ! -f "$brief" ]]; then
+        choose_models
+    else
+        [[ -z "${implementer}${reviewer}" ]] || die "The models are already recorded in ${brief}. Change them there."
+        line=$(head -n 1 "$brief")
+        title=${line#"# Step ${id}: "}
+        milestone=$(brief_field "Milestone branch")
+        implementer=$(brief_field Implementer)
+        reviewer=$(brief_field Reviewer)
+        [[ -n "$implementer" && -n "$reviewer" ]] || die "${brief} needs an Implementer line and a Reviewer line."
+    fi
+    [[ "$(bare_name "$implementer")" != "$(bare_name "$reviewer")" ]] ||
+        die "${implementer} can't review its own work. Name a different implementer or reviewer."
+}
+
+# Reads the field that starts a line of the brief. Five spaces separate it from the next one.
+brief_field() {
+    sed -n "s/^$1: *//p" "docs/sheet-build/briefs/${id}.md" | sed 's/     .*//; s/ *$//; q'
 }
 
 read_state() {
-    base=$(git merge-base "$milestone" HEAD)
+    comparison_branch=$milestone
+    if git show-ref --verify --quiet "refs/remotes/origin/$milestone"; then
+        comparison_branch="origin/$milestone"
+    fi
+    base=$(git merge-base "$comparison_branch" HEAD)
     R=0
     while git cat-file -e "HEAD:docs/sheet-build/reviews/${id}-round-$((R + 1)).md" 2>/dev/null; do
         R=$((R + 1))
@@ -81,13 +112,39 @@ findings_line() {
     git show "HEAD:docs/sheet-build/reviews/${id}-round-${1}.md" | awk 'NF { line = $0 } END { print line }'
 }
 
+# Prints one section of a review, read from standard input, without its heading. Prints nothing when the
+# section is missing or blank.
+review_section() {
+    local body
+    body=$(awk -v heading="$1" '
+        /^## / { show = ($0 ~ ("^## " heading "[[:space:]]*$")); next }
+        /^Open must-fix findings:/ { show = 0 }
+        show { print }
+    ')
+    [[ "$body" =~ [^[:space:]] ]] || return 0
+    printf '%s\n' "$body"
+}
+
+# Stops when a review, read from standard input, doesn't say what the plan owner has to decide. Takes
+# the review's path.
+require_questions() {
+    [[ -n "$(review_section 'Questions for you')" ]] ||
+        die "$1 needs a '## Questions for you' section, with 'None.' under it when there are none. See 'Questions for the plan owner' in docs/sheet-build/chain.md, then run this again."
+}
+
+# The same check for the last committed review, which can be older than the section.
+require_committed_questions() {
+    local review="docs/sheet-build/reviews/${id}-round-${R}.md"
+    git show "HEAD:${review}" | require_questions "$review"
+}
+
 fill_template() {
     local text
     text=$(<"$1")
     # Quote the replacement. An unquoted & would be read as the matched text.
     text="${text//'<id>'/"$id"}"
     text="${text//'<r>'/"$round"}"
-    text="${text//'<milestone>'/"$milestone"}"
+    text="${text//'<comparison-branch>'/"$comparison_branch"}"
     text="${text//'<step-branch>'/"$step_branch"}"
     text="${text//'<round-start>'/"$round_start"}"
     printf '%s' "$text"
@@ -126,6 +183,7 @@ print_step() {
 commit_pending_review() {
     local pending="docs/sheet-build/reviews/${id}-round-$((R + 1)).md"
     [[ -f "$pending" ]] || return 0
+    require_questions "$pending" < "$pending"
     git add -- "$pending"
     git commit --quiet -m "docs(${id}): record review round $((R + 1))" -- "$pending"
     R=$((R + 1))
@@ -144,6 +202,11 @@ offer_build() {
         template=fix-prompt.md
     fi
     prompt=$(fill_template "docs/sheet-build/templates/${template}")
+    # Once the brief exists, it already has these lines.
+    if [[ ! -f "docs/sheet-build/briefs/${id}.md" ]]; then
+        prompt+=$'\n\nThe models for this step are below. Copy these lines into the brief exactly:'
+        prompt+=$'\n\n'"Implementer: ${implementer}"$'\n'"Reviewer: ${reviewer}"
+    fi
     if [[ -n "$extra" ]]; then
         prompt+=$'\n\n'"$extra"
     fi
@@ -151,12 +214,11 @@ offer_build() {
 }
 
 summary_lines() {
-    printf '%s\n' "$1" | grep -E '^(Scope|Frontend|Accessibility|Backend|Size):' || true
+    printf '%s\n' "$1" | grep -E '^(Scope|Frontend|Accessibility|Smoke test|Backend|Size):' || true
 }
 
 offer_review() {
-    local check_output=$1 stage=review template=reviewer-prompt.md reviewer="Opus 5.5" prompt
-    [[ "$implementer" != "Opus 5.5" ]] || reviewer="GPT-6.2 Sol"
+    local check_output=$1 stage=review template=reviewer-prompt.md prompt
     if [[ "$round" -eq 2 ]]; then
         stage="fix check"
         template=fix-check-prompt.md
@@ -190,6 +252,7 @@ show_next() {
         fi
         local n="${BASH_REMATCH[1]}"
         if [[ "$n" -eq 0 || "$R" -ge 2 ]]; then
+            require_committed_questions
             update_pull_request
             [[ "$n" -eq 0 ]] || emit_you "must-fix findings are still open after the fixes: ${n}"
             emit_you "approve the step, then run bin/step-next ${id} --close"
@@ -335,6 +398,20 @@ read_usage() {
         done < <(find "$claude_root" -type f -name '*.jsonl')
     fi
 
+    # Antigravity's total already includes cached input, like Codex's. Nothing on this computer records
+    # its usage limits, so only tokens are logged.
+    local antigravity
+    if antigravity=$(bin/antigravity-usage "$repo_root"); then
+        local agy_model agy_total agy_cached
+        while IFS=$'\t' read -r agy_model agy_total agy_cached; do
+            [[ -n "$agy_model" ]] || continue
+            totals[$agy_model]=$((${totals[$agy_model]:-0} + agy_total))
+            cached_tokens[$agy_model]=$((${cached_tokens[$agy_model]:-0} + agy_cached))
+        done <<< "$antigravity"
+    else
+        printf "Antigravity's tokens are missing from the log entry.\n" >&2
+    fi
+
     if [[ -z "$latest_ts" ]]; then
         codex_line="Codex usage when it reached you: not recorded"
     else
@@ -388,13 +465,97 @@ write_usage() {
     mv "$tmp" "$log_path"
 }
 
+# Pushes the step's comparison pictures to the screenshots branch and sets pictures_commit to the commit
+# that holds them, or to nothing when the step has none. GitHub's CLI can't attach a picture to a
+# description, so the description links to them there. That branch shares no history with the others and
+# is never merged, which keeps pictures out of main. Each commit holds one step's pictures, and its
+# parents keep the earlier ones, so a link to a commit goes on working.
+push_screenshots() {
+    local dir="docs/sheet-build/comparison/${id}" file tree
+    pictures_commit=
+    # compare-frames writes this file once it has every picture.
+    [[ -f "${dir}/commit" ]] || return 0
+    tree=$(
+        for file in "$dir"/*.png; do
+            printf '100644 blob %s\t%s\n' "$(git hash-object -w "$file")" "${file##*/}"
+        done | git mktree
+    )
+    # The lock spans reading and pushing the ref, across this repository's worktrees.
+    pictures_commit=$(
+        local parent= commit existing
+        exec {lock}>"$(git rev-parse --path-format=absolute --git-common-dir)/sheet-screenshots.lock"
+        flock -w 900 "$lock" || die "Timed out waiting to publish screenshots."
+        existing=$(git ls-remote origin refs/heads/screenshots)
+        if [[ -n "$existing" ]]; then
+            git fetch --quiet origin refs/heads/screenshots
+            parent=$(git rev-parse FETCH_HEAD)
+            if [[ "$(git rev-parse "${parent}^{tree}")" == "$tree" ]]; then
+                printf '%s\n' "$parent"
+                exit 0
+            fi
+        fi
+        commit=$(git commit-tree "$tree" ${parent:+-p "$parent"} -m "Step ${id} screenshots")
+        git push --quiet origin "${commit}:refs/heads/screenshots"
+        printf '%s\n' "$commit"
+    )
+}
+
+# One picture for the description. Takes the frame, and app or mockup.
+picture() {
+    local frame=$1 side=$2 file="${1}-${2}.png" px width=250
+    # A PNG's width is the four big-endian bytes at offset 16. Phone shots are 780 pixels wide, and a
+    # desktop one needs more room to be readable.
+    px=$((16#$(od -An -t x1 -j 16 -N 4 -- "docs/sheet-build/comparison/${id}/${file}" | tr -d ' ')))
+    if ((px > 1000)); then
+        width=400
+    fi
+    printf '<img src="%s" alt="Frame %s, %s" width="%s">' \
+        "${repo_url}/raw/${pictures_commit}/${file}" "$frame" "$side" "$width"
+}
+
+screenshots_section() {
+    local dir="docs/sheet-build/comparison/${id}" frame rows= alone= names=
+    [[ -n "$pictures_commit" ]] || return 0
+    while IFS= read -r frame; do
+        if [[ -f "${dir}/${frame}-app.png" ]]; then
+            rows+="| ${frame} | $(picture "$frame" app) | $(picture "$frame" mockup) |"$'\n'
+        elif [[ -f "${dir}/${frame}-mockup.png" ]]; then
+            names+="${names:+, }${frame}"
+            # On one line, because GitHub gives an image on its own line a paragraph of its own, which
+            # would stack them.
+            alone+="${alone:+ }$(picture "$frame" mockup)"
+        fi
+    done < <("$jq" -r --arg id "$id" '.[$id][].frame' docs/sheet-build/frames.json)
+
+    printf '\n## Screenshots\nTaken at %s.\n' "$(< "${dir}/commit")"
+    if [[ -n "$rows" ]]; then
+        printf '\n| Frame | App | Mockup |\n| --- | --- | --- |\n%s' "$rows"
+    fi
+    if [[ -n "$alone" ]]; then
+        printf '\nMockup frames, in order: %s\n\n%s\n' "$names" "$alone"
+    fi
+}
+
+# Copies a section of the latest review into the pull request description, when present.
+copy_review_section() {
+    local body
+    body=$(git show "HEAD:docs/sheet-build/reviews/${id}-round-${R}.md" | review_section "$1")
+    [[ -n "$body" ]] || return 0
+    printf '## %s\n%s\n\n' "$1" "$body"
+}
+
 pr_body() {
     local head=$1 handoff="docs/sheet-build/handoffs/${id}.md" repo_url
     repo_url=$(gh repo view --json url --jq .url)
+    # First, because these are what the plan owner has to act on.
+    copy_review_section 'Questions for you'
     awk '
         /^## / { show = /^## (What changed|Choices the plan left open|Tried for real)/ }
         show { print }
     ' "$handoff"
+    printf '\n'
+    copy_review_section 'Review summary'
+    screenshots_section
     printf '\n'
     printf '%s\n' "${repo_url}/blob/${head}/docs/sheet-build/briefs/${id}.md"
     printf '%s\n' "${repo_url}/blob/${head}/${handoff}"
@@ -416,6 +577,7 @@ update_pull_request() {
     git push --quiet -u origin "$step_branch"
     local body
     body=$(mktemp)
+    push_screenshots
     pr_body "$(git rev-parse HEAD)" > "$body"
     pr_url=$(gh pr list --head "$step_branch" --state open --json url --jq '.[].url')
     if [[ -n "$pr_url" ]]; then
@@ -469,12 +631,100 @@ is_closed() {
     grep -qvxF -e "refs/remotes/origin/${branch}" -e '' <<< "$refs"
 }
 
-# Removes the worktrees and local branches of steps that closed before this one. This step's own
-# worktree stays, because T3 can't reopen a thread whose folder is gone, and the plan owner often
-# replies after closing. The pull request is already merged by now, so a failure here only warns.
-# Git refuses to remove a worktree with uncommitted files, which keeps them.
+# Prints the 0-based indices of candidate worktrees that no unsettled top-level T3 thread points at.
+# Subagent threads are ignored because T3 can leave them unsettled after their parent settles. Fails
+# rather than guessing if T3's database is missing or no longer matches this layout.
+removable_t3_worktrees() {
+    /usr/bin/python3 -I - "$@" << 'PY'
+import contextlib
+from datetime import datetime
+import json
+import os
+import sqlite3
+import sys
+from pathlib import Path
+
+db_path = Path.home() / '.t3' / 'userdata' / 'statev2.sqlite'
+if not db_path.is_file():
+    sys.exit(f'Could not read T3 threads from {db_path}: file not found')
+
+
+def optional_string(value, name):
+    if value is None:
+        return None
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f'unexpected {name}: {value!r}')
+    return value
+
+
+def optional_timestamp(value, name):
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise ValueError(f'unexpected {name}: {value!r}')
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError as error:
+        raise ValueError(f'unexpected {name}: {value!r}') from error
+    if parsed.tzinfo is None:
+        raise ValueError(f'unexpected {name}: {value!r}')
+    return value
+
+
+try:
+    active = set()
+    # Read-only, because T3 is running and writes to this database.
+    with contextlib.closing(sqlite3.connect(f'{db_path.as_uri()}?mode=ro', uri=True)) as database:
+        for archived_at, deleted_at, payload_json in database.execute(
+            'SELECT archived_at, deleted_at, payload_json FROM orchestration_v2_projection_threads'
+        ):
+            optional_timestamp(archived_at, 'archived_at')
+            optional_timestamp(deleted_at, 'deleted_at')
+            payload = json.loads(payload_json)
+            if not isinstance(payload, dict) or 'worktreePath' not in payload or 'settledAt' not in payload:
+                raise ValueError('unexpected thread payload shape')
+            payload_archived_at = optional_timestamp(payload.get('archivedAt'), 'archivedAt')
+            payload_deleted_at = optional_timestamp(payload.get('deletedAt'), 'deletedAt')
+            settled_at = optional_timestamp(payload.get('settledAt'), 'settledAt')
+            worktree_path = optional_string(payload.get('worktreePath'), 'worktreePath')
+            if worktree_path is not None and not os.path.isabs(worktree_path):
+                raise ValueError(f'unexpected worktreePath: {worktree_path!r}')
+            settled_override = payload.get('settledOverride')
+            if settled_override not in (None, 'settled', 'active'):
+                raise ValueError(f'unexpected settledOverride: {settled_override!r}')
+            lineage = payload.get('lineage')
+            if lineage is not None and not isinstance(lineage, dict):
+                raise ValueError(f'unexpected lineage: {lineage!r}')
+            relationship = optional_string(
+                lineage.get('relationshipToParent') if lineage else None,
+                'relationshipToParent',
+            )
+
+            if archived_at or deleted_at or payload_archived_at or payload_deleted_at:
+                continue
+            if relationship == 'subagent':
+                continue
+            if settled_override == 'settled' or (settled_override is None and settled_at is not None):
+                continue
+            if worktree_path is not None:
+                active.add(os.path.realpath(worktree_path))
+except (sqlite3.Error, ValueError, TypeError, OSError) as error:
+    sys.exit(f'Could not read T3 threads from {db_path}: {error!r}')
+
+for index, candidate in enumerate(sys.argv[1:]):
+    if os.path.realpath(candidate) not in active:
+        print(index)
+PY
+}
+
+# Removes the worktrees and local branches of earlier closed steps once every top-level T3 thread in
+# them is settled, archived or deleted. This step's own worktree stays, because T3 can't reopen a
+# thread whose folder is gone, and the plan owner often replies after closing. The pull request is
+# already merged by now, so a failure here only warns. Git refuses to remove a worktree with
+# uncommitted files, which keeps them.
 remove_closed_worktrees() {
     local key value wt= head= branch
+    local -a candidates_wt=() candidates_branch=()
     while read -r key value; do
         case "$key" in
             worktree) wt=$value ;;
@@ -483,19 +733,49 @@ remove_closed_worktrees() {
                 branch=${value#refs/heads/}
                 [[ "$branch" != "$step_branch" ]] || continue
                 is_closed "$head" "$branch" || continue
-                if git worktree remove "$wt" && git branch --quiet -D "$branch"; then
-                    printf 'Removed the worktree of an earlier step: %s\n' "$wt"
-                else
-                    printf 'Could not clean up %s, left by an earlier step.\n' "$wt" >&2
-                fi
+                candidates_wt+=("$wt")
+                candidates_branch+=("$branch")
                 ;;
         esac
     done < <(git worktree list --porcelain)
+
+    [[ "${#candidates_wt[@]}" -gt 0 ]] || return 0
+
+    local removable index canonical_wt
+    if ! removable=$(removable_t3_worktrees "${candidates_wt[@]}"); then
+        printf 'Left earlier step worktrees in place because T3 threads could not be checked.\n' >&2
+        return 0
+    fi
+
+    while IFS= read -r index; do
+        [[ -n "$index" ]] || continue
+        wt=${candidates_wt[$index]}
+        branch=${candidates_branch[$index]}
+        canonical_wt=$(cd -- "$wt" && pwd -P) || canonical_wt=
+        if ! git worktree remove "$wt"; then
+            printf 'Could not clean up %s, left by an earlier step.\n' "$wt" >&2
+            continue
+        fi
+
+        if [[ -n "$canonical_wt" ]] && ! (
+            cd backend &&
+            env -u DATABASE_URL mise exec -- bundle exec ruby script/drop_worktree_test_databases.rb "$canonical_wt"
+        ); then
+            printf 'Could not drop test databases for %s.\n' "$wt" >&2
+        fi
+
+        if git branch --quiet -D "$branch"; then
+            printf 'Removed the worktree of an earlier step: %s\n' "$wt"
+        else
+            printf 'Could not clean up %s, left by an earlier step.\n' "$wt" >&2
+        fi
+    done <<< "$removable"
 }
 
 close_step() {
     local brief="docs/sheet-build/briefs/${id}.md"
     local log_path="docs/sheet-build/log/${id}.md"
+    local milestone_tip
     if [[ ! -f "$brief" ]]; then
         die "Refusing to close before a finished review sends the step to the plan owner."
     fi
@@ -506,10 +786,27 @@ close_step() {
     if [[ ! -f "$log_path" ]]; then
         die "No log entry at ${log_path}"
     fi
+    require_committed_questions
 
-    write_usage "$log_path"
-    git add -- "$log_path"
-    git commit --quiet -m "docs(${id}): log the step" -- "$log_path"
+    exec {lock}>"$(git rev-parse --path-format=absolute --git-common-dir)/sheet-close.lock"
+    flock -w 900 "$lock" || die "Timed out waiting for another step to close."
+    git fetch --quiet origin "$milestone"
+    milestone_tip=$(git rev-parse FETCH_HEAD)
+    if is_closed HEAD "$step_branch"; then
+        die "The step on ${step_branch} is already closed."
+    fi
+    if ! git merge-base --is-ancestor "$milestone_tip" HEAD; then
+        die "origin/${milestone} has moved. Merge it into the step and rerun bin/check-step ${id}."
+    fi
+
+    # A previous close can have committed the log before a push or merge failure.
+    if [[ "$(git log -1 --format=%s)" != "docs(${id}): log the step" ]] ||
+        ! git diff --quiet HEAD -- "$log_path"; then
+        write_usage "$log_path"
+        git add -- "$log_path"
+        # Keep a close marker at HEAD even when a retry integrated a newer base without changing the log.
+        git commit --quiet --allow-empty -m "docs(${id}): log the step" -- "$log_path"
+    fi
 
     update_pull_request
     # GitHub can take a moment to notice a push, and merging before it does would lose the log entry.

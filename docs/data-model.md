@@ -43,6 +43,12 @@ Delete or reassign those dependents before deleting the target. Membership
 join tables keep `ON DELETE CASCADE`. Character-owned catalog references keep
 `ON DELETE SET NULL`.
 
+A catalog row cannot have a parent in another account's homebrew source. For
+example, a subclass cannot use another account's homebrew class as its parent.
+That dependency would stop the owner of the parent from deleting their
+account. The homebrew editor will reject these parent links when it is built.
+B2 defers this validation to the editor.
+
 Character-owned tables use `state` instead of `data` for their JSONB, because
 that column holds the player's own selections and in-play state rather than a
 fragment of imported source material. `data` is always catalog rules; `state`
@@ -209,8 +215,10 @@ charges. Do not invent charges from an item name.
 
 `CharacterActions.origin` is an object with no required keys and is not an
 identity. `state` may include `attack_bonus` (integer), `damage` (text),
-`damage_type` (text), `range` (text), `save_dc` (integer), and `display_text`
-(text).
+`damage_type` (text), `save_dc` (integer), `display_text` (text), and `reach`,
+`range_normal` and `range_long` (whole, nonnegative feet). Long range requires
+normal range. Reach and range can coexist. Write shapes such as a 15 ft cone
+in `display_text`.
 
 CharacterEffects `state` is `{}` for ordinary conditions. Exhaustion uses
 `{ "level": 1 }` with an integer from 1 to 6. An active Wild Shape uses:
@@ -306,12 +314,12 @@ manual values, or in-play state.
 - `alignment`: text, nullable, with a check constraint allowing `lawful_good`,
   `neutral_good`, `chaotic_good`, `lawful_neutral`, `neutral`,
   `chaotic_neutral`, `lawful_evil`, `neutral_evil`, or `chaotic_evil`
-- `strength`: integer, nullable
-- `dexterity`: integer, nullable
-- `constitution`: integer, nullable
-- `intelligence`: integer, nullable
-- `wisdom`: integer, nullable
-- `charisma`: integer, nullable
+- `strength`: integer, required with no default
+- `dexterity`: integer, required with no default
+- `constitution`: integer, required with no default
+- `intelligence`: integer, required with no default
+- `wisdom`: integer, required with no default
+- `charisma`: integer, required with no default
 - `maximum_hit_points`: integer, nullable
 - `current_hit_points`: integer, nullable
 - `temporary_hit_points`: integer, default 0
@@ -377,8 +385,8 @@ so it ends when the character is healed. Unconscious from another source, such
 as a sleep spell, does not list that trigger and stays until it ends by its own
 rules.
 
-Do not enforce D&D legality or sheet completeness with database constraints.
-Missing ability scores, total level above 20, invalid choice counts, or current
+All six ability scores are required on characters. Drafts can omit them.
+Total level above 20, invalid choice counts, or current
 resources exceeding their maximum produce overridable warnings. The database
 still enforces structural rules such as foreign keys, non-null names, and
 object-versus-array JSONB checks. Rails validates the detailed JSON payloads.
@@ -454,6 +462,13 @@ rank, and so does the sheet response.
 For catalog-backed rows, the combination of `character_id` and
 `proficiency_id` must be unique. Postgres still permits multiple manual rows
 because their `proficiency_id` is null.
+
+When several rows match one skill, compare each row's `rank_override` or, if
+absent, its `rank`. Use the strongest (expertise, then proficient, then half).
+Only the winning row determines `rank_overridden`. For both skills and saves,
+keep a `bonus_override` from any matching row, independently of rank. Prefer
+the catalog row for the ability, tied ranks and conflicting bonus overrides.
+Break remaining ties by lowest CharacterProficiency id, independent of load order.
 
 `category` uses the same vocabulary as the catalog Proficiencies table. The
 importer maps the source `type` values (`Skills`, `Armor`, `Artisan's Tools`,
@@ -650,14 +665,15 @@ applies. A wholly manual resource has no derived maximum, so
 `maximum_override` when set, otherwise the derived maximum. `current` is
 remaining uses.
 
-`reset_on` names which rest or dawn action may recover the resource. It does
-not encode how much is recovered. Recovery math lives in application handlers
+`reset_on` names the shortest rest, or the dawn action, that may recover the
+resource. It does not encode how much is recovered. Recovery math lives in application handlers
 for known keys, such as filling spell slots to the effective maximum and
 restoring half of hit dice, rounded up. Arcane Recovery is a player choice
 that converts slots, not an automatic refill of this table.
 
-A handler runs only for resources whose `reset_on` matches that action. A long
-rest does not recover `short_rest` resources. `manual` means those handlers
+A short rest's handlers run for `short_rest` resources. A long rest's run for
+`long_rest` and `short_rest`, because the SRD brings features such as Second Wind
+and Channel Divinity back on a short or long rest. `manual` means those handlers
 skip the row; the player sets `current` directly.
 
 Recovery must not set `current` above the effective maximum. A full refill sets
@@ -1188,6 +1204,7 @@ In addition to the common catalog fields:
 - `components`
 - `material`
 - `heal_at_slot_level`
+- `hit_point_maximum_at_slot_level`, which the correction manifest adds to Aid
 - `dc`
 - `attack_type`
 - `area_of_effect`
@@ -1207,7 +1224,8 @@ The summary formula reads `dc`, `attack_type`, `damage`, and
 `heal_at_slot_level`, so the correction manifest fixes source entries that
 record them wrongly:
 
-- `aid`: `heal_at_slot_level` is a hit point maximum increase, not healing
+- `aid`: `heal_at_slot_level` is a hit point maximum increase, not healing, so
+  its values move to `hit_point_maximum_at_slot_level`
 - `sanctuary`: add the Wisdom save its data omits
 - `spirit-guardians`: add the Wisdom save and the 3d8 damage at 3rd level,
   scaling by 1d8 per slot level; the damage type depends on the caster, so a
@@ -1627,7 +1645,7 @@ CharacterProficiencies:
 - `Armor` becomes `armor`
 - `Artisan's Tools`, `Musical Instruments`, `Gaming Sets`, and `Vehicles`
   become `tool`
-- `Other` becomes `other`
+- `Other` becomes `tool` because all five entries are tools or kits.
 
 Resolve a skill's ability through the source Skills file and a saving throw's
 ability through its direct Ability Scores reference. Do not infer either from
@@ -1678,8 +1696,7 @@ Add a separate index on `equipment_id`; the primary key already indexes
 a category or item removes its membership links, not the other catalog rows.
 
 Replace imported memberships from the category's `equipment` array on each
-import. These links belong to the category's ContentSource for replacement
-purposes; importing an item must not remove another source's category links.
+import, following the rule for link tables under Importing upstream changes.
 The primary-category foreign key on Equipment uses `ON DELETE SET NULL`, so
 deleting a homebrew category does not delete its items.
 
@@ -1762,7 +1779,10 @@ Import one ContentSource in a database transaction:
    not depend on file order alone. Fail the import if those links contain a
    cycle.
 5. Replace that source's ClassSpells, SubclassSpells, RaceTraits,
-   SubraceTraits, and EquipmentCategoryMembers rows.
+   SubraceTraits, and EquipmentCategoryMembers rows. A link belongs to the
+   source only when both of its ends do. A link with another source's content
+   at either end, such as a homebrew spell on an SRD class's list, stays, even
+   while the class is retired.
 6. Set `retired_at` on that source's independently addressable rows whose
    keys are absent from this revision and not already retired.
 7. Set `upstream_revision` and `imported_at` only after every write succeeds.
@@ -1792,8 +1812,8 @@ Ignore `Proficiencies.races` in the source. It restates what the granting
 traits already say and is the only place the same grant appears twice.
 
 `upstream_revision` describes the active import, not retired rows. A retired
-subclass can remain while losing its SubclassSpells links, because those
-joins are rebuilt from the current revision. Ordinary browse, search, and
+subclass can remain while losing its SubclassSpells links to that source's
+spells, because those joins are rebuilt from the current revision. Ordinary browse, search, and
 new selection lists omit `retired_at IS NOT NULL`. Existing character and
 homebrew references keep their ids and JSONB tuples, still resolve to the
 retained row for display and sheet use, and do not redirect to same-named

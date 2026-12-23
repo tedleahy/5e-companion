@@ -23,6 +23,17 @@ Things you may want to cover:
 
 * ...
 
+## PostgreSQL client tools
+
+Put PostgreSQL 18's `pg_dump` and `psql` on your PATH for local setup, migrations
+and tests. Rails uses them to dump and load `db/structure.sql`, which preserves
+the selective foreign-key actions on character effects.
+
+Commit `db/structure.sql` as Rails generates it, including the blank line at
+the end of the file. `git diff --check` can flag this generated blank line.
+Run `env mise exec -- bin/rails db:schema:dump` from `backend/` to regenerate
+the dump after applying migrations.
+
 ## Running on the tailnet
 
 `bin/dev` listens on 127.0.0.1, so a phone can't reach it. To open the app on a

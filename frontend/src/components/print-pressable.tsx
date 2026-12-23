@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import {
     Pressable,
     StyleSheet,
@@ -7,16 +7,17 @@ import {
     type ViewStyle,
 } from 'react-native';
 
-import { colors, offsetShadow, type Colors, type ShadowDepth } from '@/theme';
+import { usePressFeedback } from '@/hooks/use-press-feedback';
+import { offsetShadow, type Colors, type ShadowDepth } from '@/theme';
 
-import { isFocusVisible } from './focus-visible';
-import { HitArea } from './hit-area';
+import { focusRings } from './focus-ring';
+import { HitArea, type HitSlop } from './hit-area';
 
 type PrintPressableProps = Omit<PressableProps, 'style' | 'children' | 'hitSlop'> & {
     depth: ShadowDepth;
     shadowToken?: keyof Colors;
     onPlate?: boolean;
-    hitSlop?: number;
+    hitSlop?: HitSlop;
     style?: StyleProp<ViewStyle>;
     children?: ReactNode;
 };
@@ -54,38 +55,24 @@ export function PrintPressable({
     children,
     ...props
 }: PrintPressableProps) {
-    const [pressed, setPressed] = useState(false);
-    const [focusVisible, setFocusVisible] = useState(false);
+    const { pressed, focusVisible, handlers } = usePressFeedback({
+        onPressIn,
+        onPressOut,
+        onFocus,
+        onBlur,
+    });
 
     return (
         <Pressable
             {...props}
+            {...handlers}
             hitSlop={hitSlop}
-            onPressIn={(event) => {
-                setPressed(true);
-                onPressIn?.(event);
-            }}
-            onPressOut={(event) => {
-                setPressed(false);
-                onPressOut?.(event);
-            }}
-            onFocus={(event) => {
-                setFocusVisible(isFocusVisible(event));
-                onFocus?.(event);
-            }}
-            onBlur={(event) => {
-                setFocusVisible(false);
-                onBlur?.(event);
-            }}
             style={[
                 style,
                 pressed
                     ? { transform: [{ translateX: depth }, { translateY: depth }] }
                     : { boxShadow: offsetShadow(depth, shadowToken) },
-                focusVisible && [
-                    styles.focusRing,
-                    { outlineColor: onPlate ? colors.onStructural : colors.structural },
-                ],
+                focusVisible && (onPlate ? focusRings.plate : focusRings.card),
             ]}
         >
             {hitSlop ? (
@@ -95,11 +82,3 @@ export function PrintPressable({
         </Pressable>
     );
 }
-
-const styles = StyleSheet.create({
-    focusRing: {
-        outlineStyle: 'solid',
-        outlineWidth: 2,
-        outlineOffset: 3,
-    },
-});

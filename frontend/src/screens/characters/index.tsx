@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { CharacterSort, CharacterSummary } from '@/api/characters';
 import { Paper } from '@/components/paper';
+import { SearchResultsStatus } from '@/components/search-results-status';
 import { useBreakpoint, type Breakpoint } from '@/hooks/use-breakpoint';
 import { useCharacterList } from '@/hooks/use-character-list';
 
@@ -19,7 +20,6 @@ import {
     FailedNotice,
     Loading,
     MisconfiguredNotice,
-    SearchResultsStatus,
     SignedOutNotice,
 } from './list-messages';
 import { listState, showsCreate, showsSearch, type ListState } from './list-state';
@@ -129,6 +129,7 @@ function PhoneLayout({ searchState, state, onRetry }: LayoutProps) {
     return (
         <>
             <ScrollView
+                testID="phone-list"
                 keyboardShouldPersistTaps="handled"
                 keyboardDismissMode="on-drag"
                 contentContainerStyle={[
@@ -145,7 +146,11 @@ function PhoneLayout({ searchState, state, onRetry }: LayoutProps) {
             </ScrollView>
             {hasFooter && (
                 <CreateFooter
-                    onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)}
+                    onLayout={({ nativeEvent: { layout } }) => {
+                        // On the web, a sheet on top hides this screen and its footer measures 0.
+                        // Dropping the padding then would shorten the list and move its scroll.
+                        if (layout.height > 0) setFooterHeight(layout.height);
+                    }}
                 />
             )}
         </>
@@ -216,13 +221,13 @@ function ListContent({ state, onRetry, breakpoint }: ListContentProps) {
 
     switch (state.kind) {
         case 'loading':
-            return <Loading />;
+            return <Loading status="Loading characters…" />;
         case 'misconfigured':
             return <MisconfiguredNotice variable={state.variable} />;
         case 'signedOut':
             return <SignedOutNotice />;
         case 'failed':
-            return <FailedNotice onRetry={onRetry} />;
+            return <FailedNotice title="Couldn't load your characters" onRetry={onRetry} />;
         case 'empty':
             return (
                 <EmptyCard

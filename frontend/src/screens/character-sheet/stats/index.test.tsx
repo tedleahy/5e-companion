@@ -1,0 +1,224 @@
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
+
+import { characterSheetQueryKey } from '@/api/characters';
+import { CharacterSheetScreen } from '@/screens/character-sheet';
+import { createTestQueryClient, renderWithQuery } from '@/test-utils/render-with-query';
+import { type Element, headings, texts } from '@/test-utils/sheet-queries';
+import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
+import { setFontScale } from '@/test-utils/window';
+import { colors } from '@/theme';
+
+import { StatsTab } from './index';
+
+beforeEach(() => setFontScale(1));
+
+const hidden = { includeHiddenElements: true };
+
+/** Each block on the tab, keyed by its heading. */
+function blocksByTitle() {
+    return Object.fromEntries(
+        screen.queryAllByTestId('block').map((block) => {
+            const [title] = texts(block);
+            return [title, block];
+        }),
+    );
+}
+
+describe('StatsTab', () => {
+    it("shows Alarra's five blocks in order as frame 10 does, with the override legend and no edit controls", async () => {
+        await render(<StatsTab sheet={loadSheetFixture('alarra')} />);
+
+        expect(headings()).toEqual([
+            ['Abilities', 2],
+            ['Saving throws', 2],
+            ['Skills', 2],
+            ['Passive scores', 2],
+            ['Proficiencies and languages', 2],
+        ]);
+
+        const blocks = blocksByTitle();
+
+        expect(within(blocks.Abilities).getByText('Proficiency +3')).toBeOnTheScreen();
+
+        expect(within(blocks.Abilities).getAllByTestId('ability-tile')).toHaveLength(6);
+
+        const saves = within(blocks['Saving throws']).getAllByRole('button');
+
+        expect(saves.map((button) => button.props.accessibilityLabel)).toEqual([
+            'Strength +2, not proficient',
+            'Dexterity +0, not proficient',
+            'Constitution +2, not proficient',
+            'Intelligence +0, not proficient',
+            'Wisdom +7, proficient',
+            'Charisma +4, proficient',
+        ]);
+
+        const legend = within(blocks.Skills).getByTestId('skill-legend');
+
+        expect(legend).toHaveStyle({ flexDirection: 'row', flexWrap: 'wrap' });
+
+        expect(texts(legend)).toEqual(['None', 'Half', 'Proficient', 'Expertise', 'Set by you']);
+
+        const [noneItem, halfItem, proficientItem, expertiseItem, overrideItem] =
+            legend.children as Element[];
+
+        expect(within(noneItem).getByTestId('rank-shape', hidden)).toBeOnTheScreen();
+
+        expect(within(noneItem).queryByTestId('rank-fill', hidden)).toBeNull();
+
+        expect(within(halfItem).getByTestId('rank-fill', hidden)).toHaveStyle({
+            width: '50%',
+            height: '100%',
+        });
+
+        expect(within(proficientItem).getByTestId('rank-fill', hidden)).toHaveStyle({
+            width: '100%',
+            height: '100%',
+        });
+
+        expect(within(expertiseItem).getByTestId('rank-fill', hidden)).toHaveStyle({
+            width: 6,
+            height: 6,
+        });
+
+        expect(within(overrideItem).getByTestId('override-badge', hidden)).toBeOnTheScreen();
+
+        const skills = within(blocks.Skills).getAllByRole('button');
+
+        expect(skills).toHaveLength(18);
+
+        expect(
+            within(blocks.Skills).getByRole('button', {
+                name: 'Medicine +9, proficient, set by you',
+            }),
+        ).toBeOnTheScreen();
+
+        const passives = within(blocks['Passive scores']).getAllByTestId('number-tile');
+
+        expect(passives.map((tile) => tile.props['aria-label'])).toEqual([
+            'Perception 14',
+            'Investigation 10',
+            'Insight 17',
+        ]);
+
+        const profs = within(blocks['Proficiencies and languages'])
+            .getAllByTestId('labeled-value')
+            .map(texts);
+
+        expect(profs).toEqual([
+            ['Armor', 'Light armor, medium armor, heavy armor, shields'],
+            ['Weapons', 'Simple weapons'],
+            ['Tools', 'None'],
+            ['Languages', 'Common, Celestial, Dwarvish, Infernal'],
+        ]);
+
+        expect(screen.queryByText('Edit')).toBeNull();
+
+        expect(screen.queryByText('Add a proficiency')).toBeNull();
+
+        expect(screen.queryByText('Add a language')).toBeNull();
+    });
+
+    it('omits Set by you from the legend without overrides, and includes it for a saving throw override', async () => {
+        const brenna = loadSheetFixture('brenna');
+        await render(<StatsTab sheet={brenna} />);
+
+        expect(texts(screen.getByTestId('skill-legend'))).toEqual([
+            'None',
+            'Half',
+            'Proficient',
+            'Expertise',
+        ]);
+
+        expect(screen.queryByTestId('skills-note')).toBeNull();
+
+        const overriddenSave = {
+            ...brenna,
+            saving_throws: brenna.saving_throws.map((save, index) =>
+                index === 0 ? { ...save, bonus: { value: 5, calculated: 0, override: 5 } } : save,
+            ),
+        };
+        await render(<StatsTab sheet={overriddenSave} />);
+
+        const strengthSave = within(blocksByTitle()['Saving throws']).getByRole('button', {
+            name: 'Strength +5, not proficient, set by you',
+        });
+
+        expect(within(strengthSave).getByTestId('override-badge', hidden)).toBeOnTheScreen();
+
+        expect(texts(screen.getByTestId('skill-legend'))).toEqual([
+            'None',
+            'Half',
+            'Proficient',
+            'Expertise',
+            'Set by you',
+        ]);
+    });
+
+    it("shows Thorn's skills note, half ranks and tool proficiencies", async () => {
+        const thorn = loadSheetFixture('thorn');
+        await render(<StatsTab sheet={thorn} />);
+
+        expect(
+            screen.getByRole('button', { name: 'Acrobatics +3, half proficient' }),
+        ).toBeOnTheScreen();
+
+        const note = screen.getByTestId('skills-note');
+
+        expect(note).toHaveTextContent(thorn.skills_note!);
+
+        expect(note).toHaveStyle({ color: colors.dim, fontSize: 11.5 });
+
+        expect(screen.getByText("Smith's tools, brewer's supplies")).toBeOnTheScreen();
+    });
+
+    it("shows Vesper's expertise skills and ranked tool proficiencies", async () => {
+        await render(<StatsTab sheet={loadSheetFixture('vesper')} />);
+
+        expect(
+            screen.getByRole('button', { name: 'Investigation +9, expertise' }),
+        ).toBeOnTheScreen();
+
+        expect(screen.getByText("Thieves' tools (expertise), tinker's tools")).toBeOnTheScreen();
+    });
+
+    it('shows None for empty proficiencies and languages', async () => {
+        const sheet = { ...loadSheetFixture('thorn'), proficiencies: [], languages: [] };
+        await render(<StatsTab sheet={sheet} />);
+        const blocks = blocksByTitle();
+        const profs = within(blocks['Proficiencies and languages'])
+            .getAllByTestId('labeled-value')
+            .map(texts);
+
+        expect(profs).toEqual([
+            ['Armor', 'None'],
+            ['Weapons', 'None'],
+            ['Tools', 'None'],
+            ['Languages', 'None'],
+        ]);
+    });
+
+    it('renders the five Stats headings under the character name when switching to Stats in the shell', async () => {
+        const client = createTestQueryClient();
+        client.setDefaultOptions({
+            queries: { ...client.getDefaultOptions().queries, staleTime: Infinity, gcTime: 0 },
+        });
+        client.setQueryData(characterSheetQueryKey('alarra'), loadSheetFixture('alarra'));
+        try {
+            await renderWithQuery(<CharacterSheetScreen id="alarra" />, client);
+
+            await fireEvent.press(screen.getByTestId('sheet-tab-stats'));
+
+            expect(headings()).toEqual([
+                ['Alarra Vane', 1],
+                ['Abilities', 2],
+                ['Saving throws', 2],
+                ['Skills', 2],
+                ['Passive scores', 2],
+                ['Proficiencies and languages', 2],
+            ]);
+        } finally {
+            client.clear();
+        }
+    });
+});

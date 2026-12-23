@@ -3,6 +3,16 @@ ENV["RAILS_ENV"] ||= "test"
 # tailnet, so they don't depend on the tailnet of whoever runs them.
 ENV["TAILNET_DOMAIN"] = "tail1234.ts.net"
 require_relative "../config/environment"
+
+begin
+  ActiveRecord::Base.with_connection(&:verify!)
+rescue ActiveRecord::NoDatabaseError
+  raise unless Rails.env.test?
+
+  # Rails' schema check raises before it can load a schema into a missing database.
+  system(Rails.root.join("bin/rails").to_s, "db:prepare", exception: true)
+end
+
 require "rails/test_help"
 
 module ActiveSupport

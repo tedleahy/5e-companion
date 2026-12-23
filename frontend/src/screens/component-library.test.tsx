@@ -1,6 +1,11 @@
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
+
+import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
+import { setFontScale } from '@/test-utils/window';
 
 import { ComponentLibrary } from './component-library';
+
+beforeEach(() => setFontScale(1));
 
 describe('ComponentLibrary', () => {
     it('has a section for each component', async () => {
@@ -24,14 +29,233 @@ describe('ComponentLibrary', () => {
             'PrintPressable',
             'PrimaryButton',
             'SecondaryButton',
+            'OverrideBadge',
+            'ArmorRing',
+            'VitalsCutout',
+            'RailTile',
+            'Mark',
+            'SheetTabs',
+            'SheetPlate',
+            'CompactSheetPlate',
+            'Block',
+            'PipRow',
+            'ResourceRow',
+            'AttackTable',
+            'ActionRow',
+            'RankShape',
+            'SkillRows',
+            'CoinTiles',
+            'NumberTiles',
+            'ItemRow',
+            'LabeledValues',
+            'WarningStrip',
         ]);
     });
 
-    it('renders the components themselves', async () => {
+    it('renders the existing and F2 sheet header components in their states', async () => {
         await render(<ComponentLibrary />);
 
         expect(screen.getByText('68/72 hit points')).toBeOnTheScreen();
 
         expect(screen.getByRole('button', { name: 'Sort: name' })).toBeOnTheScreen();
+
+        expect(screen.getByRole('heading', { name: 'Brenna Duskhollow' })).toHaveProp(
+            'aria-level',
+            3,
+        );
+
+        expect(screen.getByRole('heading', { name: 'Thorn Grimsby' })).toBeOnTheScreen();
+
+        expect(screen.getByRole('heading', { name: 'Alarra Vane' })).toBeOnTheScreen();
+
+        expect(screen.getByRole('heading', { name: 'Vesper Quill' })).toBeOnTheScreen();
+
+        expect(screen.getByText('Poisoned +1')).toBeOnTheScreen();
+
+        // Frame 62 saved-data sparse plate (Kethra) and level-0 fully unset plate (Nyra).
+        expect(screen.getByRole('heading', { name: 'Kethra Ironsong' })).toBeOnTheScreen();
+
+        expect(screen.getByText('Hill dwarf paladin 3, Oath of devotion')).toBeOnTheScreen();
+
+        expect(
+            screen.getByRole('button', { name: '28/28 hit points. Tap to heal or damage.' }),
+        ).toBeOnTheScreen();
+
+        expect(
+            screen.getAllByRole('button', { name: '18 AC, armor class set by you' }).length,
+        ).toBeGreaterThanOrEqual(2);
+
+        expect(screen.getByRole('heading', { name: 'Nyra Ashfall' })).toBeOnTheScreen();
+
+        expect(screen.getByRole('heading', { name: 'Nyra' })).toBeOnTheScreen();
+
+        expect(
+            screen.getAllByRole('button', { name: 'Hit points not set' }).length,
+        ).toBeGreaterThanOrEqual(2);
+
+        expect(
+            screen.getAllByRole('button', { name: 'AC not set, armor class' }).length,
+        ).toBeGreaterThanOrEqual(4);
+
+        // Interactive ConditionButton in the Mark section and on every tall plate.
+        const conditionButtons = screen.getAllByRole('button', {
+            name: 'Condition. Open status: inspiration, conditions and exhaustion',
+        });
+
+        expect(conditionButtons.length).toBeGreaterThanOrEqual(7);
+
+        expect(conditionButtons[0]).toHaveProp('aria-haspopup', 'dialog');
+
+        // Both 5-tab and 4-tab interactive SheetTabs demos update selection when pressed.
+        const tabBars = screen.getAllByLabelText('Sheet sections');
+
+        expect(tabBars.length).toBeGreaterThanOrEqual(2);
+
+        const fiveTabSpells = within(tabBars[0]).getByRole('tab', { name: 'Spells' });
+        await fireEvent.press(fiveTabSpells);
+
+        expect(fiveTabSpells).toHaveProp('accessibilityState', { selected: true });
+
+        expect(within(tabBars[1]).queryByRole('tab', { name: 'Spells' })).toBeNull();
+
+        const fourTabGear = within(tabBars[1]).getByRole('tab', { name: 'Gear' });
+        await fireEvent.press(fourTabGear);
+
+        expect(fourTabGear).toHaveProp('accessibilityState', { selected: true });
+    });
+
+    it('renders the F3 blocks and rows in their states', async () => {
+        await render(<ComponentLibrary />);
+
+        const brenna = loadSheetFixture('brenna');
+
+        for (const { name } of brenna.resources) {
+            expect(screen.getAllByRole('adjustable', { name }).length).toBeGreaterThan(0);
+        }
+
+        // Contained items too, since every container is open.
+        for (const { name } of [...brenna.attacks, ...brenna.actions, ...brenna.items]) {
+            expect(screen.getAllByText(name, { exact: false }).length).toBeGreaterThan(0);
+        }
+
+        // Frame 62's pool is too big for pips.
+        expect(screen.getByRole('button', { name: 'Spend 1 from Lay on hands' })).toBeOnTheScreen();
+
+        expect(screen.getByLabelText('2 left, maximum unknown')).toBeOnTheScreen();
+
+        expect(screen.getByLabelText('Unlimited')).toBeOnTheScreen();
+
+        expect(
+            screen.getByRole('button', { name: 'Medicine +9, proficient, set by you' }),
+        ).toBeOnTheScreen();
+
+        expect(
+            screen.getByRole('button', { name: 'Stealth +3, half proficient' }),
+        ).toBeOnTheScreen();
+
+        expect(
+            screen.getByRole('button', { name: 'Investigation +9, expertise' }),
+        ).toBeOnTheScreen();
+
+        expect(
+            screen.getByRole('button', { name: 'Strength not set, not proficient' }),
+        ).toBeOnTheScreen();
+
+        expect(screen.getByRole('button', { name: 'Charisma +7, proficient' })).toBeOnTheScreen();
+
+        expect(screen.getByText('Electrum')).toBeOnTheScreen();
+
+        // A bonus action, two rolls on one attack, and a bonus and DC nobody can work out.
+        expect(screen.getByText('Bonus action, 60 ft', { exact: false })).toBeOnTheScreen();
+
+        // Both rolls sit in the Warhammer's own damage cell, not just somewhere on the page.
+        const coldRows = screen
+            .getAllByRole('row')
+            .filter((row) => within(row).queryByText('cold'));
+
+        expect(coldRows).toHaveLength(1);
+
+        expect(within(coldRows[0]).getByText('Warhammer')).toBeOnTheScreen();
+
+        const [, , damage] = coldRows[0].children as (typeof coldRows)[number][];
+
+        expect(damage).toHaveProp('role', 'cell');
+
+        expect(damage).toHaveTextContent('1d8+6bludgeoning1d6cold');
+
+        expect(screen.getByLabelText('Hit not set')).toBeOnTheScreen();
+
+        expect(screen.getByLabelText('Wis save not set')).toBeOnTheScreen();
+
+        // Resources with no summary say when they come back.
+        for (const rest of ['Short rest', 'Long rest', 'Dawn', 'By hand']) {
+            expect(screen.getByText(rest)).toBeOnTheScreen();
+        }
+
+        // Casting cards, passive scores, a detail card's numbers, and numbers nobody can work out.
+        for (const name of [
+            'Ability Cha',
+            'Save DC 15',
+            'Attack +7',
+            'Ability Wis',
+            'Save DC 12',
+            'Perception 14',
+            'Insight 17',
+            'To hit +5',
+            'Piercing 1d4+2',
+            'Thrown, ft 20/60',
+            'Ability not set',
+            'Save DC not set',
+            'Attack not set',
+        ]) {
+            expect(screen.getByLabelText(name)).toBeOnTheScreen();
+        }
+
+        const nests = screen.getAllByTestId('nest');
+
+        expect(nests.some((nest) => within(nest).queryByTestId('nest'))).toBe(true);
+
+        expect(screen.getByText('Strapped across the outside of my left boot')).toBeOnTheScreen();
+
+        expect(screen.getByText(brenna.profile.age as string)).toBeOnTheScreen();
+
+        expect(screen.getByText(brenna.profile.appearance as string)).toBeOnTheScreen();
+
+        // Frame 6's two actionable warnings.
+        const strips = screen.getAllByTestId('warning-strip');
+
+        expect(strips).toHaveLength(2);
+
+        expect(
+            strips.map((strip) =>
+                within(strip)
+                    .queryAllByRole('button')
+                    .map((button) => within(button).getByText(/./).props.children),
+            ),
+        ).toEqual([['Fix'], ['Open']]);
+
+        expect(strips[0]).toHaveTextContent(/^Three slots marked spent/);
+
+        expect(strips[1]).toHaveTextContent(/^Hunger of Hadar/);
+    });
+
+    it('does not load sheet fixtures when __DEV__ is false', () => {
+        const globals = globalThis as unknown as { __DEV__: boolean };
+        const originalDev = globals.__DEV__;
+        const loadSheetFixture = jest.fn();
+
+        globals.__DEV__ = false;
+        try {
+            jest.isolateModules(() => {
+                jest.doMock('@/test-utils/sheet-fixtures', () => ({ loadSheetFixture }));
+                // eslint-disable-next-line @typescript-eslint/no-require-imports
+                require('./component-library');
+            });
+        } finally {
+            globals.__DEV__ = originalDev;
+            jest.unmock('@/test-utils/sheet-fixtures');
+        }
+
+        expect(loadSheetFixture).not.toHaveBeenCalled();
     });
 });

@@ -1,0 +1,103 @@
+name: Alarra Vane
+list:
+  strength: 14
+  dexterity: 10
+  constitution: 14
+  intelligence: 10
+  wisdom: 18
+  charisma: 12
+  token_ink: "#2560b0"
+  race_name: "Human"
+  subrace_name: null
+  maximum_hit_points: 52
+  current_hit_points: 38
+  overrides: {armor_class: 19}
+  classes:
+    - {name: "Cleric", level: 7, subclass_name: "Life domain"}
+  resources:
+    - {key: "channel_divinity", name: "Channel divinity", current: 1, maximum_override: null, reset_on: "short_rest", class_name: "Cleric"}
+facts:
+  alignment: "lawful_good"
+  background_name: "Acolyte"
+  inspiration: false
+  notes: "Lent Brenna the ring of spell storing in session 12. Get it back after Sunless Crown.\nBrother Tamsin wants a report she has not written.\nThe diamond is for Revivify. Do not spend it."
+  copper_pieces: 8
+  silver_pieces: 14
+  electrum_pieces: 0
+  gold_pieces: 73
+  platinum_pieces: 0
+  profile:
+    age: "31"
+    height: "5 ft 5 in"
+    appearance: "Dark hair in a knot, and a sunburst inked on her wrist"
+    personality_traits: "Counts the cost of a slot out loud before she spends it."
+    ideals: "The wounded come first."
+    bonds: "The shrine that sent her after Brenna, and Brenna anyway."
+    flaws: "Will spend a slot on a stranger before she spends one on herself."
+    allies: "Brenna Duskhollow, who has the ring. Brother Tamsin, who still writes."
+    enemies: "The Duskhollow pact's patron, who wants the ring back."
+proficiencies:
+  saving-throw-wis: {"name": "WIS", "category": "saving_throw", "ability": "wis"}
+  saving-throw-cha: {"name": "CHA", "category": "saving_throw", "ability": "cha"}
+  skill-insight: {"name": "Insight", "category": "skill", "ability": "wis"}
+  skill-medicine: {"name": "Medicine", "category": "skill", "ability": "wis", "bonus_override": 9}
+  skill-persuasion: {"name": "Persuasion", "category": "skill", "ability": "cha"}
+  skill-religion: {"name": "Religion", "category": "skill", "ability": "int"}
+  light-armor: {"name": "Light armor", "category": "armor"}
+  medium-armor: {"name": "Medium armor", "category": "armor"}
+  heavy-armor: {"name": "Heavy armor", "category": "armor"}
+  shields: {"name": "Shields", "category": "armor"}
+  simple-weapons: {"name": "Simple weapons", "category": "weapon"}
+languages: ["Common", "Celestial", "Dwarvish", "Infernal"]
+items:
+  - {"name": "Chain mail", "key": "equipment/chain-mail", "slot": "worn"}
+  - {"name": "Shield", "key": "equipment/shield", "slot": "in_hand"}
+  - {"name": "Mace", "key": "equipment/mace", "slot": "belt"}
+  - {"name": "Amulet", "key": "equipment/amulet", "slot": "worn"}
+  - {"name": "Potion of healing", "key": "magic-items/potion-of-healing-common"}
+  - {"name": "Healer's kit", "key": "equipment/healers-kit"}
+  - {"name": "Backpack", "key": "equipment/backpack"}
+  - {"name": "Blanket", "key": "equipment/blanket", "container": "Backpack"}
+  - {"name": "Rations", "key": "equipment/rations-1-day", "quantity": 4, "container": "Backpack"}
+  - {"name": "Waterskin", "key": "equipment/waterskin", "container": "Backpack"}
+  - {"name": "Tinderbox", "key": "equipment/tinderbox", "container": "Backpack"}
+  - {"name": "300 gp diamond", "notes": "Material for Revivify"}
+features:
+  - {"name": "Spellcasting", "kind": "class", "source": "cleric", "key": "spellcasting-cleric"}
+  - {"name": "Channel divinity", "kind": "class", "source": "cleric", "key": "channel-divinity-2-rest"}
+  - {"name": "Destroy undead", "kind": "class", "source": "cleric", "key": "destroy-undead-cr-1-2-or-below"}
+  - {"name": "Disciple of life", "kind": "subclass", "source": "life", "key": "disciple-of-life"}
+  - {"name": "Preserve life", "kind": "subclass", "source": "life", "key": "channel-divinity-preserve-life"}
+  - {"name": "Blessed healer", "kind": "subclass", "source": "life", "key": "blessed-healer"}
+  - {"name": "Languages", "kind": "race", "source": "human", "description": "Common and one extra, Dwarvish here"}
+  - {"name": "Shelter of the faithful", "kind": "background", "source": "acolyte", "description": "Care and healing at temples of the faith"}
+resources:
+  - {"key": "spell_slot_1", "name": "1st-level slots", "current": 3, "reset_on": "long_rest", "slot_level": 1}
+  - {"key": "spell_slot_2", "name": "2nd-level slots", "current": 3, "reset_on": "long_rest", "slot_level": 2}
+  - {"key": "spell_slot_3", "name": "3rd-level slots", "current": 2, "reset_on": "long_rest", "slot_level": 3}
+  - {"key": "spell_slot_4", "name": "4th-level slots", "current": 1, "reset_on": "long_rest", "slot_level": 4}
+  - {"key": "channel_divinity", "name": "Channel divinity", "current": 1, "reset_on": "short_rest", "class_name": "Cleric"}
+  - {"key": "hit_dice", "name": "Hit dice", "current": 5, "reset_on": "long_rest", "class_name": "Cleric"}
+spells:
+  guidance: prepared
+  sacred-flame: prepared
+  spare-the-dying: prepared
+  thaumaturgy: prepared
+  bless: domain
+  cure-wounds: domain
+  healing-word: prepared
+  sanctuary: prepared
+  shield-of-faith: prepared
+  lesser-restoration: domain
+  spiritual-weapon: domain
+  aid: prepared
+  hold-person: prepared
+  prayer-of-healing: prepared
+  beacon-of-hope: domain
+  revivify: domain
+  dispel-magic: prepared
+  mass-healing-word: prepared
+  spirit-guardians: prepared
+  death-ward: domain
+  banishment: prepared
+  freedom-of-movement: prepared

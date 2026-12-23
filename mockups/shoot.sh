@@ -17,8 +17,18 @@ shift || true
 SRC="mockups/$NAME.html"
 [ -f "$SRC" ] || { echo "no such mockup: $SRC" >&2; exit 1; }
 
+mkdir -p "$HOME/.cache"
 WORK="$(mktemp -d "$HOME/.cache/mockup-shots.XXXXXX")"
-trap 'rm -rf "$WORK"; [ -n "${SERVER:-}" ] && kill "$SERVER" 2>/dev/null || true' EXIT
+# Chromium is a snap, which can't write to a hidden folder and has its own /tmp.
+PROFILE="$(mktemp -d "$HOME/5e-chromium-XXXXXX")"
+cleanup() {
+  if [[ -n "${SERVER:-}" ]]; then
+    kill "$SERVER" 2>/dev/null || true
+    wait "$SERVER" 2>/dev/null || true
+  fi
+  rm -rf "$WORK" "$PROFILE"
+}
+trap cleanup EXIT
 mkdir -p mockups/shots
 
 # A copy with a helper that isolates one frame and strips the gallery chrome.
@@ -70,9 +80,28 @@ helper = """
 open(dst, 'w').write(open(src).read().replace('</body>', helper, 1))
 PY
 
-python3 -m http.server 8932 --directory "$WORK" >/dev/null 2>&1 &
+python3 - "$WORK" "$WORK/port" <<'PY' >/dev/null 2>&1 &
+import functools, http.server, os, sys
+root, port_file = sys.argv[1], sys.argv[2]
+server = http.server.ThreadingHTTPServer(
+    ('127.0.0.1', 0), functools.partial(http.server.SimpleHTTPRequestHandler, directory=root)
+)
+with open(port_file + '.tmp', 'w') as fh:
+    fh.write(str(server.server_address[1]))
+os.replace(port_file + '.tmp', port_file)
+server.serve_forever()
+PY
 SERVER=$!
-sleep 1
+PORT=
+for _ in $(seq 1 50); do
+  if [[ -s "$WORK/port" ]]; then
+    PORT=$(<"$WORK/port")
+    break
+  fi
+  kill -0 "$SERVER" 2>/dev/null || break
+  sleep 0.1
+done
+[[ -n "$PORT" ]] || { echo "Could not serve mockup shots." >&2; exit 1; }
 
 # Phone frames are numbered, desktop frames are d1, d2 and on, tablet frames t1 and on.
 # Parts are not frames.
@@ -99,8 +128,9 @@ print(w + ',' + h)"); q="tab=${i#t}" ;;
   # The gallery builds screens only near the viewport, and the helper picks a
   # frame out by its position on the page, so ?all builds every screen first.
   chromium --headless=new --disable-gpu --hide-scrollbars \
+    --user-data-dir="$PROFILE" \
     --force-device-scale-factor=2 --window-size=$size \
     --screenshot="$PWD/$out" --virtual-time-budget=5000 \
-    "http://localhost:8932/preview.html?all&$q${QUERY:+&$QUERY}" >/dev/null 2>&1
+    "http://127.0.0.1:$PORT/preview.html?all&$q${QUERY:+&$QUERY}" >/dev/null 2>&1
   echo "$out"
 done

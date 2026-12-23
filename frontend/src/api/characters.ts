@@ -1,6 +1,7 @@
 import { splitGraphemes } from 'unicode-segmenter/grapheme';
 
-import { apiFetch } from './client';
+import type { CharacterSheet } from './character-sheet';
+import { ApiError, apiFetch } from './client';
 
 /** `level` puts the highest total level first. Both sorts then order by name. */
 export type CharacterSort = 'level' | 'name';
@@ -96,6 +97,20 @@ export type CharacterListParams = {
 };
 
 /**
+ * The golden fixtures when `EXPO_PUBLIC_FIXTURES` is `true`, which then answer instead of the API,
+ * or null.
+ */
+function fixtures(): typeof import('./fixtures') | null {
+    if (process.env.EXPO_PUBLIC_FIXTURES === 'true') {
+        // Inside the branch, so that a release build without the setting drops the fixtures along
+        // with it. An import() would too, but Jest can't run one.
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        return require('./fixtures');
+    }
+    return null;
+}
+
+/**
  * The query key for one search and sort. Everything under `['characters']` shares a prefix.
  *
  * @param params.q - The trimmed name search, or undefined to cache the whole list.
@@ -106,15 +121,43 @@ export function characterListQueryKey({ q, sort }: CharacterListParams) {
 }
 
 /**
- * Fetches the character list. Throws as `apiFetch` does.
+ * Fetches the character list. Throws as `apiFetch` does. Fixture mode ignores the search and sort.
  *
  * @param params.q - The trimmed name search, or undefined to fetch every character.
  * @param params.sort - The order to request from the API.
  * @param signal - Cancels the request when its results are no longer needed.
  */
-export function fetchCharacterList(
+export async function fetchCharacterList(
     { q, sort }: CharacterListParams,
     signal?: AbortSignal,
 ): Promise<CharacterList> {
+    const fixtureMode = fixtures();
+    if (fixtureMode) return fixtureMode.fixtureList;
+
     return apiFetch<CharacterList>('/api/v1/characters', { query: { q, sort }, signal });
+}
+
+/** The query key for one character's sheet. */
+export function characterSheetQueryKey(id: string) {
+    return ['characters', 'sheet', id] as const;
+}
+
+/**
+ * Fetches everything on one character's sheet. Throws as `apiFetch` does, with a 404 for a character
+ * that doesn't exist or belongs to someone else.
+ *
+ * @param id - The character's id, which may be anything when it came from a link.
+ * @param signal - Cancels the request when the sheet is no longer needed.
+ */
+export async function fetchCharacterSheet(
+    id: string,
+    signal?: AbortSignal,
+): Promise<CharacterSheet> {
+    const fixtureMode = fixtures();
+    if (fixtureMode) return fixtureMode.fixtureSheet(id);
+
+    // Encoding leaves dots alone, and the URL would resolve these to a different endpoint.
+    if (id === '.' || id === '..') throw new ApiError(404, 'not_found', 'Not a character id.');
+
+    return apiFetch<CharacterSheet>(`/api/v1/characters/${encodeURIComponent(id)}`, { signal });
 }

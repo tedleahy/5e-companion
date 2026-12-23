@@ -62,7 +62,7 @@ body.gal-nav-open{padding-left:var(--gal-nav-w)}
 .resetbtn:hover{border-color:#6f7681;color:#fff}
 .resetbtn[aria-pressed=true]{border-color:#fff;color:#fff}
 /* Debug paint for hit areas. Gallery only, so it may use a colour outside the inks. */
-.show-hits .riso :is(.icnbtn,.restbtn,.tab,.act,.step,.quick button,.padtabs button,.castbtn,.disclose,.warn button,.vitals[role=button],.ac[role=button],.tile,.gobtn,.infobtn,.prep,.skill,.coin,.editbtn,.rankseg button,.dangerbtn,.grip,.rmbtn,.addrow,.menuitem,.addmark,button.mark,.condgrid button,.dyingbox[role=button],.minihp,.die,.facegrid button,.noteshow)::after,.show-hits .riso .pips i::after{background:rgba(255,196,0,.3);box-shadow:inset 0 0 0 1px rgba(255,170,0,.95)}
+.show-hits .riso :is(.icnbtn,.restbtn,.tab,.act,.step,.quick button,.padtabs button,.castbtn,.disclose,.warn button,.vitals[role=button],.ac[role=button],.tile,.gobtn,.infobtn,.prep,.skill,.coin,.editbtn,.rankseg button,.dangerbtn,.grip,.rmbtn,.addrow,.menuitem,.addmark,button.mark,.condgrid button,.dyingbox[role=button],.minihp,.die,.facegrid button,.noteshow,.retry)::after,.show-hits .riso .pips i::after{background:rgba(255,196,0,.3);box-shadow:inset 0 0 0 1px rgba(255,170,0,.95)}
 .gal-nav{position:fixed;inset:0 auto 0 0;width:var(--gal-nav-w);z-index:40;
   display:flex;flex-direction:column;background:#1c1e22;border-right:1px solid #3c4046;
   transform:translateX(-100%);visibility:hidden;pointer-events:none;
@@ -806,14 +806,41 @@ button.mark{font-family:inherit;cursor:pointer}
 .prep > .prepmain{min-height:44px}
 .prep:has(> .prepmain)::after{content:none}
 .riso .prep:not(:has(input:disabled)):has(.infobtn:active) .box{box-shadow:inset 0 0 0 2px var(--structural)}
+/* ---- sheet states, carried over from the character list ---- */
+.loading{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding-bottom:12px}
+.spinner{width:36px;height:36px;fill:none;stroke-width:4;animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.quiet{margin:0;font-size:13px;font-weight:500}
+.notice{display:flex;gap:11px;align-items:flex-start;padding:16px 16px 18px 14px}
+.notice > svg{width:18px;height:18px;flex:none;margin-top:2px}
+.notice h3{margin:0 0 5px;font-size:16.5px;font-weight:700;letter-spacing:-.02em;line-height:1.25}
+.notice p{margin:0;font-size:13px;line-height:1.5}
+.retry{display:inline-block;text-decoration:none;margin-top:14px;padding:9px 14px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit}
+.riso .quiet{color:var(--dim)}
+.riso .spinner circle{stroke:var(--track)}
+.riso .spinner path{stroke:var(--structural)}
+.riso .notice{background:var(--card);border-left:4px solid var(--accent-text)}
+.riso .notice > svg{color:var(--accent-text)}
+.riso .notice p{color:var(--dim)}
+.riso .retry{background:var(--card);color:var(--structural);border:2px solid var(--structural);box-shadow:3px 3px 0 var(--accent)}
+.riso .retry:active{transform:translate(3px,3px);box-shadow:none}
+
+/* ---- a value that can't be worked out, and a pool too big for pips ---- */
+.riso [data-unset]{color:var(--dim)}
+.pool{display:flex;align-items:center;gap:10px;flex:none}
+.pool p{margin:0;font-size:12.5px;font-weight:500}
+.pool .step{width:40px;height:40px;font-size:20px}
+.riso .pool p{color:var(--dim)}
+.riso .pool b{color:var(--structural)}
+
 /* ---- hit areas, web ----
    Every control answers taps across at least 44 by 44. The extension is an
    invisible ::after centred on the control, so nothing moves and nothing looks
    bigger. Where two controls sit closer than that, their areas meet at the
    midpoint of the gap instead of overlapping, and 24 is the floor in that
    direction. Native uses hitSlop with the same numbers. */
-:is(.icnbtn,.restbtn,.tab,.act,.step,.quick button,.padtabs button,.castbtn,.disclose,.warn button,.vitals[role=button],.ac[role=button],.tile,.gobtn,.infobtn,.prep,.skill,.coin,.editbtn,.rankseg button,.dangerbtn,.grip,.rmbtn,.addrow,.menuitem,.addmark,button.mark,.condgrid button,.dyingbox[role=button],.minihp,.die,.facegrid button,.noteshow){position:relative}
-:is(.icnbtn,.restbtn,.tab,.act,.step,.quick button,.padtabs button,.castbtn,.disclose,.warn button,.vitals[role=button],.ac[role=button],.tile,.gobtn,.infobtn,.prep,.skill,.coin,.editbtn,.rankseg button,.dangerbtn,.grip,.rmbtn,.addrow,.menuitem,.addmark,button.mark,.condgrid button,.dyingbox[role=button],.minihp,.die,.facegrid button,.noteshow)::after{content:"";position:absolute;
+:is(.icnbtn,.restbtn,.tab,.act,.step,.quick button,.padtabs button,.castbtn,.disclose,.warn button,.vitals[role=button],.ac[role=button],.tile,.gobtn,.infobtn,.prep,.skill,.coin,.editbtn,.rankseg button,.dangerbtn,.grip,.rmbtn,.addrow,.menuitem,.addmark,button.mark,.condgrid button,.dyingbox[role=button],.minihp,.die,.facegrid button,.noteshow,.retry){position:relative}
+:is(.icnbtn,.restbtn,.tab,.act,.step,.quick button,.padtabs button,.castbtn,.disclose,.warn button,.vitals[role=button],.ac[role=button],.tile,.gobtn,.infobtn,.prep,.skill,.coin,.editbtn,.rankseg button,.dangerbtn,.grip,.rmbtn,.addrow,.menuitem,.addmark,button.mark,.condgrid button,.dyingbox[role=button],.minihp,.die,.facegrid button,.noteshow,.retry)::after{content:"";position:absolute;
   top:min(0px,calc((100% - 44px) / 2));bottom:min(0px,calc((100% - 44px) / 2));
   left:min(0px,calc((100% - 44px) / 2));right:min(0px,calc((100% - 44px) / 2))}
 /* Pips sit 4px apart: 44 tall, and 26 or 24 wide, meeting mid-gap. Rows are
@@ -971,6 +998,8 @@ button.mark{font-family:inherit;cursor:pointer}
     from Stats, so those rows stay visible on desktop. Editing proficiencies stays in place
     in the Stats column.</p>
     <p>The seventh section covers <b>adding a feature from the catalog</b> and the screens the sheet menu opens.</p>
+    <p>The last section, <b>Sheet states</b>, covers loading, couldn&rsquo;t load, not found and a sheet with hardly anything
+    filled in.</p>
     <p>Contents lists each section and the sets inside it, and jumps to a frame.</p>
     <p>Every control answers taps across at least 44 by 44, with an invisible extension where it looks smaller.
     <b>Show hit areas</b> in the ink bar paints them.</p>
@@ -1062,7 +1091,7 @@ button.mark{font-family:inherit;cursor:pointer}
         <div class="pips" role="spinbutton" tabindex="0" aria-label="Pact magic" aria-valuemin="0" aria-valuemax="2" aria-valuenow="1" aria-valuetext="1 of 2 left"><i data-on></i><i></i></div>
       </div>
       <div class="res">
-        <div class="resl"><b>Dark One's own luck</b><span>Add 1d10, long rest</span></div>
+        <div class="resl"><b>Dark One's own luck</b><span>Add 1d10, short rest</span></div>
         <div class="pips" role="spinbutton" tabindex="0" aria-label="Dark One&#x27;s own luck" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1" aria-valuetext="1 of 1 left"><i data-on></i></div>
       </div>
       <div class="res">
@@ -1158,7 +1187,7 @@ button.mark{font-family:inherit;cursor:pointer}
         <div class="pips" role="spinbutton" tabindex="0" aria-label="Pact magic" aria-valuemin="0" aria-valuemax="2" aria-valuenow="1" aria-valuetext="1 of 2 left"><i data-on></i><i></i></div>
       </div>
       <div class="res">
-        <div class="resl"><b>Dark One's own luck</b><span>Add 1d10, long rest</span></div>
+        <div class="resl"><b>Dark One's own luck</b><span>Add 1d10, short rest</span></div>
         <div class="pips" role="spinbutton" tabindex="0" aria-label="Dark One&#x27;s own luck" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1" aria-valuetext="1 of 1 left"><i data-on></i></div>
       </div>
       <div class="res">
@@ -1402,7 +1431,7 @@ button.mark{font-family:inherit;cursor:pointer}
         <div class="pips" role="spinbutton" tabindex="0" aria-label="Pact magic" aria-valuemin="0" aria-valuemax="2" aria-valuenow="1" aria-valuetext="1 of 2 left"><i data-on></i><i></i></div>
       </div>
       <div class="res">
-        <div class="resl"><b>Dark One's own luck</b><span>Add 1d10, long rest</span></div>
+        <div class="resl"><b>Dark One's own luck</b><span>Add 1d10, short rest</span></div>
         <div class="pips" role="spinbutton" tabindex="0" aria-label="Dark One&#x27;s own luck" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1" aria-valuetext="1 of 1 left"><i data-on></i></div>
       </div>
     </section>
@@ -1506,7 +1535,7 @@ button.mark{font-family:inherit;cursor:pointer}
         <p class="hpline"><b>12</b>/26 hit points</p>
       </div>
       <div class="rail">
-        <div class="ac" role="button" tabindex="0" aria-label="Armor class 12"><span>12<em>AC</em></span></div>
+        <div class="ac" role="button" tabindex="0" aria-label="Armor class 14"><span>14<em>AC</em></span></div>
         <button class="tile"><b>+3</b><em>Initiative</em></button>
         <button class="tile"><b>25</b><em>Speed</em></button>
         <button class="tile"><b>14</b><em>Spell save</em></button>
@@ -1581,7 +1610,7 @@ button.mark{font-family:inherit;cursor:pointer}
         <div class="pips" role="spinbutton" tabindex="0" aria-label="Pact magic" aria-valuemin="0" aria-valuemax="2" aria-valuenow="1" aria-valuetext="1 of 2 left"><i data-on></i><i></i></div>
       </div>
       <div class="res">
-        <div class="resl"><b>Dark One's own luck</b><span>Add 1d10, long rest</span></div>
+        <div class="resl"><b>Dark One's own luck</b><span>Add 1d10, short rest</span></div>
         <div class="pips" role="spinbutton" tabindex="0" aria-label="Dark One&#x27;s own luck" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1" aria-valuetext="1 of 1 left"><i data-on></i></div>
       </div>
       <div class="res">
@@ -1839,7 +1868,7 @@ button.mark{font-family:inherit;cursor:pointer}
       <button class="act"><div class="actl"><b>Pact of the blade</b><span>Create a pact weapon in hand as an action</span></div><i class="chev"></i></button>
       <p class="grp">The Fiend</p>
       <button class="act"><div class="actl"><b>Dark One&rsquo;s blessing</b><span>10 temporary hit points after dropping a foe</span></div><i class="chev"></i></button>
-      <button class="act"><div class="actl"><b>Dark One&rsquo;s own luck</b><span>Add 1d10 to a check or save, long rest</span></div><i class="chev"></i></button>
+      <button class="act"><div class="actl"><b>Dark One&rsquo;s own luck</b><span>Add 1d10 to a check or save, short rest</span></div><i class="chev"></i></button>
       <p class="grp">Half-elf</p>
       <button class="act" data-k="darkvision"><div class="actl"><b>Darkvision</b><span>See 60 ft in dim light</span></div><i class="chev"></i></button>
       <button class="act"><div class="actl"><b>Fey ancestry</b><span>Advantage against charm, and magic can&rsquo;t cause sleep</span></div><i class="chev"></i></button>
@@ -2280,7 +2309,7 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
         <p class="hpline"><b>12</b>/26 hit points</p>
       </div>
       <div class="rail">
-        <div class="ac" role="button" tabindex="0" aria-label="Armor class 12"><span>12<em>AC</em></span></div>
+        <div class="ac" role="button" tabindex="0" aria-label="Armor class 14"><span>14<em>AC</em></span></div>
         <button class="tile"><b>+3</b><em>Initiative</em></button>
         <button class="tile"><b>25</b><em>Speed</em></button>
         <button class="tile"><b>14</b><em>Spell save</em></button>
@@ -2365,7 +2394,7 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
         <p class="hpline"><b>12</b>/26 hit points</p>
       </div>
       <div class="rail">
-        <div class="ac" role="button" tabindex="0" aria-label="Armor class 12"><span>12<em>AC</em></span></div>
+        <div class="ac" role="button" tabindex="0" aria-label="Armor class 14"><span>14<em>AC</em></span></div>
         <button class="tile"><b>+3</b><em>Initiative</em></button>
         <button class="tile"><b>25</b><em>Speed</em></button>
         <button class="tile"><b>14</b><em>Spell save</em></button>
@@ -2466,8 +2495,8 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
       <h3 class="bhead">Actions</h3>
       <p class="grp">Action</p>
       <button class="act"><div class="actl"><b>Cast a spell</b><span>18 prepared, 9 slots left</span></div><i class="chev"></i></button>
-      <button class="act"><div class="actl"><b>Preserve life</b><span>Heal 35 hit points, split within 30 ft</span></div><span class="mark">Channel</span><i class="chev"></i></button>
       <button class="act"><div class="actl"><b>Turn undead</b><span>Wis save 15, destroys CR 1/2 and below</span></div><span class="mark">Channel</span><i class="chev"></i></button>
+      <button class="act"><div class="actl"><b>Preserve life</b><span>Heal 35 hit points, split within 30 ft</span></div><span class="mark">Channel</span><i class="chev"></i></button>
       <button class="act" data-k="common"><div class="actl"><b>Common actions</b><span>Dash, Disengage, Dodge, Help, Hide, Ready, Search</span></div><i class="chev"></i></button>
       <p class="grp">Reaction</p>
       <button class="act"><div class="actl"><b>Opportunity attack</b><span>Mace, +5 to hit</span></div><i class="chev"></i></button>
@@ -2524,8 +2553,8 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
 
     <section class="block">
       <h3 class="bhead">Cantrips <span>At will</span></h3>
-      <button class="act"><div class="actl"><b>Sacred flame</b><span>Action, 60 ft, Dex save 15, 2d8 radiant</span></div><i class="chev"></i></button>
       <button class="act"><div class="actl"><b>Guidance</b><span>Action, touch, concentration</span></div><i class="chev"></i></button>
+      <button class="act"><div class="actl"><b>Sacred flame</b><span>Action, 60 ft, Dex save 15, 2d8 radiant</span></div><i class="chev"></i></button>
       <button class="act"><div class="actl"><b>Spare the dying</b><span>Action, touch</span></div><i class="chev"></i></button>
       <button class="act"><div class="actl"><b>Thaumaturgy</b><span>Action, 30 ft, 1 minute</span></div><i class="chev"></i></button>
     </section>
@@ -2535,7 +2564,7 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
       <button class="act"><div class="actl"><b>Bless</b><span>Action, 30 ft, concentration</span></div><span class="mark">Domain</span><i class="chev"></i></button>
       <button class="act"><div class="actl"><b>Cure wounds</b><span>Action, touch, heals 1d8+7</span></div><span class="mark">Domain</span><i class="chev"></i></button>
       <button class="act"><div class="actl"><b>Healing word</b><span>Bonus action, 60 ft, heals 1d4+7</span></div><i class="chev"></i></button>
-      <button class="act"><div class="actl"><b>Sanctuary</b><span>Bonus action, 30 ft, 1 minute</span></div><i class="chev"></i></button>
+      <button class="act"><div class="actl"><b>Sanctuary</b><span>Bonus action, 30 ft, Wis save 15</span></div><i class="chev"></i></button>
       <button class="act"><div class="actl"><b>Shield of faith</b><span>Bonus action, 60 ft, concentration</span></div><i class="chev"></i></button>
     </section>
 
@@ -2615,7 +2644,7 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
       <div class="prep"><label class="prepmain"><input type="checkbox"><span class="box"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span><div class="actl"><b>Inflict wounds</b><span>Action, touch</span></div></label><button class="infobtn" aria-label="Inflict wounds details"><i class="chev"></i></button></div>
       <div class="prep"><label class="prepmain"><input type="checkbox"><span class="box"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span><div class="actl"><b>Protection from evil and good</b><span>Action, touch, concentration</span></div></label><button class="infobtn" aria-label="Protection from evil and good details"><i class="chev"></i></button></div>
       <div class="prep"><label class="prepmain"><input type="checkbox"><span class="box"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span><div class="actl"><b>Purify food and drink</b><span>Action, 10 ft</span></div><span class="mark">Ritual</span></label><button class="infobtn" aria-label="Purify food and drink details"><i class="chev"></i></button></div>
-      <div class="prep"><label class="prepmain"><input type="checkbox" checked><span class="box"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span><div class="actl"><b>Sanctuary</b><span>Bonus action, 30 ft, 1 minute</span></div></label><button class="infobtn" aria-label="Sanctuary details"><i class="chev"></i></button></div>
+      <div class="prep"><label class="prepmain"><input type="checkbox" checked><span class="box"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span><div class="actl"><b>Sanctuary</b><span>Bonus action, 30 ft, Wis save 15</span></div></label><button class="infobtn" aria-label="Sanctuary details"><i class="chev"></i></button></div>
       <div class="prep"><label class="prepmain"><input type="checkbox" checked><span class="box"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span><div class="actl"><b>Shield of faith</b><span>Bonus action, 60 ft, concentration</span></div></label><button class="infobtn" aria-label="Shield of faith details"><i class="chev"></i></button></div>
     </section>
 
@@ -2892,8 +2921,8 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
       <h3 class="bhead">Actions</h3>
       <p class="grp">Action</p>
       <button class="act"><div class="actl"><b>Cast a spell</b><span>18 prepared, 9 slots left</span></div><i class="chev"></i></button>
-      <button class="act"><div class="actl"><b>Preserve life</b><span>Heal 35 hit points, split within 30 ft</span></div><span class="mark">Channel</span><i class="chev"></i></button>
       <button class="act"><div class="actl"><b>Turn undead</b><span>Wis save 15, destroys CR 1/2 and below</span></div><span class="mark">Channel</span><i class="chev"></i></button>
+      <button class="act"><div class="actl"><b>Preserve life</b><span>Heal 35 hit points, split within 30 ft</span></div><span class="mark">Channel</span><i class="chev"></i></button>
       <button class="act" data-k="common"><div class="actl"><b>Common actions</b><span>Dash, Disengage, Dodge, Help, Hide, Ready, Search</span></div><i class="chev"></i></button>
       <p class="grp">Reaction</p>
       <button class="act"><div class="actl"><b>Opportunity attack</b><span>Mace, +5 to hit</span></div><i class="chev"></i></button>
@@ -2923,8 +2952,8 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
 
     <section class="block">
       <h3 class="bhead">Cantrips <span>At will</span></h3>
-      <button class="act"><div class="actl"><b>Sacred flame</b><span>Action, 60 ft, Dex save 15, 2d8 radiant</span></div><i class="chev"></i></button>
       <button class="act"><div class="actl"><b>Guidance</b><span>Action, touch, concentration</span></div><i class="chev"></i></button>
+      <button class="act"><div class="actl"><b>Sacred flame</b><span>Action, 60 ft, Dex save 15, 2d8 radiant</span></div><i class="chev"></i></button>
       <button class="act"><div class="actl"><b>Spare the dying</b><span>Action, touch</span></div><i class="chev"></i></button>
       <button class="act"><div class="actl"><b>Thaumaturgy</b><span>Action, 30 ft, 1 minute</span></div><i class="chev"></i></button>
     </section>
@@ -2934,7 +2963,7 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
       <button class="act"><div class="actl"><b>Bless</b><span>Action, 30 ft, concentration</span></div><span class="mark">Domain</span><i class="chev"></i></button>
       <button class="act"><div class="actl"><b>Cure wounds</b><span>Action, touch, heals 1d8+7</span></div><span class="mark">Domain</span><i class="chev"></i></button>
       <button class="act"><div class="actl"><b>Healing word</b><span>Bonus action, 60 ft, heals 1d4+7</span></div><i class="chev"></i></button>
-      <button class="act"><div class="actl"><b>Sanctuary</b><span>Bonus action, 30 ft, 1 minute</span></div><i class="chev"></i></button>
+      <button class="act"><div class="actl"><b>Sanctuary</b><span>Bonus action, 30 ft, Wis save 15</span></div><i class="chev"></i></button>
       <button class="act"><div class="actl"><b>Shield of faith</b><span>Bonus action, 60 ft, concentration</span></div><i class="chev"></i></button>
     </section>
 
@@ -3176,7 +3205,7 @@ The diamond is for Revivify. Do not spend it.</textarea><div class="notefoot"><p
       <div class="prep"><label class="prepmain"><input type="checkbox"><span class="box"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span><div class="actl"><b>Inflict wounds</b><span>Action, touch</span></div></label><button class="infobtn" aria-label="Inflict wounds details"><i class="chev"></i></button></div>
       <div class="prep"><label class="prepmain"><input type="checkbox"><span class="box"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span><div class="actl"><b>Protection from evil and good</b><span>Action, touch, concentration</span></div></label><button class="infobtn" aria-label="Protection from evil and good details"><i class="chev"></i></button></div>
       <div class="prep"><label class="prepmain"><input type="checkbox"><span class="box"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span><div class="actl"><b>Purify food and drink</b><span>Action, 10 ft</span></div><span class="mark">Ritual</span></label><button class="infobtn" aria-label="Purify food and drink details"><i class="chev"></i></button></div>
-      <div class="prep"><label class="prepmain"><input type="checkbox" checked><span class="box"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span><div class="actl"><b>Sanctuary</b><span>Bonus action, 30 ft, 1 minute</span></div></label><button class="infobtn" aria-label="Sanctuary details"><i class="chev"></i></button></div>
+      <div class="prep"><label class="prepmain"><input type="checkbox" checked><span class="box"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span><div class="actl"><b>Sanctuary</b><span>Bonus action, 30 ft, Wis save 15</span></div></label><button class="infobtn" aria-label="Sanctuary details"><i class="chev"></i></button></div>
       <div class="prep"><label class="prepmain"><input type="checkbox" checked><span class="box"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span><div class="actl"><b>Shield of faith</b><span>Bonus action, 60 ft, concentration</span></div></label><button class="infobtn" aria-label="Shield of faith details"><i class="chev"></i></button></div>
     </section>
 
@@ -3447,7 +3476,6 @@ The diamond is for Revivify. Do not spend it.</textarea><div class="notefoot"><p
       <div class="change"><div><b>Hit dice</b><span>2 spent to heal</span></div><strong><em class="was">4</em> &rarr; 2</strong></div>
       <p class="grp" style="margin-top:12px">Not on a short rest</p>
       <div class="change"><div><b>Hex</b><span>Concentration, 8 hours at 3rd level. An hour&rsquo;s rest doesn&rsquo;t reach it.</span></div><span class="mark" data-t="conc">Active</span></div>
-      <div class="change"><div><b>Dark One&rsquo;s own luck</b><span>Long rest only, and still unspent</span></div><strong>1</strong></div>
       <div class="change"><div><b>Ring of spell storing</b><span>Refilled by casting into it, never by resting</span></div><strong>3 of 5</strong></div>
     </section>
   </div>
@@ -3594,7 +3622,7 @@ The diamond is for Revivify. Do not spend it.</textarea><div class="notefoot"><p
       <button class="act"><div class="actl"><b>Pact of the blade</b><span>Create a pact weapon in hand as an action</span></div><i class="chev"></i></button>
       <p class="grp">The Fiend</p>
       <button class="act"><div class="actl"><b>Dark One&rsquo;s blessing</b><span>10 temporary hit points after dropping a foe</span></div><i class="chev"></i></button>
-      <button class="act"><div class="actl"><b>Dark One&rsquo;s own luck</b><span>Add 1d10 to a check or save, long rest</span></div><i class="chev"></i></button>
+      <button class="act"><div class="actl"><b>Dark One&rsquo;s own luck</b><span>Add 1d10 to a check or save, short rest</span></div><i class="chev"></i></button>
       <p class="grp">Half-elf</p>
       <button class="act" data-k="darkvision"><div class="actl"><b>Darkvision</b><span>See 60 ft in dim light</span></div><i class="chev"></i></button>
       <button class="act"><div class="actl"><b>Fey ancestry</b><span>Advantage against charm, and magic can&rsquo;t cause sleep</span></div><i class="chev"></i></button>
@@ -3719,7 +3747,6 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
       <div class="change"><div><b>Hit dice</b><span>2 spent to heal</span></div><strong><em class="was">4</em> &rarr; 2</strong></div>
       <p class="grp" style="margin-top:12px">Not on a short rest</p>
       <div class="change"><div><b>Hex</b><span>Concentration, 8 hours at 3rd level. An hour&rsquo;s rest doesn&rsquo;t reach it.</span></div><span class="mark" data-t="conc">Active</span></div>
-      <div class="change"><div><b>Dark One&rsquo;s own luck</b><span>Long rest only, and still unspent</span></div><strong>1</strong></div>
       <div class="change"><div><b>Ring of spell storing</b><span>Refilled by casting into it, never by resting</span></div><strong>3 of 5</strong></div>
     </section>
   </div>
@@ -5987,7 +6014,7 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
         <div class="pips" role="spinbutton" tabindex="0" aria-label="Pact magic" aria-valuemin="0" aria-valuemax="2" aria-valuenow="1" aria-valuetext="1 of 2 left"><i data-on></i><i></i></div>
       </div>
       <div class="res">
-        <div class="resl"><b>Dark One's own luck</b><span>Add 1d10, long rest</span></div>
+        <div class="resl"><b>Dark One's own luck</b><span>Add 1d10, short rest</span></div>
         <div class="pips" role="spinbutton" tabindex="0" aria-label="Dark One&#x27;s own luck" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1" aria-valuetext="1 of 1 left"><i data-on></i></div>
       </div>
       <div class="res">
@@ -8523,7 +8550,7 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
         <div class="pips" role="spinbutton" tabindex="0" aria-label="Pact magic" aria-valuemin="0" aria-valuemax="2" aria-valuenow="1" aria-valuetext="1 of 2 left"><i data-on></i><i></i></div>
       </div>
       <div class="res">
-        <div class="resl"><b>Dark One's own luck</b><span>Add 1d10, long rest</span></div>
+        <div class="resl"><b>Dark One's own luck</b><span>Add 1d10, short rest</span></div>
         <div class="pips" role="spinbutton" tabindex="0" aria-label="Dark One&#x27;s own luck" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1" aria-valuetext="1 of 1 left"><i data-on></i></div>
       </div>
     </section>
@@ -8622,7 +8649,7 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
         <div class="pips" role="spinbutton" tabindex="0" aria-label="Pact magic" aria-valuemin="0" aria-valuemax="2" aria-valuenow="1" aria-valuetext="1 of 2 left"><i data-on></i><i></i></div>
       </div>
       <div class="res">
-        <div class="resl"><b>Dark One's own luck</b><span>Add 1d10, long rest</span></div>
+        <div class="resl"><b>Dark One's own luck</b><span>Add 1d10, short rest</span></div>
         <div class="pips" role="spinbutton" tabindex="0" aria-label="Dark One&#x27;s own luck" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1" aria-valuetext="1 of 1 left"><i data-on></i></div>
       </div>
     </section>
@@ -9479,7 +9506,6 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
       <div class="change"><div><b>Hit dice</b><span>2 spent to heal</span></div><strong><em class="was">4</em> &rarr; 2</strong></div>
       <p class="grp" style="margin-top:12px">Not on a short rest</p>
       <div class="change"><div><b>Hex</b><span>Concentration, 8 hours at 3rd level. An hour&rsquo;s rest doesn&rsquo;t reach it.</span></div><span class="mark" data-t="conc">Active</span></div>
-      <div class="change"><div><b>Dark One&rsquo;s own luck</b><span>Long rest only, and still unspent</span></div><strong>1</strong></div>
       <div class="change"><div><b>Ring of spell storing</b><span>Refilled by casting into it, never by resting</span></div><strong>3 of 5</strong></div>
     </section>
   </div>
@@ -9539,7 +9565,6 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
       <div class="change"><div><b>Hit dice</b><span>2 spent to heal</span></div><strong><em class="was">4</em> &rarr; 2</strong></div>
       <p class="grp" style="margin-top:12px">Not on a short rest</p>
       <div class="change"><div><b>Hex</b><span>Concentration, 8 hours at 3rd level. An hour&rsquo;s rest doesn&rsquo;t reach it.</span></div><span class="mark" data-t="conc">Active</span></div>
-      <div class="change"><div><b>Dark One&rsquo;s own luck</b><span>Long rest only, and still unspent</span></div><strong>1</strong></div>
       <div class="change"><div><b>Ring of spell storing</b><span>Refilled by casting into it, never by resting</span></div><strong>3 of 5</strong></div>
     </section>
   </div>
@@ -9816,6 +9841,127 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
       </section>
     </div>
     <div class="spanel riso" role="dialog" aria-label="Hit points and death saves" data-part="roll-death"></div>
+  </div>
+</div>
+</template>
+
+<!-- ============================================================
+     SHEET STATES
+     Phone only. Milestone 2 draws the wide layouts.
+     ============================================================ -->
+<template id="tpl-sheet-loading">
+<div class="sheet">
+  <div class="shead">
+    <div class="sheadtop">
+      <button class="icnbtn" aria-label="Back to characters"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 3 5 8l5 5"/></svg></button>
+      <div class="who"><h2 class="sname">Character</h2></div>
+    </div>
+  </div>
+  <div class="body pad-bottom">
+    <div class="loading">
+      <svg class="spinner" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15"/><path d="M18 3a15 15 0 0 1 15 15"/></svg>
+      <p class="quiet" role="status">Loading character&hellip;</p>
+    </div>
+  </div>
+</div>
+</template>
+
+<template id="tpl-sheet-failed">
+<div class="sheet">
+  <div class="shead">
+    <div class="sheadtop">
+      <button class="icnbtn" aria-label="Back to characters"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 3 5 8l5 5"/></svg></button>
+      <div class="who"><h2 class="sname">Character</h2></div>
+    </div>
+  </div>
+  <div class="body pad-bottom">
+    <div class="notice" role="alert">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 2.2 14.4 13.6H1.6z"/><path d="M8 6.4v3.4M8 11.1v1.1"/></svg>
+      <div>
+        <h3>Couldn&rsquo;t load this character</h3>
+        <p>Check your connection and try again. If that doesn&rsquo;t work, the server may be having trouble.</p>
+        <button class="retry">Try again</button>
+      </div>
+    </div>
+  </div>
+</div>
+</template>
+
+<template id="tpl-sheet-missing">
+<div class="sheet">
+  <div class="shead">
+    <div class="sheadtop">
+      <button class="icnbtn" aria-label="Back to characters"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 3 5 8l5 5"/></svg></button>
+      <div class="who"><h2 class="sname">Character</h2></div>
+    </div>
+  </div>
+  <div class="body pad-bottom">
+    <div class="notice" role="alert">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 2.2 14.4 13.6H1.6z"/><path d="M8 6.4v3.4M8 11.1v1.1"/></svg>
+      <div>
+        <h3>Character not found</h3>
+        <p>The link may be wrong, or the character may have been deleted or belong to another account.</p>
+        <a class="retry" href="character-list.html">Back to characters</a>
+      </div>
+    </div>
+  </div>
+</div>
+</template>
+
+<template id="tpl-sheet-sparse">
+<div class="sheet">
+  <div class="shead attached">
+    <div class="sheadtop">
+      <button class="icnbtn" aria-label="Back to characters"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 3 5 8l5 5"/></svg></button>
+      <div class="tok" style="--tok:var(--overprint);--on-tok:var(--on-overprint)">K<b>3</b></div>
+      <div class="who">
+        <h2 class="sname">Kethra Ironsong</h2>
+        <p class="ssub">Hill dwarf paladin 3, Oath of devotion</p>
+      </div>
+      <button class="icnbtn" aria-label="Sheet menu" aria-haspopup="dialog" aria-expanded="false"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="3.2" r="1.1"/><circle cx="8" cy="8" r="1.1"/><circle cx="8" cy="12.8" r="1.1"/></svg></button>
+    </div>
+    <div class="vitals" role="button" tabindex="0" aria-haspopup="dialog" aria-expanded="false">
+      <div class="hprow">
+        <div class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+      <p class="hpline"><b>28</b>/28 hit points. Tap to heal or damage.</p>
+    </div>
+    <div class="rail">
+      <div class="ac has-ovr" role="button" tabindex="0" aria-label="18 AC, armor class set by you"><span>18 <em>AC</em></span><span class="ovr" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 13l.8-3.2L10.5 3 13 5.5l-6.7 6.7z"/></svg></span></div>
+      <button class="tile"><b>+1</b><em>Initiative</em></button>
+      <button class="tile" aria-label="Speed not set"><b data-unset>&ndash;</b><em>Speed</em></button>
+      <button class="tile"><b>+2</b><em>Proficiency</em></button>
+    </div>
+    <div class="hmarks">
+      <button class="addmark" aria-label="Condition. Open status: inspiration, conditions and exhaustion" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Condition</button>
+      <button class="restbtn">Rest</button>
+    </div>
+  </div>
+  <div class="tabs" role="tablist" aria-label="Sheet sections">
+    <button class="tab" role="tab" aria-selected="true" tabindex="0"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M13 3 5.5 10.5M3.5 8.5l4 4M5 11l-2.5 2.5"/></svg><span>Play</span></button>
+    <button class="tab" role="tab" aria-selected="false" tabindex="-1"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 1.8l5.4 3.1v6.2L8 14.2l-5.4-3.1V4.9z"/><path d="M8 4.8l3 5.2H5z"/></svg><span>Stats</span></button>
+    <button class="tab" role="tab" aria-selected="false" tabindex="-1"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3.5 6.5h9l-.8 7h-7.4z"/><path d="M6 6.5V5a2 2 0 0 1 4 0v1.5"/></svg><span>Gear</span></button>
+    <button class="tab" role="tab" aria-selected="false" tabindex="-1"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="5.3" r="2.6"/><path d="M3 14c.6-3 2.5-4.6 5-4.6s4.4 1.6 5 4.6"/></svg><span>Character</span></button>
+  </div>
+
+  <div class="body pad-bottom">
+    <section class="block">
+      <h3 class="bhead">Resources</h3>
+      <div class="res">
+        <div class="resl"><b>Lay on hands</b><span>Long rest</span></div>
+        <div class="pool">
+          <button class="step" aria-label="Spend 1 from Lay on hands">&minus;</button>
+          <p><b>15</b>/15</p>
+          <button class="step" aria-label="Restore 1 to Lay on hands">+</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="block">
+      <h3 class="bhead">Actions</h3>
+      <p class="grp">Action</p>
+      <button class="act" data-k="common"><div class="actl"><b>Common actions</b><span>Dash, Disengage, Dodge, Help, Hide, Ready, Search</span></div><i class="chev"></i></button>
+    </section>
   </div>
 </div>
 </template>
@@ -10186,7 +10332,17 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
     {id:'d-roll-death', desktop:true, label:'A death save rolled inside the pad, in the side panel',
      note:'The roll replaces the Death save tab in the same side panel, so no sheet opens over a sheet. A natural 1 would kill Mudge, so Confirm turns destructive. Re-roll appears because Lucky grants it. The death-saves box stays in view on the dying plate, ringed as the opener. Play and Stats stay live.'},
     {id:'t-roll-death', tablet:true, label:'A death save rolled inside the pad, in the side panel, portrait',
-     note:'The roll takes the right column from below the strip, still inside the pad. The death-saves box stays in view on the dying plate, ringed as the opener. Play stays at the top. There is no scrim, because the plate stays visible.'}
+     note:'The roll takes the right column from below the strip, still inside the pad. The death-saves box stays in view on the dying plate, ringed as the opener. Play stays at the top. There is no scrim, because the plate stays visible.'},
+    {section:'Sheet states',
+     text:'Opening a sheet before its data arrives, when it can&rsquo;t arrive, and when the character has hardly been filled in. Phone only until milestone 2 draws the wide layouts.'},
+    {id:'sheet-loading', label:'Loading',
+     note:'The plate is in place with Back, so a slow load can be left. The name, the numbers and the tabs all arrive together, because whether Spells is a tab depends on the character. The spinner is the list&rsquo;s, holds still with reduced motion, and sits in the middle of the space the sheet will fill.'},
+    {id:'sheet-failed', label:'Couldn&rsquo;t load',
+     note:'A network error or any other error status. Try again repeats the request, and while it runs the spinner takes the notice&rsquo;s place. Not signed in and API settings missing reuse the list&rsquo;s development notices on this plate.'},
+    {id:'sheet-missing', label:'Character not found',
+     note:'A 404. The API answers the same way for a character that never existed, was deleted or belongs to someone else, so the copy names every case and confirms none. Trying again can&rsquo;t help, so the button goes back to the list.'},
+    {id:'sheet-sparse', label:'Sparse sheet, Kethra Ironsong',
+     note:'A character made in a hurry: what&rsquo;s stored, and a dim dash for each value that can&rsquo;t be worked out. Her class and race are names with no rules behind them, so speed is a dash too, there is no Spells tab, and the third tile is her proficiency bonus. Armor class is the value the player set. Blocks with nothing in them don&rsquo;t show, so there are no Attacks. Lay on hands is a pool of 15, too many for pips, so it gets minus and plus. Her Dexterity of 12 gives +1 initiative.'}
   ];
 
   /**

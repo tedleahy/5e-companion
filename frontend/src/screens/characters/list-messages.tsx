@@ -1,40 +1,23 @@
 import type { ReactNode } from 'react';
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { SecondaryButton } from '@/components/buttons';
 import { Heading } from '@/components/heading';
 import { Spinner } from '@/components/spinner';
-import { VisuallyHidden } from '@/components/visually-hidden';
 import { WarningIcon } from '@/components/warning-icon';
 import { useAnnouncement } from '@/hooks/use-announcement';
 import { colors, fonts, typography } from '@/theme';
 
 import { useCardScale } from './card-scale';
 
-/** The first-load status line, which native screen readers are also told. */
-const LOADING_STATUS = 'Loading characters…';
-
 /**
- * Announces a settled search outcome. The empty web region stays mounted so its later text is read.
+ * The spinner in the space the content will fill, over a status line. Its parent has to grow.
  *
- * @param props.message - The settled outcome, or null while typing, loading, or showing a list.
+ * @param props.status - The line saying what's loading, which native screen readers are also told.
  */
-export function SearchResultsStatus({ message }: { message: string | null }) {
-    useAnnouncement(message);
-
-    if (Platform.OS !== 'web') return null;
-
-    return (
-        <VisuallyHidden accessible role="status">
-            <Text>{message}</Text>
-        </VisuallyHidden>
-    );
-}
-
-/** The spinner in the space the list will fill, over a status line. */
-export function Loading() {
+export function Loading({ status }: { status: string }) {
     const { wide } = useCardScale();
-    useAnnouncement(LOADING_STATUS);
+    useAnnouncement(status);
 
     return (
         <View style={[styles.loading, wide && styles.wideLoading]}>
@@ -43,7 +26,7 @@ export function Loading() {
                 role="status"
                 style={[wide ? typography.statusDesktop : typography.status, styles.dim]}
             >
-                {LOADING_STATUS}
+                {status}
             </Text>
         </View>
     );
@@ -102,13 +85,14 @@ export function SignedOutNotice() {
 }
 
 /**
- * The notice for a network error or any error status but 401.
+ * The notice for a network error, or an error status with no notice of its own.
  *
+ * @param props.title - The heading, saying what couldn't load.
  * @param props.onRetry - Called by Try again to repeat the request that failed.
  */
-export function FailedNotice({ onRetry }: { onRetry: () => void }) {
+export function FailedNotice({ title, onRetry }: { title: string; onRetry: () => void }) {
     return (
-        <Notice title="Couldn't load your characters">
+        <Notice title={title}>
             <MessageBody>
                 {
                     "Check your connection and try again. If that doesn't work, the server may be having trouble."
@@ -139,7 +123,7 @@ type NoticeProps = {
  *   message, with a dashed border and a "Development only" label.
  * @param props.children - What follows the heading: the explanation and any button.
  */
-function Notice({ title, development = false, children }: NoticeProps) {
+export function Notice({ title, development = false, children }: NoticeProps) {
     const { wide } = useCardScale();
     useAnnouncement(title);
 
@@ -191,7 +175,7 @@ function MessageHeading({ children }: { children: ReactNode }) {
  *
  * @param props.children - The text, which may include bold runs.
  */
-function MessageBody({ children }: { children: ReactNode }) {
+export function MessageBody({ children }: { children: ReactNode }) {
     const { wide } = useCardScale();
 
     return <Text style={[wide ? styles.wideBody : typography.body, styles.dim]}>{children}</Text>;

@@ -1,3 +1,4 @@
+import { Link } from 'expo-router';
 import { Platform, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import type { CharacterSummary } from '@/api/characters';
@@ -12,21 +13,20 @@ import { useCardScale } from './card-scale';
 
 type CharacterCardProps = {
     character: CharacterSummary;
-    onPress?: () => void;
     style?: StyleProp<ViewStyle>;
 };
 
 /**
- * One character in the list. The whole card is a single link named by everything on it: the token
- * beside the name, the level block at the top right, and the hit points across the bottom.
+ * One character in the list. The whole card is a single link to the sheet, named by everything on
+ * it: the token beside the name, the level block at the top right, and the hit points across the
+ * bottom.
  * Native screen readers receive the summary on the card itself because they group its descendants.
  * On the web the card's contents name the link, so it has no label.
  *
  * @param props.character - The character whose identity, level, and hit points to show.
- * @param props.onPress - Opens the character sheet. Leave unset until the sheet route exists.
  * @param props.style - Additional styles for the card surface and its layout.
  */
-export function CharacterCard({ character, onPress, style }: CharacterCardProps) {
+export function CharacterCard({ character, style }: CharacterCardProps) {
     const scale = useCardScale();
     const characterSubtitle = subtitle(character);
     const points = hitPoints(character.hit_points);
@@ -41,27 +41,34 @@ export function CharacterCard({ character, onPress, style }: CharacterCardProps)
               ].join('. ');
 
     return (
-        <PrintPressable
-            depth={5}
-            role="link"
-            aria-label={label}
-            onPress={onPress}
-            style={[styles.card, scale.wide && styles.wideCard, style]}
-        >
-            <CharacterToken name={character.name} size={scale.tokenSize} />
-            <View style={styles.details}>
-                <View style={styles.summary}>
-                    <View style={styles.identity}>
-                        <Text style={[scale.name, styles.name]}>{character.name}</Text>
-                        <Text style={[scale.subtitle, styles.subtitle]}>{characterSubtitle}</Text>
+        <Link href={{ pathname: '/characters/[id]', params: { id: character.id } }} asChild>
+            <PrintPressable
+                depth={5}
+                role="link"
+                aria-label={label}
+                // Link's child can't take an array of styles.
+                style={StyleSheet.flatten([styles.card, scale.wide && styles.wideCard, style])}
+            >
+                <CharacterToken name={character.name} size={scale.tokenSize} />
+                <View style={styles.details}>
+                    <View style={styles.summary}>
+                        <View style={styles.identity}>
+                            <Text style={[scale.name, styles.name]}>{character.name}</Text>
+                            <Text style={[scale.subtitle, styles.subtitle]}>
+                                {characterSubtitle}
+                            </Text>
+                        </View>
+                        <View style={styles.level}>
+                            <LevelBlock
+                                level={character.total_level}
+                                large={scale.largeLevelLabel}
+                            />
+                        </View>
                     </View>
-                    <View style={styles.level}>
-                        <LevelBlock level={character.total_level} large={scale.largeLevelLabel} />
-                    </View>
+                    <HitPoints display={points} />
                 </View>
-                <HitPoints display={points} />
-            </View>
-        </PrintPressable>
+            </PrintPressable>
+        </Link>
     );
 }
 

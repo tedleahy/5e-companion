@@ -1,3 +1,4 @@
+<% require_relative "worktree_test_database" %>
 default: &default
   adapter: postgresql
   encoding: unicode
@@ -13,7 +14,9 @@ development:
 
 test:
   <<: *default
-  database: 5e_companion_test
+  database: <%= WorktreeTestDatabase.name %>
+  # Creating a new test database during development setup must not seed development.
+  seeds: false
 
 production:
   url: <%= ENV["DATABASE_URL"] %>
