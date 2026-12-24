@@ -10,11 +10,14 @@ import {
 } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
+import type { Breakpoint } from '@/hooks/use-breakpoint';
 import { usePressFeedback } from '@/hooks/use-press-feedback';
 import { scaleText, useTextScale } from '@/hooks/use-text-scale';
 import { colors, dropShadow, fonts } from '@/theme';
 
 import { focusRings } from './focus-ring';
+import { Heading, type HeadingLevel } from './heading';
+import { HitArea, type HitSlop } from './hit-area';
 
 /** The five sections of a character sheet with their labels, in display order. */
 export const SHEET_TABS = [
@@ -30,16 +33,78 @@ export type SheetTab = (typeof SHEET_TABS)[number]['key'];
 
 type TabDefinition = (typeof SHEET_TABS)[number];
 
+/** The sections each layout always shows, each in a column of its own. */
+const PERMANENT_SECTIONS: Record<Breakpoint, readonly SheetTab[]> = {
+    phone: [],
+    tablet: ['play'],
+    tabletLandscape: ['play'],
+    desktop: ['play', 'stats'],
+};
+
+/**
+ * Splits a character's sections into the ones a layout always shows and the ones chosen by tab,
+ * each in display order.
+ *
+ * @param layout - The window's layout, from `useBreakpoint()`.
+ * @param hasSpells - Whether the character has spell access. Without it there's no Spells section.
+ */
+export function sheetSections(layout: Breakpoint, hasSpells: boolean) {
+    const sections = SHEET_TABS.filter(({ key }) => hasSpells || key !== 'spells');
+    const isPermanent = ({ key }: TabDefinition) => PERMANENT_SECTIONS[layout].includes(key);
+
+    return {
+        permanent: sections.filter(isPermanent),
+        tabs: sections.filter((section) => !isPermanent(section)),
+    };
+}
+
+type SelectedSheetTabOptions = {
+    layout: Breakpoint;
+    hasSpells: boolean;
+    requested?: SheetTab;
+};
+
+/**
+ * The tab to show as selected. Keep the player's request and call this on each render, instead of
+ * storing its result: a request that one layout can't meet applies again once the window changes
+ * back.
+ *
+ * @param options.layout - The window's layout, from `useBreakpoint()`.
+ * @param options.hasSpells - Whether the character has spell access.
+ * @param options.requested - The section the player or the link chose. The layout's default is used
+ *   when it's left out, always on screen already, or Spells for a character without spells.
+ */
+export function selectedSheetTab({
+    layout,
+    hasSpells,
+    requested,
+}: SelectedSheetTabOptions): SheetTab {
+    const { tabs } = sheetSections(layout, hasSpells);
+    const tab = tabs.find(({ key }) => key === requested);
+    if (tab) return tab.key;
+
+    // Play fills a phone or has its own column, so a wide sheet opens Spells beside it.
+    return layout !== 'phone' && hasSpells ? 'spells' : tabs[0].key;
+}
+
 /** The most labels grow with the system text size. Five tabs still fit a 320-wide phone. */
 const MAX_LABEL_SCALE = 1.4;
 
 /** The narrowest window where equal tabs have room for "Character", and the design's phone width. */
 const MIN_EQUAL_TABS_WIDTH = 390;
 
+/** The widest the strip's contents get, lined up with the plate and columns, in points. */
+const MAX_CONTENT_WIDTH = 1440;
+
+/** Brings a 40-point desktop tab up to 44. */
+const DESKTOP_TAB_HIT_SLOP: HitSlop = { top: 2, bottom: 2 };
+
 type SheetTabsProps = {
     activeTab: SheetTab;
     onSelect: (tab: SheetTab) => void;
     includeSpells?: boolean;
+    layout?: Breakpoint;
+    headingLevel?: HeadingLevel;
 };
 
 type WebKeyEvent = {
@@ -51,18 +116,28 @@ type WebKeyEvent = {
 type WebFocusable = { focus: (options?: { preventScroll?: boolean }) => void };
 
 /**
- * The attached navigation bar under a character sheet's header plate. Shows five outline-icon tabs
- * for spellcasters, or four widened tabs with Spells omitted for characters without spellcasting.
+ * The attached navigation under a character sheet's header plate. On a phone it's a bar with a tab
+ * for every section. Wider layouts make it a strip: a heading above each column that never changes,
+ * then the tabs for the last column. Spells is left out for characters without spellcasting.
  * Uses roving `tabIndex` and arrow/Home/End keyboard navigation on web.
  *
- * @param props.activeTab - The currently selected sheet section.
+ * @param props.activeTab - The currently selected tab, from `selectedSheetTab` on a wide layout.
  * @param props.onSelect - Called with the chosen tab when pressed or navigated by keyboard.
  * @param props.includeSpells - Whether to include the Spells tab. Defaults to true.
+ * @param props.layout - Which layout to draw. Defaults to the phone's bar. Changing it keeps the
+ *   tabs both layouts have, with their focus.
+ * @param props.headingLevel - The depth of the strip's headings. Defaults to 2, under the
+ *   character's name.
  */
-export function SheetTabs({ activeTab, onSelect, includeSpells = true }: SheetTabsProps) {
-    const visibleTabs = includeSpells
-        ? SHEET_TABS
-        : SHEET_TABS.filter((tab) => tab.key !== 'spells');
+export function SheetTabs({
+    activeTab,
+    onSelect,
+    includeSpells = true,
+    layout = 'phone',
+    headingLevel = 2,
+}: SheetTabsProps) {
+    const { permanent, tabs: visibleTabs } = sheetSections(layout, includeSpells);
+    const wide = layout !== 'phone';
     const rovingTab = visibleTabs.some((tab) => tab.key === activeTab)
         ? activeTab
         : visibleTabs[0].key;
@@ -96,23 +171,49 @@ export function SheetTabs({ activeTab, onSelect, includeSpells = true }: SheetTa
     };
 
     return (
-        <View role="tablist" aria-label="Sheet sections" style={styles.bar}>
-            {visibleTabs.map((tab, index) => (
-                <TabButton
-                    key={tab.key}
-                    tab={tab}
-                    selected={tab.key === activeTab}
-                    focusable={tab.key === rovingTab}
-                    tabRef={(node) => {
-                        tabRefs.current[tab.key] = node;
-                    }}
-                    onPress={() => onSelect(tab.key)}
-                    onKeyDown={(event) => handleKeyDown(index, event)}
-                    onUnmount={() => {
-                        if (hasWebFocus(tabRefs.current[tab.key])) focusedTabRemoved.current = true;
-                    }}
-                />
-            ))}
+        <View testID={wide ? 'sheet-strip' : undefined} style={wide && styles.strip}>
+            <View
+                testID={wide ? 'sheet-strip-columns' : undefined}
+                style={
+                    wide && [
+                        styles.columns,
+                        layout === 'desktop' ? styles.columnsDesktop : styles.columnsTablet,
+                    ]
+                }
+            >
+                {permanent.map(({ key, label }) => (
+                    <View key={key} style={styles.column}>
+                        <TabIcon tab={key} color={colors.onStructural} />
+                        <Heading level={headingLevel} style={styles.heading}>
+                            {label}
+                        </Heading>
+                    </View>
+                ))}
+                <View
+                    role="tablist"
+                    aria-label="Sheet sections"
+                    style={wide ? styles.stripTabs : styles.bar}
+                >
+                    {visibleTabs.map((tab, index) => (
+                        <TabButton
+                            key={tab.key}
+                            tab={tab}
+                            layout={layout}
+                            selected={tab.key === activeTab}
+                            focusable={tab.key === rovingTab}
+                            tabRef={(node) => {
+                                tabRefs.current[tab.key] = node;
+                            }}
+                            onPress={() => onSelect(tab.key)}
+                            onKeyDown={(event) => handleKeyDown(index, event)}
+                            onUnmount={() => {
+                                if (hasWebFocus(tabRefs.current[tab.key]))
+                                    focusedTabRemoved.current = true;
+                            }}
+                        />
+                    ))}
+                </View>
+            </View>
         </View>
     );
 }
@@ -124,6 +225,7 @@ function hasWebFocus(node: unknown): boolean {
 
 type TabButtonProps = {
     tab: TabDefinition;
+    layout: Breakpoint;
     selected: boolean;
     focusable: boolean;
     tabRef: (node: ViewInstance | null) => void;
@@ -134,6 +236,7 @@ type TabButtonProps = {
 
 function TabButton({
     tab,
+    layout,
     selected,
     focusable,
     tabRef,
@@ -145,6 +248,8 @@ function TabButton({
     const { width } = useWindowDimensions();
     // Equal tabs would split "Character" across two lines here, so each tab fits its own word.
     const fitsText = scale > 1 || width < MIN_EQUAL_TABS_WIDTH;
+    const inline = layout === 'tabletLandscape' || layout === 'desktop';
+    const hitSlop = layout === 'desktop' ? DESKTOP_TAB_HIT_SLOP : undefined;
     const { pressed, focusVisible, handlers } = usePressFeedback();
     const ink = selected ? colors.structural : colors.onStructural;
     // Roving tabIndex is web-only: on Android React Native maps tabIndex=-1 to focusable=false,
@@ -161,10 +266,14 @@ function TabButton({
             testID={`sheet-tab-${tab.key}`}
             role="tab"
             aria-selected={selected}
+            hitSlop={hitSlop}
             onPress={onPress}
             {...handlers}
             style={[
                 styles.tab,
+                layout === 'tablet' && styles.tabPortrait,
+                inline && styles.tabInline,
+                layout === 'desktop' && styles.tabDesktop,
                 fitsText && styles.tabFitsText,
                 selected ? styles.tabSelected : styles.tabIdle,
                 pressed && { boxShadow: `inset 0 0 0 2px ${ink}` },
@@ -172,11 +281,12 @@ function TabButton({
             ]}
             {...webProps}
         >
+            {hitSlop && <HitArea hitSlop={hitSlop} />}
             <TabIcon tab={tab.key} color={ink} />
             <Text
                 allowFontScaling={false}
                 style={[
-                    scaleText(LABEL_TEXT, scale),
+                    scaleText(inline ? INLINE_LABEL_TEXT : LABEL_TEXT, scale),
                     selected ? styles.labelSelected : styles.labelIdle,
                 ]}
             >
@@ -229,6 +339,9 @@ function TabIcon({ tab, color }: { tab: SheetTab; color: string }) {
 /** Label size before the system text size is applied. */
 const LABEL_TEXT = { fontSize: 11.5, lineHeight: 13.2 };
 
+/** The same for a label beside its icon. */
+const INLINE_LABEL_TEXT = { fontSize: 12.5, lineHeight: 14.4 };
+
 const styles = StyleSheet.create({
     bar: {
         flexDirection: 'row',
@@ -238,6 +351,48 @@ const styles = StyleSheet.create({
         paddingBottom: 9,
         backgroundColor: colors.structural,
         boxShadow: dropShadow(5, 'accent'),
+    },
+    strip: {
+        paddingTop: 2,
+        paddingBottom: 9,
+        backgroundColor: colors.structural,
+        boxShadow: dropShadow(5, 'accent'),
+    },
+    columns: {
+        flexDirection: 'row',
+        width: '100%',
+        maxWidth: MAX_CONTENT_WIDTH,
+        alignSelf: 'center',
+    },
+    columnsTablet: {
+        paddingHorizontal: 28,
+        columnGap: 40,
+    },
+    columnsDesktop: {
+        paddingHorizontal: 34,
+        columnGap: 48,
+    },
+    column: {
+        flexDirection: 'row',
+        flexGrow: 1,
+        flexShrink: 1,
+        flexBasis: 0,
+        minWidth: 0,
+        alignItems: 'center',
+        gap: 8,
+    },
+    heading: {
+        fontFamily: fonts.bold,
+        fontSize: 13,
+        color: colors.onStructural,
+    },
+    stripTabs: {
+        flexDirection: 'row',
+        flexGrow: 1,
+        flexShrink: 1,
+        flexBasis: 0,
+        minWidth: 0,
+        gap: 5,
     },
     tab: {
         flexGrow: 1,
@@ -250,6 +405,20 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
         gap: 3,
+    },
+    tabPortrait: {
+        paddingTop: 6,
+        paddingBottom: 5,
+    },
+    tabInline: {
+        flexDirection: 'row',
+        gap: 7,
+        paddingTop: 0,
+        paddingBottom: 0,
+        paddingHorizontal: 4,
+    },
+    tabDesktop: {
+        minHeight: 40,
     },
     tabFitsText: {
         flexBasis: 'auto',

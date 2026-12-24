@@ -4,12 +4,91 @@ import { Platform, View } from 'react-native';
 import { setFontScale, setWindow } from '@/test-utils/window';
 import { colors, dropShadow, fonts } from '@/theme';
 
-import { SheetTabs, type SheetTab } from './sheet-tabs';
+import { selectedSheetTab, sheetSections, SheetTabs, type SheetTab } from './sheet-tabs';
 
 beforeEach(() => setWindow({ width: 390, fontScale: 1 }));
 
 afterEach(() => {
     jest.restoreAllMocks();
+});
+
+/** Returns a list that gains the test ID of each tab as it takes focus. */
+function recordFocusedTabs() {
+    const testIds: (string | undefined)[] = [];
+    jest.spyOn(View.prototype, 'focus').mockImplementation(function (this: {
+        props?: { testID?: string };
+    }) {
+        testIds.push(this.props?.testID);
+    });
+    return testIds;
+}
+
+describe('sheetSections', () => {
+    it.each([
+        ['phone', [], ['play', 'stats', 'spells', 'gear', 'character']],
+        ['tablet', ['play'], ['stats', 'spells', 'gear', 'character']],
+        ['tabletLandscape', ['play'], ['stats', 'spells', 'gear', 'character']],
+        ['desktop', ['play', 'stats'], ['spells', 'gear', 'character']],
+    ] as const)('splits the sections on %s, with and without Spells', (layout, permanent, tabs) => {
+        const keys = (hasSpells: boolean) => {
+            const sections = sheetSections(layout, hasSpells);
+            return {
+                permanent: sections.permanent.map(({ key }) => key),
+                tabs: sections.tabs.map(({ key }) => key),
+            };
+        };
+
+        expect(keys(true)).toEqual({ permanent, tabs });
+
+        expect(keys(false)).toEqual({ permanent, tabs: tabs.filter((key) => key !== 'spells') });
+    });
+});
+
+describe('selectedSheetTab', () => {
+    it.each([
+        ['phone', true, 'play'],
+        ['phone', false, 'play'],
+        ['tablet', true, 'spells'],
+        ['tablet', false, 'stats'],
+        ['tabletLandscape', true, 'spells'],
+        ['tabletLandscape', false, 'stats'],
+        ['desktop', true, 'spells'],
+        ['desktop', false, 'gear'],
+    ] as const)('opens on %s with spells %s on %s', (layout, hasSpells, expected) => {
+        expect(selectedSheetTab({ layout, hasSpells })).toBe(expected);
+    });
+
+    it('selects a requested tab that the layout has', () => {
+        expect(selectedSheetTab({ layout: 'phone', hasSpells: true, requested: 'gear' })).toBe(
+            'gear',
+        );
+
+        expect(selectedSheetTab({ layout: 'tablet', hasSpells: true, requested: 'stats' })).toBe(
+            'stats',
+        );
+
+        expect(
+            selectedSheetTab({ layout: 'desktop', hasSpells: true, requested: 'character' }),
+        ).toBe('character');
+    });
+
+    it('uses the default for a requested section that is permanent or missing', () => {
+        expect(selectedSheetTab({ layout: 'tablet', hasSpells: true, requested: 'play' })).toBe(
+            'spells',
+        );
+
+        expect(selectedSheetTab({ layout: 'desktop', hasSpells: false, requested: 'stats' })).toBe(
+            'gear',
+        );
+
+        expect(selectedSheetTab({ layout: 'tablet', hasSpells: false, requested: 'spells' })).toBe(
+            'stats',
+        );
+
+        expect(selectedSheetTab({ layout: 'phone', hasSpells: false, requested: 'spells' })).toBe(
+            'play',
+        );
+    });
 });
 
 describe('SheetTabs', () => {
@@ -133,13 +212,7 @@ describe('SheetTabs', () => {
 
     it('moves selection and focus to the exact destination tab with Arrow, Home, and End keys on web', async () => {
         jest.replaceProperty(Platform, 'OS', 'web');
-        const focusedTabIds: (string | undefined)[] = [];
-        const focusSpy = jest.spyOn(View.prototype, 'focus').mockImplementation(function (this: {
-            props?: { testID?: string };
-        }) {
-            focusedTabIds.push(this.props?.testID);
-        });
-
+        const focusedTabIds = recordFocusedTabs();
         const selected: SheetTab[] = [];
         const { rerender } = await render(
             <SheetTabs
@@ -188,7 +261,126 @@ describe('SheetTabs', () => {
             'sheet-tab-character',
             'sheet-tab-play',
         ]);
+    });
 
-        expect(focusSpy).toHaveBeenCalledTimes(4);
+    describe('as a strip', () => {
+        const tabNames = () => screen.getAllByRole('tab').map((tab) => tab.props.testID);
+
+        it('heads Play on a tablet and also Stats on desktop, where Stats stops being a tab', async () => {
+            const strip = (layout: 'tablet' | 'desktop') => (
+                <SheetTabs activeTab="gear" onSelect={jest.fn()} layout={layout} />
+            );
+            const { rerender } = await render(strip('tablet'));
+
+            expect(screen.getByRole('heading', { name: 'Play' })).toHaveProp('aria-level', 2);
+
+            expect(screen.queryByRole('heading', { name: 'Stats' })).toBeNull();
+
+            expect(tabNames()).toEqual([
+                'sheet-tab-stats',
+                'sheet-tab-spells',
+                'sheet-tab-gear',
+                'sheet-tab-character',
+            ]);
+
+            const gear = screen.getByRole('tab', { name: 'Gear' });
+            await rerender(strip('desktop'));
+
+            expect(screen.getAllByRole('heading').map(({ props }) => props.children)).toEqual([
+                'Play',
+                'Stats',
+            ]);
+
+            expect(tabNames()).toEqual([
+                'sheet-tab-spells',
+                'sheet-tab-gear',
+                'sheet-tab-character',
+            ]);
+
+            // Still the same button, so it can keep keyboard focus through a resize.
+            expect(screen.getByRole('tab', { name: 'Gear' })).toBe(gear);
+        });
+
+        it('keeps the tabs mounted when a phone widens to a tablet', async () => {
+            const { rerender } = await render(<SheetTabs activeTab="gear" onSelect={jest.fn()} />);
+            const gear = screen.getByRole('tab', { name: 'Gear' });
+            await rerender(<SheetTabs activeTab="gear" onSelect={jest.fn()} layout="tablet" />);
+
+            expect(screen.getByRole('tab', { name: 'Gear' })).toBe(gear);
+        });
+
+        it.each([
+            [
+                'tablet',
+                { paddingHorizontal: 28, columnGap: 40 },
+                { minHeight: 44, paddingTop: 6, paddingBottom: 5, gap: 3 },
+                11.5,
+            ],
+            [
+                'tabletLandscape',
+                { paddingHorizontal: 28, columnGap: 40 },
+                { minHeight: 44, flexDirection: 'row', gap: 7 },
+                12.5,
+            ],
+            [
+                'desktop',
+                { paddingHorizontal: 34, columnGap: 48 },
+                { minHeight: 40, flexDirection: 'row', gap: 7 },
+                12.5,
+            ],
+        ] as const)('lays the strip out for %s', async (layout, columns, tabStyle, fontSize) => {
+            await render(<SheetTabs activeTab="gear" onSelect={jest.fn()} layout={layout} />);
+
+            expect(screen.getByTestId('sheet-strip-columns')).toHaveStyle({
+                maxWidth: 1440,
+                ...columns,
+            });
+
+            for (const tab of screen.getAllByRole('tab')) {
+                expect(tab).toHaveStyle({ ...tabStyle, flexBasis: 0 });
+            }
+
+            expect(screen.getByText('Gear')).toHaveStyle({ fontSize });
+        });
+
+        it('makes the shorter desktop tabs answer across 44', async () => {
+            await render(<SheetTabs activeTab="gear" onSelect={jest.fn()} layout="desktop" />);
+
+            for (const tab of screen.getAllByRole('tab')) {
+                expect(tab).toHaveProp('hitSlop', { top: 2, bottom: 2 });
+            }
+        });
+
+        it('moves among the tabs alone with the keyboard, wrapping past the headings', async () => {
+            jest.replaceProperty(Platform, 'OS', 'web');
+            const focusedTabIds = recordFocusedTabs();
+            const onSelect = jest.fn();
+            await render(<SheetTabs activeTab="spells" onSelect={onSelect} layout="desktop" />);
+
+            for (const [from, key, to] of [
+                ['Spells', 'ArrowLeft', 'character'],
+                ['Character', 'ArrowRight', 'spells'],
+                ['Character', 'Home', 'spells'],
+                ['Spells', 'End', 'character'],
+            ]) {
+                await fireEvent(screen.getByRole('tab', { name: from }), 'keyDown', {
+                    key,
+                    preventDefault: jest.fn(),
+                });
+
+                expect(onSelect).toHaveBeenLastCalledWith(to);
+            }
+
+            expect(focusedTabIds).toEqual([
+                'sheet-tab-character',
+                'sheet-tab-spells',
+                'sheet-tab-spells',
+                'sheet-tab-character',
+            ]);
+
+            expect(screen.getAllByRole('tab').map(({ props }) => props.tabIndex)).toEqual([
+                0, -1, -1,
+            ]);
+        });
     });
 });
