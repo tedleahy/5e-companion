@@ -1,15 +1,16 @@
 // cspell:words uiautomator apos armorring
 const USAGE =
-    'Usage: bin/android-shot <route> [--font-scale 2]... [--to "Text on screen"]... [--port 8081]';
+    'Usage: bin/android-shot <route> [--font-scale 2]... [--to "Text on screen"]... ' +
+    '[--window 720x1100] [--port 8081]';
 
 /**
- * Reads the command line into `{ route, fontScales, targets, port }`. Throws the usage message when
- * it doesn't make sense.
+ * Reads the command line into `{ route, fontScales, targets, port, window }`. Throws the usage
+ * message when it doesn't make sense.
  *
  * @param args - The arguments after the script's name.
  */
 function parseArgs(args) {
-    const options = { route: null, fontScales: [], targets: [], port: null };
+    const options = { route: null, fontScales: [], targets: [], port: null, window: null };
     for (let index = 0; index < args.length; index += 1) {
         const arg = args[index];
         if (!arg.startsWith('--')) {
@@ -23,6 +24,7 @@ function parseArgs(args) {
         if (arg === '--to') options.targets.push(value);
         else if (arg === '--font-scale') options.fontScales.push(positive(value));
         else if (arg === '--port') options.port = positive(value);
+        else if (arg === '--window') options.window = windowSize(value);
         else throw new Error(USAGE);
     }
     // The route goes into a command run on the emulator, so only plain paths and simple query
@@ -38,6 +40,12 @@ function positive(value) {
     const number = Number(value);
     if (!(number > 0)) throw new Error(USAGE);
     return number;
+}
+
+/** Reads `720x1100` into a width and height in points. */
+function windowSize(value) {
+    const [, width, height] = /^(\d+)x(\d+)$/.exec(value) ?? [];
+    return { width: positive(width), height: positive(height) };
 }
 
 /**
@@ -74,13 +82,15 @@ function hasText(node, target) {
  * @param route - The app route, starting with a slash.
  * @param target - The text scrolled to, or null for the top of the page.
  * @param fontScale - The text size, where 1 is the default.
+ * @param window - The `--window` size, or null for the phone's own screen.
  */
-function shotName(route, target, fontScale) {
+function shotName(route, target, fontScale, window) {
     const slug = `${route} ${target ?? ''}`
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-|-$/g, '');
-    return `${slug || 'characters'}-${fontScale}x.png`;
+    const size = window ? `-${window.width}x${window.height}` : '';
+    return `${slug || 'characters'}${size}-${fontScale}x.png`;
 }
 
 /** The SDK a version of the expo package belongs to: `58.1.4` is SDK `58`. */

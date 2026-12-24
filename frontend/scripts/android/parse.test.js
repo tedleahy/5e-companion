@@ -2,8 +2,14 @@
 const { hasText, parseArgs, parseNodes, shotName } = require('./parse');
 
 describe('parseArgs', () => {
-    it('defaults to the normal text size and its own Metro', () => {
-        expect(parseArgs(['/'])).toEqual({ route: '/', fontScales: [1], targets: [], port: null });
+    it('defaults to the normal text size, its own Metro and a phone', () => {
+        expect(parseArgs(['/'])).toEqual({
+            route: '/',
+            fontScales: [1],
+            targets: [],
+            port: null,
+            window: null,
+        });
     });
 
     it('takes several text sizes and targets, in order', () => {
@@ -15,8 +21,16 @@ describe('parseArgs', () => {
                 fontScales: [1, 2],
                 targets: ['ArmorRing', 'Mark'],
                 port: 8081,
+                window: null,
             },
         );
+    });
+
+    it('takes a window size in points', () => {
+        expect(parseArgs(['/', '--window', '720x1100']).window).toEqual({
+            width: 720,
+            height: 1100,
+        });
     });
 
     it('accepts a route with query parameters', () => {
@@ -25,6 +39,7 @@ describe('parseArgs', () => {
             fontScales: [1],
             targets: [],
             port: null,
+            window: null,
         });
     });
 
@@ -36,6 +51,9 @@ describe('parseArgs', () => {
         ['a query parameter that could run a command', ['/characters/brenna?tab=spells;reboot']],
         ['an option without a value', ['/', '--to']],
         ['a text size that is not a number', ['/', '--font-scale', 'big']],
+        ['a window without a height', ['/', '--window', '720']],
+        ['a window with no width', ['/', '--window', '0x1100']],
+        ['a window that could run a command', ['/', '--window', '720x1100;reboot']],
         ['an unknown option', ['/', '--width', '390']],
     ])('shows the usage for %s', (_case, args) => {
         expect(() => parseArgs(args)).toThrow('Usage: bin/android-shot');
@@ -71,6 +89,12 @@ describe('shotName', () => {
         ['/characters/brenna?tab=spells', null, 2, 'characters-brenna-tab-spells-2x.png'],
         ['/component-library', 'ArmorRing', 2, 'component-library-armorring-2x.png'],
     ])('names %s at %s', (route, target, fontScale, name) => {
-        expect(shotName(route, target, fontScale)).toBe(name);
+        expect(shotName(route, target, fontScale, null)).toBe(name);
+    });
+
+    it('adds the window size, so a tablet does not replace the phone', () => {
+        const window = { width: 720, height: 1100 };
+
+        expect(shotName('/', null, 2, window)).toBe('characters-720x1100-2x.png');
     });
 });
