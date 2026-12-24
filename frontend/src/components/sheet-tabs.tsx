@@ -125,7 +125,7 @@ type WebFocusable = { focus: (options?: { preventScroll?: boolean }) => void };
  * @param props.onSelect - Called with the chosen tab when pressed or navigated by keyboard.
  * @param props.includeSpells - Whether to include the Spells tab. Defaults to true.
  * @param props.layout - Which layout to draw. Defaults to the phone's bar. Changing it keeps the
- *   tabs both layouts have, with their focus.
+ *   tabs both layouts have mounted, except when a phone's enlarged or narrow tabs become equal.
  * @param props.headingLevel - The depth of the strip's headings. Defaults to 2, under the
  *   character's name.
  */
@@ -140,11 +140,9 @@ export function SheetTabs({
     const wide = layout !== 'phone';
     const scale = useTextScale(MAX_LABEL_SCALE);
     const { width } = useWindowDimensions();
-    const [stripTabsWidth, setStripTabsWidth] = useState(0);
     // Equal tabs would split "Character" across two lines here, so each tab fits its own word.
-    const fitsText = wide
-        ? scale > 1 && !equalTabsFit(stripTabsWidth, visibleTabs.length, layout, scale)
-        : scale > 1 || width < MIN_EQUAL_TABS_WIDTH;
+    const fitsText = !wide && (scale > 1 || width < MIN_EQUAL_TABS_WIDTH);
+    const [stripTabsWidth, setStripTabsWidth] = useState(0);
     const rovingTab = visibleTabs.some((tab) => tab.key === activeTab)
         ? activeTab
         : visibleTabs[0].key;
@@ -199,20 +197,28 @@ export function SheetTabs({
                 <View
                     role="tablist"
                     aria-label="Sheet sections"
-                    onLayout={
-                        wide
-                            ? ({ nativeEvent }) => setStripTabsWidth(nativeEvent.layout.width)
-                            : undefined
-                    }
+                    onLayout={({ nativeEvent }) => setStripTabsWidth(nativeEvent.layout.width)}
                     style={wide ? styles.stripTabs : styles.bar}
                 >
                     {visibleTabs.map((tab, index) => (
                         <TabButton
-                            key={tab.key}
+                            // Android keeps a mounted tab's first flexBasis, so a tab that changes
+                            // between fitting its word and an equal share has to be a new one.
+                            key={`${tab.key}-${fitsText}`}
                             tab={tab}
                             layout={layout}
                             scale={scale}
                             fitsText={fitsText}
+                            grow={
+                                wide && tab.key === 'character'
+                                    ? characterGrow(
+                                          stripTabsWidth,
+                                          visibleTabs.length,
+                                          layout,
+                                          scale,
+                                      )
+                                    : 1
+                            }
                             selected={tab.key === activeTab}
                             focusable={tab.key === rovingTab}
                             tabRef={(node) => {
@@ -233,21 +239,26 @@ export function SheetTabs({
 }
 
 /**
- * Whether the strip's tabs can share their column equally with "Character", the longest label, on
- * one line.
+ * The `flexGrow` that gives the strip's "Character" tab room for its word, where every other tab
+ * has 1. It's 1 too, for equal tabs, unless enlarged text needs more than an equal share.
  *
- * @param width - The width all the tabs share, in points. Zero before it's measured, which never fits.
+ * It has to be `flexGrow`: Android adds a `minWidth` to the tab's share instead of counting it as
+ * part of it, and ignores a new `flexBasis` once the tab is mounted.
+ *
+ * @param width - The width all the tabs share, in points. Zero until it's measured.
  * @param count - How many tabs share it.
- * @param layout - The strip's layout, which decides whether icons take up width beside the labels.
- * @param scale - How much the labels are enlarged.
+ * @param layout - The strip's layout, which decides whether the icon is beside the label.
+ * @param scale - How much the label is enlarged.
  */
-function equalTabsFit(width: number, count: number, layout: Breakpoint, scale: number): boolean {
+function characterGrow(width: number, count: number, layout: Breakpoint, scale: number): number {
     const inline = isInline(layout);
     const { fontSize } = inline ? INLINE_LABEL_TEXT : LABEL_TEXT;
-    // The padding on both sides, then the icon and the gap after it.
-    const aroundLabel = inline ? 4 * 2 + 16 + 7 : 2 * 2;
-    const share = (width - TAB_GAP * (count - 1)) / count;
-    return share >= CHARACTER_WIDTH * fontSize * scale + aroundLabel;
+    const needed =
+        CHARACTER_WIDTH * fontSize * scale + (inline ? INLINE_TAB_EXTRA : STACKED_TAB_EXTRA);
+    const left = width - TAB_GAP * (count - 1) - needed;
+    if (left <= 0) return 1;
+
+    return Math.max(1, (needed * (count - 1)) / left);
 }
 
 /** Whether a layout puts each tab's icon beside its label rather than above it. */
@@ -265,6 +276,7 @@ type TabButtonProps = {
     layout: Breakpoint;
     scale: number;
     fitsText: boolean;
+    grow: number;
     selected: boolean;
     focusable: boolean;
     tabRef: (node: ViewInstance | null) => void;
@@ -278,6 +290,7 @@ function TabButton({
     layout,
     scale,
     fitsText,
+    grow,
     selected,
     focusable,
     tabRef,
@@ -312,6 +325,7 @@ function TabButton({
                 inline && styles.tabInline,
                 layout === 'desktop' && styles.tabDesktop,
                 fitsText && styles.tabFitsText,
+                { flexGrow: grow },
                 selected ? styles.tabSelected : styles.tabIdle,
                 pressed && { boxShadow: `inset 0 0 0 2px ${ink}` },
                 focusVisible && focusRings.plate,
@@ -379,11 +393,20 @@ const LABEL_TEXT = { fontSize: 11.5, lineHeight: 13.2 };
 /** The same for a label beside its icon. */
 const INLINE_LABEL_TEXT = { fontSize: 12.5, lineHeight: 14.4 };
 
-/** How wide "Character" is in bold, as a multiple of its font size. It's 4.77, rounded up. */
-const CHARACTER_WIDTH = 4.8;
+/**
+ * Room for "Character" in bold, as a multiple of its font size. The font makes it 4.77, but Android
+ * rounds each letter to whole pixels, which took 4.93 on a 240 dpi screen. Too little splits the word.
+ */
+const CHARACTER_WIDTH = 5.1;
 
 /** The space between two tabs, in points. */
 const TAB_GAP = 5;
+
+/** What a tab needs beside its label's width, in points: the padding at both sides. */
+const STACKED_TAB_EXTRA = 4;
+
+/** The same for a tab with its icon beside the label: padding, a 16-point icon and a gap of 7. */
+const INLINE_TAB_EXTRA = 31;
 
 const styles = StyleSheet.create({
     bar: {

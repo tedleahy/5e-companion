@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { Platform, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import { setFontScale, setWindow } from '@/test-utils/window';
 import { colors, dropShadow, fonts } from '@/theme';
@@ -360,17 +360,17 @@ describe('SheetTabs', () => {
             expect(screen.getByText('Gear')).toHaveStyle({ fontSize });
         });
 
-        // Each row is as wide as its column in a window of the width named.
+        // The width is the tabs' column in a window of the width named. Growth is per other tab's 1.
         it.each([
-            ['720, where four tabs are tight', 'tablet', true, 312, 'auto'],
-            ['720 without Spells', 'tablet', false, 312, 0],
-            ['820', 'tablet', true, 362, 0],
-            ['1024, where four tabs are tight', 'tabletLandscape', true, 464, 'auto'],
-            ['1180', 'tabletLandscape', true, 542, 0],
-            ['1280', 'desktop', true, 372, 0],
+            ['720', 'tablet', true, 312, 1.225],
+            ['720 without Spells', 'tablet', false, 312, 1],
+            ['820', 'tablet', true, 362, 1],
+            ['1024', 'tabletLandscape', true, 464, 1.097],
+            ['1180', 'tabletLandscape', true, 542, 1],
+            ['1280', 'desktop', true, 372, 1],
         ] as const)(
-            'at double text size, keeps tabs equal only where "Character" fits: %s',
-            async (_window, layout, includeSpells, width, flexBasis) => {
+            'at double text size, widens only "Character", and only where it needs it: %s',
+            async (_window, layout, includeSpells, width, characterGrow) => {
                 await setFontScale(2);
                 await render(
                     <SheetTabs
@@ -384,14 +384,32 @@ describe('SheetTabs', () => {
                     nativeEvent: { layout: { x: 0, y: 0, width, height: 44 } },
                 });
 
-                for (const tab of screen.getAllByRole('tab'))
-                    expect(tab).toHaveStyle({ flexBasis });
+                const grows = screen.getAllByRole('tab').map(({ props }) => {
+                    const { flexBasis, flexGrow } = StyleSheet.flatten(props.style);
+
+                    expect(flexBasis).toBe(0);
+
+                    return flexGrow;
+                });
+
+                expect(grows.pop()).toBeCloseTo(characterGrow, 2);
+
+                expect(new Set(grows)).toEqual(new Set([1]));
 
                 const labelSize = layout === 'tablet' ? 11.5 : 12.5;
 
                 expect(screen.getByText('Character')).toHaveStyle({ fontSize: labelSize * 1.4 });
             },
         );
+
+        it('replaces word-sized phone tabs when the strip needs equal ones, which Android would ignore', async () => {
+            await setFontScale(2);
+            const { rerender } = await render(<SheetTabs activeTab="gear" onSelect={jest.fn()} />);
+            const gear = screen.getByRole('tab', { name: 'Gear' });
+            await rerender(<SheetTabs activeTab="gear" onSelect={jest.fn()} layout="tablet" />);
+
+            expect(screen.getByRole('tab', { name: 'Gear' })).not.toBe(gear);
+        });
 
         it('makes the shorter desktop tabs answer across 44', async () => {
             await render(<SheetTabs activeTab="gear" onSelect={jest.fn()} layout="desktop" />);
