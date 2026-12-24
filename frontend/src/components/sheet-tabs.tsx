@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import {
     Platform,
     Pressable,
@@ -138,6 +138,13 @@ export function SheetTabs({
 }: SheetTabsProps) {
     const { permanent, tabs: visibleTabs } = sheetSections(layout, includeSpells);
     const wide = layout !== 'phone';
+    const scale = useTextScale(MAX_LABEL_SCALE);
+    const { width } = useWindowDimensions();
+    const [stripTabsWidth, setStripTabsWidth] = useState(0);
+    // Equal tabs would split "Character" across two lines here, so each tab fits its own word.
+    const fitsText = wide
+        ? scale > 1 && !equalTabsFit(stripTabsWidth, visibleTabs.length, layout, scale)
+        : scale > 1 || width < MIN_EQUAL_TABS_WIDTH;
     const rovingTab = visibleTabs.some((tab) => tab.key === activeTab)
         ? activeTab
         : visibleTabs[0].key;
@@ -192,6 +199,11 @@ export function SheetTabs({
                 <View
                     role="tablist"
                     aria-label="Sheet sections"
+                    onLayout={
+                        wide
+                            ? ({ nativeEvent }) => setStripTabsWidth(nativeEvent.layout.width)
+                            : undefined
+                    }
                     style={wide ? styles.stripTabs : styles.bar}
                 >
                     {visibleTabs.map((tab, index) => (
@@ -199,6 +211,8 @@ export function SheetTabs({
                             key={tab.key}
                             tab={tab}
                             layout={layout}
+                            scale={scale}
+                            fitsText={fitsText}
                             selected={tab.key === activeTab}
                             focusable={tab.key === rovingTab}
                             tabRef={(node) => {
@@ -218,6 +232,29 @@ export function SheetTabs({
     );
 }
 
+/**
+ * Whether the strip's tabs can share their column equally with "Character", the longest label, on
+ * one line.
+ *
+ * @param width - The width all the tabs share, in points. Zero before it's measured, which never fits.
+ * @param count - How many tabs share it.
+ * @param layout - The strip's layout, which decides whether icons take up width beside the labels.
+ * @param scale - How much the labels are enlarged.
+ */
+function equalTabsFit(width: number, count: number, layout: Breakpoint, scale: number): boolean {
+    const inline = isInline(layout);
+    const { fontSize } = inline ? INLINE_LABEL_TEXT : LABEL_TEXT;
+    // The padding on both sides, then the icon and the gap after it.
+    const aroundLabel = inline ? 4 * 2 + 16 + 7 : 2 * 2;
+    const share = (width - TAB_GAP * (count - 1)) / count;
+    return share >= CHARACTER_WIDTH * fontSize * scale + aroundLabel;
+}
+
+/** Whether a layout puts each tab's icon beside its label rather than above it. */
+function isInline(layout: Breakpoint): boolean {
+    return layout === 'tabletLandscape' || layout === 'desktop';
+}
+
 /** Whether a tab button holds keyboard focus on the web. */
 function hasWebFocus(node: unknown): boolean {
     return Platform.OS === 'web' && node != null && node === globalThis.document?.activeElement;
@@ -226,6 +263,8 @@ function hasWebFocus(node: unknown): boolean {
 type TabButtonProps = {
     tab: TabDefinition;
     layout: Breakpoint;
+    scale: number;
+    fitsText: boolean;
     selected: boolean;
     focusable: boolean;
     tabRef: (node: ViewInstance | null) => void;
@@ -237,6 +276,8 @@ type TabButtonProps = {
 function TabButton({
     tab,
     layout,
+    scale,
+    fitsText,
     selected,
     focusable,
     tabRef,
@@ -244,11 +285,7 @@ function TabButton({
     onKeyDown,
     onUnmount,
 }: TabButtonProps) {
-    const scale = useTextScale(MAX_LABEL_SCALE);
-    const { width } = useWindowDimensions();
-    // Equal tabs would split "Character" across two lines here, so each tab fits its own word.
-    const fitsText = scale > 1 || width < MIN_EQUAL_TABS_WIDTH;
-    const inline = layout === 'tabletLandscape' || layout === 'desktop';
+    const inline = isInline(layout);
     const hitSlop = layout === 'desktop' ? DESKTOP_TAB_HIT_SLOP : undefined;
     const { pressed, focusVisible, handlers } = usePressFeedback();
     const ink = selected ? colors.structural : colors.onStructural;
@@ -342,10 +379,16 @@ const LABEL_TEXT = { fontSize: 11.5, lineHeight: 13.2 };
 /** The same for a label beside its icon. */
 const INLINE_LABEL_TEXT = { fontSize: 12.5, lineHeight: 14.4 };
 
+/** How wide "Character" is in bold, as a multiple of its font size. It's 4.77, rounded up. */
+const CHARACTER_WIDTH = 4.8;
+
+/** The space between two tabs, in points. */
+const TAB_GAP = 5;
+
 const styles = StyleSheet.create({
     bar: {
         flexDirection: 'row',
-        gap: 5,
+        gap: TAB_GAP,
         paddingTop: 2,
         paddingHorizontal: 12,
         paddingBottom: 9,
@@ -392,7 +435,7 @@ const styles = StyleSheet.create({
         flexShrink: 1,
         flexBasis: 0,
         minWidth: 0,
-        gap: 5,
+        gap: TAB_GAP,
     },
     tab: {
         flexGrow: 1,

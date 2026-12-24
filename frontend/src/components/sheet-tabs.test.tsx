@@ -276,6 +276,12 @@ describe('SheetTabs', () => {
 
             expect(screen.queryByRole('heading', { name: 'Stats' })).toBeNull();
 
+            // Play isn't a tab here, so this icon can only be the heading's.
+            expect(screen.getByTestId('tab-icon-play', { includeHiddenElements: true })).toHaveProp(
+                'width',
+                16,
+            );
+
             expect(tabNames()).toEqual([
                 'sheet-tab-stats',
                 'sheet-tab-spells',
@@ -333,8 +339,19 @@ describe('SheetTabs', () => {
 
             expect(screen.getByTestId('sheet-strip-columns')).toHaveStyle({
                 maxWidth: 1440,
+                alignSelf: 'center',
                 ...columns,
             });
+
+            const heading = screen.getByRole('heading', { name: 'Play' });
+
+            expect(heading).toHaveStyle({ fontSize: 13, fontFamily: fonts.bold });
+
+            const equalShare = { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 };
+
+            expect(heading.parent).toHaveStyle(equalShare);
+
+            expect(screen.getByLabelText('Sheet sections')).toHaveStyle({ ...equalShare, gap: 5 });
 
             for (const tab of screen.getAllByRole('tab')) {
                 expect(tab).toHaveStyle({ ...tabStyle, flexBasis: 0 });
@@ -342,6 +359,39 @@ describe('SheetTabs', () => {
 
             expect(screen.getByText('Gear')).toHaveStyle({ fontSize });
         });
+
+        // Each row is as wide as its column in a window of the width named.
+        it.each([
+            ['720, where four tabs are tight', 'tablet', true, 312, 'auto'],
+            ['720 without Spells', 'tablet', false, 312, 0],
+            ['820', 'tablet', true, 362, 0],
+            ['1024, where four tabs are tight', 'tabletLandscape', true, 464, 'auto'],
+            ['1180', 'tabletLandscape', true, 542, 0],
+            ['1280', 'desktop', true, 372, 0],
+        ] as const)(
+            'at double text size, keeps tabs equal only where "Character" fits: %s',
+            async (_window, layout, includeSpells, width, flexBasis) => {
+                await setFontScale(2);
+                await render(
+                    <SheetTabs
+                        activeTab="gear"
+                        onSelect={jest.fn()}
+                        includeSpells={includeSpells}
+                        layout={layout}
+                    />,
+                );
+                await fireEvent(screen.getByLabelText('Sheet sections'), 'layout', {
+                    nativeEvent: { layout: { x: 0, y: 0, width, height: 44 } },
+                });
+
+                for (const tab of screen.getAllByRole('tab'))
+                    expect(tab).toHaveStyle({ flexBasis });
+
+                const labelSize = layout === 'tablet' ? 11.5 : 12.5;
+
+                expect(screen.getByText('Character')).toHaveStyle({ fontSize: labelSize * 1.4 });
+            },
+        );
 
         it('makes the shorter desktop tabs answer across 44', async () => {
             await render(<SheetTabs activeTab="gear" onSelect={jest.fn()} layout="desktop" />);

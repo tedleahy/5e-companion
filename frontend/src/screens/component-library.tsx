@@ -1108,25 +1108,30 @@ function InteractiveSheetTabs({
     );
 }
 
-/** The strips for the window's own layout. A phone has none. */
+/** The strips for the window's own layout, with the tabs each character has. A phone has none. */
 function StripStories() {
     const layout = useBreakpoint();
-    if (layout === 'phone') return null;
+    if (!DEMO_SHEETS || layout === 'phone') return null;
 
+    const { brenna, thorn } = DEMO_SHEETS;
     return (
         <>
             {[
-                { label: 'Strip, Brenna (spellcaster)', includeSpells: true },
-                { label: 'Strip, Thorn (no spellcasting)', includeSpells: false },
+                { label: 'Strip, Brenna (spellcaster)', sheet: brenna },
+                { label: 'Strip, Thorn (no spellcasting)', sheet: thorn },
                 {
                     label: 'Strip, Brenna opened from a Stats link',
-                    includeSpells: true,
+                    sheet: brenna,
                     initialTab: 'stats' as const,
                 },
-            ].map(({ label, ...tabs }) => (
+            ].map(({ label, sheet, initialTab }) => (
                 <View key={label} style={styles.plateStory}>
                     <Text style={[typography.smallLabel, styles.label]}>{label}</Text>
-                    <InteractiveSheetTabs {...tabs} layout={layout} />
+                    <InteractiveSheetTabs
+                        includeSpells={sheet.spellcasting.length > 0 || sheet.spells.length > 0}
+                        initialTab={initialTab}
+                        layout={layout}
+                    />
                 </View>
             ))}
         </>
