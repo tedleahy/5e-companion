@@ -17,26 +17,39 @@ afterEach(() => {
     jest.restoreAllMocks();
 });
 
-/** One landmark from each part of the plate that has text. */
-const LANDMARKS = ['Brenna Duskhollow', 'Condition', ' hit points', 'AC', 'Rest'];
+/** What each part of the plate starts with, or its label where it's only an icon. */
+const LANDMARKS: Record<string, string> = {
+    'Back to characters': 'back',
+    B: 'token',
+    'Brenna Duskhollow': 'name',
+    'Half-elf warlock 6, the Fiend': 'class line',
+    Condition: 'marks',
+    ' hit points': 'vitals',
+    AC: 'rail',
+    Rest: 'rest',
+    'Sheet menu': 'menu',
+    'row 2': 'row 2',
+};
 
-/** The plate's landmarks in reading order, with `row 2` where that starts. */
+/** The plate's parts in reading order, with `row 2` where that starts. */
 function readingOrder() {
     const walk = (element: Element): string[] => {
         if (element.props.testID === 'plate-row-break') return ['row 2'];
-        return element.children.flatMap((child) =>
-            typeof child === 'string' ? child : walk(child),
-        );
+        return [
+            element.props['aria-label'] ?? element.props.accessibilityLabel,
+            ...element.children.flatMap((child) =>
+                typeof child === 'string' ? child : walk(child),
+            ),
+        ];
     };
-    return walk(screen.getByTestId('plate'))
-        .map((text) => LANDMARKS.find((landmark) => text.endsWith(landmark)) ?? text)
-        .filter((text) => text === 'row 2' || LANDMARKS.includes(text));
+    return walk(screen.getByTestId('plate')).flatMap((text) => LANDMARKS[text] ?? []);
 }
 
 describe('WideSheetPlate', () => {
-    const DESKTOP = ['Brenna Duskhollow', 'Condition', ' hit points', 'AC', 'Rest'];
-    const LANDSCAPE = ['Brenna Duskhollow', 'Condition', 'AC', 'Rest', 'row 2', ' hit points'];
-    const PORTRAIT = ['Brenna Duskhollow', 'Condition', 'Rest', 'row 2', ' hit points', 'AC'];
+    const START = ['back', 'token', 'name', 'class line', 'marks'];
+    const DESKTOP = [...START, 'vitals', 'rail', 'rest', 'menu'];
+    const LANDSCAPE = [...START, 'rail', 'rest', 'menu', 'row 2', 'vitals'];
+    const PORTRAIT = [...START, 'rest', 'menu', 'row 2', 'vitals', 'rail'];
 
     it.each([
         ['one row on desktop', 1280, 1, DESKTOP],
@@ -63,6 +76,22 @@ describe('WideSheetPlate', () => {
         await setWindow({ width: 1440 });
 
         expect(vitals).toHaveStyle({ width: 420 });
+    });
+
+    // On Android, `flex` or `flexBasis` here would keep the last layout's width, and push the rail onto
+    // a third row. Jest has no layout, so this checks the styles that avoid it.
+    it.each([1440, 1279, 1023])('sizes the vitals by width alone at %i points', async (width) => {
+        await setWindow({ width });
+        await render(<WideSheetPlate sheet={BRENNA} />);
+        const vitals = screen.getByRole('button', { name: /hit points/ });
+
+        expect(vitals).toHaveStyle(
+            width === 1440 ? { width: 420, flexGrow: 0 } : { width: 0, flexGrow: 1 },
+        );
+
+        for (const basis of ['flex', 'flexBasis']) {
+            expect(vitals).not.toHaveStyle({ [basis]: expect.anything() });
+        }
     });
 
     it('keeps the name on one line, and stops it growing at 1.4', async () => {

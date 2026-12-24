@@ -79,7 +79,7 @@ export function WideSheetPlate(props: SheetPlateProps) {
                 onPress={props.onVitalsPress}
                 style={
                     layout === 'desktop'
-                        ? { width: width < SHEET_MAX_WIDTH ? 370 : 420 }
+                        ? { flexGrow: 0, width: width < SHEET_MAX_WIDTH ? 370 : 420 }
                         : styles.fillsRow
                 }
             />
@@ -141,9 +141,11 @@ const styles = StyleSheet.create({
     marks: {
         marginTop: 10,
     },
+    // Grows from no width, like `flex: 1`. But with `flex` or `flexBasis`, a tablet would keep
+    // starting from the desktop width after a resize, which pushes the rail onto a third row.
     fillsRow: {
-        flex: 1,
-        minWidth: 0,
+        flexGrow: 1,
+        width: 0,
     },
     tile: {
         flexGrow: 0,
