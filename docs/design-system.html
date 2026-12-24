@@ -38,6 +38,8 @@ section>h2{font-size:21px;font-weight:700;margin:0 0 6px;letter-spacing:-.015em;
 section>p.lead{margin:0 0 22px;color:#a9b0b9;max-width:70ch}
 h3{font-size:15px;font-weight:700;margin:32px 0 6px}
 h3:first-of-type{margin-top:0}
+table + h3{margin-top:34px}
+table + .why{margin-top:14px}
 .why{margin:0 0 12px;color:#a9b0b9;max-width:70ch;font-size:13.5px}
 table{border-collapse:collapse;width:100%;font-size:13px;margin:8px 0 0}
 th,td{text-align:left;padding:8px 10px;border-bottom:1px solid #3c4046;vertical-align:top}
@@ -66,7 +68,7 @@ td:has(> .sw){white-space:nowrap}
 .space-row{display:flex;align-items:center;gap:12px;margin:6px 0;font-size:12.5px;color:var(--dim)}
 .space-row i{display:block;height:14px;background:var(--structural)}
 .space-row b{width:38px;font-weight:700;color:var(--text)}
-@media (max-width:860px){.doc-layout{grid-template-columns:1fr}.doc-nav{position:static}}
+@media (max-width:860px){.doc-layout{grid-template-columns:minmax(0,1fr)}.doc-nav{position:static}}
 :focus-visible{outline:2px solid #7cc4ff;outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
@@ -401,6 +403,7 @@ a.go{display:inline-block;text-decoration:none;text-align:center}
 .riso .vitals{background:var(--card);color:var(--text)}
 .riso .vitals .hpline{color:var(--dim)}
 .riso .vitals .hpline b{color:var(--structural)}
+.riso .vitals:has(.meter[data-hurt]) .hpline b:first-child{color:var(--accent-text)}
 .riso .shead > .hpline{color:var(--on-structural)}
 .riso .hpline b{font-weight:700}
 .riso .temp{background:var(--overprint)}
@@ -443,7 +446,7 @@ a.go{display:inline-block;text-decoration:none;text-align:center}
 
 /* content block */
 .block{padding:11px 12px}
-.bhead{margin:0 0 9px;font-size:11.5px;font-weight:700;display:flex;align-items:center;gap:8px}
+.bhead{margin:0 0 9px;font-size:15.5px;font-weight:700;display:flex;align-items:center;gap:8px}
 .bhead span{font-size:11px;font-weight:500;margin-left:auto}
 .riso .block{background:var(--card);border:2px solid var(--structural);box-shadow:5px 5px 0 var(--accent)}
 .riso .bhead{color:var(--structural)}
@@ -451,6 +454,7 @@ a.go{display:inline-block;text-decoration:none;text-align:center}
 .riso :is(.res,.atk,.act,.prep,.skill,.calc,.change,.editrow,.erow,.form,.origin,.para){border-top-color:var(--rule)}
 .riso .calc.total{border-top-color:var(--structural)}
 .block > :is(.prep,.editrow,.res,.padnote,.act) + :is(.prep,.editrow,.res,.act){border-top:1.5px solid transparent}
+.riso .block > :is(.prep,.editrow,.res,.padnote,.act) + :is(.prep,.editrow,.res,.act){border-top-color:var(--rule)}
 .block > :is(.prep,.editrow,.padnote,.act) + .res{padding-top:11px}
 .block > .padnote + :is(.res,.prep,.editrow,.act){margin-top:10px}
 
@@ -916,6 +920,68 @@ button.mark{font-family:inherit;cursor:pointer}
 /* selection and adjustable controls */
 .riso .pips[role=spinbutton]:focus-visible{outline:2px solid var(--structural);outline-offset:4px}
 
+/* the sheet from 720 wide: plate, strip and columns, as the character sheet mockup draws them */
+.desk{height:100%;display:flex;flex-direction:column;container:desk / inline-size;
+  /* Past 1440 the contents stay centred while the plate, strip and paper fill the window. */
+  --edge:max(0px,(100% - 1440px) / 2)}
+
+/* ---- plate: one row ---- */
+.dplate{display:flex;align-items:center;gap:18px;padding:16px calc(34px + var(--edge)) 16px calc(22px + var(--edge))}
+.dplate .tok{width:64px;height:64px;font-size:23px}
+.dplate .who{flex:1 1 auto;min-width:0}
+.dplate .sname{font-size:30px;letter-spacing:-.03em;line-height:1.1}
+.dplate .ssub{font-size:13px;margin-top:3px}
+.dplate .hmarks{margin-top:10px}
+.dplate .vitals{flex:0 0 420px;margin:0}
+.dplate .rail{flex:none;margin:0}
+.dplate .tile{flex:none;width:86px}
+.dplate .restbtn{margin:0}
+.dplate .dyingbox{flex:0 0 360px;margin:0}
+/* Below 1440 the plate gives up 86 points of spacing and meter, so a name the length of Brenna
+   Duskhollow's still fits at 1280. */
+@container desk (width < 1440px){
+  .desk:not(.tablet) .dplate{gap:12px}
+  .desk:not(.tablet) .dplate .vitals{flex-basis:370px}
+}
+
+/* ---- strip: column heads, tabs over the third ---- */
+.dstrip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:48px;padding:2px calc(34px + var(--edge)) 9px;position:relative;z-index:2}
+.dhead{display:flex;align-items:center;gap:8px;min-height:40px;font-size:13px;font-weight:700}
+.dhead svg{width:16px;height:16px;flex:none}
+.dtabs{display:flex;gap:5px}
+/* With the width to spare, a desktop tab puts its icon beside the label. */
+.dtabs .tab{flex-direction:row;justify-content:center;gap:7px;min-height:40px;padding:0 4px;font-size:12.5px}
+.riso .dstrip{background:var(--structural);color:var(--on-structural);box-shadow:0 5px 0 var(--accent)}
+.riso .dstrip :focus-visible{outline-color:var(--on-structural)}
+
+/* ---- columns ---- */
+.dcols{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:minmax(0,1fr);column-gap:24px;padding:0 calc(22px + var(--edge))}
+.dcol{position:relative;min-height:0;overflow-y:auto;scrollbar-width:none}
+.dcol::-webkit-scrollbar{display:none}
+.dcasts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+/* Both halves stay equal, and at 720 "Animal handling" wraps inside its 44-point row instead of
+   pushing the bonuses past the card's padding. */
+.desk .skills{grid-template-columns:repeat(2,minmax(0,1fr))}
+.desk .skill .lbl{white-space:normal}
+
+.desk.tablet .dplate{flex-wrap:wrap;row-gap:0;padding:14px 28px 16px 16px}
+/* An empty full-width item ends row one, so the vitals, rail and death saves
+   start row two whatever else the plate carries. It sits on a line of its own,
+   so the rows are spaced by margin rather than row-gap, which would count twice. */
+.desk.tablet .dplate::after{content:"";flex-basis:100%;order:1}
+.desk.tablet .dplate .who{flex:1 1 0}
+.desk.tablet .dplate :is(.vitals,.rail,.dyingbox){order:2;margin-top:12px}
+.desk.tablet .dplate .vitals{flex:1 1 0}
+/* Landscape has room for the rail on row one, so the vitals take row two alone. */
+.desk.tablet:not(.portrait) .dplate .rail{order:0;margin-top:0}
+.desk.tablet .dstrip{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:40px;padding:2px 28px 9px}
+.desk.tablet .dcols{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px;padding:0 16px}
+/* Tabs are held at 44 so the strip is 55 either way up, 60 with its shadow. */
+.desk.tablet .dtabs .tab{min-height:44px}
+/* Portrait columns are phone width, so casting cards stack and tabs put icons above labels. */
+.desk.portrait .dcasts{grid-template-columns:1fr}
+.desk.portrait .dtabs .tab{flex-direction:column;gap:3px;padding:6px 2px 5px;font-size:11.5px}
+
 /* hit areas, sheet components: same rule as the list's, longer list */
 :is(.icnbtn,.restbtn,.tab,.act,.step,.quick button,.padtabs button,.castbtn,.disclose,.warn button,.vitals[role=button],.ac[role=button],.tile,.gobtn,.infobtn,.prep,.skill,.coin,.editbtn,.rankseg button,.dangerbtn,.grip,.rmbtn,.addrow,.menuitem,.addmark,button.mark,.condgrid button,.dyingbox[role=button],.minihp,.die,.facegrid button,.noteshow){position:relative}
 :is(.icnbtn,.restbtn,.tab,.act,.step,.quick button,.padtabs button,.castbtn,.disclose,.warn button,.vitals[role=button],.ac[role=button],.tile,.gobtn,.infobtn,.prep,.skill,.coin,.editbtn,.rankseg button,.dangerbtn,.grip,.rmbtn,.addrow,.menuitem,.addmark,button.mark,.condgrid button,.dyingbox[role=button],.minihp,.die,.facegrid button,.noteshow)::after{content:"";position:absolute;
@@ -928,6 +994,11 @@ button.mark{font-family:inherit;cursor:pointer}
 
 /* doc-only helpers inside specimens */
 .riso .sheetdemo{position:relative;display:flex;flex-direction:column;width:390px;max-width:100%;overflow:hidden}
+/* Each wide layout at its narrowest width. The specimen scrolls sideways where the page is narrower. */
+.riso .widedemo{height:auto}
+.riso .widedemo .body{padding-bottom:8px}
+.riso .widedemo + .widelabel{margin-top:34px}
+.riso .widelabel{position:sticky;left:0;width:max-content;margin:18px 16px 10px;font-size:11.5px;font-weight:700;color:var(--dim)}
 .riso .anno{margin:20px 0 10px;padding-top:11px;font-size:11.5px;font-weight:700;line-height:1.45}
 .riso .anno:first-child{margin-top:0;padding-top:0;border-top:0}
 .riso .anno{border-top:2px dashed var(--accent);color:var(--dim)}
@@ -940,7 +1011,8 @@ button.mark{font-family:inherit;cursor:pointer}
     <b>5e Companion</b>
     <h1>Design system, v0.6</h1>
     <p>Distilled from <code>character-list.html</code> and <code>character-sheet.html</code>. It records the "riso" direction: two-ink risograph printing on toned paper, with a third overprint colour where the inks would overlap. Everything on this page is rendered with the same CSS as the mockups, so the specimens are the source of truth, not the prose.</p>
-    <p style="margin-top:8px">Updated 15 October 2026: a clear button in the search field. See <a href="#search">search and sort</a> and <a href="#decisions">decisions</a>.<br>
+    <p style="margin-top:8px">Updated 23 December 2026: the character sheet from 720 wide. See <a href="#sheet-header">sheet header</a>, <a href="#tabs">tabs</a>, <a href="#layouts">layouts</a> and <a href="#decisions">decisions</a>.<br>
+    Updated 15 October 2026: a clear button in the search field. See <a href="#search">search and sort</a> and <a href="#decisions">decisions</a>.<br>
     v0.6, 3 October 2026: names that say what things are. Tokens are named for their role rather than a letter, buttons are primary, secondary or destructive in sizes, the tablet and desktop plate and toolbar replace the band and bar, the slate is the empty card, and the tray heading is a small label. Nothing changes how anything looks except the tray heading, which drops half a point to 11. See <a href="#decisions">decisions</a>.<br>
     v0.5, 25 September 2026: the character list as redesigned and built. A level block, the desktop row, list states, tablet layouts, the meter&rsquo;s rounding rule, the loading spinner as a third motion exception, and no pronouns for characters. Search, sort, Resume and the draft tray change look. The armour ring, marks and level badge leave the list but stay for the sheet; filter chips and the desktop table are not in current designs. See <a href="#decisions">decisions</a>.<br>
     v0.4, 14 September 2026: the character sheet joins the document. New sections for the sheet's structure (header, tabs, blocks, detail screens, bottom sheets, editing), its controls, the pads and the roll sheet, and its value displays, plus two destructive buttons and the condition marks. The scrim and paper chip tokens, and corrections to the motion and semantics rules. See <a href="#decisions">decisions</a>.<br>
@@ -1991,7 +2063,7 @@ button.mark{font-family:inherit;cursor:pointer}
 <!-- ============================================================ -->
 <section id="sheet-header">
   <h2>Sheet header</h2>
-  <p class="lead">The character sheet's persistent plate, in two sizes. Tall at the top of the screen: token, name, the vitals cutout, the stat rail and the marks row. Compact once scrolled: first name, one status mark, the hit points and the armour ring. In the product it shrinks continuously between the two as the page scrolls; the mockup draws the ends. That shrink is one of the system's two <a href="#a11y">motion exceptions</a>.</p>
+  <p class="lead">The character sheet's persistent plate, in two sizes on a phone and one from 720 wide. Tall at the top of the screen: token, name, the vitals cutout, the stat rail and the marks row. Compact once scrolled: first name, one status mark, the hit points and the armour ring. In the product it shrinks continuously between the two as the page scrolls; the mockup draws the ends. That shrink is one of the system's two <a href="#a11y">motion exceptions</a>.</p>
   <div class="riso specimen">
     <div class="stack">
       <div class="sheetdemo">
@@ -2051,12 +2123,151 @@ button.mark{font-family:inherit;cursor:pointer}
       <tr><td>Warnings</td><td>Rules warnings sit under the header as <a href="#displays">warning strips</a>. They never block anything.</td></tr>
     </tbody>
   </table>
+  <h3>From 720 wide</h3>
+  <p class="why">The plate stays tall and pinned, and only the phone's shrinks. It carries the same parts in one row on desktop and two on a tablet, with the marks under the name. The strip hangs off it, so the two read as one unit. Each layout is drawn at the narrowest width it has to fit.</p>
+  <div class="riso specimen scroll-x" style="padding:0 0 26px">
+    <p class="widelabel">Desktop, from 1280</p>
+    <div class="desk widedemo" style="width:1280px">
+      <div class="shead attached dplate">
+        <button class="icnbtn" aria-label="Back to characters"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 3 5 8l5 5"/></svg></button>
+        <div class="tok" style="--tok:var(--structural);--on-tok:var(--on-structural)">B<b>6</b></div>
+        <div class="who">
+          <h2 class="sname">Brenna Duskhollow</h2>
+          <p class="ssub">Half-elf warlock 6, the Fiend</p>
+          <div class="hmarks">
+            <button class="mark" data-t="conc" aria-label="Concentrating on Hex, open Hex">Concentrating: Hex</button>
+            <button class="mark" aria-label="Inspired, open status" aria-haspopup="dialog" aria-expanded="false">Inspired</button>
+            <button class="addmark" aria-label="Open status: inspiration, conditions and exhaustion" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Condition</button>
+          </div>
+        </div>
+        <div class="vitals" role="button" tabindex="0" aria-label="31 of 44 hit points, 5 temporary. Open the hit point pad" aria-haspopup="dialog" aria-expanded="false">
+          <div class="hprow">
+            <div class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i data-e></i><i data-e></i><i data-e></i></div>
+            <div class="temp" aria-hidden="true"></div>
+          </div>
+          <p class="hpline"><b>31</b>/44 hit points, <b>5</b> temporary. Click to heal or damage.</p>
+        </div>
+        <div class="rail">
+          <div class="ac" role="button" tabindex="0" aria-label="Armor class 13"><span>13<em>AC</em></span></div>
+          <button class="tile"><b>+2</b><em>Initiative</em></button>
+          <button class="tile"><b>30</b><em>Speed</em></button>
+          <button class="tile"><b>15</b><em>Spell save</em></button>
+        </div>
+        <button class="restbtn">Rest</button>
+        <button class="icnbtn" aria-label="Sheet menu" aria-haspopup="dialog" aria-expanded="false"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="3.2" r="1.1"/><circle cx="8" cy="8" r="1.1"/><circle cx="8" cy="12.8" r="1.1"/></svg></button>
+      </div>
+      <div class="dstrip">
+        <div class="dhead" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M13 3 5.5 10.5M3.5 8.5l4 4M5 11l-2.5 2.5"/></svg>Play</div>
+        <div class="dhead" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 1.8l5.4 3.1v6.2L8 14.2l-5.4-3.1V4.9z"/><path d="M8 4.8l3 5.2H5z"/></svg>Stats</div>
+        <div class="dtabs" role="tablist" aria-label="Third column">
+          <button class="tab" role="tab" aria-selected="true" tabindex="0"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 2.5c.5 3 1.5 4.5 5 5-3.5.5-4.5 2-5 5-.5-3-1.5-4.5-5-5 3.5-.5 4.5-2 5-5z"/></svg><span>Spells</span></button>
+          <button class="tab" role="tab" aria-selected="false" tabindex="-1"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3.5 6.5h9l-.8 7h-7.4z"/><path d="M6 6.5V5a2 2 0 0 1 4 0v1.5"/></svg><span>Gear</span></button>
+          <button class="tab" role="tab" aria-selected="false" tabindex="-1"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="5.3" r="2.6"/><path d="M3 14c.6-3 2.5-4.6 5-4.6s4.4 1.6 5 4.6"/></svg><span>Character</span></button>
+        </div>
+      </div>
+    </div>
+    <p class="widelabel">Landscape tablet, from 1024</p>
+    <div class="desk tablet widedemo" style="width:1024px">
+      <div class="shead attached dplate">
+        <button class="icnbtn" aria-label="Back to characters"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 3 5 8l5 5"/></svg></button>
+        <div class="tok" style="--tok:var(--structural);--on-tok:var(--on-structural)">B<b>6</b></div>
+        <div class="who">
+          <h2 class="sname">Brenna Duskhollow</h2>
+          <p class="ssub">Half-elf warlock 6, the Fiend</p>
+          <div class="hmarks">
+            <button class="mark" data-t="conc" aria-label="Concentrating on Hex, open Hex">Concentrating: Hex</button>
+            <button class="mark" aria-label="Inspired, open status" aria-haspopup="dialog" aria-expanded="false">Inspired</button>
+            <button class="addmark" aria-label="Open status: inspiration, conditions and exhaustion" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Condition</button>
+          </div>
+        </div>
+        <div class="vitals" role="button" tabindex="0" aria-label="31 of 44 hit points, 5 temporary. Open the hit point pad" aria-haspopup="dialog" aria-expanded="false">
+          <div class="hprow">
+            <div class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i data-e></i><i data-e></i><i data-e></i></div>
+            <div class="temp" aria-hidden="true"></div>
+          </div>
+          <p class="hpline"><b>31</b>/44 hit points, <b>5</b> temporary. Tap to heal or damage.</p>
+        </div>
+        <div class="rail">
+          <div class="ac" role="button" tabindex="0" aria-label="Armor class 13"><span>13<em>AC</em></span></div>
+          <button class="tile"><b>+2</b><em>Initiative</em></button>
+          <button class="tile"><b>30</b><em>Speed</em></button>
+          <button class="tile"><b>15</b><em>Spell save</em></button>
+        </div>
+        <button class="restbtn">Rest</button>
+        <button class="icnbtn" aria-label="Sheet menu" aria-haspopup="dialog" aria-expanded="false"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="3.2" r="1.1"/><circle cx="8" cy="8" r="1.1"/><circle cx="8" cy="12.8" r="1.1"/></svg></button>
+      </div>
+      <div class="dstrip">
+        <div class="dhead" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M13 3 5.5 10.5M3.5 8.5l4 4M5 11l-2.5 2.5"/></svg>Play</div>
+        <div class="dtabs" role="tablist" aria-label="Second column">
+          <button class="tab" role="tab" aria-selected="false" tabindex="-1"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 1.8l5.4 3.1v6.2L8 14.2l-5.4-3.1V4.9z"/><path d="M8 4.8l3 5.2H5z"/></svg><span>Stats</span></button>
+          <button class="tab" role="tab" aria-selected="true" tabindex="0"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 2.5c.5 3 1.5 4.5 5 5-3.5.5-4.5 2-5 5-.5-3-1.5-4.5-5-5 3.5-.5 4.5-2 5-5z"/></svg><span>Spells</span></button>
+          <button class="tab" role="tab" aria-selected="false" tabindex="-1"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3.5 6.5h9l-.8 7h-7.4z"/><path d="M6 6.5V5a2 2 0 0 1 4 0v1.5"/></svg><span>Gear</span></button>
+          <button class="tab" role="tab" aria-selected="false" tabindex="-1"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="5.3" r="2.6"/><path d="M3 14c.6-3 2.5-4.6 5-4.6s4.4 1.6 5 4.6"/></svg><span>Character</span></button>
+        </div>
+      </div>
+    </div>
+    <p class="widelabel">Portrait tablet, from 720</p>
+    <div class="desk tablet portrait widedemo" style="width:720px">
+      <div class="shead attached dplate">
+        <button class="icnbtn" aria-label="Back to characters"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 3 5 8l5 5"/></svg></button>
+        <div class="tok" style="--tok:var(--structural);--on-tok:var(--on-structural)">B<b>6</b></div>
+        <div class="who">
+          <h2 class="sname">Brenna Duskhollow</h2>
+          <p class="ssub">Half-elf warlock 6, the Fiend</p>
+          <div class="hmarks">
+            <button class="mark" data-t="conc" aria-label="Concentrating on Hex, open Hex">Concentrating: Hex</button>
+            <button class="mark" aria-label="Inspired, open status" aria-haspopup="dialog" aria-expanded="false">Inspired</button>
+            <button class="addmark" aria-label="Open status: inspiration, conditions and exhaustion" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Condition</button>
+          </div>
+        </div>
+        <div class="vitals" role="button" tabindex="0" aria-label="31 of 44 hit points, 5 temporary. Open the hit point pad" aria-haspopup="dialog" aria-expanded="false">
+          <div class="hprow">
+            <div class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i data-e></i><i data-e></i><i data-e></i></div>
+            <div class="temp" aria-hidden="true"></div>
+          </div>
+          <p class="hpline"><b>31</b>/44 hit points, <b>5</b> temporary. Tap to heal or damage.</p>
+        </div>
+        <div class="rail">
+          <div class="ac" role="button" tabindex="0" aria-label="Armor class 13"><span>13<em>AC</em></span></div>
+          <button class="tile"><b>+2</b><em>Initiative</em></button>
+          <button class="tile"><b>30</b><em>Speed</em></button>
+          <button class="tile"><b>15</b><em>Spell save</em></button>
+        </div>
+        <button class="restbtn">Rest</button>
+        <button class="icnbtn" aria-label="Sheet menu" aria-haspopup="dialog" aria-expanded="false"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="3.2" r="1.1"/><circle cx="8" cy="8" r="1.1"/><circle cx="8" cy="12.8" r="1.1"/></svg></button>
+      </div>
+      <div class="dstrip">
+        <div class="dhead" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M13 3 5.5 10.5M3.5 8.5l4 4M5 11l-2.5 2.5"/></svg>Play</div>
+        <div class="dtabs" role="tablist" aria-label="Second column">
+          <button class="tab" role="tab" aria-selected="false" tabindex="-1"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 1.8l5.4 3.1v6.2L8 14.2l-5.4-3.1V4.9z"/><path d="M8 4.8l3 5.2H5z"/></svg><span>Stats</span></button>
+          <button class="tab" role="tab" aria-selected="true" tabindex="0"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 2.5c.5 3 1.5 4.5 5 5-3.5.5-4.5 2-5 5-.5-3-1.5-4.5-5-5 3.5-.5 4.5-2 5-5z"/></svg><span>Spells</span></button>
+          <button class="tab" role="tab" aria-selected="false" tabindex="-1"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3.5 6.5h9l-.8 7h-7.4z"/><path d="M6 6.5V5a2 2 0 0 1 4 0v1.5"/></svg><span>Gear</span></button>
+          <button class="tab" role="tab" aria-selected="false" tabindex="-1"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="5.3" r="2.6"/><path d="M3 14c.6-3 2.5-4.6 5-4.6s4.4 1.6 5 4.6"/></svg><span>Character</span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <table>
+    <thead><tr><th>Part</th><th>Desktop, 1280 and up</th><th>Landscape tablet, 1024 to 1279</th><th>Portrait tablet, 720 to 1023</th></tr></thead>
+    <tbody>
+      <tr><td>Row one</td><td>Back, token, name with its marks, vitals, rail, Rest, menu</td><td>Back, token, name with its marks, rail, Rest, menu</td><td>Back, token, name with its marks, Rest, menu</td></tr>
+      <tr><td>Row two, 12 below</td><td>None</td><td>Vitals alone, full width</td><td>Vitals, then the rail</td></tr>
+      <tr><td>Gap between parts</td><td>12 to 1439, 18 from 1440</td><td colspan="2">18</td></tr>
+      <tr><td>Vitals width</td><td>370 to 1439, 420 from 1440</td><td colspan="2">What the row leaves</td></tr>
+      <tr><td>Padding</td><td>16 34 16 22</td><td colspan="2">14 28 16 16</td></tr>
+      <tr><td>Token and type</td><td colspan="3">Token 64 with a 23 initial. Name 30 / 700 at -0.03em, subtitle 13 / 500. Stat tiles 86 wide. The rest is the phone's.</td></tr>
+      <tr><td>Long names</td><td colspan="3">The name keeps one line and ends in an ellipsis. Brenna Duskhollow needs 261 and has 276 at 1280, the tightest width. The subtitle and the marks wrap, and the plate grows to hold them.</td></tr>
+      <tr><td>Dying</td><td>The death save box is 360 wide, in the rail's place</td><td colspan="2">Beside the vitals on row two</td></tr>
+      <tr><td>Loading, failed, not found</td><td colspan="3">Back and the title &ldquo;Character&rdquo; only, at the name's size. There is no strip until the character is known, because its tabs depend on the character.</td></tr>
+      <tr><td>Warnings</td><td colspan="3">At the top of the Play column and as wide as it, not across the window.</td></tr>
+    </tbody>
+  </table>
 </section>
 
 <!-- ============================================================ -->
 <section id="tabs">
   <h2>Tabs</h2>
-  <p class="lead">Five tabs hang off the bottom of the header plate and pin to the top as the page scrolls, so they never leave the screen. Header and tabs are one attached unit: the header drops its own shadow and the bar keeps the 5px accent drop. It is a <code>tablist</code>.</p>
+  <p class="lead">On a phone, five tabs hang off the bottom of the header plate and pin to the top as the page scrolls, so they never leave the screen. Header and tabs are one attached unit: the header drops its own shadow and the bar keeps the 5px accent drop. It is a <code>tablist</code>.</p>
   <div class="riso specimen">
     <div class="stack">
       <div class="sheetdemo">
@@ -2106,6 +2317,43 @@ button.mark{font-family:inherit;cursor:pointer}
       <tr><td>Hit area</td><td>Each tab is primary navigation, so the whole cell is the target, well over 44 tall.</td></tr>
     </tbody>
   </table>
+  <h3>The strip, from 720 wide</h3>
+  <p class="why">Wide screens show several sections at once, so the tab bar becomes a strip with one cell above each column. A column that never changes gets a heading. The last column's cell holds the tabs that choose what it shows. The <a href="#sheet-header">sheet header</a> draws the strip for a character with spells; these are for one without.</p>
+  <div class="riso specimen scroll-x" style="padding:0 0 26px">
+    <p class="widelabel">Desktop, from 1280, no Spells</p>
+    <div class="desk widedemo" style="width:1280px">
+      <div class="dstrip">
+        <div class="dhead" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M13 3 5.5 10.5M3.5 8.5l4 4M5 11l-2.5 2.5"/></svg>Play</div>
+        <div class="dhead" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 1.8l5.4 3.1v6.2L8 14.2l-5.4-3.1V4.9z"/><path d="M8 4.8l3 5.2H5z"/></svg>Stats</div>
+        <div class="dtabs" role="tablist" aria-label="Third column">
+          <button class="tab" role="tab" aria-selected="true" tabindex="0"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3.5 6.5h9l-.8 7h-7.4z"/><path d="M6 6.5V5a2 2 0 0 1 4 0v1.5"/></svg><span>Gear</span></button>
+          <button class="tab" role="tab" aria-selected="false" tabindex="-1"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="5.3" r="2.6"/><path d="M3 14c.6-3 2.5-4.6 5-4.6s4.4 1.6 5 4.6"/></svg><span>Character</span></button>
+        </div>
+      </div>
+    </div>
+    <p class="widelabel">Portrait tablet, from 720, no Spells</p>
+    <div class="desk tablet portrait widedemo" style="width:720px">
+      <div class="dstrip">
+        <div class="dhead" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M13 3 5.5 10.5M3.5 8.5l4 4M5 11l-2.5 2.5"/></svg>Play</div>
+        <div class="dtabs" role="tablist" aria-label="Second column">
+          <button class="tab" role="tab" aria-selected="true" tabindex="0"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 1.8l5.4 3.1v6.2L8 14.2l-5.4-3.1V4.9z"/><path d="M8 4.8l3 5.2H5z"/></svg><span>Stats</span></button>
+          <button class="tab" role="tab" aria-selected="false" tabindex="-1"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3.5 6.5h9l-.8 7h-7.4z"/><path d="M6 6.5V5a2 2 0 0 1 4 0v1.5"/></svg><span>Gear</span></button>
+          <button class="tab" role="tab" aria-selected="false" tabindex="-1"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="5.3" r="2.6"/><path d="M3 14c.6-3 2.5-4.6 5-4.6s4.4 1.6 5 4.6"/></svg><span>Character</span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <table>
+    <thead><tr><th>Part</th><th>Spec</th></tr></thead>
+    <tbody>
+      <tr><td>Headings</td><td>Icon at 16 and the section's name at 13 / 700, 8 apart, in on-structural. They are not controls. Desktop heads Play and Stats; a tablet heads Play alone.</td></tr>
+      <tr><td>Tabs</td><td>Desktop: Spells, Gear and Character. Tablet: Stats, Spells, Gear and Character, the phone's order. They share the column's width equally, 5 apart.</td></tr>
+      <tr><td>Tab layout</td><td>From 1024 the icon sits beside the label at 12.5, 7 apart, with a cell 40 tall on desktop and 44 on a tablet. In portrait the icon goes above a label at 11.5, as on a phone, because four tabs share 312.</td></tr>
+      <tr><td>First choice</td><td>Spells where the character has them. Otherwise Gear on desktop, because Stats is already on screen, and Stats on a tablet.</td></tr>
+      <tr><td>Alignment</td><td>Each cell lines up with the cards below it. Side padding 34 on desktop and 28 on a tablet; gaps 48 and 40.</td></tr>
+      <tr><td>Pinning</td><td>The strip never scrolls. It keeps the 5px accent drop, and the columns scroll underneath.</td></tr>
+    </tbody>
+  </table>
 </section>
 
 <!-- ============================================================ -->
@@ -2137,7 +2385,7 @@ button.mark{font-family:inherit;cursor:pointer}
     <thead><tr><th>Part</th><th>Spec</th></tr></thead>
     <tbody>
       <tr><td>Card</td><td>Card fill, 2px structural border, 5px accent shadow, 11 12 padding. Blocks on a tab are 13px apart, the tab's 12px side padding as the list's.</td></tr>
-      <tr><td>Heading</td><td><code>.bhead</code>, 11.5 / 700 in structural. A <code>span</code> at the right carries the note in dim at 11 / 500, and a block that edits gets its <a href="#editing">Edit button</a> there too.</td></tr>
+      <tr><td>Heading</td><td><code>.bhead</code>, 15.5 / 700 in structural. A <code>span</code> at the right carries the note in dim at 11 / 500, and a block that edits gets its <a href="#editing">Edit button</a> there too.</td></tr>
       <tr><td>Row rules</td><td>1.5px <code>--rule</code> between rows, none above the first. Because mixed row types follow each other, the pairing is ruled explicitly rather than by class.</td></tr>
     </tbody>
   </table>
@@ -2702,7 +2950,7 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
         <div class="atk">
           <div><b>Eldritch blast</b><small>120 ft, two beams, pushes 10 ft</small></div>
           <div class="hit">+7</div>
-          <div class="dmg">1d10+4<em>force, each beam</em></div>
+          <div class="dmg">1d10+4<em>force</em></div>
         </div>
         <div class="atk">
           <div><b>Sacred flame</b><small>60 ft, ignores cover, from the feat</small></div>
@@ -2977,6 +3225,171 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
       <tr><td>Resume label</td><td>&ldquo;Resume&rdquo;</td><td>&ldquo;Resume level-up&rdquo; or &ldquo;Resume creation&rdquo;</td><td>same as tablet</td></tr>
     </tbody>
   </table>
+  <h3>The character sheet</h3>
+  <table>
+    <thead><tr><th>Breakpoint</th><th>From</th><th>Always on screen</th><th>Chosen by tab</th><th>Column, narrowest</th></tr></thead>
+    <tbody>
+      <tr><td>Phone</td><td>0</td><td>None</td><td>Play, Stats, Spells, Gear, Character</td><td>The window</td></tr>
+      <tr><td>Tablet</td><td>720</td><td>Play</td><td>Stats, Spells, Gear, Character</td><td>336</td></tr>
+      <tr><td>Tablet, landscape</td><td>1024</td><td>Play</td><td>Stats, Spells, Gear, Character</td><td>488</td></tr>
+      <tr><td>Desktop</td><td>1280</td><td>Play, Stats</td><td>Spells, Gear, Character</td><td>396</td></tr>
+    </tbody>
+  </table>
+  <p class="why">The columns under the <a href="#sheet-header">plate</a> and <a href="#tabs">strip</a>, each layout at its narrowest. Blocks are cut short here.</p>
+  <div class="riso specimen scroll-x" style="padding:0 0 26px">
+    <p class="widelabel">Desktop, from 1280</p>
+    <div class="desk widedemo" style="width:1280px">
+      <div class="dcols">
+        <section class="dcol" aria-label="Play">
+          <div class="body">
+            <section class="block">
+              <h3 class="bhead">Resources <span>Click a box to spend</span></h3>
+              <div class="res">
+                <div class="resl"><b>Pact magic</b><span>Two 3rd-level slots, short rest</span></div>
+                <div class="pips" role="spinbutton" tabindex="0" aria-label="Pact magic" aria-valuemin="0" aria-valuemax="2" aria-valuenow="1" aria-valuetext="1 of 2 left"><i data-on></i><i></i></div>
+              </div>
+              <div class="res">
+                <div class="resl"><b>Dark One's own luck</b><span>Add 1d10, short rest</span></div>
+                <div class="pips" role="spinbutton" tabindex="0" aria-label="Dark One&#x27;s own luck" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1" aria-valuetext="1 of 1 left"><i data-on></i></div>
+              </div>
+            </section>
+          </div>
+        </section>
+        <section class="dcol" aria-label="Stats">
+          <div class="body">
+            <section class="block">
+              <h3 class="bhead">Skills <button class="editbtn">Edit</button></h3>
+              <p class="legend">
+                <span><i class="rank"></i>None</span><span><i class="rank" data-r="half"></i>Half</span>
+                <span><i class="rank" data-r="prof"></i>Proficient</span><span><i class="rank" data-r="exp"></i>Expertise</span>
+              </p>
+              <div class="skills">
+                <button class="skill"><i class="rank"></i><span class="lbl">Acrobatics</span><b>+2</b></button>
+                <button class="skill"><i class="rank"></i><span class="lbl">Animal handling</span><b>+1</b></button>
+                <button class="skill"><i class="rank" data-r="prof"></i><span class="lbl">Arcana</span><b>+4</b></button>
+                <button class="skill"><i class="rank"></i><span class="lbl">Athletics</span><b>+0</b></button>
+              </div>
+            </section>
+          </div>
+        </section>
+        <section class="dcol" aria-label="Spells">
+          <div class="body">
+            <div class="dcasts">
+              <div class="cast">
+                <div class="casttop"><b>Pact magic</b><span>Warlock 6</span></div>
+                <div class="caststats">
+                  <div><b>Cha</b><em>Ability</em></div>
+                  <div><b>15</b><em>Save DC</em></div>
+                  <div><b>+7</b><em>Attack</em></div>
+                </div>
+              </div>
+              <div class="cast">
+                <div class="casttop"><b>Magic initiate</b><span>Feat</span></div>
+                <div class="caststats">
+                  <div><b>Wis</b><em>Ability</em></div>
+                  <div><b>12</b><em>Save DC</em></div>
+                  <div><b>+4</b><em>Attack</em></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+    <p class="widelabel">Landscape tablet, from 1024</p>
+    <div class="desk tablet widedemo" style="width:1024px">
+      <div class="dcols">
+        <section class="dcol" aria-label="Play">
+          <div class="body">
+            <section class="block">
+              <h3 class="bhead">Resources <span>Tap a box to spend</span></h3>
+              <div class="res">
+                <div class="resl"><b>Pact magic</b><span>Two 3rd-level slots, short rest</span></div>
+                <div class="pips" role="spinbutton" tabindex="0" aria-label="Pact magic" aria-valuemin="0" aria-valuemax="2" aria-valuenow="1" aria-valuetext="1 of 2 left"><i data-on></i><i></i></div>
+              </div>
+              <div class="res">
+                <div class="resl"><b>Dark One's own luck</b><span>Add 1d10, short rest</span></div>
+                <div class="pips" role="spinbutton" tabindex="0" aria-label="Dark One&#x27;s own luck" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1" aria-valuetext="1 of 1 left"><i data-on></i></div>
+              </div>
+            </section>
+          </div>
+        </section>
+        <section class="dcol" aria-label="Spells">
+          <div class="body">
+            <div class="dcasts">
+              <div class="cast">
+                <div class="casttop"><b>Pact magic</b><span>Warlock 6</span></div>
+                <div class="caststats">
+                  <div><b>Cha</b><em>Ability</em></div>
+                  <div><b>15</b><em>Save DC</em></div>
+                  <div><b>+7</b><em>Attack</em></div>
+                </div>
+              </div>
+              <div class="cast">
+                <div class="casttop"><b>Magic initiate</b><span>Feat</span></div>
+                <div class="caststats">
+                  <div><b>Wis</b><em>Ability</em></div>
+                  <div><b>12</b><em>Save DC</em></div>
+                  <div><b>+4</b><em>Attack</em></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+    <p class="widelabel">Portrait tablet, from 720</p>
+    <div class="desk tablet portrait widedemo" style="width:720px">
+      <div class="dcols">
+        <section class="dcol" aria-label="Play">
+          <div class="body">
+            <section class="block">
+              <h3 class="bhead">Resources <span>Tap a box to spend</span></h3>
+              <div class="res">
+                <div class="resl"><b>Pact magic</b><span>Two 3rd-level slots, short rest</span></div>
+                <div class="pips" role="spinbutton" tabindex="0" aria-label="Pact magic" aria-valuemin="0" aria-valuemax="2" aria-valuenow="1" aria-valuetext="1 of 2 left"><i data-on></i><i></i></div>
+              </div>
+              <div class="res">
+                <div class="resl"><b>Dark One's own luck</b><span>Add 1d10, short rest</span></div>
+                <div class="pips" role="spinbutton" tabindex="0" aria-label="Dark One&#x27;s own luck" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1" aria-valuetext="1 of 1 left"><i data-on></i></div>
+              </div>
+            </section>
+          </div>
+        </section>
+        <section class="dcol" aria-label="Stats">
+          <div class="body">
+            <section class="block">
+              <h3 class="bhead">Skills <button class="editbtn">Edit</button></h3>
+              <p class="legend">
+                <span><i class="rank"></i>None</span><span><i class="rank" data-r="half"></i>Half</span>
+                <span><i class="rank" data-r="prof"></i>Proficient</span><span><i class="rank" data-r="exp"></i>Expertise</span>
+              </p>
+              <div class="skills">
+                <button class="skill"><i class="rank"></i><span class="lbl">Acrobatics</span><b>+2</b></button>
+                <button class="skill"><i class="rank"></i><span class="lbl">Animal handling</span><b>+1</b></button>
+                <button class="skill"><i class="rank" data-r="prof"></i><span class="lbl">Arcana</span><b>+4</b></button>
+                <button class="skill"><i class="rank"></i><span class="lbl">Athletics</span><b>+0</b></button>
+              </div>
+            </section>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+  <table>
+    <thead><tr><th>Concern</th><th>Rule</th></tr></thead>
+    <tbody>
+      <tr><td>Columns</td><td>Equal, 24 apart on desktop and 16 on a tablet, inside side padding of 22 and 16. Each keeps the phone body's 12 of padding around its blocks.</td></tr>
+      <tr><td>Widest</td><td>The plate's contents, the strip and the columns are centred together at up to 1440. The plate's structural ink and the paper fill the window.</td></tr>
+      <tr><td>Scrolling</td><td>Each column scrolls alone under the pinned plate and strip. A newly chosen tab starts at the top. On web a visible scrollbar takes its width from its own column, so leave room for one at 720.</td></tr>
+      <tr><td>Wrapping</td><td>Blocks wrap as on a phone. The two skill and saving throw columns stay equal, and at 720 &ldquo;Animal handling&rdquo; and &ldquo;Sleight of hand&rdquo; take two lines inside their 44-tall rows. Bonuses never leave the card.</td></tr>
+      <tr><td>Casting cards</td><td>Two side by side, 12 apart, from 1024. Stacked in portrait.</td></tr>
+      <tr><td>One counter per screen</td><td>Resources in Play already counts slots and uses, so the casting cards drop theirs from 720.</td></tr>
+      <tr><td>Unfinished level-up</td><td>The Character tab keeps the phone's draft card at every width, with the short copy and &ldquo;Resume&rdquo;. A column is too narrow for the list's wide card.</td></tr>
+      <tr><td>Request states</td><td>The list's wide spinner and notice, under the plate and in line with its cards. The notice fills the width and its copy stops at 64 characters.</td></tr>
+      <tr><td>Hints</td><td>&ldquo;Click&rdquo; on desktop, &ldquo;Tap&rdquo; below 1280.</td></tr>
+    </tbody>
+  </table>
 </section>
 
 <!-- ============================================================ -->
@@ -3109,6 +3522,8 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
       </ul>
     </li>
     <li><b>Clear button.</b> The no-results card tells players to clear the search, so the field gets a drawn &times; whenever it holds text. It is not iOS&rsquo;s native clear button, which Android lacks and which would clash with the system. The spinner sits just inside it. Clearing sends at once and keeps focus in the field. 15 October 2026.</li>
+    <li><b>The sheet on wide screens.</b> Columns instead of tabs: two from 720 and three from 1280, each scrolling alone under a tall plate and a strip that never move, centred at up to 1440. Below 1440 the desktop plate gives up 86 of spacing and meter so a long name still fits at 1280. 23 December 2026.</li>
+    <li><b>Hurt number on the sheet.</b> Current hit points below half are rose in the vitals, as on the list. The accessibility rule already said so and the sheet's styles did not. 23 December 2026.</li>
   </ul>
 </section>
 
@@ -3124,7 +3539,7 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
     <li><b>Dark mode.</b> The derivation should handle a dark paper, but no dark pairing has been tried. Stored token hexes do not remap with the theme.</li>
     <li><b>Level-up wizard.</b> The Character tab has its entry and the draft card; the flow itself is its own screen set.</li>
     <li><b>Edit conflicts.</b> <code>lock_version</code> catches a change made from another device while a section is open. Nothing shows what happens then.</li>
-    <li><b>Desktop and tablet sheets.</b> The character sheet is designed at 390 only. The desktop and tablet layouts, and how its pushed screens and bottom sheets behave there, are not drawn.</li>
+    <li><b>Side panel.</b> On wide screens, details and the pads open in a panel over the last column. The mockup draws it; it joins this page when it is built.</li>
   </ul>
 </section>
 

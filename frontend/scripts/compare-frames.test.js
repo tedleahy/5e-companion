@@ -6,6 +6,7 @@ const {
     mkdirSync,
     mkdtempSync,
     readFileSync,
+    readdirSync,
     rmSync,
     writeFileSync,
 } = require('node:fs');
@@ -18,8 +19,6 @@ const sheet = 'docs/sheet-build';
 const comparison = `${sheet}/comparison/${id}`;
 const apiUrl = 'http://127.0.0.1:3933';
 const apiToken = 'dev-character-list-token';
-const wrongUrl = 'http://127.0.0.1:9';
-const wrongToken = 'wrong-token';
 const phone = {
     frame: '1',
     mockup: 'character-list',
@@ -28,18 +27,13 @@ const phone = {
     viewport: '390x812',
 };
 const desktop = { ...phone, frame: 'd1', viewport: '1440x900' };
-const signedOut = { ...phone, frame: '8', env: { EXPO_PUBLIC_API_TOKEN: wrongToken } };
-const unavailable = { ...phone, frame: '9', env: { EXPO_PUBLIC_API_URL: wrongUrl } };
+const signedOut = { ...phone, frame: '8', state: 'unauthorized' };
 
-// Different one-pixel PNGs let us tell which export produced each app shot.
+// Different one-pixel PNGs let us tell the app from the mockup.
 // cspell:disable
 const images = {
     mockup: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==',
-    seeded: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgBAAAAwACS/Xd6gAAAABJRU5ErkJggg==',
-    signedOut:
-        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAgAABAAD7+QY5AAAAABJRU5ErkJggg==',
-    unavailable:
-        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgBgAABQAE69OlZgAAAABJRU5ErkJggg==',
+    app: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgBAAAAwACS/Xd6gAAAABJRU5ErkJggg==',
 };
 // cspell:enable
 let fixture;
@@ -68,6 +62,8 @@ beforeEach(() => {
     git('init', '--quiet');
     write('compose.yaml', readFileSync(path.join(repository, 'compose.yaml')));
     installStubs();
+    // The capture script runs from here.
+    mkdirSync(path.join(root, 'frontend'));
     git('add', 'compose.yaml');
     git(
         '-c',
@@ -117,20 +113,15 @@ for frame in "$@"; do
     cp "$FIXTURE_ROOT/images/mockup.png" "$shots/$mockup-$frame.png"
 done`,
     );
+    // Takes every app shot the manifest asks for, in place of the real script and its browser.
     stub(
-        'frontend/scripts/shoot.sh',
-        `printf 'app\\t%s\\t%s\\t%s\\t%s\\n' "$PWD" "$*" "$EXPO_PUBLIC_API_URL" "$EXPO_PUBLIC_API_TOKEN" >> "$CALLS"
-image=seeded
-if [[ "$EXPO_PUBLIC_API_TOKEN" == '${wrongToken}' ]]; then image=signedOut; fi
-if [[ "$EXPO_PUBLIC_API_URL" == '${wrongUrl}' ]]; then image=unavailable; fi
-if [[ "$1" == *'?tab=stats' ]]; then image=signedOut; fi
-if [[ "$1" == *'?tab=spells' ]]; then image=unavailable; fi
-name="$(echo "$1" | tr -c 'a-z0-9-\n' '-' | sed 's/^-*//; s/-*$//')"
-name="\${name:-characters}"
-mkdir -p shots
-for size in 390x812 820x1180 1180x820 1440x900; do
-    [[ "$size" == "\${OMIT_VIEWPORT:-}" ]] && continue
-    cp "$FIXTURE_ROOT/images/$image.png" "shots/$name-$size.png"
+        'stubs/node',
+        `[[ "$1" == scripts/capture-frames.js ]]
+printf 'app\\t%s\\t%s\\t%s\\t%s\\n' "$PWD" "$EXPO_PUBLIC_API_URL" "$EXPO_PUBLIC_API_TOKEN" \\
+    "$EXPO_PUBLIC_FIXTURES" >> "$CALLS"
+[[ -z "\${CAPTURE_ERROR:-}" ]] || { echo "$CAPTURE_ERROR" >&2; exit 1; }
+for frame in $(jq -r --arg id "$3" '.[$id][] | select(.route).frame' "$4"); do
+    cp "$FIXTURE_ROOT/images/app.png" "$2/$frame-app.png"
 done`,
     );
     stub(
@@ -144,9 +135,8 @@ esac`,
     stub(
         'stubs/mise',
         `printf 'mise\\t%s\\t%s\\n' "$PWD" "$*" >> "$CALLS"
-# compare-frames also runs the app shoot through mise. Reject anything else.
 case "$1 $2 $3" in
-    'exec -- bin/rails'|'exec -- node'|'exec -- ./scripts/shoot.sh') ;;
+    'exec -- bin/rails'|'exec -- node') ;;
     *) exit 98 ;;
 esac
 shift 2
@@ -269,7 +259,7 @@ it('reports that there are no frames for an unlisted step and writes nothing', (
 
 it('starts and cleans up the seeded API and groups the mockup screenshots', async () => {
     writeFrames([phone, desktop]);
-    const result = compare();
+    const result = compare({ EXPO_PUBLIC_FIXTURES: 'true' });
     expect(result.status).toBe(0);
 
     expect(result.calls.filter((call) => call.startsWith('docker\t'))).toEqual([
@@ -296,7 +286,7 @@ it('starts and cleans up the seeded API and groups the mockup screenshots', asyn
 
     const frontend = path.join(fixture.root, 'frontend');
     expect(result.calls.filter((call) => call.startsWith('app\t'))).toEqual([
-        `app\t${frontend}\t/\t${apiUrl}\t${apiToken}`,
+        `app\t${frontend}\t${apiUrl}\t${apiToken}\tfalse`,
     ]);
 
     const mockupCalls = result.calls.filter((call) => call.startsWith('mockup\t'));
@@ -308,51 +298,6 @@ it('starts and cleans up the seeded API and groups the mockup screenshots', asyn
     expect(frames.sort()).toEqual(['1', 'd1']);
 
     await expectServerStopped(result.pidFile);
-});
-
-it('groups each route and environment and copies its shots before the next export overwrites them', () => {
-    const signedOutDesktop = { ...signedOut, frame: 'd8', viewport: desktop.viewport };
-    writeFrames([phone, signedOut, unavailable, signedOutDesktop]);
-    const result = compare();
-    expect(result.status).toBe(0);
-
-    const frontend = path.join(fixture.root, 'frontend');
-    expect(result.calls.filter((call) => call.startsWith('app\t')).sort()).toEqual(
-        [
-            `app\t${frontend}\t/\t${apiUrl}\t${apiToken}`,
-            `app\t${frontend}\t/\t${apiUrl}\t${wrongToken}`,
-            `app\t${frontend}\t/\t${wrongUrl}\t${apiToken}`,
-        ].sort(),
-    );
-
-    expect(readFileSync(comparisonFile('1-app.png')).toString('base64')).toBe(images.seeded);
-
-    expect(readFileSync(comparisonFile('8-app.png')).toString('base64')).toBe(images.signedOut);
-
-    expect(readFileSync(comparisonFile('9-app.png')).toString('base64')).toBe(images.unavailable);
-
-    expect(readFileSync(comparisonFile('d8-app.png')).toString('base64')).toBe(images.signedOut);
-});
-
-it('captures distinct tab query routes and groups sizes of the same tab', () => {
-    const stats = { ...phone, route: '/characters/brenna?tab=stats' };
-    const statsDesktop = { ...desktop, route: '/characters/brenna?tab=stats' };
-    const spells = { ...phone, frame: '7', route: '/characters/brenna?tab=spells' };
-    writeFrames([stats, statsDesktop, spells]);
-    const result = compare();
-    expect(result.status).toBe(0);
-
-    const frontend = path.join(fixture.root, 'frontend');
-    expect(result.calls.filter((call) => call.startsWith('app\t'))).toEqual([
-        `app\t${frontend}\t/characters/brenna?tab=stats\t${apiUrl}\t${apiToken}`,
-        `app\t${frontend}\t/characters/brenna?tab=spells\t${apiUrl}\t${apiToken}`,
-    ]);
-
-    expect(readFileSync(comparisonFile('1-app.png')).toString('base64')).toBe(images.signedOut);
-
-    expect(readFileSync(comparisonFile('d1-app.png')).toString('base64')).toBe(images.signedOut);
-
-    expect(readFileSync(comparisonFile('7-app.png')).toString('base64')).toBe(images.unavailable);
 });
 
 it('writes the commit, paired images, and controls in frame order', () => {
@@ -375,7 +320,7 @@ it('writes the commit, paired images, and controls in frame order', () => {
     const sections = html.match(/<section\b[^>]*>[\s\S]*?<\/section>/gi) ?? [];
     expect(sections).toHaveLength(entries.length);
 
-    entries.forEach(({ frame, viewport, env }, index) => {
+    entries.forEach(({ frame, viewport, state }, index) => {
         expect(existsSync(comparisonFile(`${frame}-app.png`))).toBe(true);
 
         expect(readFileSync(comparisonFile(`${frame}-mockup.png`)).toString('base64')).toBe(
@@ -388,11 +333,7 @@ it('writes the commit, paired images, and controls in frame order', () => {
 
         expect(heading).toContain(viewport);
 
-        for (const [name, value] of Object.entries(env ?? {})) {
-            expect(heading).toContain(name);
-
-            expect(heading).toContain(value);
-        }
+        if (state) expect(heading).toContain(state);
 
         expect(section).toContain(`${frame}-app.png`);
 
@@ -444,12 +385,20 @@ it('shows a mockup-only frame on its own, without starting the API or exporting 
     expect(html).not.toContain('<input');
 });
 
-it('exports the app only for the frames with a route', () => {
-    writeFrames([{ frame: '59', mockup: 'character-sheet' }, phone]);
+it('captures fixture frames without starting the API', () => {
+    writeFrames([
+        { frame: '59', mockup: 'character-sheet' },
+        { ...phone, data: 'fixtures' },
+    ]);
     const result = compare();
     expect(result.status).toBe(0);
 
-    expect(result.calls.filter((call) => call.startsWith('app\t'))).toHaveLength(1);
+    expect(result.calls.map((call) => call.split('\t')[0])).toEqual([
+        'mockup',
+        'mockup',
+        'mise',
+        'app',
+    ]);
 
     expect(existsSync(comparisonFile('59-app.png'))).toBe(false);
 
@@ -470,12 +419,15 @@ it('replaces the previous comparison directory on a second run', () => {
     expect(existsSync(comparisonFile('d1-mockup.png'))).toBe(false);
 });
 
-it('names a missing app screenshot and still stops the server', async () => {
+it('passes on why a capture failed and still stops the server', async () => {
     writeFrames([phone]);
-    const result = compare({ OMIT_VIEWPORT: phone.viewport });
+    const message = 'Frame 1: "Brenna Duskhollow" never appeared';
+    const result = compare({ CAPTURE_ERROR: message });
     expect(result.status).not.toBe(0);
 
-    expect(result.output).toContain('characters-390x812.png');
+    expect(result.output).toContain(message);
+
+    expect(existsSync(comparisonFile('commit'))).toBe(false);
 
     await expectServerStopped(result.pidFile);
 });
@@ -496,25 +448,6 @@ it('fails when the API never answers, stops Rails and leaves Postgres running', 
     await expectServerStopped(result.pidFile);
 }, 75000);
 
-it('runs the browser smoke test and uses distinct captures for seeded sheets on the same route', () => {
-    const play = { ...phone, mockup: 'character-sheet', route: '/characters/4' };
-    writeFrames([play, { ...play, frame: '2', state: 'compact' }], '1.9');
-    stub(
-        'stubs/node',
-        `[[ "$1" == scripts/compare-sheets.js ]]
-[[ "$EXPO_PUBLIC_API_URL" == '${apiUrl}' && "$EXPO_PUBLIC_API_TOKEN" == '${apiToken}' ]]
-[[ "$EXPO_PUBLIC_FIXTURES" == false ]]
-cp "$FIXTURE_ROOT/images/seeded.png" "$2/1-app.png"
-cp "$FIXTURE_ROOT/images/signedOut.png" "$2/2-app.png"`,
-    );
-    const result = compare({ EXPO_PUBLIC_FIXTURES: 'true' }, '1.9');
-    expect(result.status).toBe(0);
-
-    expect(readFileSync(path.join(fixture.root, sheet, 'comparison/1.9/2-app.png'), 'base64')).toBe(
-        images.signedOut,
-    );
-});
-
 it('scrolls just the variants mockup to the two-class plate', () => {
     const mockup = 'character-sheet';
     writeFrames([
@@ -532,6 +465,8 @@ it('keeps an original for changed frames in a step manifest across repeated capt
             [id]: [
                 { frame: '59', mockup: 'character-sheet', change: 'Fit <wide> labels' },
                 { frame: '60', mockup: 'character-sheet' },
+                { ...phone, data: 'fixtures', change: 'Center the plate' },
+                { ...desktop, data: 'fixtures' },
             ],
         }),
     );
@@ -541,6 +476,19 @@ it('keeps an original for changed frames in a step manifest across repeated capt
 
     expect(compare({}, id, ['--before']).status).toBe(0);
 
+    const before = path.join(fixture.root, `${comparison}-before`);
+    // Only the marked frames, since a new one may not exist on the original code.
+    expect(readdirSync(before).filter((file) => file.endsWith('.png'))).toEqual([
+        '1-app.png',
+        '1-mockup.png',
+        '59-mockup.png',
+    ]);
+
+    // The original of a frame with a route is the app, not its mockup.
+    const original = readFileSync(path.join(before, '1-app.png'));
+    expect(original.toString('base64')).toBe(images.app);
+
+    write('images/app.png', Buffer.from(images.mockup, 'base64'));
     for (let attempt = 0; attempt < 2; attempt++) {
         expect(compare().status).toBe(0);
 
@@ -551,6 +499,12 @@ it('keeps an original for changed frames in a step manifest across repeated capt
         expect(existsSync(comparisonFile('59-before.png'))).toBe(true);
 
         expect(existsSync(comparisonFile('60-before.png'))).toBe(false);
+
+        expect(readFileSync(comparisonFile('1-before.png')).equals(original)).toBe(true);
+
+        expect(readFileSync(comparisonFile('1-app.png')).equals(original)).toBe(false);
+
+        expect(existsSync(comparisonFile('d1-before.png'))).toBe(false);
     }
 });
 
