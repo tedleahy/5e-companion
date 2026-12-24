@@ -360,28 +360,41 @@ describe('SheetTabs', () => {
             expect(screen.getByText('Gear')).toHaveStyle({ fontSize });
         });
 
-        // The width is the tabs' column in a window of the width named. Growth is per other tab's 1.
+        // Each row is the tabs' column in a window of the width named. 83 and 91 are about the widest
+        // Android draws the bold word at each label size, and `around` is the rest of the tab.
         it.each([
-            ['720', 'tablet', true, 312, 1.225],
-            ['720 without Spells', 'tablet', false, 312, 1],
-            ['820', 'tablet', true, 362, 1],
-            ['1024', 'tabletLandscape', true, 464, 1.097],
-            ['1180', 'tabletLandscape', true, 542, 1],
-            ['1280', 'desktop', true, 372, 1],
+            ['720', 'tablet', true, 312, { word: 83, around: 4 }, 'wider'],
+            ['720 without Spells', 'tablet', false, 312, { word: 83, around: 4 }, 'equal'],
+            ['820 with a narrower word', 'tablet', true, 362, { word: 80, around: 4 }, 'equal'],
+            ['1024', 'tabletLandscape', true, 464, { word: 91, around: 31 }, 'wider'],
+            ['1180', 'tabletLandscape', true, 542, { word: 91, around: 31 }, 'equal'],
+            ['1280 with a narrower word', 'desktop', true, 372, { word: 88, around: 31 }, 'equal'],
         ] as const)(
-            'at double text size, widens only "Character", and only where it needs it: %s',
-            async (_window, layout, includeSpells, width, characterGrow) => {
+            'at double text size, makes "Character" as wide as its bold word needs: %s',
+            async (_window, layout, includeSpells, width, { word, around }, expected) => {
                 await setFontScale(2);
                 await render(
                     <SheetTabs
-                        activeTab="gear"
+                        activeTab="character"
                         onSelect={jest.fn()}
                         includeSpells={includeSpells}
                         layout={layout}
                     />,
                 );
+                const measured = screen.getByTestId('sheet-tab-measure', {
+                    includeHiddenElements: true,
+                });
+                const label = screen.getByText('Character');
+
+                expect(StyleSheet.flatten(measured.props.style)).toMatchObject(
+                    StyleSheet.flatten(label.props.style),
+                );
+
                 await fireEvent(screen.getByLabelText('Sheet sections'), 'layout', {
                     nativeEvent: { layout: { x: 0, y: 0, width, height: 44 } },
+                });
+                await fireEvent(measured, 'layout', {
+                    nativeEvent: { layout: { x: 0, y: 0, width: word, height: 18 } },
                 });
 
                 const grows = screen.getAllByRole('tab').map(({ props }) => {
@@ -389,16 +402,20 @@ describe('SheetTabs', () => {
 
                     expect(flexBasis).toBe(0);
 
-                    return flexGrow;
+                    return flexGrow as number;
                 });
+                const others = grows.slice(0, -1);
+                const grow = grows[grows.length - 1];
 
-                expect(grows.pop()).toBeCloseTo(characterGrow, 2);
+                expect(new Set(others)).toEqual(new Set([1]));
 
-                expect(new Set(grows)).toEqual(new Set([1]));
+                if (expected === 'equal') expect(grow).toBe(1);
+                else expect(grow).toBeGreaterThan(1);
 
-                const labelSize = layout === 'tablet' ? 11.5 : 12.5;
+                const share = ((width - 5 * others.length) * grow) / (others.length + grow);
 
-                expect(screen.getByText('Character')).toHaveStyle({ fontSize: labelSize * 1.4 });
+                // A point to spare, because the tab's edges round to whole pixels.
+                expect(share).toBeGreaterThanOrEqual(word + around + 1 - 0.001);
             },
         );
 
@@ -409,6 +426,22 @@ describe('SheetTabs', () => {
             await rerender(<SheetTabs activeTab="gear" onSelect={jest.fn()} layout="tablet" />);
 
             expect(screen.getByRole('tab', { name: 'Gear' })).not.toBe(gear);
+        });
+
+        it('keeps the same web buttons, with their focus, as a narrow phone widens', async () => {
+            jest.replaceProperty(Platform, 'OS', 'web');
+            await setWindow({ width: 360 });
+            await render(<SheetTabs activeTab="gear" onSelect={jest.fn()} />);
+            const gear = screen.getByRole('tab', { name: 'Gear' });
+            await setWindow({ width: 400 });
+
+            expect(gear).toHaveStyle({ flexBasis: 0 });
+
+            expect(screen.getByRole('tab', { name: 'Gear' })).toBe(gear);
+
+            await setWindow({ width: 360 });
+
+            expect(screen.getByRole('tab', { name: 'Gear' })).toBe(gear);
         });
 
         it('makes the shorter desktop tabs answer across 44', async () => {

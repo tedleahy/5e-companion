@@ -143,6 +143,7 @@ export function SheetTabs({
     // Equal tabs would split "Character" across two lines here, so each tab fits its own word.
     const fitsText = !wide && (scale > 1 || width < MIN_EQUAL_TABS_WIDTH);
     const [stripTabsWidth, setStripTabsWidth] = useState(0);
+    const [characterLabelWidth, setCharacterLabelWidth] = useState(0);
     const rovingTab = visibleTabs.some((tab) => tab.key === activeTab)
         ? activeTab
         : visibleTabs[0].key;
@@ -204,7 +205,8 @@ export function SheetTabs({
                         <TabButton
                             // Android keeps a mounted tab's first flexBasis, so a tab that changes
                             // between fitting its word and an equal share has to be a new one.
-                            key={`${tab.key}-${fitsText}`}
+                            // Browsers resize it, and would lose keyboard focus with the old one.
+                            key={Platform.OS === 'web' ? tab.key : `${tab.key}-${fitsText}`}
                             tab={tab}
                             layout={layout}
                             scale={scale}
@@ -214,8 +216,10 @@ export function SheetTabs({
                                     ? characterGrow(
                                           stripTabsWidth,
                                           visibleTabs.length,
-                                          layout,
-                                          scale,
+                                          characterLabelWidth +
+                                              (isInline(layout)
+                                                  ? INLINE_TAB_EXTRA
+                                                  : STACKED_TAB_EXTRA),
                                       )
                                     : 1
                             }
@@ -233,6 +237,25 @@ export function SheetTabs({
                         />
                     ))}
                 </View>
+                {/* Android's letter widths change with the screen's density, so nothing but drawing
+                    the longest label, in the bold it has when selected, says how much room it needs. */}
+                {wide && scale > 1 && (
+                    <Text
+                        aria-hidden
+                        testID="sheet-tab-measure"
+                        allowFontScaling={false}
+                        onLayout={({ nativeEvent }) =>
+                            setCharacterLabelWidth(nativeEvent.layout.width)
+                        }
+                        style={[
+                            scaleText(labelText(layout), scale),
+                            styles.labelSelected,
+                            styles.measure,
+                        ]}
+                    >
+                        Character
+                    </Text>
+                )}
             </View>
         </View>
     );
@@ -247,14 +270,9 @@ export function SheetTabs({
  *
  * @param width - The width all the tabs share, in points. Zero until it's measured.
  * @param count - How many tabs share it.
- * @param layout - The strip's layout, which decides whether the icon is beside the label.
- * @param scale - How much the label is enlarged.
+ * @param needed - The width that fits the tab's word, in points.
  */
-function characterGrow(width: number, count: number, layout: Breakpoint, scale: number): number {
-    const inline = isInline(layout);
-    const { fontSize } = inline ? INLINE_LABEL_TEXT : LABEL_TEXT;
-    const needed =
-        CHARACTER_WIDTH * fontSize * scale + (inline ? INLINE_TAB_EXTRA : STACKED_TAB_EXTRA);
+function characterGrow(width: number, count: number, needed: number): number {
     const left = width - TAB_GAP * (count - 1) - needed;
     if (left <= 0) return 1;
 
@@ -264,6 +282,11 @@ function characterGrow(width: number, count: number, layout: Breakpoint, scale: 
 /** Whether a layout puts each tab's icon beside its label rather than above it. */
 function isInline(layout: Breakpoint): boolean {
     return layout === 'tabletLandscape' || layout === 'desktop';
+}
+
+/** A tab label's size in a layout, before the system text size is applied. */
+function labelText(layout: Breakpoint) {
+    return isInline(layout) ? INLINE_LABEL_TEXT : LABEL_TEXT;
 }
 
 /** Whether a tab button holds keyboard focus on the web. */
@@ -337,7 +360,7 @@ function TabButton({
             <Text
                 allowFontScaling={false}
                 style={[
-                    scaleText(inline ? INLINE_LABEL_TEXT : LABEL_TEXT, scale),
+                    scaleText(labelText(layout), scale),
                     selected ? styles.labelSelected : styles.labelIdle,
                 ]}
             >
@@ -393,20 +416,17 @@ const LABEL_TEXT = { fontSize: 11.5, lineHeight: 13.2 };
 /** The same for a label beside its icon. */
 const INLINE_LABEL_TEXT = { fontSize: 12.5, lineHeight: 14.4 };
 
-/**
- * Room for "Character" in bold, as a multiple of its font size. The font makes it 4.77, but Android
- * rounds each letter to whole pixels, which took 4.93 on a 240 dpi screen. Too little splits the word.
- */
-const CHARACTER_WIDTH = 5.1;
-
 /** The space between two tabs, in points. */
 const TAB_GAP = 5;
 
-/** What a tab needs beside its label's width, in points: the padding at both sides. */
-const STACKED_TAB_EXTRA = 4;
+/**
+ * What a tab needs beside its label's width, in points: 2 of padding at each side, and 1 because
+ * its edges round to whole pixels.
+ */
+const STACKED_TAB_EXTRA = 5;
 
-/** The same for a tab with its icon beside the label: padding, a 16-point icon and a gap of 7. */
-const INLINE_TAB_EXTRA = 31;
+/** The same with the icon beside the label: 4 of padding at each side, 16 of icon, a gap of 7, and 1. */
+const INLINE_TAB_EXTRA = 32;
 
 const styles = StyleSheet.create({
     bar: {
@@ -502,5 +522,9 @@ const styles = StyleSheet.create({
     labelSelected: {
         fontFamily: fonts.bold,
         color: colors.structural,
+    },
+    measure: {
+        position: 'absolute',
+        opacity: 0,
     },
 });
