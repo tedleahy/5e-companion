@@ -3,14 +3,15 @@ import { fireEvent, render, screen, within } from '@testing-library/react-native
 import ComponentLibraryRoute from '@/app/component-library';
 import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
 import { headings } from '@/test-utils/sheet-queries';
-import { setFontScale } from '@/test-utils/window';
+import { setWindow } from '@/test-utils/window';
 
 import { ComponentLibrary } from './component-library';
 
 // After the screen, because it replaces Reanimated with a mock that has no useReducedMotion.
 import { renderRouter } from 'expo-router/testing-library';
 
-beforeEach(() => setFontScale(1));
+// Phones don't get the wide plates, whose names would repeat the phone plates'.
+beforeEach(() => setWindow({ width: 390, fontScale: 1 }));
 
 describe('ComponentLibrary', () => {
     it('has a section for each component', async () => {
@@ -42,6 +43,7 @@ describe('ComponentLibrary', () => {
             'SheetTabs',
             'SheetPlate',
             'CompactSheetPlate',
+            'WideSheetPlate',
             'Block',
             'PipRow',
             'ResourceRow',
@@ -254,6 +256,21 @@ describe('ComponentLibrary', () => {
             ['Component library', 1],
             ['Spinner', 2],
         ]);
+    });
+
+    it('shows the wide plates across the whole window, and a note on a phone', async () => {
+        await setWindow({ width: 1440 });
+        await render(<ComponentLibrary section="WideSheetPlate" />);
+
+        expect(screen.getByRole('heading', { name: 'Vesper Quill' })).toBeOnTheScreen();
+
+        expect(screen.getByTestId('full-width-demo')).toHaveStyle({ width: 1440 });
+
+        await setWindow({ width: 390 });
+
+        expect(screen.queryByRole('heading', { name: 'Vesper Quill' })).toBeNull();
+
+        expect(screen.getByText(/^Phones don't use this plate\./)).toBeOnTheScreen();
     });
 
     it('does not load sheet fixtures when __DEV__ is false', () => {

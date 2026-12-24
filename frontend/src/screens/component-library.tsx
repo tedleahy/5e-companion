@@ -41,6 +41,7 @@ import { ConditionButton } from '@/components/sheet-plate/condition-button';
 import { RailTile } from '@/components/sheet-plate/rail-tile';
 import { SheetPlate } from '@/components/sheet-plate/sheet-plate';
 import { VitalsCutout } from '@/components/sheet-plate/vitals-cutout';
+import { WideSheetPlate } from '@/components/sheet-plate/wide-sheet-plate';
 import { SheetTabs, type SheetTab } from '@/components/sheet-tabs';
 import { Spinner } from '@/components/spinner';
 import { VisuallyHidden } from '@/components/visually-hidden';
@@ -690,6 +691,14 @@ const ENTRIES: Entry[] = [
             ) : null,
     },
     {
+        name: 'WideSheetPlate',
+        path: 'src/components/sheet-plate/wide-sheet-plate.tsx',
+        description:
+            'The sheet header from 720 points wide: two rows on a tablet, one from 1280. Resize the window to see each.',
+        fullWidth: true,
+        demo: () => DEMO_SHEETS && <WidePlateDemos sheets={DEMO_SHEETS} />,
+    },
+    {
         name: 'Block',
         path: 'src/components/sheet-blocks/block.tsx',
         description:
@@ -1130,6 +1139,36 @@ function AttachedPlateDemo({
     );
 }
 
+/**
+ * The wide plate for each character, across the whole window.
+ *
+ * @param props.sheets - The fixture characters to show.
+ */
+function WidePlateDemos({ sheets }: { sheets: DemoSheets }) {
+    if (useBreakpoint() === 'phone') {
+        return (
+            <Text style={[typography.subtitle, styles.label]}>
+                Phones don&apos;t use this plate. Open the library in a window at least 720 points
+                wide.
+            </Text>
+        );
+    }
+
+    return (
+        <View style={styles.widePlates}>
+            {[
+                sheets.brenna,
+                sheets.alarra,
+                sheets.vesperAfflicted,
+                sheets.thorn,
+                sheets.kethraSparse,
+            ].map((sheet) => (
+                <WideSheetPlate key={sheet.id} sheet={sheet} headingLevel={3} attached={false} />
+            ))}
+        </View>
+    );
+}
+
 function PlateStory({ label, children }: { label: string; children: ReactNode }) {
     const isPhone = useBreakpoint() === 'phone';
 
@@ -1205,7 +1244,9 @@ function Section({ entry, isPhone }: { entry: Entry; isPhone: boolean }) {
     return (
         <View>
             {card}
-            <View style={[styles.demo, styles.fullWidth, { width }]}>{entry.demo()}</View>
+            <View testID="full-width-demo" style={[styles.demo, styles.fullWidth, { width }]}>
+                {entry.demo()}
+            </View>
         </View>
     );
 }
@@ -1359,6 +1400,9 @@ const styles = StyleSheet.create({
     railDemo: {
         flexDirection: 'row',
         gap: 8,
+    },
+    widePlates: {
+        gap: 24,
     },
     plateStory: {
         gap: 10,

@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } fro
 import type { CharacterSheet } from '@/api/character-sheet';
 import { hitPoints as formatHitPoints } from '@/characters/display';
 import { focusRings } from '@/components/focus-ring';
+import { useBreakpoint } from '@/hooks/use-breakpoint';
 import { usePressFeedback } from '@/hooks/use-press-feedback';
 import { colors, fonts, typography } from '@/theme';
 
@@ -29,6 +30,7 @@ type VitalsCutoutProps = {
  */
 export function VitalsCutout({ hitPoints, onPlate = true, onPress, style }: VitalsCutoutProps) {
     const { pressed, focusVisible, handlers } = usePressFeedback();
+    const gesture = useBreakpoint() === 'desktop' ? 'Click' : 'Tap';
 
     const { meter } = formatHitPoints(hitPoints);
     const hasTemp = meter !== null && hitPoints.temporary > 0;
@@ -78,7 +80,7 @@ export function VitalsCutout({ hitPoints, onPlate = true, onPress, style }: Vita
                                 , <Text style={styles.bold}>{hitPoints.temporary}</Text> temporary
                             </>
                         )}
-                        . Tap to heal or damage.
+                        . {gesture} to heal or damage.
                     </>
                 ) : (
                     'Hit points not set'
