@@ -32,6 +32,17 @@ flowchart TD
 - **Parallel steps.** Independent steps can run in separate worktrees and pull requests once their
   plan prerequisites have merged. Start with two active frontend builds on this PC. Queue full
   frontend checks when Android capture or parallel Rails CI is running, and close one PR at a time.
+  Builders and reviewers sharing a machine should agree on one local lock path for full checks,
+  Android sessions and any `bin/step-next` call that runs them. Pass the path to each reviewer and
+  reuse it across overlapping stages. On the ThinkPad, keep using `~/.cache/5e-stage2-heavy.lock`
+  until both Stage 2 jobs finish.
+
+  With the agreed path in `$lock`, run `flock -o -w 3600 "$lock" bin/step-next <id>`. Keep the
+  foreground command running for the whole session. Always use `-o` (`--close`) in command mode so
+  only `flock` holds the lock. Otherwise a background process such as `adb` can inherit it and block
+  later checks after the command exits. If a wait seems stuck, inspect the holders with `lslocks`
+  and `fuser` before intervening. Never delete the lock file or interrupt an active session.
+  This guidance applies only to local command wrappers. Git coordinates closes across machines.
 - **Two machines.** Milestone 2 runs on `ted-thinkpad-L15` and `ted-tsm`, on this
   [schedule](milestone-2.html#coordination). The ThinkPad is the coordinator. Only it starts steps or
   moves them, with [`bin/step-launch`](#starting-a-step). Each step stays on one machine, where its
