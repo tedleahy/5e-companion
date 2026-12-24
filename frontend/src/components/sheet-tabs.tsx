@@ -125,7 +125,7 @@ type WebFocusable = { focus: (options?: { preventScroll?: boolean }) => void };
  * @param props.onSelect - Called with the chosen tab when pressed or navigated by keyboard.
  * @param props.includeSpells - Whether to include the Spells tab. Defaults to true.
  * @param props.layout - Which layout to draw. Defaults to the phone's bar. Changing it keeps the
- *   tabs both layouts have mounted, except when a phone's enlarged or narrow tabs become equal.
+ *   tabs both layouts have mounted, with their keyboard focus.
  * @param props.headingLevel - The depth of the strip's headings. Defaults to 2, under the
  *   character's name.
  */
