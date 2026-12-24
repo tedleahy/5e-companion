@@ -169,26 +169,29 @@ it.each([
     expect(withWebBuild).not.toHaveBeenCalled();
 });
 
-it('shares one release build, and makes a development one only for the component library', async () => {
-    const fixtures = { ...sheet, data: 'fixtures', route: '/characters/thorn', shows: 'Thorn' };
-    await capture([
-        { ...fixtures, frame: '44' },
-        { ...sheet, frame: '6', data: undefined, route: '/component-library', shows: '404' },
-        { ...sheet, frame: '61', data: 'fixtures', route: '/characters/missing', shows: '404' },
-    ]);
-    const builds = withWebBuild.mock.calls.map(([options]) => options);
+it.each(['/component-library', '/component-library?section=Spinner'])(
+    'shares one release build, and makes a development one only for %s',
+    async (libraryRoute) => {
+        const fixtures = { ...sheet, data: 'fixtures', route: '/characters/thorn', shows: 'Thorn' };
+        await capture([
+            { ...fixtures, frame: '44' },
+            { ...sheet, frame: '6', data: undefined, route: libraryRoute, shows: '404' },
+            { ...sheet, frame: '61', data: 'fixtures', route: '/characters/missing', shows: '404' },
+        ]);
+        const builds = withWebBuild.mock.calls.map(([options]) => options);
 
-    expect(builds).toEqual([{ dev: false }, { dev: true }]);
+        expect(builds).toEqual([{ dev: false }, { dev: true }]);
 
-    expect(readdirSync(output).sort()).toEqual(['44-app.png', '6-app.png', '61-app.png']);
+        expect(readdirSync(output).sort()).toEqual(['44-app.png', '6-app.png', '61-app.png']);
 
-    expect(smokeTest).not.toHaveBeenCalled();
+        expect(smokeTest).not.toHaveBeenCalled();
 
-    withWebBuild.mockClear();
-    await capture([{ ...fixtures, frame: '44' }]);
+        withWebBuild.mockClear();
+        await capture([{ ...fixtures, frame: '44' }]);
 
-    expect(withWebBuild).toHaveBeenCalledTimes(1);
-});
+        expect(withWebBuild).toHaveBeenCalledTimes(1);
+    },
+);
 
 it.each([
     ['a desktop frame', '/characters/4'],

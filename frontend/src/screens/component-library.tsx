@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { Attack, CharacterSheet, Item, ResetOn } from '@/api/character-sheet';
@@ -151,6 +151,8 @@ type Entry = {
     name: string;
     path: string;
     description?: string;
+    /** Draws the demo under the card at the window's full width, for a layout wider than the card. */
+    fullWidth?: boolean;
     /** A function so that it can use `styles`, which is defined below the list. */
     demo: () => ReactNode;
 };
@@ -1142,9 +1144,12 @@ function PlateStory({ label, children }: { label: string; children: ReactNode })
 /**
  * Every shared component, rendered live with its variants, so they can be checked in the app
  * before a screen uses them.
+ *
+ * @param props.section - The one component to show, by its name in `ENTRIES`. Shows all when unset.
  */
-export function ComponentLibrary() {
+export function ComponentLibrary({ section }: { section?: string }) {
     const isPhone = useBreakpoint() === 'phone';
+    const entries = section ? ENTRIES.filter(({ name }) => name === section) : ENTRIES;
 
     return (
         <Paper>
@@ -1163,7 +1168,7 @@ export function ComponentLibrary() {
                             Component library
                         </Heading>
                     </View>
-                    {ENTRIES.map((entry) => (
+                    {entries.map((entry) => (
                         <Section key={entry.name} entry={entry} isPhone={isPhone} />
                     ))}
                 </ScrollView>
@@ -1179,7 +1184,8 @@ export function ComponentLibrary() {
  * @param props.isPhone - Whether to use the smaller phone heading and body text.
  */
 function Section({ entry, isPhone }: { entry: Entry; isPhone: boolean }) {
-    return (
+    const { width } = useWindowDimensions();
+    const card = (
         <View style={styles.section}>
             <Heading
                 level={2}
@@ -1191,7 +1197,15 @@ function Section({ entry, isPhone }: { entry: Entry; isPhone: boolean }) {
             {entry.description && (
                 <Text style={[typography.subtitle, styles.body]}>{entry.description}</Text>
             )}
-            <View style={styles.demo}>{entry.demo()}</View>
+            {!entry.fullWidth && <View style={styles.demo}>{entry.demo()}</View>}
+        </View>
+    );
+    if (!entry.fullWidth) return card;
+
+    return (
+        <View>
+            {card}
+            <View style={[styles.demo, styles.fullWidth, { width }]}>{entry.demo()}</View>
         </View>
     );
 }
@@ -1274,6 +1288,10 @@ const styles = StyleSheet.create({
     },
     demo: {
         marginTop: 18,
+    },
+    // Wider than the page's column, so centering it overhangs both sides equally.
+    fullWidth: {
+        alignSelf: 'center',
     },
     stack: {
         gap: 18,

@@ -1,9 +1,14 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 
+import ComponentLibraryRoute from '@/app/component-library';
 import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
+import { headings } from '@/test-utils/sheet-queries';
 import { setFontScale } from '@/test-utils/window';
 
 import { ComponentLibrary } from './component-library';
+
+// After the screen, because it replaces Reanimated with a mock that has no useReducedMotion.
+import { renderRouter } from 'expo-router/testing-library';
 
 beforeEach(() => setFontScale(1));
 
@@ -237,6 +242,18 @@ describe('ComponentLibrary', () => {
         expect(strips[0]).toHaveTextContent(/^Three slots marked spent/);
 
         expect(strips[1]).toHaveTextContent(/^Hunger of Hadar/);
+    });
+
+    it('shows one section alone when the route names it', async () => {
+        await renderRouter(
+            { 'component-library': ComponentLibraryRoute },
+            { initialUrl: '/component-library?section=Spinner' },
+        );
+
+        expect(headings()).toEqual([
+            ['Component library', 1],
+            ['Spinner', 2],
+        ]);
     });
 
     it('does not load sheet fixtures when __DEV__ is false', () => {

@@ -78,7 +78,7 @@ EXPO_PUBLIC_FIXTURES=true ./scripts/shoot.sh '/characters/brenna?tab=spells'
 ```
 
 - `frame` and `mockup` are what `mockups/shoot.sh` takes. `mockupScroll` scrolls a phone frame down by that many points first. An entry with only these is a mockup frame the app doesn't have yet.
-- `route` is the app page to pair with it. `/component-library` works too, from a development build.
+- `route` is the app page to pair with it. `/component-library` works too, from a development build, and `/component-library?section=SheetPlate` shows that section alone.
 - `data` is `fixtures`, where a sheet is at its name, such as `/characters/brenna`, or `seeded`, which starts Rails on freshly seeded data, where Brenna is `/characters/4`.
 - `viewport` is the window size in points.
 - `shows` is text on the finished page, which the script waits for. If it never appears, the run fails.
