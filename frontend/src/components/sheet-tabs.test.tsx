@@ -95,7 +95,7 @@ describe('SheetTabs', () => {
     it('keeps tabs equal at the default text size', async () => {
         await render(<SheetTabs activeTab="play" onSelect={jest.fn()} />);
 
-        for (const tab of screen.getAllByRole('tab')) expect(tab).toHaveStyle({ flexBasis: 0 });
+        for (const tab of screen.getAllByRole('tab')) expect(tab).toHaveStyle({ width: 0 });
 
         expect(screen.getByText('Character')).toHaveStyle({ fontSize: 11.5, lineHeight: 13.2 });
     });
@@ -104,20 +104,18 @@ describe('SheetTabs', () => {
         await setWindow({ width: 360 });
         await render(<SheetTabs activeTab="play" onSelect={jest.fn()} />);
 
-        for (const tab of screen.getAllByRole('tab'))
-            expect(tab).toHaveStyle({ flexBasis: 'auto' });
+        for (const tab of screen.getAllByRole('tab')) expect(tab).toHaveStyle({ width: 'auto' });
 
         await setWindow({ width: 390 });
 
-        for (const tab of screen.getAllByRole('tab')) expect(tab).toHaveStyle({ flexBasis: 0 });
+        for (const tab of screen.getAllByRole('tab')) expect(tab).toHaveStyle({ width: 0 });
     });
 
     it('sizes tabs to their words at larger text sizes, and stops labels growing at 1.4', async () => {
         await setFontScale(1.15);
         await render(<SheetTabs activeTab="play" onSelect={jest.fn()} />);
 
-        for (const tab of screen.getAllByRole('tab'))
-            expect(tab).toHaveStyle({ flexBasis: 'auto' });
+        for (const tab of screen.getAllByRole('tab')) expect(tab).toHaveStyle({ width: 'auto' });
 
         await setFontScale(2);
 
@@ -307,14 +305,6 @@ describe('SheetTabs', () => {
             expect(screen.getByRole('tab', { name: 'Gear' })).toBe(gear);
         });
 
-        it('keeps the tabs mounted when a phone widens to a tablet', async () => {
-            const { rerender } = await render(<SheetTabs activeTab="gear" onSelect={jest.fn()} />);
-            const gear = screen.getByRole('tab', { name: 'Gear' });
-            await rerender(<SheetTabs activeTab="gear" onSelect={jest.fn()} layout="tablet" />);
-
-            expect(screen.getByRole('tab', { name: 'Gear' })).toBe(gear);
-        });
-
         it.each([
             [
                 'tablet',
@@ -347,14 +337,14 @@ describe('SheetTabs', () => {
 
             expect(heading).toHaveStyle({ fontSize: 13, fontFamily: fonts.bold });
 
-            const equalShare = { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 };
+            const equalShare = { flexGrow: 1, flexShrink: 1, width: 0, minWidth: 0 };
 
             expect(heading.parent).toHaveStyle(equalShare);
 
             expect(screen.getByLabelText('Sheet sections')).toHaveStyle({ ...equalShare, gap: 5 });
 
             for (const tab of screen.getAllByRole('tab')) {
-                expect(tab).toHaveStyle({ ...tabStyle, flexBasis: 0 });
+                expect(tab).toHaveStyle({ ...tabStyle, width: 0 });
             }
 
             expect(screen.getByText('Gear')).toHaveStyle({ fontSize });
@@ -398,9 +388,9 @@ describe('SheetTabs', () => {
                 });
 
                 const grows = screen.getAllByRole('tab').map(({ props }) => {
-                    const { flexBasis, flexGrow } = StyleSheet.flatten(props.style);
+                    const { width: basis, flexGrow } = StyleSheet.flatten(props.style);
 
-                    expect(flexBasis).toBe(0);
+                    expect(basis).toBe(0);
 
                     return flexGrow as number;
                 });
@@ -419,30 +409,46 @@ describe('SheetTabs', () => {
             },
         );
 
-        it('replaces word-sized phone tabs when the strip needs equal ones, which Android would ignore', async () => {
-            await setFontScale(2);
-            const { rerender } = await render(<SheetTabs activeTab="gear" onSelect={jest.fn()} />);
-            const gear = screen.getByRole('tab', { name: 'Gear' });
-            await rerender(<SheetTabs activeTab="gear" onSelect={jest.fn()} layout="tablet" />);
+        it.each(['android', 'web'] as const)(
+            'resizes the same row and tabs as the layout changes, which keeps their focus: %s',
+            async (os) => {
+                jest.replaceProperty(Platform, 'OS', os);
+                await setWindow({ width: 360 });
+                await render(<SheetTabs activeTab="gear" onSelect={jest.fn()} />);
+                const row = screen.getByLabelText('Sheet sections');
+                const gear = screen.getByRole('tab', { name: 'Gear' });
+                const expectSameViews = (tabWidth: number | 'auto', rowWidth?: number) => {
+                    expect(screen.getByLabelText('Sheet sections')).toBe(row);
 
-            expect(screen.getByRole('tab', { name: 'Gear' })).not.toBe(gear);
-        });
+                    expect(screen.getByRole('tab', { name: 'Gear' })).toBe(gear);
 
-        it('keeps the same web buttons, with their focus, as a narrow phone widens', async () => {
-            jest.replaceProperty(Platform, 'OS', 'web');
-            await setWindow({ width: 360 });
-            await render(<SheetTabs activeTab="gear" onSelect={jest.fn()} />);
-            const gear = screen.getByRole('tab', { name: 'Gear' });
-            await setWindow({ width: 400 });
+                    expect(StyleSheet.flatten(row.props.style).width).toBe(rowWidth);
 
-            expect(gear).toHaveStyle({ flexBasis: 0 });
+                    expect(gear).toHaveStyle({ width: tabWidth });
 
-            expect(screen.getByRole('tab', { name: 'Gear' })).toBe(gear);
+                    // Android reads a view's flexBasis only once, so it couldn't change with these.
+                    for (const { props } of [row, gear])
+                        expect(StyleSheet.flatten(props.style)).not.toHaveProperty('flexBasis');
+                };
 
-            await setWindow({ width: 360 });
+                expectSameViews('auto');
 
-            expect(screen.getByRole('tab', { name: 'Gear' })).toBe(gear);
-        });
+                await setWindow({ width: 400 });
+
+                expectSameViews(0);
+
+                await screen.rerender(
+                    <SheetTabs activeTab="gear" onSelect={jest.fn()} layout="tablet" />,
+                );
+
+                expectSameViews(0, 0);
+
+                await setWindow({ width: 360 });
+                await screen.rerender(<SheetTabs activeTab="gear" onSelect={jest.fn()} />);
+
+                expectSameViews('auto');
+            },
+        );
 
         it('makes the shorter desktop tabs answer across 44', async () => {
             await render(<SheetTabs activeTab="gear" onSelect={jest.fn()} layout="desktop" />);

@@ -203,10 +203,7 @@ export function SheetTabs({
                 >
                     {visibleTabs.map((tab, index) => (
                         <TabButton
-                            // Android keeps a mounted tab's first flexBasis, so a tab that changes
-                            // between fitting its word and an equal share has to be a new one.
-                            // Browsers resize it, and would lose keyboard focus with the old one.
-                            key={Platform.OS === 'web' ? tab.key : `${tab.key}-${fitsText}`}
+                            key={tab.key}
                             tab={tab}
                             layout={layout}
                             scale={scale}
@@ -266,7 +263,7 @@ export function SheetTabs({
  * has 1. It's 1 too, for equal tabs, unless enlarged text needs more than an equal share.
  *
  * It has to be `flexGrow`: Android adds a `minWidth` to the tab's share instead of counting it as
- * part of it, and ignores a new `flexBasis` once the tab is mounted.
+ * part of it.
  *
  * @param width - The width all the tabs share, in points. Zero until it's measured.
  * @param count - How many tabs share it.
@@ -428,6 +425,8 @@ const STACKED_TAB_EXTRA = 5;
 /** The same with the icon beside the label: 4 of padding at each side, 16 of icon, a gap of 7, and 1. */
 const INLINE_TAB_EXTRA = 32;
 
+// The columns and tabs share space with `width: 0` where `flexBasis: 0` would be usual. Android reads
+// a view's flexBasis only once, so they couldn't change between sharing space and fitting their text.
 const styles = StyleSheet.create({
     bar: {
         flexDirection: 'row',
@@ -462,7 +461,7 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         flexGrow: 1,
         flexShrink: 1,
-        flexBasis: 0,
+        width: 0,
         minWidth: 0,
         alignItems: 'center',
         gap: 8,
@@ -476,14 +475,14 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         flexGrow: 1,
         flexShrink: 1,
-        flexBasis: 0,
+        width: 0,
         minWidth: 0,
         gap: TAB_GAP,
     },
     tab: {
         flexGrow: 1,
         flexShrink: 1,
-        flexBasis: 0,
+        width: 0,
         minHeight: 44,
         paddingTop: 8,
         paddingBottom: 7,
@@ -507,7 +506,7 @@ const styles = StyleSheet.create({
         minHeight: 40,
     },
     tabFitsText: {
-        flexBasis: 'auto',
+        width: 'auto',
     },
     tabIdle: {
         backgroundColor: colors.chipOnPlate,
