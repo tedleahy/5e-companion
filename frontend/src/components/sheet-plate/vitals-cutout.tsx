@@ -80,7 +80,8 @@ export function VitalsCutout({ hitPoints, onPlate = true, onPress, style }: Vita
                                 , <Text style={styles.bold}>{hitPoints.temporary}</Text> temporary
                             </>
                         )}
-                        . {gesture} to heal or damage.
+                        {/* One string, because text split in pieces loses the kerning between them. */}
+                        {`. ${gesture} to heal or damage.`}
                     </>
                 ) : (
                     'Hit points not set'
