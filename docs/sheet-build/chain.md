@@ -32,8 +32,21 @@ flowchart TD
 - **Parallel steps.** Independent steps can run in separate worktrees and pull requests once their
   plan prerequisites have merged. Start with two active frontend builds on this PC. Queue full
   frontend checks when Android capture or parallel Rails CI is running, and close one PR at a time.
-  For milestone 2, follow the [two-machine schedule](milestone-2.html#coordination) from the first
-  launch. The ThinkPad coordinates starts, screenshot publication and closes on both machines.
+  Builders and reviewers sharing a machine should agree on one local lock path for full checks,
+  Android sessions and any `bin/step-next` call that runs them. Pass the path to each reviewer and
+  reuse it across overlapping stages. On the ThinkPad, keep using `~/.cache/5e-stage2-heavy.lock`
+  until both Stage 2 jobs finish.
+
+  With the agreed path in `$lock`, run `flock -o -w 3600 "$lock" bin/step-next <id>`. Keep the
+  foreground command running for the whole session. Always use `-o` (`--close`) in command mode so
+  only `flock` holds the lock. Otherwise a background process such as `adb` can inherit it and block
+  later checks after the command exits. If a wait seems stuck, inspect the holders with `lslocks`
+  and `fuser` before intervening. Never delete the lock file or interrupt an active session.
+  This guidance applies only to local command wrappers. Git coordinates closes across machines.
+- **Two machines.** Milestone 2 runs on `ted-thinkpad-L15` and `ted-tsm`, on this
+  [schedule](milestone-2.html#coordination). The ThinkPad is the coordinator. Only it starts steps or
+  moves them, with [`bin/step-launch`](#starting-a-step). Each step stays on one machine, where its
+  builder and reviewer share a worktree. Publishing and closing are safe from either machine.
 - **Up to three reviews.** Round 1 covers the whole step. Rounds 2 and 3 check fixes and regressions
   only when needed. In `## Review summary`, start each safe, local, low-risk improvement with
   `- [safe] should-fix ` followed by the source round and a short description. The script returns these
@@ -44,6 +57,8 @@ flowchart TD
 ## Every stage
 
 - Read AGENTS.md first. Commit to the step branch without asking.
+- Push the step branch after committing the brief, and whenever you stop. `bin/step-next` pushes it too.
+  The other machine can read or resume only what's on GitHub.
 - Run tools through `env mise exec --`. If `frontend/node_modules` is missing in a frontend step
   that uses fixtures, run `env mise exec -- bin/setup --frontend-only`. For steps that need the API,
   run `env mise exec -- bin/setup`. Each worktree has its own dependencies and Metro cache.
@@ -55,6 +70,9 @@ flowchart TD
 
 Run `bin/step-next <id>` at the worktree root. It checks the work, commits a finished review, and prints
 what comes next.
+
+**If it says the step belongs to another machine,** stop. The coordinator moved it. Don't push. Tell the
+coordinator about any commits here that aren't on GitHub.
 
 `bin/check-step`, `bin/step-next`, and the review diff compare against the last-fetched
 `origin/<milestone>`, falling back to the local milestone branch if that ref is absent.
@@ -90,9 +108,9 @@ The `Model:` line is who does this stage. It can also say where the model runs a
 use medium for GPT-6.3 Astra and high for other models.
 
 - Opus 5.6 on Claude, high effort
-  `{"instanceId":"claudeAgent","model":"claude-opus-5-6","options":[{"id":"effort","value":"high"},{"id":"fastMode","value":false}]}`
+  `{"instanceId":"claudeAgent","model":"claude-opus-5-6","options":{"effort":"high"}}`
 - GPT-6.3 Astra on Codex, medium effort
-  `{"instanceId":"codex","model":"gpt-6.3-astra","options":[{"id":"reasoningEffort","value":"medium"}]}`
+  `{"instanceId":"codex","model":"gpt-6.3-astra","options":{"reasoningEffort":"medium"}}`
 - Anything else: find it in `orchestrator_capabilities`, under the named provider if there is one. If
   nothing matches, or several providers have it and the line doesn't say which, stop and ask the plan
   owner.
@@ -112,6 +130,8 @@ review. Give each question a `###` heading that asks it in plain words, then:
 - **Options.** Two or three, labeled A, B and C. Say what the player would see with each and what it costs.
   Mark the one you recommend and say why.
 - **What waits on it.** Whether the step can merge first, and which later steps need the answer.
+  Give the id of each step that has to wait, and of no others. `bin/step-launch` holds the steps
+  named here.
 
 Explain any term or file name the question needs. Don't send them to another file or finding for the
 context. A question the plan or the code already answers isn't one to ask. Neither is a choice with an
@@ -126,12 +146,14 @@ behaviour. Simplify within scope. Record worthwhile changes spanning steps in th
 idea, benefit, source and rough size. Scope and size are warnings. Explain departures and coordinate
 edits to another step's files first.
 
-`bin/step-next <id>` runs the full `bin/check-step` once before offering each review. Read its report,
-inspect any warnings, run independent targeted tests and try the real scenario. Repeat the full run
+`bin/step-next <id>` runs the full `bin/check-step` once before offering each review. Run again on the
+same commit, it reuses that report if it passed and is still there. To repeat the checks anyway, run
+`bin/check-step <id>`. Read the report, inspect any warnings, run independent targeted tests and try the real scenario. Repeat the full run
 after code or base changes, or when the report is missing, stale or suspect. A review or log commit
 alone doesn't invalidate it. Each run, including failures, records its output, commit, duration and
 result under `$(git rev-parse --git-path sheet-checks)/<id>/` outside tracked files. Use the printed
-path. After a machine transfer, rerun if the original evidence isn't available.
+path. Reports stay on the machine that made them, so `bin/step-next` runs the checks again after a
+step moves.
 
 For new routes, tabs and states, export an array of cases from `frontend/scripts/a11y/pages/<screen>.js`
 and list that file in the brief. The existing `pages.js` loader includes these in filename order. `bin/check-step` runs `npm run check:a11y` and the whole-sheet smoke test,
@@ -174,7 +196,8 @@ only annotated entries, using the app when a route exists and the mockup otherwi
 the recorded commit. Missing originals block comparison. Leave genuinely new frames unannotated.
 
 When `bin/step-next` opens or refreshes the pull request, it puts the same pictures in the description. It
-pushes them to the `screenshots` branch, which is never merged. The repository is public, so the pictures
+pushes them to the `screenshots` branch, which is never merged. When two steps publish at once, the slower
+one tries again on top of the other. The repository is public, so the pictures
 are too: only ever take them of mockups and seeded characters.
 
 ## Changes the plan owner asks for
@@ -193,7 +216,8 @@ They review the step on its pull request. The thread they ask in does this:
    If that plan doesn't exist yet, use [open questions](../character-sheet-build-plan.html#open). Then take the
    question out of the last review's `## Questions for you`, leaving `None.` if it was the only one. A
    step can close with a question still open when nothing in it waits on the answer. Add that question to
-   the plan first, under the step that needs it, because nobody reads a merged pull request again.
+   the plan first, under the step that needs it and with its "What waits on it" line, because nobody
+   reads a merged pull request again.
 5. Run `bin/step-next <id>`. It pushes the branch and refreshes the pull request's description.
 
 ## Closing a step
@@ -209,9 +233,10 @@ When the plan owner approves the step, the thread they approve it in does this:
    what the plan owner tells you of those. If a model ran on another provider, say in the entry that its
    usage isn't recorded.
 3. Run `bin/step-next <id> --close`. It fills in usage and timings, commits the log entry, pushes the
-   branch, merges the pull request, and deletes the branch on GitHub. The script serializes closes
-   across this repository's worktrees and verifies the fetched milestone tip before committing the log
-   and merging. This step's worktree stays, so the
+   branch, merges the pull request, and deletes the branch and the step's record on GitHub. One step
+   closes at a time across both machines, and the script verifies the fetched milestone tip before
+   committing the log and merging. If it says another step is closing, wait for that one, then start
+   again from 1. This step's worktree stays, so the
    plan owner can still reply in its threads. The worktrees and local branches of steps that closed
    earlier are removed once every top-level T3 thread in them is settled, archived or deleted. Once a
    worktree is removed, the script drops its default test database and Rails worker databases. If it
@@ -220,8 +245,14 @@ When the plan owner approves the step, the thread they approve it in does this:
    names and carry on. If it prints `Could not update the local <milestone>`, the pull
    request is still merged. Bring the local branch up to `origin/<milestone>` before the next step starts.
    If you can't, stop and tell the plan owner.
-4. Check for newly eligible steps as below. Before starting integration, and again when it
+4. Check for newly eligible steps as below. On `ted-tsm`, tell the coordinator's thread on the ThinkPad
+   which step closed and what it unlocks, and launch nothing. Before starting integration, and again when it
    closes, follow "Finishing a milestone" below.
+
+If a close was interrupted, run it again in the same worktree. If the pull request had merged, that only
+finishes the cleanup. If the machine is unavailable, confirm that nothing there is still running and
+check whether the pull request merged. Then the coordinator removes the lock with `git push origin --delete refs/sheet-locks/<milestone>`. If the
+pull request did merge, remove the step's record the same way, at `refs/sheet-steps/<id>`.
 
 The closing log measures elapsed time from the first brief commit to the first handoff, summed check
 durations in this worktree including retries, and committed review rounds. Decision wait is the interval
@@ -232,25 +263,49 @@ waiting for approval. Local check totals can be incomplete after a transfer.
 
 Follow the prerequisites in the build plan. Steps run in plan order within a stream except where the
 plan marks a parallel group. At a join, every listed prerequisite must have merged. Whoever closes the
-last prerequisite handles the handoff. For milestone 2, report eligible steps to the ThinkPad
-coordinator, who alone launches them. Before launching, fetch the milestone, check its log entries
-and look for an existing step thread or branch.
+last prerequisite handles the handoff. For milestone 2, that means reporting eligible steps to the
+ThinkPad coordinator, who alone launches them.
 
 Before launching siblings, confirm prerequisites, assigned machines, providers, models and efforts.
 Check shared components, open questions and file ownership with active siblings. Give each shared
 route, contract, fixture, dictionary or runner one owner. Resolve blocking decisions before starting
-dependent work. Keep independent builds moving. Record assignments in the briefs and report newly
-eligible steps to the coordinator. Only the coordinator schedules starts, publication and closes
-across machines. Local locks cannot protect another machine.
+dependent work. Keep independent builds moving. Record assignments in the briefs.
 
 The milestone's first step needs its branch. Create a local `feature/sheet-m<n>` from
 `origin/main` and push it.
 
-Run `bin/step-next <next id>` to get the `Model:`, `Thread:` and prompt, and launch the thread with them as
-above, but with this `workspaceStrategy`:
+**On one machine,** run `bin/step-next <next id>` to get the `Model:`, `Thread:` and prompt.
+
+**Across two machines,** the coordinator runs this instead, from an up-to-date checkout of the milestone:
+
+```
+bin/step-launch                        # lists the active steps and how to resume each one
+bin/step-launch 2.5 --on ted-tsm --owns frontend/src/screens/character-sheet/sheet-focus.ts
+```
+
+Repeat `--owns` for each file or folder the step may change, including its share of any common files.
+`dir/**` and `dir` both mean everything inside. The command refuses to launch when:
+
+- the step has merged, or a prerequisite in the plan's build order hasn't
+- another machine or thread already has the step
+- an active step owns one of the paths
+- an open question's "What waits on it" names the step, in the milestone plan or in an active step's
+  latest pushed brief, handoff or review.
+
+Settle what it names, then run it again. It also points out active steps that haven't pushed a brief,
+because it can't see their questions. Ask those threads. It can't check prerequisites that aren't steps,
+such as 2.6's simplification review, so read the `Plan:` line it prints. If everything is in order, it
+records the step on GitHub and prints the prompt.
+
+Then launch the thread as above, but with this `workspaceStrategy`:
 `{"type":"worktree","baseRef":"feature/sheet-m<n>","branch":"sheet-m<n>/<next id>-<slug>","startFromOrigin":true}`
 
-When the plan owner names who should build or review, pass that on the command. Put any provider after
+Keep that branch pattern, because `bin/step-launch` finds the branch by it. For a step on the other
+machine, pass its `environmentId` from `t3_environment_links` and its `projectId`. If the launch call
+errors, look for the thread on that machine before trying again. Add the paths and the active siblings to
+the prompt, so the builder can record them in the brief.
+
+When the plan owner names who should build or review, pass that on either command. Put any provider after
 `on`, and any effort after a comma, because later stages only see what the brief records:
 
 ```
@@ -258,6 +313,29 @@ bin/step-next F2 --implementer "Gemini 4 Neon on Cursor"
 ```
 
 Launch the printed `Model:`. The brief then records those names, so the review and the fixes use them too.
+
+**Steps that were already running when `bin/step-launch` arrived** have no record. Run the same launch
+command for each. It finds the pushed branch, records the step and prints where to resume it instead of a
+prompt. If the branch isn't on GitHub yet, have the builder push it first.
+
+## Moving a step to another machine
+
+Do this when a step's machine is unavailable, or when its thread never started. A record can't tell
+whether the old run is still going, so the coordinator checks.
+
+1. Confirm the original run has stopped. If the machine is reachable, interrupt the step's threads and
+   push the step branch from its worktree. If it isn't, ask the plan owner to confirm. Work that was never
+   pushed stays on that machine.
+2. Run `bin/step-launch <id> --take-over --on <machine>`. The paths and models stay the same.
+3. If it prints a prompt, nothing was pushed. Launch the build as for a new step. If it prints `Resume:`,
+   launch the thread on the new machine with
+   `{"type":"worktree","baseRef":"origin/<branch>","branch":"<branch>","startFromOrigin":true}`, and have it
+   confirm that its `HEAD` is the branch's commit on GitHub before running `bin/step-next <id>`. That
+   prints the stage to carry on from and repeats the full checks.
+4. Bring the ignored `comparison/<id>-before/` folder across, or recreate it at the commit it records.
+
+When the old machine comes back, `bin/step-next` refuses to run the step there. It also refuses while it
+can't reach GitHub to check who owns the step.
 
 ## Finishing a milestone
 
