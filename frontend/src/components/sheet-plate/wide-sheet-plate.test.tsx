@@ -65,14 +65,14 @@ describe('WideSheetPlate', () => {
         expect(vitals).toHaveStyle({ width: 420 });
     });
 
-    it('keeps the name on one line, and stops it growing at 1.5', async () => {
+    it('keeps the name on one line, and stops it growing at 1.4', async () => {
         await setWindow({ width: 720, fontScale: 2 });
         await render(<WideSheetPlate sheet={BRENNA} />);
         const name = screen.getByRole('heading', { name: 'Brenna Duskhollow' });
 
         expect(name).toHaveProp('numberOfLines', 1);
 
-        expect(name).toHaveStyle({ fontSize: 45, lineHeight: 49.5 });
+        expect(name).toHaveStyle({ fontSize: 42, lineHeight: 33 * 1.4 });
     });
 
     it("keeps a mark inside its column, however long the condition's name", async () => {

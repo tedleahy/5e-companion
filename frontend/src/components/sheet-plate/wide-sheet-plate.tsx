@@ -28,7 +28,7 @@ const LAYOUTS: Record<Layout, PlatePart[]> = {
 };
 
 /** The most the name grows with the system text size. Brenna's still fits at 720 points. */
-const MAX_NAME_SCALE = 1.5;
+const MAX_NAME_SCALE = 1.4;
 
 /**
  * The header plate for windows from 720 points wide. It has everything `SheetPlate` does, in one row
