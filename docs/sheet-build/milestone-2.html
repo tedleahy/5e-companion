@@ -353,9 +353,19 @@
             Replace the centred phone fallback with the wide plates, strip and
             <a href="#layouts">column layouts</a>. Use the existing five sections.</p>
           <ul>
-            <li>Wire the strip to <code>?tab=</code>, the existing spell access check and the
-              current character. Apply 2.3a's fallback if Spells disappears on refresh. Name
-              each scrollable region and associate the active tab with its panel.</li>
+            <li>Use <code>selectedSheetTab</code> for the current character, the requested
+              <code>?tab=</code> and the layout. Replace the route's phone-only fallback when
+              Spells disappears on refresh. Share the spell access check between the route and
+              the library examples so both recognise characters with spellcasting or spells.
+              Name each scrollable region and associate the active tab with its panel.</li>
+            <li>Use one <code>SHEET_MAX_WIDTH</code> of 1440 for the plate, strip and columns.
+              Reuse the value from 2.2 and remove the strip's separate limit. Keep the paper grid
+              covering the window as it grows. On Android it kept its initial width in 2.3a.</li>
+            <li>Give <code>StripStories</code> its own <code>fullWidth</code> entry in the component
+              library. Keep the phone examples in the existing <code>SheetTabs</code> entry so
+              their margins don't push them off screen.</li>
+            <li>Keep tabs equal unless the enlarged bold Character label would wrap. Give only
+              Character the extra space it needs and keep the other tabs equal.</li>
             <li>Show warnings once, in API order. Use the top of Play on wide screens so a tab
               switch cannot hide them. Exercise this with the component examples, since the
               seeded sheets have no warnings.</li>
@@ -370,6 +380,11 @@
               focus changes to 2.5.</li>
           </ul>
           <ul class="checks">
+            <li>Resize an Android window from 360 to 1280 and check the grid reaches both edges.
+              Above 1440, check that the plate, strip and columns still line up in the centre.</li>
+            <li>Select Character for Brenna at 720 and 1024 with double text. Check the label
+              stays on one line. In a component test, restore normal text without remounting
+              and check that the tabs return to equal widths.</li>
             <li>Open Brenna and Thorn at each width, follow a Gear link and try a Spells link
               without spell access. Scroll Play, switch tabs and confirm Play stays put. Verify
               desktop Stats keeps its own position. Recheck the phone snap and tab reset.</li>
