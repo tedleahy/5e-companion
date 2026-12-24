@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { Attack, CharacterSheet, Item, ResetOn } from '@/api/character-sheet';
@@ -1196,7 +1196,7 @@ export function ComponentLibrary({ section }: { section?: string }) {
                 <ScrollView
                     contentContainerStyle={[styles.content, isPhone && styles.contentPhone]}
                 >
-                    <View style={styles.header}>
+                    <View style={[styles.column, styles.header]}>
                         <Heading
                             level={1}
                             style={[
@@ -1220,12 +1220,13 @@ export function ComponentLibrary({ section }: { section?: string }) {
  * A card for one component: its name, path, description and demo.
  *
  * @param props.entry - The component name, source path, description, and examples to show.
- * @param props.isPhone - Whether to use the smaller phone heading and body text.
+ * @param props.isPhone - Whether to use the smaller phone heading and body text, and keep every demo
+ *   inside its card.
  */
 function Section({ entry, isPhone }: { entry: Entry; isPhone: boolean }) {
-    const { width } = useWindowDimensions();
+    const fullWidth = entry.fullWidth && !isPhone;
     const card = (
-        <View style={styles.section}>
+        <View style={[styles.column, styles.section]}>
             <Heading
                 level={2}
                 style={[isPhone ? typography.namePhone : typography.nameDesktop, styles.name]}
@@ -1236,15 +1237,15 @@ function Section({ entry, isPhone }: { entry: Entry; isPhone: boolean }) {
             {entry.description && (
                 <Text style={[typography.subtitle, styles.body]}>{entry.description}</Text>
             )}
-            {!entry.fullWidth && <View style={styles.demo}>{entry.demo()}</View>}
+            {!fullWidth && <View style={styles.demo}>{entry.demo()}</View>}
         </View>
     );
-    if (!entry.fullWidth) return card;
+    if (!fullWidth) return card;
 
     return (
         <View>
             {card}
-            <View testID="full-width-demo" style={[styles.demo, styles.fullWidth, { width }]}>
+            <View testID="full-width-demo" style={[styles.demo, styles.fullWidth]}>
                 {entry.demo()}
             </View>
         </View>
@@ -1285,21 +1286,26 @@ function Variant({
     );
 }
 
+/** Space around the page's contents from 720 points wide. */
+const PAGE_PADDING = 24;
+
 const styles = StyleSheet.create({
     safeArea: {
         flex: 1,
     },
     content: {
-        width: '100%',
-        maxWidth: 1020,
-        alignSelf: 'center',
         gap: 24,
-        padding: 24,
+        padding: PAGE_PADDING,
         paddingBottom: 48,
     },
     contentPhone: {
         gap: 18,
         padding: 12,
+    },
+    column: {
+        width: '100%',
+        maxWidth: 972,
+        alignSelf: 'center',
     },
     header: {
         padding: 20,
@@ -1330,9 +1336,9 @@ const styles = StyleSheet.create({
     demo: {
         marginTop: 18,
     },
-    // Wider than the page's column, so centering it overhangs both sides equally.
+    // Reaches past the page's padding to its edges.
     fullWidth: {
-        alignSelf: 'center',
+        marginHorizontal: -PAGE_PADDING,
     },
     stack: {
         gap: 18,

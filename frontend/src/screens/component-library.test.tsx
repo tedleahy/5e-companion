@@ -258,15 +258,41 @@ describe('ComponentLibrary', () => {
         ]);
     });
 
-    it('shows the wide plates across the whole window, and a note on a phone', async () => {
+    it('sends a release build to the character list, even with a section named', async () => {
+        const globals = globalThis as unknown as { __DEV__: boolean };
+        const originalDev = globals.__DEV__;
+
+        globals.__DEV__ = false;
+        try {
+            await renderRouter(
+                { index: () => null, 'component-library': ComponentLibraryRoute },
+                { initialUrl: '/component-library?section=Spinner' },
+            );
+        } finally {
+            globals.__DEV__ = originalDev;
+        }
+
+        expect(screen).toHavePathname('/');
+
+        expect(screen.queryByRole('heading')).toBeNull();
+    });
+
+    it('shows the wide plates across the whole page, and a note in the card on a phone', async () => {
         await setWindow({ width: 1440 });
         await render(<ComponentLibrary section="WideSheetPlate" />);
 
         expect(screen.getByRole('heading', { name: 'Vesper Quill' })).toBeOnTheScreen();
 
-        expect(screen.getByTestId('full-width-demo')).toHaveStyle({ width: 1440 });
+        // Cancels the page's padding. Setting the window's width would run under a scrollbar.
+        expect(screen.getByTestId('full-width-demo')).toHaveStyle({ marginHorizontal: -24 });
+
+        expect(screen.getByTestId('full-width-demo')).not.toHaveStyle({
+            width: expect.anything(),
+        });
 
         await setWindow({ width: 390 });
+
+        expect(screen.queryByTestId('full-width-demo')).toBeNull();
 
         expect(screen.queryByRole('heading', { name: 'Vesper Quill' })).toBeNull();
 
