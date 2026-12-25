@@ -196,9 +196,10 @@ it('finds violations at the end of columns that scroll on their own', async () =
         </div>
     `);
 
-    expect(violations.map(({ rule, name }) => [rule, name])).toEqual([
-        ['hit-area', 'Short'],
-        ['hit-area', 'Long'],
+    // One that's still out of view is reported too, but as 0 by 0.
+    expect(violations.map(({ name, detail }) => [name, detail])).toEqual([
+        ['Short', 'answers across 40 by 40'],
+        ['Long', 'answers across 40 by 40'],
     ]);
 });
 
