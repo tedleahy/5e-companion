@@ -1,6 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
-import { Platform } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 
 import type { CharacterSheet, SheetWarning } from '@/api/character-sheet';
 import { characterSheetQueryKey } from '@/api/characters';
@@ -151,6 +151,25 @@ it('keeps the tall plate and the strip out of the columns, and still as one scro
     }
 });
 
+// Jest has no layout, and these heights are what make the columns scroll instead of growing the page.
+it('holds the columns to the space under the header, and lets a phone sheet grow', async () => {
+    await open('brenna', 820);
+    const scrollContent = () =>
+        StyleSheet.flatten(screen.getByTestId('sheet-scroll').props.contentContainerStyle);
+
+    expect(scrollContent()).toMatchObject({ height: '100%' });
+
+    expect(screen.getByTestId('sheet-body')).toHaveStyle({ flexGrow: 1, height: 0 });
+
+    await setWindow({ width: 390 });
+
+    expect(scrollContent()).toMatchObject({ flexGrow: 1 });
+
+    expect(scrollContent().height).toBeUndefined();
+
+    expect(screen.getByTestId('sheet-body')).not.toHaveStyle({ height: 0 });
+});
+
 it('leaves pinch zoom working in a browser, which a disabled scroller would block', async () => {
     jest.replaceProperty(Platform, 'OS', 'web');
     await open('brenna', 820);
@@ -195,6 +214,22 @@ it('names each column, and ties the selected tab to its panel', async () => {
 
     // A tab that isn't selected has no panel to point to.
     expect(tab('gear').props['aria-controls']).toBeUndefined();
+});
+
+it("ties a phone's selected tab to its panel", async () => {
+    jest.replaceProperty(Platform, 'OS', 'web');
+    await open('brenna', 390);
+    await fireEvent.press(tab('gear'));
+
+    const panel = screen.getByLabelText('Gear');
+
+    expect(panel).toHaveProp('role', 'tabpanel');
+
+    expect(panel.props.id).toBeTruthy();
+
+    expect(tab('gear')).toHaveProp('aria-controls', panel.props.id);
+
+    expect(tab('play').props['aria-controls']).toBeUndefined();
 });
 
 it.each([
