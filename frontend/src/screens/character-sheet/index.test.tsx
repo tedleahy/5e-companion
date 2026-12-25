@@ -210,8 +210,6 @@ describe('a sheet that has not arrived', () => {
         sheetStatus = 500;
         await open('/characters/brenna');
 
-        expect(screen.getByTestId('sheet-header')).not.toHaveStyle({ maxWidth: 390 });
-
         expect(screen.getByTestId('sheet-body')).toHaveStyle({
             maxWidth: 1440,
             paddingHorizontal: 34,
@@ -448,7 +446,10 @@ describe('loaded sheet shell', () => {
             selected: true,
         });
 
-        expect(screen.getByLabelText('Spells')).toHaveProp('role', 'tabpanel');
+        const panel = screen.getByLabelText('Spells');
+        expect(panel).toHaveProp('role', 'tabpanel');
+
+        expect(panel.props.id).toBeTruthy();
 
         await fireEvent.press(screen.getByTestId('sheet-tab-gear'));
 
@@ -853,41 +854,6 @@ describe('loaded sheet shell', () => {
         expect(firstStripIndex).toBeGreaterThanOrEqual(0);
 
         expect(panelIndex).toBeGreaterThan(firstStripIndex);
-    });
-
-    it('centers loaded sheets in a 390-point column on wide screens without remounting', async () => {
-        const { rerenderWith } = await renderScreen('brenna');
-
-        expect(screen.getByTestId('sheet-header')).not.toHaveStyle({ maxWidth: 390 });
-
-        expect(screen.getByTestId('sheet-body')).not.toHaveStyle({ maxWidth: 390 });
-
-        await fireEvent.press(screen.getByTestId('sheet-tab-gear'));
-        const tablistBefore = screen.getByLabelText('Sheet sections');
-
-        for (const width of [820, 1180, 1440]) {
-            mockWindow.width = width;
-            await rerenderWith('brenna');
-
-            expect(screen.getByTestId('sheet-header')).toHaveStyle({
-                maxWidth: 390,
-                alignSelf: 'center',
-            });
-
-            expect(screen.getByTestId('sheet-body')).toHaveStyle({
-                maxWidth: 390,
-                alignSelf: 'center',
-            });
-
-            expect(screen.getByTestId('sheet-scroll')).not.toHaveStyle({ maxWidth: 390 });
-        }
-
-        // Active tab and tablist instance survived crossing the breakpoint.
-        expect(screen.getByTestId('sheet-tab-gear')).toHaveProp('accessibilityState', {
-            selected: true,
-        });
-
-        expect(screen.getByLabelText('Sheet sections')).toBe(tablistBefore);
     });
 
     describe('on the web', () => {

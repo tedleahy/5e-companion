@@ -21,7 +21,8 @@ const START_HEIGHT = 900;
  *
  * @param options.origin - The server the pages' routes are on, such as `http://127.0.0.1:8933`.
  * @param options.pages - The pages to open, in order.
- * @param options.widths - The window widths to open each page at, in points.
+ * @param options.widths - The window widths to open each page at, in points. A page's own `widths`
+ *   replace these.
  * @param options.onPage - Optional progress callback receiving each page name before its first width.
  */
 async function checkPages({ origin, pages, widths, onPage }) {
@@ -29,7 +30,7 @@ async function checkPages({ origin, pages, widths, onPage }) {
         const violations = [];
         for (const page of pages) {
             onPage?.(page.name);
-            for (const width of widths) {
+            for (const width of page.widths ?? widths) {
                 const found = await checkPage(tab, origin, page, width).catch((error) => {
                     throw new Error(`${page.name} at ${width}: ${error.message}`, { cause: error });
                 });
