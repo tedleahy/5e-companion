@@ -78,7 +78,7 @@ EXPO_PUBLIC_FIXTURES=true ./scripts/shoot.sh '/characters/brenna?tab=spells'
 ```
 
 - `frame` and `mockup` are what `mockups/shoot.sh` takes. `mockupScroll` scrolls a phone frame down by that many points first. An entry with only these is a mockup frame the app doesn't have yet.
-- `route` is the app page to pair with it. `/component-library` works too, from a development build.
+- `route` is the app page to pair with it. `/component-library` works too, from a development build, and `/component-library?section=SheetPlate` shows that section alone.
 - `data` is `fixtures`, where a sheet is at its name, such as `/characters/brenna`, or `seeded`, which starts Rails on freshly seeded data, where Brenna is `/characters/4`.
 - `viewport` is the window size in points.
 - `shows` is text on the finished page, which the script waits for. If it never appears, the run fails.
@@ -95,6 +95,7 @@ bin/android-shot /component-library --font-scale 1 --font-scale 2 --to ArmorRing
 
 - `--font-scale` is the system text size. 1 is the default and 2 is Android's largest.
 - `--to` scrolls down to that exact text first. Give several to get a screenshot of each, listed from top to bottom.
+- `--window 720x1100` makes the screen that size in points, for tablet and desktop layouts. The size is added to the file name. The emulator goes back to the phone's size afterwards.
 - `--port` uses a dev server that's already running, instead of starting one. Make sure it's this worktree's.
 
 It runs on the fixtures, takes about two minutes, and saves to `frontend/shots/android/`. It stops the emulator and its own dev server when it finishes. Only one run happens at a time, and it refuses to start without about 4.5 GB of free memory.

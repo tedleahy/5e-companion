@@ -13,7 +13,7 @@ import { CharacterSheetScreen } from '@/screens/character-sheet';
 import { createTestQueryClient, renderWithQuery } from '@/test-utils/render-with-query';
 import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
 import { headings } from '@/test-utils/sheet-queries';
-import { dropShadow } from '@/theme';
+import { dropShadow, typography } from '@/theme';
 
 // After the screens, because it replaces Reanimated with a mock that has no useReducedMotion.
 import { renderRouter } from 'expo-router/testing-library';
@@ -191,6 +191,54 @@ describe('a sheet that has not arrived', () => {
 
         expect(announce).toHaveBeenCalledWith('Loading character…');
     });
+
+    it.each([
+        ['phone', 719, typography.nameDesktop, typography.status],
+        ['wide', 720, typography.titleDesktop, typography.statusDesktop],
+    ])('uses the %s plate and message sizes at %i points', async (_size, width, title, status) => {
+        mockWindow.width = width;
+        sheetStatus = null;
+        await open('/characters/brenna');
+
+        expect(screen.getByRole('heading', { name: 'Character' })).toHaveStyle(title);
+
+        expect(screen.getByRole('status')).toHaveStyle(status);
+    });
+
+    it('gives a wide message the width of the plate above it', async () => {
+        mockWindow.width = 1440;
+        sheetStatus = 500;
+        await open('/characters/brenna');
+
+        expect(screen.getByTestId('sheet-header')).not.toHaveStyle({ maxWidth: 390 });
+
+        expect(screen.getByTestId('sheet-body')).toHaveStyle({
+            maxWidth: 1440,
+            paddingHorizontal: 34,
+        });
+    });
+
+    it.each([
+        ['link', 'Back to characters'],
+        ['button', 'Try again'],
+    ])(
+        'keeps keyboard focus on the %s %s as the window crosses 720 points, on the web',
+        async (role, name) => {
+            jest.replaceProperty(Platform, 'OS', 'web');
+            mockWindow.width = 719;
+            sheetStatus = 500;
+            const { rerender } = await renderWithQuery(<CharacterSheetScreen id="brenna" />);
+            await advance(0);
+            await fireEvent(screen.getByRole(role, { name }), 'focus', {
+                currentTarget: { matches: () => true },
+            });
+
+            mockWindow.width = 720;
+            await rerender(<CharacterSheetScreen id="brenna" />);
+
+            expect(screen.getByRole(role, { name })).toHaveStyle({ outlineWidth: 2 });
+        },
+    );
 
     it('offers Try again on an error, and shows the spinner while it runs', async () => {
         sheetStatus = 500;
@@ -807,7 +855,7 @@ describe('loaded sheet shell', () => {
         expect(panelIndex).toBeGreaterThan(firstStripIndex);
     });
 
-    it('centers loaded sheets and missing states in a 390-point column on wide screens without remounting', async () => {
+    it('centers loaded sheets in a 390-point column on wide screens without remounting', async () => {
         const { rerenderWith } = await renderScreen('brenna');
 
         expect(screen.getByTestId('sheet-header')).not.toHaveStyle({ maxWidth: 390 });
@@ -840,19 +888,6 @@ describe('loaded sheet shell', () => {
         });
 
         expect(screen.getByLabelText('Sheet sections')).toBe(tablistBefore);
-
-        sheetStatus = 404;
-        await open('/characters/999');
-
-        expect(screen.getByTestId('sheet-header')).toHaveStyle({
-            maxWidth: 390,
-            alignSelf: 'center',
-        });
-
-        expect(screen.getByTestId('sheet-body')).toHaveStyle({
-            maxWidth: 390,
-            alignSelf: 'center',
-        });
     });
 
     describe('on the web', () => {

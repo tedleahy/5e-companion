@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
 
 import { focusRings } from '@/components/focus-ring';
 import { OverrideBadge } from '@/components/override-badge';
@@ -15,6 +15,7 @@ type RailTileProps = {
     overridden?: boolean;
     onPlate?: boolean;
     onPress?: () => void;
+    style?: StyleProp<ViewStyle>;
 };
 
 /**
@@ -26,6 +27,7 @@ type RailTileProps = {
  * @param props.overridden - Whether the player replaced the calculated value.
  * @param props.onPlate - Whether the tile sits on the structural plate and needs a light focus ring.
  * @param props.onPress - Runs when pressed. Leave unset until detail screens exist.
+ * @param props.style - How wide the tile is. It shares its row equally by default.
  */
 export function RailTile({
     label,
@@ -33,6 +35,7 @@ export function RailTile({
     overridden = false,
     onPlate = true,
     onPress,
+    style,
 }: RailTileProps) {
     const scale = useTextScale(MAX_FONT_SCALE);
     const { pressed, focusVisible, handlers } = usePressFeedback();
@@ -56,6 +59,7 @@ export function RailTile({
                 scale > 1 && styles.tileFitsText,
                 pressed && styles.pressed,
                 focusVisible && (onPlate ? focusRings.plate : focusRings.card),
+                style,
             ]}
         >
             {/* Nested Text with a newline keeps a space in DOM textContent so Label-in-Name matches "+2 Initiative". */}

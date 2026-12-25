@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Platform, StyleSheet } from 'react-native';
 
+import { setWindow } from '@/test-utils/window';
 import { colors } from '@/theme';
 
 import { VitalsCutout } from './vitals-cutout';
@@ -63,6 +64,21 @@ describe('VitalsCutout', () => {
         expect(screen.getByText('12')).toHaveStyle({ color: colors.accentText });
 
         expect(screen.queryByTestId('vitals-temp', { includeHiddenElements: true })).toBeNull();
+    });
+
+    it('says Click on desktop and Tap below it', async () => {
+        await setWindow({ width: 1280 });
+        await render(<VitalsCutout hitPoints={{ current: 38, maximum: 52, temporary: 0 }} />);
+
+        expect(
+            screen.getByRole('button', { name: '38/52 hit points. Click to heal or damage.' }),
+        ).toBeOnTheScreen();
+
+        await setWindow({ width: 1279 });
+
+        expect(
+            screen.getByRole('button', { name: '38/52 hit points. Tap to heal or damage.' }),
+        ).toBeOnTheScreen();
     });
 
     it('shows Hit points not set with no meter when unset', async () => {

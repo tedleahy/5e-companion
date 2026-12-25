@@ -56,7 +56,7 @@ async function captureFrames({ entries, output, api }) {
         }
     }
 
-    const isLibrary = ({ route }) => route === '/component-library';
+    const isLibrary = ({ route }) => route.split('?')[0] === '/component-library';
     // The smoke test needs the release build, even when that has no frames of its own.
     const seeded = entries.some(({ data }) => data === 'seeded');
     const builds = [

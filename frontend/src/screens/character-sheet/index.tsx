@@ -19,12 +19,14 @@ import { ApiError, MissingConfigError } from '@/api/client';
 import { SecondaryButton } from '@/components/buttons';
 import { Paper } from '@/components/paper';
 import { CompactSheetPlate } from '@/components/sheet-plate/compact-sheet-plate';
+import { SHEET_MAX_WIDTH } from '@/components/sheet-plate/plate-frame';
 import { PLATE_CONTROL_ATTRIBUTE } from '@/components/sheet-plate/plate-control';
 import { SheetPlate } from '@/components/sheet-plate/sheet-plate';
 import { SHEET_TABS, SheetTabs, type SheetTab } from '@/components/sheet-tabs';
 import { WarningStrip } from '@/components/warning-strip';
 import { useBreakpoint } from '@/hooks/use-breakpoint';
 import { useCharacterSheet } from '@/hooks/use-character-sheet';
+import { CardScaleProvider } from '@/screens/characters/card-scale';
 import {
     FailedNotice,
     Loading,
@@ -41,7 +43,7 @@ import { PlayTab } from './play';
 import { SpellsTab } from './spells';
 import { StatsTab } from './stats';
 
-/** Width of the centered phone column on screens wider than a phone, until milestone 2. */
+/** Width of a loaded sheet's centered column on screens wider than a phone, until step 2.3b. */
 const PHONE_COLUMN_WIDTH = 390;
 
 /** Scroll offset in points where the tall header snaps to the compact header. */
@@ -103,7 +105,8 @@ export function CharacterSheetScreen({ id, initialTab = 'play' }: CharacterSheet
  */
 function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
     const { data, error, refetch } = useCharacterSheet(id);
-    const wide = useBreakpoint() !== 'phone';
+    const breakpoint = useBreakpoint();
+    const wide = breakpoint !== 'phone';
     const [tab, setTab] = useState(initialTab);
     const [compact, setCompact] = useState(false);
     const [headerHeight, setHeaderHeight] = useState(0);
@@ -211,7 +214,11 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
         <View
             testID="sheet-header"
             onLayout={({ nativeEvent }) => setHeaderHeight(nativeEvent.layout.height)}
-            style={[styles.header, separateHeader && styles.overlay, wide && styles.centeredColumn]}
+            style={[
+                styles.header,
+                separateHeader && styles.overlay,
+                data && wide && styles.centeredColumn,
+            ]}
         >
             {data ? (
                 <>
@@ -258,7 +265,12 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
                         ref={bodyRef}
                         testID="sheet-body"
                         tabIndex={-1}
-                        style={[styles.body, styles.grow, wide && styles.centeredColumn]}
+                        style={[
+                            styles.body,
+                            styles.grow,
+                            wide && (data ? styles.centeredColumn : styles.wideMessage),
+                            !data && breakpoint === 'desktop' && styles.desktopMessage,
+                        ]}
                     >
                         {data ? (
                             <>
@@ -279,7 +291,9 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
                                 </View>
                             </>
                         ) : (
-                            <MissingSheet error={error} onRetry={retry} />
+                            <CardScaleProvider wide={wide}>
+                                <MissingSheet error={error} onRetry={retry} />
+                            </CardScaleProvider>
                         )}
                     </View>
                     {/* Lets the end of the page scroll clear of the system navigation bar. */}
@@ -444,6 +458,15 @@ const styles = StyleSheet.create({
         // own ring has the style auto, which ignores the width.
         outlineStyle: 'solid',
         outlineWidth: 0,
+    },
+    // A message in place of the sheet, as wide as the contents of the plate above it.
+    wideMessage: {
+        maxWidth: SHEET_MAX_WIDTH,
+        alignSelf: 'center',
+        paddingHorizontal: 28,
+    },
+    desktopMessage: {
+        paddingHorizontal: 34,
     },
     panel: {
         gap: 13,

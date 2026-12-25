@@ -1,19 +1,15 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import type { CharacterSheet } from '@/api/character-sheet';
-import { formatSigned, sheetSubtitle } from '@/characters/display';
+import { sheetSubtitle } from '@/characters/display';
 import { CharacterToken } from '@/components/character-token';
-import { focusRings } from '@/components/focus-ring';
 import { Heading, type HeadingLevel } from '@/components/heading';
-import { HitArea, type HitSlop } from '@/components/hit-area';
-import { MarkButton } from '@/components/marks';
-import { usePressFeedback } from '@/hooks/use-press-feedback';
 import { colors, dropShadow, fonts } from '@/theme';
 
-import { ArmorRing } from './armor-ring';
-import { ConditionButton } from './condition-button';
 import { BackLink, MenuButton } from './icon-buttons';
-import { RailTile } from './rail-tile';
+import { RestButton } from './rest-button';
+import { StatRail } from './stat-rail';
+import { StatusMarks } from './status-marks';
 import { VitalsCutout } from './vitals-cutout';
 
 export type SheetPlateProps = {
@@ -68,7 +64,6 @@ export function SheetPlate({
     onRestPress,
 }: SheetPlateProps) {
     const sub = sheetSubtitle(sheet);
-    const primaryCasting = sheet.spellcasting[0] ?? null;
 
     return (
         <View
@@ -99,114 +94,24 @@ export function SheetPlate({
                 style={styles.vitalsWrap}
             />
 
-            <View style={styles.rail}>
-                <ArmorRing
-                    value={sheet.armor_class.value}
-                    overridden={sheet.armor_class.override !== null}
-                    onPress={onArmorPress}
-                />
-                <RailTile
-                    label="Initiative"
-                    value={formatSigned(sheet.initiative.value)}
-                    overridden={sheet.initiative.override !== null}
-                    onPress={onInitiativePress}
-                />
-                <RailTile
-                    label="Speed"
-                    value={sheet.speed.value !== null ? String(sheet.speed.value) : null}
-                    overridden={sheet.speed.override !== null}
-                    onPress={onSpeedPress}
-                />
-                {primaryCasting ? (
-                    <RailTile
-                        label="Spell save"
-                        value={
-                            primaryCasting.save_dc.value !== null
-                                ? String(primaryCasting.save_dc.value)
-                                : null
-                        }
-                        overridden={primaryCasting.save_dc.override !== null}
-                        onPress={onFourthTilePress}
-                    />
-                ) : (
-                    <RailTile
-                        label="Proficiency"
-                        value={formatSigned(sheet.proficiency_bonus)}
-                        onPress={onFourthTilePress}
-                    />
-                )}
-            </View>
+            <StatRail
+                sheet={sheet}
+                onArmorPress={onArmorPress}
+                onInitiativePress={onInitiativePress}
+                onSpeedPress={onSpeedPress}
+                onFourthTilePress={onFourthTilePress}
+                style={styles.rail}
+            />
 
-            <View style={styles.marksRow}>
-                {sheet.conditions.map((condition) => (
-                    <MarkButton
-                        key={condition.key}
-                        label={condition.name}
-                        tone="bad"
-                        aria-label={`${condition.name}, open status`}
-                        opensDialog
-                        plateControl="status"
-                        onPress={onStatusPress}
-                    />
-                ))}
-                {sheet.exhaustion_level > 0 ? (
-                    <MarkButton
-                        label={`Exhaustion ${sheet.exhaustion_level}`}
-                        tone="bad"
-                        aria-label={`Exhaustion ${sheet.exhaustion_level}, open status`}
-                        opensDialog
-                        plateControl="status"
-                        onPress={onStatusPress}
-                    />
-                ) : null}
-                {sheet.concentration ? (
-                    <MarkButton
-                        label={`Concentrating: ${sheet.concentration.name}`}
-                        tone="conc"
-                        aria-label={`Concentrating: ${sheet.concentration.name}, open ${sheet.concentration.name}`}
-                        plateControl="concentration"
-                        onPress={onConcentrationPress}
-                    />
-                ) : null}
-                {sheet.inspiration ? (
-                    <MarkButton
-                        label="Inspired"
-                        tone="ok"
-                        aria-label="Inspired, open status"
-                        opensDialog
-                        plateControl="status"
-                        onPress={onStatusPress}
-                    />
-                ) : null}
-                <ConditionButton onPress={onStatusPress} />
-                <RestButton onPress={onRestPress} />
-            </View>
+            <StatusMarks
+                sheet={sheet}
+                onConcentrationPress={onConcentrationPress}
+                onStatusPress={onStatusPress}
+                style={styles.marks}
+            >
+                <RestButton onPress={onRestPress} style={styles.rest} />
+            </StatusMarks>
         </View>
-    );
-}
-
-const REST_HIT_SLOP: HitSlop = { top: 8, bottom: 8, left: 0, right: 0 };
-
-function RestButton({ onPress }: { onPress?: () => void }) {
-    const { pressed, focusVisible, handlers } = usePressFeedback();
-
-    return (
-        <Pressable
-            role="button"
-            hitSlop={REST_HIT_SLOP}
-            onPress={onPress}
-            {...handlers}
-            style={[
-                styles.restButton,
-                pressed && styles.restButtonPressed,
-                focusVisible && focusRings.plate,
-            ]}
-        >
-            <HitArea hitSlop={REST_HIT_SLOP} />
-            <Text numberOfLines={1} style={styles.restText}>
-                Rest
-            </Text>
-        </Pressable>
     );
 }
 
@@ -241,37 +146,12 @@ const styles = StyleSheet.create({
         marginTop: 13,
     },
     rail: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 8,
         marginTop: 12,
     },
-    marksRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        flexWrap: 'wrap',
-        columnGap: 6,
-        // 21 points keeps the 10-point vertical hit slop of wrapped mark rows from overlapping.
-        rowGap: 21,
+    marks: {
         marginTop: 12,
     },
-    restButton: {
-        position: 'relative',
+    rest: {
         marginLeft: 'auto',
-        paddingVertical: 6,
-        paddingHorizontal: 12,
-        minWidth: 44,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: colors.accent,
-    },
-    restButtonPressed: {
-        boxShadow: `inset 0 0 0 2px ${colors.onAccent}`,
-    },
-    restText: {
-        fontFamily: fonts.bold,
-        fontSize: 12,
-        lineHeight: 16,
-        color: colors.onAccent,
     },
 });

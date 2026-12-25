@@ -1,12 +1,18 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { Dimensions } from 'react-native';
 
+import ComponentLibraryRoute from '@/app/component-library';
 import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
-import { setFontScale, setWindow } from '@/test-utils/window';
+import { headings } from '@/test-utils/sheet-queries';
+import { setWindow } from '@/test-utils/window';
 
 import { ComponentLibrary } from './component-library';
 
-beforeEach(() => setFontScale(1));
+// After the screen, because it replaces Reanimated with a mock that has no useReducedMotion.
+import { renderRouter } from 'expo-router/testing-library';
+
+// Phones don't get the wide plates, whose names would repeat the phone plates'.
+beforeEach(() => setWindow({ width: 390, fontScale: 1 }));
 
 describe('ComponentLibrary', () => {
     it('has a section for each component', async () => {
@@ -38,6 +44,7 @@ describe('ComponentLibrary', () => {
             'SheetTabs',
             'SheetPlate',
             'CompactSheetPlate',
+            'WideSheetPlate',
             'Block',
             'PipRow',
             'ResourceRow',
@@ -263,6 +270,59 @@ describe('ComponentLibrary', () => {
         expect(strips[0]).toHaveTextContent(/^Three slots marked spent/);
 
         expect(strips[1]).toHaveTextContent(/^Hunger of Hadar/);
+    });
+
+    it('shows one section alone when the route names it', async () => {
+        await renderRouter(
+            { 'component-library': ComponentLibraryRoute },
+            { initialUrl: '/component-library?section=Spinner' },
+        );
+
+        expect(headings()).toEqual([
+            ['Component library', 1],
+            ['Spinner', 2],
+        ]);
+    });
+
+    it('sends a release build to the character list, even with a section named', async () => {
+        const globals = globalThis as unknown as { __DEV__: boolean };
+        const originalDev = globals.__DEV__;
+
+        globals.__DEV__ = false;
+        try {
+            await renderRouter(
+                { index: () => null, 'component-library': ComponentLibraryRoute },
+                { initialUrl: '/component-library?section=Spinner' },
+            );
+        } finally {
+            globals.__DEV__ = originalDev;
+        }
+
+        expect(screen).toHavePathname('/');
+
+        expect(screen.queryByRole('heading')).toBeNull();
+    });
+
+    it('shows the wide plates across the whole page, and a note in the card on a phone', async () => {
+        await setWindow({ width: 1440 });
+        await render(<ComponentLibrary section="WideSheetPlate" />);
+
+        expect(screen.getByRole('heading', { name: 'Vesper Quill' })).toBeOnTheScreen();
+
+        // Cancels the page's padding. Setting the window's width would run under a scrollbar.
+        expect(screen.getByTestId('full-width-demo')).toHaveStyle({ marginHorizontal: -24 });
+
+        expect(screen.getByTestId('full-width-demo')).not.toHaveStyle({
+            width: expect.anything(),
+        });
+
+        await setWindow({ width: 390 });
+
+        expect(screen.queryByTestId('full-width-demo')).toBeNull();
+
+        expect(screen.queryByRole('heading', { name: 'Vesper Quill' })).toBeNull();
+
+        expect(screen.getByText(/^Phones don't use this plate\./)).toBeOnTheScreen();
     });
 
     it('does not load sheet fixtures when __DEV__ is false', () => {

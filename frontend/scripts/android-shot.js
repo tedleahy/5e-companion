@@ -30,8 +30,10 @@ const EMULATOR_MEMORY = 3600;
 /** Free memory Metro needs, in megabytes. */
 const METRO_MEMORY = 900;
 
-/** The screen's width and height, in pixels. */
+/** The phone's width and height, in pixels. */
 const SCREEN = { width: 1080, height: 2424 };
+/** The density `--window` uses, which is common on tablets: two pixels to a point. */
+const WINDOW_DENSITY = 320;
 /** How far down the screen a `--to` target is left, in pixels, clear of the status bar. */
 const TARGET_TOP = 260;
 
@@ -55,19 +57,22 @@ async function main() {
         if (options.port === null) started.push(startMetro(port));
         started.push(startEmulator());
         await Promise.all([waitForMetro(port), waitForBoot()]);
+        // The emulator remembers its size, so this also undoes one left by an interrupted run.
+        resetScreen();
+        const screen = options.window ? resizeScreen(options.window) : SCREEN;
         await installExpoGo();
         // Built before the app opens, so the app isn't left waiting on a slow first build.
         await buildBundle(port);
 
         mkdirSync(SHOTS, { recursive: true });
         for (const fontScale of options.fontScales) {
-            await shootAt(fontScale, port, options).catch((error) => {
+            await shootAt(fontScale, port, screen, options).catch((error) => {
                 const file = saveScreen('failed.png');
                 throw new Error(`${error.message}\nThe screen at the time: ${file}`);
             });
         }
     } finally {
-        await shutDownEmulator();
+        await shutDownEmulator(options.window !== null);
         stop();
     }
 }
@@ -101,9 +106,19 @@ function freePort() {
     });
 }
 
-/** Asks the emulator to shut down, so it saves its disk cleanly, and gives it 15 seconds to. */
-async function shutDownEmulator() {
+/**
+ * Asks the emulator to shut down, so it saves its disk cleanly, and gives it 15 seconds to.
+ *
+ * @param resized - Whether to put it back to the phone's size first.
+ */
+async function shutDownEmulator(resized) {
     try {
+        if (resized) {
+            resetScreen();
+            // Android writes settings to disk a couple of seconds late, and `emu kill` won't wait.
+            await sleep(3000);
+            shell('sync');
+        }
         adb('emu', 'kill');
         await waitFor('the emulator to stop', 15, () => {
             const devices = execFileSync(ADB, ['devices']).toString();
@@ -185,6 +200,24 @@ function waitForBoot() {
     return waitFor('the emulator', 180, () => shell('getprop sys.boot_completed') === '1');
 }
 
+/**
+ * Makes the emulator's screen the size of a window, and returns that size in pixels.
+ *
+ * @param window - The `width` and `height` to have, in points.
+ */
+function resizeScreen(window) {
+    // Android counts 160 pixels to the inch as one to a point.
+    const scale = WINDOW_DENSITY / 160;
+    const screen = { width: window.width * scale, height: window.height * scale };
+    shell(`wm size ${screen.width}x${screen.height} && wm density ${WINDOW_DENSITY}`);
+    return screen;
+}
+
+/** Puts the emulator's screen back to the phone's size. */
+function resetScreen() {
+    shell('wm size reset && wm density reset');
+}
+
 /** Installs the Expo Go release for the project's SDK, unless the emulator already has it. */
 async function installExpoGo() {
     const expo = readFileSync(require.resolve('expo/package.json'), 'utf8');
@@ -243,7 +276,7 @@ async function buildBundle(port) {
 }
 
 /** Opens the route at one text size and screenshots it, or each `--to` target in it. */
-async function shootAt(fontScale, port, { route, targets }) {
+async function shootAt(fontScale, port, screen, { route, targets, window }) {
     await closeApp();
     shell(`settings put system font_scale ${fontScale}`);
     // The screen can only be read while nothing moves, and the app holds its spinner still for this.
@@ -257,8 +290,8 @@ async function shootAt(fontScale, port, { route, targets }) {
     await waitForApp();
 
     for (const target of targets.length > 0 ? targets : [null]) {
-        if (target !== null) await scrollTo(target);
-        console.log(saveScreen(shotName(route, target, fontScale)));
+        if (target !== null) await scrollTo(target, screen);
+        console.log(saveScreen(shotName(route, target, fontScale, window)));
     }
 }
 
@@ -299,7 +332,7 @@ async function waitForApp() {
 }
 
 /** Scrolls down until `target` is near the top of the screen, or as close as the page allows. */
-async function scrollTo(target) {
+async function scrollTo(target, screen) {
     let last = null;
     for (;;) {
         const nodes = readScreen();
@@ -307,7 +340,7 @@ async function scrollTo(target) {
         if (found) {
             const distance = found.top - TARGET_TOP;
             // Slow enough not to fling past it.
-            if (distance > 60) await swipeUp(distance, 900);
+            if (distance > 60) await swipeUp(distance, 900, screen);
             return;
         }
         const now = JSON.stringify(nodes);
@@ -315,13 +348,13 @@ async function scrollTo(target) {
             throw new Error(`"${target}" isn't below here. List --to targets from top to bottom.`);
         }
         last = now;
-        await swipeUp(1500, 400);
+        await swipeUp(1500, 400, screen);
     }
 }
 
-async function swipeUp(distance, milliseconds) {
-    const x = SCREEN.width / 2;
-    const from = SCREEN.height - 300;
+async function swipeUp(distance, milliseconds, screen) {
+    const x = screen.width / 2;
+    const from = screen.height - 300;
     shell(`input swipe ${x} ${from} ${x} ${Math.max(from - distance, 150)} ${milliseconds}`);
     await sleep(500);
 }
