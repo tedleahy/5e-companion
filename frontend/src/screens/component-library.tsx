@@ -41,12 +41,12 @@ import { ConditionButton } from '@/components/sheet-plate/condition-button';
 import { RailTile } from '@/components/sheet-plate/rail-tile';
 import { SheetPlate } from '@/components/sheet-plate/sheet-plate';
 import { VitalsCutout } from '@/components/sheet-plate/vitals-cutout';
-import { SheetTabs, type SheetTab } from '@/components/sheet-tabs';
+import { selectedSheetTab, SheetTabs, type SheetTab } from '@/components/sheet-tabs';
 import { Spinner } from '@/components/spinner';
 import { VisuallyHidden } from '@/components/visually-hidden';
 import { WarningIcon } from '@/components/warning-icon';
 import { WarningStrip } from '@/components/warning-strip';
-import { useBreakpoint } from '@/hooks/use-breakpoint';
+import { useBreakpoint, type Breakpoint } from '@/hooks/use-breakpoint';
 import { colors, offsetShadow, typography } from '@/theme';
 
 type DemoSheets = {
@@ -591,7 +591,7 @@ const ENTRIES: Entry[] = [
         name: 'SheetTabs',
         path: 'src/components/sheet-tabs.tsx',
         description:
-            'The attached tab bar under the sheet plate. Tap a tab or use arrow keys on web.',
+            'The attached tab bar under the sheet plate, or a strip of headings and tabs from 720 wide. Tap a tab or use arrow keys on web.',
         demo: () => (
             <View style={styles.stack}>
                 <PlateStory label="Five tabs (spellcaster)">
@@ -600,6 +600,7 @@ const ENTRIES: Entry[] = [
                 <PlateStory label="Four tabs (no spellcasting)">
                     <InteractiveSheetTabs includeSpells={false} />
                 </PlateStory>
+                <StripStories />
             </View>
         ),
     },
@@ -1082,19 +1083,58 @@ function daggerTiles(attacks: Attack[]) {
  * Sheet tabs that switch when tapped, as they do under a sheet's header.
  *
  * @param props.includeSpells - Whether to show the Spells tab.
- * @param props.initialTab - The tab selected at first. Defaults to Play.
+ * @param props.initialTab - The tab asked for at first. Defaults to the layout's own first choice.
+ * @param props.layout - The layout to draw. Defaults to the phone's.
  */
 function InteractiveSheetTabs({
     includeSpells,
-    initialTab = 'play',
+    initialTab,
+    layout = 'phone',
 }: {
     includeSpells: boolean;
     initialTab?: SheetTab;
+    layout?: Breakpoint;
 }) {
-    const [activeTab, setActiveTab] = useState<SheetTab>(initialTab);
+    const [requested, setRequested] = useState(initialTab);
 
     return (
-        <SheetTabs activeTab={activeTab} includeSpells={includeSpells} onSelect={setActiveTab} />
+        <SheetTabs
+            activeTab={selectedSheetTab({ layout, hasSpells: includeSpells, requested })}
+            includeSpells={includeSpells}
+            layout={layout}
+            headingLevel={3}
+            onSelect={setRequested}
+        />
+    );
+}
+
+/** The strips for the window's own layout, with the tabs each character has. A phone has none. */
+function StripStories() {
+    const layout = useBreakpoint();
+    if (!DEMO_SHEETS || layout === 'phone') return null;
+
+    const { brenna, thorn } = DEMO_SHEETS;
+    return (
+        <>
+            {[
+                { label: 'Strip, Brenna (spellcaster)', sheet: brenna },
+                { label: 'Strip, Thorn (no spellcasting)', sheet: thorn },
+                {
+                    label: 'Strip, Brenna opened from a Stats link',
+                    sheet: brenna,
+                    initialTab: 'stats' as const,
+                },
+            ].map(({ label, sheet, initialTab }) => (
+                <View key={label} style={styles.plateStory}>
+                    <Text style={[typography.smallLabel, styles.label]}>{label}</Text>
+                    <InteractiveSheetTabs
+                        includeSpells={sheet.spellcasting.length > 0 || sheet.spells.length > 0}
+                        initialTab={initialTab}
+                        layout={layout}
+                    />
+                </View>
+            ))}
+        </>
     );
 }
 

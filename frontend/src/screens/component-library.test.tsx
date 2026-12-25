@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { Dimensions } from 'react-native';
 
 import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
-import { setFontScale } from '@/test-utils/window';
+import { setFontScale, setWindow } from '@/test-utils/window';
 
 import { ComponentLibrary } from './component-library';
 
@@ -123,6 +124,31 @@ describe('ComponentLibrary', () => {
 
         expect(fourTabGear).toHaveProp('accessibilityState', { selected: true });
     });
+
+    it.each([
+        [390, []],
+        [820, ['spells', 'stats', 'stats']],
+        [1440, ['spells', 'gear', 'spells']],
+    ])(
+        'shows the strips for a %s-wide window, each with its own tab selected',
+        async (width, selected) => {
+            const { width: usualWidth } = Dimensions.get('window');
+            await setWindow({ width });
+            await render(<ComponentLibrary />);
+
+            const strips = screen.queryAllByTestId('sheet-strip');
+
+            expect(
+                strips.map((strip) =>
+                    within(strip)
+                        .getByRole('tab', { selected: true })
+                        .props.testID.replace('sheet-tab-', ''),
+                ),
+            ).toEqual(selected);
+
+            await setWindow({ width: usualWidth });
+        },
+    );
 
     it('renders the F3 blocks and rows in their states', async () => {
         await render(<ComponentLibrary />);
