@@ -1,6 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
-import { Platform, StyleSheet } from 'react-native';
+import { Platform, ScrollView, StyleSheet } from 'react-native';
 
 import type { CharacterSheet, SheetWarning } from '@/api/character-sheet';
 import { characterSheetQueryKey } from '@/api/characters';
@@ -196,11 +196,11 @@ it('names each column, and ties the selected tab to its panel', async () => {
     jest.replaceProperty(Platform, 'OS', 'web');
     await open('brenna', 1440);
 
-    expect(column('play')).toHaveProp('role', 'region');
+    expect(column('play')).toHaveProp('role', 'group');
 
     expect(column('play')).toHaveProp('aria-label', 'Play');
 
-    expect(column('stats')).toHaveProp('role', 'region');
+    expect(column('stats')).toHaveProp('role', 'group');
 
     expect(column('stats')).toHaveProp('aria-label', 'Stats');
 
@@ -291,7 +291,7 @@ it('ends every column clear of the system navigation bar', async () => {
     }
 });
 
-it('keeps the tab, its button and its keyboard focus as the window crosses 720 points', async () => {
+it('keeps the tab, its button and its keyboard focus across every breakpoint', async () => {
     await open('brenna', 390);
     await fireEvent.press(tab('gear'));
     const gear = tab('gear');
@@ -305,20 +305,37 @@ it('keeps the tab, its button and its keyboard focus as the window crosses 720 p
         expect(gear).toHaveProp('accessibilityState', { selected: true });
     }
 
-    expect(columns()).toEqual([]);
+    expect(columns()).toEqual(['gear']);
 
     expect(screen.getByLabelText('Gear')).toHaveProp('role', 'tabpanel');
 });
 
-it('opens a compact phone out to the tall plates, wide and then narrow', async () => {
-    await open('brenna', 390);
-    await fireEvent.scroll(screen.getByTestId('sheet-scroll'), {
+/** Reports that a scroller has moved, as a finger or `scrollTo` would. */
+async function scroll(testID: string, y: number) {
+    await fireEvent.scroll(screen.getByTestId(testID), {
         nativeEvent: {
-            contentOffset: { x: 0, y: 80 },
+            contentOffset: { x: 0, y },
             contentSize: { width: 390, height: 1700 },
             layoutMeasurement: { width: 390, height: 812 },
         },
     });
+}
+
+/** The scrollers moved by the app from here on, as `[testID, y]`, oldest first. */
+function recordScrolls() {
+    const scrolls: [string | undefined, number][] = [];
+    jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(function (
+        this: { props: { testID?: string } },
+        options,
+    ) {
+        scrolls.push([this.props.testID, (options as { y: number }).y]);
+    });
+    return scrolls;
+}
+
+it('opens a compact phone out to the wide plate, and leaves scrolling to shrink it again', async () => {
+    await open('brenna', 390);
+    await scroll('sheet-scroll', 80);
 
     expect(screen.getByTestId('sheet-plate-compact')).toBeOnTheScreen();
 
@@ -329,4 +346,163 @@ it('opens a compact phone out to the tall plates, wide and then narrow', async (
     await setWindow({ width: 390 });
 
     expect(screen.getByTestId('sheet-plate-tall')).toBeOnTheScreen();
+
+    await scroll('sheet-scroll', 80);
+
+    expect(screen.getByTestId('sheet-plate-compact')).toBeOnTheScreen();
+});
+
+describe('the selected section as the window is resized', () => {
+    it.each([
+        ['brenna', 820, 'spells', 390],
+        ['thorn', 1440, 'gear', 1180],
+    ] as const)(
+        'keeps the tab %s opened on at %i points, %s, at %i',
+        async (name, width, section, narrower) => {
+            await open(name, width);
+
+            await setWindow({ width: narrower });
+
+            expect(tab(section)).toHaveProp('accessibilityState', { selected: true });
+
+            expect(columns().at(-1)).toBe(section);
+        },
+    );
+
+    it.each([
+        ['stats', 820, 1440],
+        ['play', 390, 820],
+    ] as const)(
+        'goes back to %s at %i points after it was a permanent column at %i',
+        async (section, width, wider) => {
+            await open('brenna', width, section);
+
+            await setWindow({ width: wider });
+
+            expect(tab('spells')).toHaveProp('accessibilityState', { selected: true });
+
+            expect(columns()).toContain(section);
+
+            await setWindow({ width });
+
+            expect(tab(section)).toHaveProp('accessibilityState', { selected: true });
+        },
+    );
+
+    it('keeps a tab chosen while Stats was permanent, even the one already selected', async () => {
+        await open('brenna', 820, 'stats');
+        await setWindow({ width: 1440 });
+
+        await fireEvent.press(tab('spells'));
+        await setWindow({ width: 820 });
+
+        expect(columns()).toEqual(['play', 'spells']);
+    });
+
+    it('keeps a section mounted, with what the player typed in it, across 720 points', async () => {
+        await open('brenna', 390, 'gear');
+        const field = screen.getByLabelText('Find an item');
+        await fireEvent.changeText(field, 'dagger');
+
+        for (const width of [820, 1440, 390]) {
+            await setWindow({ width });
+
+            expect(screen.getByLabelText('Find an item')).toBe(field);
+
+            expect(field).toHaveDisplayValue('dagger');
+        }
+    });
+});
+
+describe('scroll positions as the window is resized', () => {
+    beforeEach(() => jest.replaceProperty(Platform, 'OS', 'web'));
+
+    it("moves a section's position between the phone's scroller and its column", async () => {
+        await open('brenna', 390, 'gear');
+        const scrolls = recordScrolls();
+        await scroll('sheet-scroll', 500);
+
+        await setWindow({ width: 820 });
+
+        expect(scrolls).toEqual([['sheet-column-gear', 500]]);
+
+        await scroll('sheet-column-gear', 640);
+        await scroll('sheet-column-play', 90);
+        await setWindow({ width: 390 });
+
+        expect(scrolls.slice(1)).toEqual([['sheet-scroll', 640]]);
+    });
+
+    it('leaves columns that stay on screen to keep their own position', async () => {
+        await open('brenna', 820, 'gear');
+        await scroll('sheet-column-play', 90);
+        await scroll('sheet-column-gear', 500);
+        const [play, gear] = [column('play'), column('gear')];
+        const scrolls = recordScrolls();
+
+        for (const width of [1180, 1440, 820]) await setWindow({ width });
+
+        expect([column('play'), column('gear')]).toEqual([play, gear]);
+
+        expect(scrolls).toEqual([]);
+    });
+
+    it("puts a hidden section back where it was, unless it's chosen again", async () => {
+        await open('brenna', 1440, 'gear');
+        await scroll('sheet-column-stats', 300);
+        await setWindow({ width: 1180 });
+        const scrolls = recordScrolls();
+
+        await setWindow({ width: 1440 });
+
+        expect(scrolls).toEqual([['sheet-column-stats', 300]]);
+
+        await setWindow({ width: 1180 });
+        await fireEvent.press(tab('stats'));
+
+        expect(scrolls.filter(([scroller]) => scroller === 'sheet-column-stats')).toHaveLength(1);
+    });
+
+    // React Native Web reports the end of a scroll 100 ms late, through the old handler.
+    it("ignores the phone's scroller once the columns have taken over", async () => {
+        await open('brenna', 390, 'gear');
+        await scroll('sheet-scroll', 500);
+        const { onScroll } = screen.getByTestId('sheet-scroll').props;
+        await setWindow({ width: 820 });
+        const scrolls = recordScrolls();
+
+        await act(async () => onScroll({ nativeEvent: { contentOffset: { x: 0, y: 0 } } }));
+        await setWindow({ width: 390 });
+
+        expect(scrolls).toEqual([['sheet-scroll', 500]]);
+    });
+
+    it('waits on a phone or tablet for the new layout, which has room to scroll', async () => {
+        jest.replaceProperty(Platform, 'OS', 'android');
+        await open('brenna', 390, 'gear');
+        await scroll('sheet-scroll', 500);
+        const scrolls = recordScrolls();
+        const layOut = () =>
+            fireEvent(column('gear'), 'layout', { nativeEvent: { layout: { height: 600 } } });
+
+        await setWindow({ width: 820 });
+
+        expect(scrolls).toEqual([]);
+
+        await layOut();
+
+        expect(scrolls).toEqual([['sheet-column-gear', 500]]);
+
+        // Later layouts, such as the keyboard opening, leave the player where they are.
+        await layOut();
+
+        expect(scrolls).toHaveLength(1);
+    });
+});
+
+it('leaves room for a focus ring at both ends of a column', async () => {
+    jest.replaceProperty(Platform, 'OS', 'web');
+    await open('brenna', 820);
+
+    expect(column('play')).toHaveStyle({ scrollPaddingTop: 12, scrollPaddingBottom: 12 } as object);
 });

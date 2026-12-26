@@ -1,5 +1,5 @@
 import { Link } from 'expo-router';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import {
     Platform,
     ScrollView,
@@ -41,9 +41,10 @@ import {
     SignedOutNotice,
 } from '@/screens/characters/list-messages';
 
-import { SheetColumns, sheetBodyStyle } from './columns';
+import { FOCUS_CLEARANCE, SheetColumns, sheetBodyStyle } from './columns';
+import { FocusKeeper } from './focus-keeper';
 import { Plate } from './plate';
-import { SECTION_CONTENT } from './sections';
+import { useSectionScroll, type ScrollPositions } from './section-scroll';
 import { Warnings } from './warnings';
 
 /** Scroll offset in points where the tall header snaps to the compact header. */
@@ -100,15 +101,19 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
     const { data, error, refetch } = useCharacterSheet(id);
     const breakpoint = useBreakpoint();
     const wide = breakpoint !== 'phone';
-    const [requested, setRequested] = useState(initialTab);
+    // Every sheet that isn't asked for anything else asks for Play, which a wide one always shows. So
+    // Play isn't a choice until the sheet opens, and what opens beside it is.
+    const [requested, setRequested] = useState<SheetTab | undefined>(
+        initialTab === 'play' ? undefined : initialTab,
+    );
     const panelId = useId();
     const [compact, setCompact] = useState(false);
     const [headerHeight, setHeaderHeight] = useState(0);
-    const scrollRef = useRef<ScrollViewInstance>(null);
     const bodyRef = useRef<ViewInstance>(null);
+    const scrollRef = useRef<ScrollViewInstance>(null);
+    const headerRef = useRef<ViewInstance>(null);
     const plateRef = useRef<ViewInstance>(null);
-    // The plate control that had web focus as the plates swapped, so focus can follow it.
-    const focusBeforeSwap = useRef<Element | null>(null);
+    const positionsRef: ScrollPositions = useRef({});
     const plateHeights = useRef({
         tall: DEFAULT_TALL_PLATE_HEIGHT,
         compact: DEFAULT_COMPACT_PLATE_HEIGHT,
@@ -118,27 +123,32 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
     const columns = data !== undefined && wide;
     const hasSpells = data ? hasSpellAccess(data) : false;
     const tab = selectedSheetTab({ layout: breakpoint, hasSpells, requested });
-    // A refresh that drops the last spell moves Spells to the layout's first choice, which stays
-    // selected if spells come back. So does a Spells link for a character without spells.
-    if (data && !hasSpells && requested === 'spells') setRequested(tab);
-    // Only a phone's plate shrinks. It's tall if the window narrows again, because the columns leave
-    // the phone's scroller at the top.
+    const scroll = useSectionScroll({
+        scrollRef,
+        positionsRef,
+        section: tab,
+        active: data !== undefined && !wide,
+    });
+    // The tab a sheet opens on stays selected in other layouts. A refresh that drops the last spell
+    // moves Spells to the layout's first choice, which stays selected if spells come back. So does a
+    // Spells link for a character without spells.
+    if (data && (!requested || (!hasSpells && requested === 'spells'))) setRequested(tab);
+    // Only a phone's plate shrinks. If the window narrows again, going back to the section's place
+    // shrinks it as any scroll does.
     if (wide && compact) setCompact(false);
 
-    useEffect(() => {
-        const previous = focusBeforeSwap.current;
-        focusBeforeSwap.current = null;
-        if (!previous) return;
-
-        const control = previous.getAttribute(PLATE_CONTROL_ATTRIBUTE);
-        const plate = plateRef.current as unknown as Element | null;
+    const followPlateControl = (removed: Element) => {
+        const control = removed.getAttribute(PLATE_CONTROL_ATTRIBUTE);
         const twin = control
-            ? plate?.querySelector(`[${PLATE_CONTROL_ATTRIBUTE}="${control}"]`)
+            ? findWithin(plateRef.current, `[${PLATE_CONTROL_ATTRIBUTE}="${control}"]`)
             : null;
-        // A control only the tall plate has, such as Rest, leaves focus in the sheet instead of
-        // dropping it to the top of the page.
+        // A control only the old plate had, such as Rest, leaves focus in the sheet.
         focusWithoutScroll(twin ?? bodyRef.current);
-    }, [compact]);
+    };
+
+    const focusSelectedTab = () => {
+        focusWithoutScroll(findWithin(headerRef.current, '[role="tab"][aria-selected="true"]'));
+    };
 
     const retry = () => {
         // The spinner replaces Try again, and on the web a focused button that goes drops focus to
@@ -150,16 +160,8 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
     const selectTab = (next: SheetTab) => {
         setRequested(next);
         setCompact(false);
+        if (next !== tab) positionsRef.current[next] = 0;
         scrollRef.current?.scrollTo({ y: 0, animated: false });
-    };
-
-    const snapPlate = (next: boolean) => {
-        const active = Platform.OS === 'web' ? globalThis.document?.activeElement : null;
-        const plate = plateRef.current as unknown as Element | null;
-        // Only focus on the plate needs a new home. Focus elsewhere, even on a Spells tab that a
-        // refresh removes in the same render, belongs to whoever owns it.
-        focusBeforeSwap.current = active && plate?.contains(active) ? active : null;
-        setCompact(next);
     };
 
     const handlePlateLayout = ({ nativeEvent: { layout } }: LayoutChangeEvent) => {
@@ -168,7 +170,9 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
         else plateHeights.current.tall = layout.height;
     };
 
-    const handleScroll = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+        scroll.onScroll(event);
+        const { nativeEvent } = event;
         const next = nextCompactState({
             compact,
             scrollY: nativeEvent.contentOffset.y,
@@ -178,7 +182,7 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
             tallHeight: plateHeights.current.tall,
             compactHeight: plateHeights.current.compact,
         });
-        if (next !== compact) snapPlate(next);
+        if (next !== compact) setCompact(next);
     };
 
     // After a snap or resize, use the actual space left to scroll. The measured plate
@@ -191,13 +195,14 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
             layoutHeight > 0 &&
             contentHeight - layoutHeight <= EXPAND_SCROLL_Y
         ) {
-            snapPlate(false);
+            setCompact(false);
         }
     };
 
     const handleScrollLayout = ({ nativeEvent: { layout } }: LayoutChangeEvent) => {
         scrollMetrics.current.layoutHeight = layout.height;
         checkCompactLayout();
+        scroll.onLayout();
     };
 
     const handleContentSizeChange = (_width: number, height: number) => {
@@ -208,9 +213,9 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
     // On Android a sticky header can keep its old touch bounds after scrollTo(0), so a
     // finger moving even slightly cancels the next tab press. Keep it out of that transform.
     const separateHeader = Platform.OS === 'android';
-    const TabContent = SECTION_CONTENT[tab];
     const header = (
         <View
+            ref={headerRef}
             testID="sheet-header"
             onLayout={({ nativeEvent }) => setHeaderHeight(nativeEvent.layout.height)}
             style={[styles.header, separateHeader && styles.overlay]}
@@ -218,13 +223,15 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
             {data ? (
                 <>
                     <View ref={plateRef} testID="sheet-plate-slot" onLayout={handlePlateLayout}>
-                        {wide ? (
-                            <WideSheetPlate sheet={data} testID="sheet-plate-wide" />
-                        ) : compact ? (
-                            <CompactSheetPlate sheet={data} testID="sheet-plate-compact" />
-                        ) : (
-                            <SheetPlate sheet={data} testID="sheet-plate-tall" />
-                        )}
+                        <FocusKeeper within={plateRef} onFocusRemoved={followPlateControl}>
+                            {wide ? (
+                                <WideSheetPlate sheet={data} testID="sheet-plate-wide" />
+                            ) : compact ? (
+                                <CompactSheetPlate sheet={data} testID="sheet-plate-compact" />
+                            ) : (
+                                <SheetPlate sheet={data} testID="sheet-plate-tall" />
+                            )}
+                        </FocusKeeper>
                     </View>
                     <SheetTabs
                         activeTab={tab}
@@ -279,25 +286,17 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
                             !data && breakpoint === 'desktop' && styles.desktopMessage,
                         ]}
                     >
-                        {columns ? (
-                            <SheetColumns
-                                sheet={data}
-                                layout={breakpoint}
-                                tab={tab}
-                                panelId={panelId}
-                            />
-                        ) : data ? (
-                            <>
-                                <Warnings warnings={data.warnings} />
-                                <View
-                                    id={panelId}
-                                    role="tabpanel"
-                                    aria-label={SHEET_TABS.find(({ key }) => key === tab)?.label}
-                                    style={styles.panel}
-                                >
-                                    <TabContent sheet={data} />
-                                </View>
-                            </>
+                        {data ? (
+                            <FocusKeeper within={bodyRef} onFocusRemoved={focusSelectedTab}>
+                                {!wide && <Warnings warnings={data.warnings} />}
+                                <SheetColumns
+                                    sheet={data}
+                                    layout={breakpoint}
+                                    tab={tab}
+                                    panelId={panelId}
+                                    positionsRef={positionsRef}
+                                />
+                            </FocusKeeper>
                         ) : (
                             <CardScaleProvider wide={wide}>
                                 <MissingSheet error={error} onRetry={retry} />
@@ -310,6 +309,11 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
             </SafeAreaView>
         </Paper>
     );
+}
+
+/** Finds an element inside a view, on the web. */
+function findWithin(view: ViewInstance | null, selector: string): Element | null {
+    return (view as unknown as Element | null)?.querySelector(selector) ?? null;
 }
 
 /** Focuses a web element without the browser scrolling the sheet to it. */
@@ -400,9 +404,6 @@ function NotFoundNotice() {
     );
 }
 
-/** Room under the header for its 5-point shadow and a focus outline, in points. */
-const HEADER_CLEARANCE = 12;
-
 /**
  * Scrolling fixes for browsers, which React Native's types don't know.
  *
@@ -415,7 +416,8 @@ const HEADER_CLEARANCE = 12;
 function webScrollStyle(headerHeight: number): ViewStyle {
     return {
         overflowAnchor: 'none',
-        scrollPaddingTop: headerHeight + HEADER_CLEARANCE,
+        scrollPaddingTop: headerHeight + FOCUS_CLEARANCE,
+        scrollPaddingBottom: FOCUS_CLEARANCE,
     } as ViewStyle;
 }
 
@@ -474,9 +476,6 @@ const styles = StyleSheet.create({
     },
     desktopMessage: {
         paddingHorizontal: 34,
-    },
-    panel: {
-        gap: 13,
     },
     backToCharacters: {
         alignSelf: 'flex-start',

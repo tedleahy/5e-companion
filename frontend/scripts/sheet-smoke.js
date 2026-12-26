@@ -109,4 +109,178 @@ async function expandPlate(tab) {
     await waitForSelector(tab, '[data-testid="sheet-plate-tall"]');
 }
 
-module.exports = { smokeTest, collapsePlate };
+/** Finds a section's column, and what scrolls it, in the page. */
+const column = (section) => `document.querySelector('[data-testid="sheet-column-${section}"]')`;
+
+/**
+ * Resizes Brenna's sheet across every breakpoint in Chromium. Jest has no layout, scrolling or real
+ * focus, so this is what shows that the player keeps their place.
+ * @param tab - A browser tab, answering the API from fixtures.
+ * @param origin - The web app serving the build.
+ */
+async function resizeTest(tab, origin) {
+    await checkPlaceKept(tab, origin);
+    await checkFocusMoves(tab, origin);
+    await checkFocusRingRoom(tab, origin);
+}
+
+/** Scrolls and types in Gear, then resizes. Its position, focus and text must all survive. */
+async function checkPlaceKept(tab, origin) {
+    await openSheet(tab, `${origin}/characters/4?tab=gear`, 820);
+    await tab.evaluate(`document.querySelector('[aria-label="Find an item"]').focus()`);
+    // Every one of Brenna's items has an "o" or an "e", but few letters match them all.
+    await tab.send('Input.insertText', { text: 'e' });
+    await scrollTo(tab, column('play'), 200);
+    await scrollTo(tab, column('gear'), 150);
+
+    const assertPlace = async (size, gear) => {
+        assert.equal(await tab.evaluate(`${gear}.scrollTop`), 150, `Gear must stay put at ${size}`);
+        assert.ok(
+            await tab.evaluate(
+                `document.activeElement.matches('[aria-label="Find an item"]') && document.activeElement.value === 'e'`,
+            ),
+            `The find field must keep its focus and text at ${size}`,
+        );
+        await assertSelected(tab, 'gear');
+    };
+
+    for (const width of [1180, 1440, 820]) {
+        await resize(tab, width);
+        await assertPlace(width, column('gear'));
+        assert.equal(await tab.evaluate(`${column('play')}.scrollTop`), 200);
+    }
+
+    await resize(tab, 390);
+    await assertPlace(390, SCROLLER);
+    await waitForSelector(tab, '[data-testid="sheet-plate-compact"]');
+
+    await resize(tab, 820);
+    await assertPlace('820 again', column('gear'));
+    assert.equal(await tab.evaluate(`${column('play')}.scrollTop`), 200);
+}
+
+/** Resizes with focus on something each new layout doesn't have, which must hand it on. */
+async function checkFocusMoves(tab, origin) {
+    await openSheet(tab, `${origin}/characters/4?tab=stats`, 820);
+    await scrollTo(tab, column('stats'), 200);
+    await tab.evaluate(`document.querySelector('[data-testid="sheet-tab-stats"]').focus()`);
+
+    await resize(tab, 1440);
+    await assertFocus(
+        tab,
+        `document.activeElement.matches('h2') && document.activeElement.textContent === 'Stats'`,
+    );
+    await assertSelected(tab, 'spells');
+    assert.equal(await tab.evaluate(`${column('stats')}.scrollTop`), 200);
+
+    await resize(tab, 1180);
+    await assertFocus(tab, `document.activeElement.matches('[data-testid="sheet-tab-stats"]')`);
+    await assertSelected(tab, 'stats');
+    assert.equal(await tab.evaluate(`${column('stats')}.scrollTop`), 200);
+
+    // Play has no place on a phone that's showing Stats.
+    await tab.evaluate(`${column('play')}.querySelector('[role="button"]').focus()`);
+    await resize(tab, 390);
+    await assertFocus(tab, `document.activeElement.matches('[data-testid="sheet-tab-stats"]')`);
+    assert.equal(await tab.evaluate(`${SCROLLER}.scrollTop`), 200);
+
+    await openSheet(tab, `${origin}/characters/4`, 820);
+    await tab.evaluate(`document.querySelector('[aria-label="Back to characters"]').focus()`);
+    await resize(tab, 390);
+    await assertFocus(tab, `document.activeElement.matches('[aria-label="Back to characters"]')`);
+}
+
+/** Steps through Play's column with Tab, and back, with room for a ring around each control. */
+async function checkFocusRingRoom(tab, origin) {
+    await openSheet(tab, `${origin}/characters/4`, 820);
+    await tab.evaluate(`document.querySelector('[data-testid="sheet-tab-spells"]').focus()`);
+
+    for (const modifiers of [0, SHIFT]) {
+        let checked = 0;
+        for (let press = 0; press < 60; press += 1) {
+            await pressKey(tab, 'Tab', modifiers);
+            const room = await tab.evaluate(`(() => {
+                const column = ${column('play')};
+                const focused = document.activeElement;
+                if (focused === column || !column.contains(focused)) return null;
+                const inner = focused.getBoundingClientRect();
+                const outer = column.getBoundingClientRect();
+                return Math.min(inner.top - outer.top, outer.bottom - inner.bottom);
+            })()`);
+            if (room === null) {
+                if (checked > 0) break;
+                continue;
+            }
+            checked += 1;
+            assert.ok(room >= RING_ROOM, `A focused control in Play had ${room} points of room`);
+        }
+        assert.ok(checked > 5, 'Tab must reach the controls in Play');
+    }
+}
+
+/** What a focus ring needs outside its control, in points: a gap of 3 and a line of 2. */
+const RING_ROOM = 5;
+
+/** DevTools' bit for the Shift key. */
+const SHIFT = 8;
+
+/** Opens a sheet in a window short enough for every section to scroll. */
+async function openSheet(tab, url, width) {
+    await setWidth(tab, width);
+    await tab.send('Page.navigate', { url });
+    await waitForText(tab, 'Brenna Duskhollow');
+}
+
+/** Resizes the open page, and gives the sheet time to settle. */
+async function resize(tab, width) {
+    await setWidth(tab, width);
+    // React Native Web reports the end of a scroll 100 ms late, which mustn't undo anything.
+    await tab.evaluate('new Promise((resolve) => setTimeout(resolve, 200))');
+}
+
+async function setWidth(tab, width) {
+    await tab.send('Emulation.setDeviceMetricsOverride', {
+        width,
+        height: 600,
+        deviceScaleFactor: 1,
+        mobile: false,
+    });
+}
+
+/** Scrolls an element without waiting for the end of the scroll to be reported. */
+async function scrollTo(tab, element, y) {
+    await tab.evaluate(`(async () => {
+        ${element}.scrollTop = ${y};
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    })()`);
+    assert.equal(await tab.evaluate(`${element}.scrollTop`), y);
+}
+
+async function pressKey(tab, key, modifiers) {
+    for (const type of ['rawKeyDown', 'keyUp']) {
+        await tab.send('Input.dispatchKeyEvent', {
+            type,
+            key,
+            code: key,
+            windowsVirtualKeyCode: 9,
+            modifiers,
+        });
+    }
+}
+
+/** Fails, naming what has focus instead, unless `expression` is true in the page. */
+async function assertFocus(tab, expression) {
+    const focused = await tab.evaluate('document.activeElement.outerHTML.slice(0, 200)');
+    assert.ok(await tab.evaluate(expression), `Focus was on ${focused}`);
+}
+
+async function assertSelected(tab, section) {
+    assert.equal(
+        await tab.evaluate(
+            `document.querySelector('[role="tab"][aria-selected="true"]').dataset.testid`,
+        ),
+        `sheet-tab-${section}`,
+    );
+}
+
+module.exports = { smokeTest, resizeTest, collapsePlate };

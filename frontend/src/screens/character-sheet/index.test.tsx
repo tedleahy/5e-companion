@@ -861,7 +861,7 @@ describe('loaded sheet shell', () => {
         let fakeDocument: { body: object; activeElement: unknown };
         /** The DOM methods the screen calls on its Views, which React Native's mocks lack. */
         const viewPrototype = View.prototype as unknown as {
-            contains?: (node: { onPlate?: boolean }) => boolean;
+            contains?: (this: { props: { testID?: string } }, node: { inside?: string }) => boolean;
             querySelector?: unknown;
         };
         const focus = jest.mocked(
@@ -873,8 +873,10 @@ describe('loaded sheet shell', () => {
             const body = {};
             fakeDocument = { body, activeElement: body };
             (globalThis as { document?: unknown }).document = fakeDocument;
-            // Only the plate slot asks, and the fake elements say whether they are on the plate.
-            viewPrototype.contains = (node) => node.onPlate === true;
+            // The fake elements name the part of the sheet they are in.
+            viewPrototype.contains = function (node) {
+                return node.inside !== undefined && node.inside === this.props.testID;
+            };
             focus.mockReset();
             focus.mockImplementation(function (this: unknown) {
                 fakeDocument.activeElement = this;
@@ -893,16 +895,27 @@ describe('loaded sheet shell', () => {
             return (fakeDocument.activeElement as { props?: { testID?: string } }).props?.testID;
         }
 
+        /**
+         * Something focused in one part of the sheet, which the next render takes off the page.
+         *
+         * @param inside - The test ID of the part it's in.
+         * @param plateControl - Its name, for a plate control with a twin.
+         */
+        function focusRemovedElement(inside: string, plateControl: string | null = null) {
+            fakeDocument.activeElement = {
+                inside,
+                isConnected: false,
+                getAttribute: (name: string) =>
+                    name === 'data-plate-control' ? plateControl : null,
+            };
+        }
+
         it('moves focus to the twin control without scrolling when the plates swap', async () => {
             const compactBack = { focus: jest.fn() };
             viewPrototype.querySelector = (selector: string) =>
                 selector === '[data-plate-control="back"]' ? compactBack : null;
             await renderScreen('brenna');
-            // The tall plate's Back, which leaves the page when the plates swap.
-            fakeDocument.activeElement = {
-                onPlate: true,
-                getAttribute: (name: string) => (name === 'data-plate-control' ? 'back' : null),
-            };
+            focusRemovedElement('sheet-plate-slot', 'back');
 
             await scrollSheet(80);
 
@@ -912,7 +925,7 @@ describe('loaded sheet shell', () => {
         it('keeps focus in the sheet when a control only the tall plate has goes', async () => {
             await renderScreen('brenna');
             // Such as Rest.
-            fakeDocument.activeElement = { onPlate: true, getAttribute: () => null };
+            focusRemovedElement('sheet-plate-slot');
 
             await scrollSheet(80);
 
@@ -921,11 +934,26 @@ describe('loaded sheet shell', () => {
             expect(focus).toHaveBeenCalledWith({ preventScroll: true });
         });
 
-        it('leaves focus alone when the plates swap with it elsewhere', async () => {
+        it('moves focus to the selected tab when the section it was in goes', async () => {
+            const selectedTab = { focus: jest.fn() };
+            viewPrototype.querySelector = (selector: string) =>
+                selector === '[role="tab"][aria-selected="true"]' ? selectedTab : null;
+            const { client } = await renderScreen('brenna');
+            await fireEvent.press(screen.getByTestId('sheet-tab-spells'));
+            focusRemovedElement('sheet-body');
+
+            await refreshBrenna(client, false);
+
+            expect(selectedTab.focus).toHaveBeenCalledWith({ preventScroll: true });
+        });
+
+        it.each([
+            ['still there', 'sheet-body', true],
+            // Such as a Spells tab that a refresh removes as the plates swap, which SheetTabs moves.
+            ['outside the plate and the sections', 'sheet-header', false],
+        ])('leaves focus alone when it is %s', async (_case, inside, isConnected) => {
             await renderScreen('brenna');
-            // Such as a Spells tab that a refresh removes as the plates swap. SheetTabs moves
-            // that focus, and the plate must not take it on to the sheet body.
-            fakeDocument.activeElement = { onPlate: false, getAttribute: () => null };
+            fakeDocument.activeElement = { inside, isConnected, getAttribute: () => null };
 
             await scrollSheet(80);
 
