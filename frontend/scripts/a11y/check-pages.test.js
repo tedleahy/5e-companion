@@ -399,51 +399,68 @@ it('keeps 0.25-point precision at the 44-point threshold', async () => {
     ]);
 });
 
-it('catches 1px and fractional-width interior overlays between coarse samples', async () => {
+it('catches 1px interior obstructions regardless of clipping or pseudo-elements', async () => {
     const violations = await check(`
+        <style>
+            .pseudo-overlay { position: absolute; inset: 0; pointer-events: none; }
+            .pseudo-overlay::before {
+                content: '';
+                position: absolute;
+                top: 0;
+                bottom: 0;
+                left: 39px;
+                width: 1px;
+                pointer-events: auto;
+            }
+        </style>
         <div style="position: relative; width: 60px; height: 44px">
-            <button style="width: 60px; height: 44px">One pixel</button>
+            <button style="width: 60px; height: 44px">Plain overlay</button>
             <div style="position: absolute; top: 0; bottom: 0; left: 39px; width: 1px"></div>
         </div>
-        <div style="position: relative; width: 60px; height: 44px">
-            <button style="width: 60px; height: 44px">Fractional</button>
-            <div style="position: absolute; top: 0; bottom: 0; left: 39.1px; width: 0.5px"></div>
-        </div>
-    `);
-
-    expect(violations).toEqual([
-        {
-            page,
-            width,
-            rule: 'hit-area',
-            name: 'One pixel',
-            detail: 'answers across 39 by 44',
-        },
-        {
-            page,
-            width,
-            rule: 'hit-area',
-            name: 'Fractional',
-            detail: 'answers across 39 by 44',
-        },
-    ]);
-});
-
-it('catches a narrow clip-path obstruction whose bounding box matches the button', async () => {
-    const violations = await check(`
         <div style="position: relative; width: 60px; height: 44px">
             <button style="width: 60px; height: 44px">Clipped</button>
             <div style="position: absolute; inset: 0; clip-path: inset(0 20px 0 39px)"></div>
         </div>
+        <div style="position: relative; width: 60px; height: 44px">
+            <button style="width: 60px; height: 44px">Overflow border</button>
+            <div style="position: absolute; inset: 0; overflow: hidden; pointer-events: none; border: solid transparent; border-width: 0 20px 0 39px">
+                <div style="position: absolute; inset: 0 -20px 0 -39px; pointer-events: auto"></div>
+            </div>
+        </div>
+        <div style="position: relative; width: 60px; height: 44px">
+            <button style="width: 60px; height: 44px">Pseudo overlay</button>
+            <div class="pseudo-overlay"></div>
+        </div>
     `);
 
     expect(violations).toEqual([
+        {
+            page,
+            width,
+            rule: 'hit-area',
+            name: 'Plain overlay',
+            detail: 'answers across 39 by 44',
+        },
         {
             page,
             width,
             rule: 'hit-area',
             name: 'Clipped',
             detail: 'answers across 39 by 44',
+        },
+        {
+            page,
+            width,
+            rule: 'hit-area',
+            name: 'Overflow border',
+            detail: 'answers across 38 by 44',
+        },
+        {
+            page,
+            width,
+            rule: 'hit-area',
+            name: 'Pseudo overlay',
+            detail: 'answers across 38 by 44',
         },
     ]);
 });

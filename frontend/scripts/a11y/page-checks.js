@@ -58,52 +58,12 @@
     }
 
     function smallHitAreas(controls) {
-        // Snapshot every visible element box once so answeringLength can probe every box edge
-        // crossing a control's axis, and fall back to quarter-point sampling when a non-rectangular
-        // or clipped hit region overlaps the probe segment.
-        const boxes = [];
-        for (const element of document.querySelectorAll('*')) {
-            const { left, right, top, bottom, width, height } = element.getBoundingClientRect();
-            if (width <= 0 || height <= 0) continue;
-
-            const style = getComputedStyle(element);
-            const hasRadius = style.borderRadius !== '0px' && style.borderRadius !== '';
-            const clipsRegion =
-                style.clipPath !== 'none' ||
-                style.clip !== 'auto' ||
-                (hasRadius && style.overflow !== 'visible');
-            const nonRectangularHit =
-                style.pointerEvents !== 'none' &&
-                style.visibility === 'visible' &&
-                (clipsRegion ||
-                    style.transform !== 'none' ||
-                    element instanceof window.SVGElement ||
-                    hasRadius);
-            boxes.push({ element, left, right, top, bottom, clipsRegion, nonRectangularHit });
-        }
-
         return controls.flatMap((control) => {
             const { left, right, top, bottom } = control.getBoundingClientRect();
             const x = (left + right) / 2;
             const y = (top + bottom) / 2;
-            const width = answeringLength(control, (offset) => [x + offset, y], {
-                origin: x,
-                perp: y,
-                axisStart: 'left',
-                axisEnd: 'right',
-                perpStart: 'top',
-                perpEnd: 'bottom',
-                boxes,
-            });
-            const height = answeringLength(control, (offset) => [x, y + offset], {
-                origin: y,
-                perp: x,
-                axisStart: 'top',
-                axisEnd: 'bottom',
-                perpStart: 'left',
-                perpEnd: 'right',
-                boxes,
-            });
+            const width = answeringLength(control, (offset) => [x + offset, y]);
+            const height = answeringLength(control, (offset) => [x, y + offset]);
             if (Math.min(width, height) >= MIN_SIZE - ROUNDING) return [];
 
             return {
@@ -118,84 +78,27 @@
      * How far `control` answers along one line through its center, in points. Stops counting at
      * `MIN_SIZE`, because each point takes a while to look up and a row is hundreds wide.
      *
-     * Walks outward across coarse samples plus every element-box entry and exit crossing the probe
-     * line, then refines by binary search at `STEP` before the first miss. When an overlapping
-     * element has a clipped or non-rectangular hit region (such as `clip-path`, `transform`,
-     * `border-radius`, or SVG geometry), falls back to full `STEP`-point walking so narrow
-     * non-rectangular obstructions cannot fall between coarse samples.
+     * Probes outward in 1-point coarse steps (`4 * 0.25`) so any obstruction at least 1 point wide
+     * lands on a sample regardless of CSS clipping, transforms, or pseudo-elements, then refines
+     * by binary search at `0.25` points before the first miss.
      *
      * @param control - The element that has to be hit, directly or through something inside it.
      * @param pointAt - Returns the `[x, y]` that is a signed distance from the center.
-     * @param axis - Probe line geometry and page element boxes used to place edge samples.
      */
-    function answeringLength(control, pointAt, axis) {
+    function answeringLength(control, pointAt) {
         const STEP = 0.25;
-        const COARSE_STEPS = 8;
+        // 1 point: guarantees every >= 1px obstruction hits a coarse sample without CSS heuristics.
+        const COARSE_STEPS = 4;
         const MAX_STEPS = MIN_SIZE / STEP;
         const answers = (steps) => control.contains(elementAt(...pointAt(steps * STEP)));
         if (!answers(0)) return 0;
 
-        // Collect all box entry/exit steps along `direction` (+1 or -1) within [1, limit], and
-        // flag when any overlapping element has a non-rectangular or clipped hit region.
-        const inspectAxis = (direction, limit) => {
-            const { origin, perp, axisStart, axisEnd, perpStart, perpEnd, boxes } = axis;
-            const spanStart = direction === 1 ? origin : origin - limit * STEP;
-            const spanEnd = direction === 1 ? origin + limit * STEP : origin;
-            const steps = [];
-            let fineWalk = false;
-
-            for (const box of boxes) {
-                if (perp < box[perpStart] || perp >= box[perpEnd]) continue;
-                const a = box[axisStart];
-                const b = box[axisEnd];
-                if (b <= spanStart || a >= spanEnd) continue;
-
-                if (
-                    box.clipsRegion ||
-                    (box.nonRectangularHit &&
-                        !control.contains(box.element) &&
-                        !box.element.contains(control))
-                ) {
-                    fineWalk = true;
-                    break;
-                }
-
-                if (direction === 1) {
-                    const enter = Math.ceil((a - origin) / STEP);
-                    if (enter >= 1 && enter <= limit && origin + enter * STEP < b) {
-                        steps.push(enter);
-                    }
-                    const exit = Math.ceil((b - origin) / STEP);
-                    if (exit >= 1 && exit <= limit) steps.push(exit);
-                } else {
-                    const enter = Math.floor((origin - b) / STEP) + 1;
-                    if (enter >= 1 && enter <= limit && origin - enter * STEP >= a) {
-                        steps.push(enter);
-                    }
-                    const exit = Math.floor((origin - a) / STEP) + 1;
-                    if (exit >= 1 && exit <= limit) steps.push(exit);
-                }
-            }
-            return { steps, fineWalk };
-        };
-
         // Largest step count in [0, limit] before the first miss in `direction` (+1 or -1).
         const reach = (direction, limit) => {
-            const { steps, fineWalk } = inspectAxis(direction, limit);
-            if (fineWalk) {
-                let reached = 0;
-                while (reached < limit && answers(direction * (reached + 1))) reached += 1;
-                return reached;
-            }
-
-            const probes = new Set(steps);
-            for (let step = COARSE_STEPS; step < limit; step += COARSE_STEPS) probes.add(step);
-            probes.add(limit);
-            const sorted = [...probes].sort((first, second) => first - second);
-
             let low = 0;
             let high = 0;
-            for (const next of sorted) {
+            while (low < limit) {
+                const next = Math.min(low + COARSE_STEPS, limit);
                 if (answers(direction * next)) {
                     low = next;
                 } else {
