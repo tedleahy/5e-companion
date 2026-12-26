@@ -315,7 +315,8 @@ const PAGES = [
     {
         name: 'sheet gear without items',
         route: '/characters/brenna?tab=gear',
-        shows: 'Tap to change',
+        // The hint starts with Tap or Click, depending on the width.
+        shows: 'to change',
         reply: () => ({ status: 200, body: { ...brenna, items: [] } }),
         reuseAcrossWidths: true,
     },
