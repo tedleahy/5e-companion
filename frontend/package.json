@@ -60,6 +60,6 @@
     "preset": "jest-expo",
     "resolver": "react-native-reanimated/jest/resolver",
     "cacheDirectory": "<rootDir>/node_modules/.cache/jest",
-    "maxWorkers": 2
+    "maxWorkers": 4
   }
 }

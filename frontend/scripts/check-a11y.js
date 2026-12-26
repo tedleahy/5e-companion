@@ -7,9 +7,10 @@ const { PAGES, WIDTHS } = require('./a11y/pages');
  * violation, and exits non-zero when there are any.
  */
 async function main() {
-    await withWebBuild({ dev: true }, async (origin) => {
+    await withWebBuild({ dev: true }, async (origin, apiOrigin) => {
         const violations = await checkPages({
             origin,
+            apiOrigin,
             pages: PAGES,
             widths: WIDTHS,
             onPage: (name) => console.log(`Checking accessibility for ${name}`),
@@ -17,9 +18,8 @@ async function main() {
         for (const { page, width, rule, name, detail } of violations) {
             console.log(`${page} at ${width}: ${rule}: "${name}" ${detail}`);
         }
-        console.log(
-            `${violations.length} violations on ${PAGES.length} pages at ${WIDTHS.length} widths`,
-        );
+        const runs = PAGES.reduce((sum, page) => sum + (page.widths ?? WIDTHS).length, 0);
+        console.log(`${violations.length} violations on ${PAGES.length} pages (${runs} checks)`);
         if (violations.length > 0) process.exitCode = 1;
     });
 }

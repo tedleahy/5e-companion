@@ -292,6 +292,46 @@ describe('ComponentLibrary', () => {
         ]);
     });
 
+    it('shows a comma-separated subset of sections when the route lists several', async () => {
+        await renderRouter(
+            { 'component-library': ComponentLibraryRoute },
+            { initialUrl: '/component-library?section=Spinner,Paper' },
+        );
+
+        expect(headings()).toEqual([
+            ['Component library', 1],
+            ['Paper', 2],
+            ['Spinner', 2],
+        ]);
+    });
+
+    it('covers every component library section in the accessibility pages', async () => {
+        await render(<ComponentLibrary />);
+        const sections = screen
+            .getAllByRole('heading')
+            .filter((heading) => heading.props['aria-level'] === 2)
+            .map((heading) => heading.props.children as string);
+
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const { PAGES } = require('../../scripts/a11y/pages') as {
+            PAGES: { route: string }[];
+        };
+        const libraryRoutes = PAGES.map(({ route }) => route).filter((route) =>
+            route.startsWith('/component-library'),
+        );
+        const covered = new Set<string>();
+        for (const route of libraryRoutes) {
+            const section = new URL(route, 'http://127.0.0.1').searchParams.get('section');
+            if (!section) {
+                for (const name of sections) covered.add(name);
+            } else {
+                for (const name of section.split(',')) covered.add(name);
+            }
+        }
+
+        expect([...covered].sort()).toEqual([...sections].sort());
+    });
+
     it('sends a release build to the character list, even with a section named', async () => {
         const globals = globalThis as unknown as { __DEV__: boolean };
         const originalDev = globals.__DEV__;

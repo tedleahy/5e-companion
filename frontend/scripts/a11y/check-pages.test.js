@@ -381,3 +381,234 @@ it('retries a text probe interrupted by navigation without hiding other browser 
 
     await expect(waitForText({ evaluate }, 'SecondaryButton')).rejects.toThrow('Chromium closed');
 });
+
+it('keeps 0.25-point precision at the 44-point threshold', async () => {
+    const violations = await check(`
+        <button style="width: 43.25px; height: 44px">Too narrow</button>
+        <button style="width: 43.5px; height: 44px">Just enough</button>
+    `);
+
+    expect(violations).toEqual([
+        {
+            page,
+            width,
+            rule: 'hit-area',
+            name: 'Too narrow',
+            detail: 'answers across 43 by 44',
+        },
+    ]);
+});
+
+it('catches a narrow interior overlay that breaks a control below 44 points', async () => {
+    const violations = await check(`
+        <div style="position: relative; width: 60px; height: 44px">
+            <button style="width: 60px; height: 44px">Save</button>
+            <div style="position: absolute; top: 0; bottom: 0; left: 40px; width: 2px"></div>
+        </div>
+    `);
+
+    expect(violations).toEqual([
+        {
+            page,
+            width,
+            rule: 'hit-area',
+            name: 'Save',
+            detail: 'answers across 40 by 44',
+        },
+    ]);
+});
+
+it('reuses one load across widths for read-only pages and still catches responsive violations', async () => {
+    const { checkPages } = require('./check-pages');
+    let loads = 0;
+    const responsiveServer = createServer((request, response) => {
+        if (request.url === '/responsive') {
+            loads += 1;
+            response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+                .end(`<!doctype html>
+                <html lang="en">
+                <head>
+                    <meta charset="utf-8">
+                    <title>Responsive</title>
+                    <style>
+                        button { box-sizing: border-box; border: 0; width: 44px; height: 44px; }
+                        @media (min-width: 1000px) { button { width: 38px; } }
+                    </style>
+                </head>
+                <body><main><h1>Responsive page</h1><button>Go</button></main></body>
+                </html>`);
+        } else {
+            response.writeHead(404).end();
+        }
+    });
+    responsiveServer.listen(0, '127.0.0.1');
+    await once(responsiveServer, 'listening');
+    const responsiveOrigin = `http://127.0.0.1:${responsiveServer.address().port}`;
+
+    try {
+        const violations = await checkPages({
+            origin: responsiveOrigin,
+            pages: [{ name: 'responsive', route: '/responsive', shows: 'Responsive page' }],
+            widths: [390, 1440],
+        });
+
+        expect(loads).toBe(1);
+
+        expect(violations).toEqual([
+            {
+                page: 'responsive',
+                width: 1440,
+                rule: 'hit-area',
+                name: 'Go',
+                detail: 'answers across 38 by 44',
+            },
+        ]);
+    } finally {
+        const closed = once(responsiveServer, 'close');
+        responsiveServer.close();
+        responsiveServer.closeAllConnections();
+        await closed;
+    }
+});
+
+it('reloads per width for interactive pages that click or type', async () => {
+    const { checkPages } = require('./check-pages');
+    let loads = 0;
+    const interactiveServer = createServer((request, response) => {
+        if (request.url === '/interactive') {
+            loads += 1;
+            response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+                .end(`<!doctype html>
+                <html lang="en">
+                <head>
+                    <meta charset="utf-8">
+                    <title>Interactive</title>
+                    <style>button { box-sizing: border-box; border: 0; width: 44px; height: 44px; }</style>
+                </head>
+                <body>
+                    <main>
+                        <h1>Interactive</h1>
+                        <button id="toggle" aria-expanded="false">More</button>
+                    </main>
+                    <script>
+                        document.getElementById('toggle').addEventListener('click', (event) => {
+                            event.currentTarget.setAttribute('aria-expanded', 'true');
+                        });
+                    </script>
+                </body>
+                </html>`);
+        } else {
+            response.writeHead(404).end();
+        }
+    });
+    interactiveServer.listen(0, '127.0.0.1');
+    await once(interactiveServer, 'listening');
+    const interactiveOrigin = `http://127.0.0.1:${interactiveServer.address().port}`;
+
+    try {
+        const violations = await checkPages({
+            origin: interactiveOrigin,
+            pages: [
+                {
+                    name: 'interactive',
+                    route: '/interactive',
+                    shows: 'Interactive',
+                    click: {
+                        selector: '#toggle[aria-expanded="false"]',
+                        waitFor: '#toggle[aria-expanded="true"]',
+                    },
+                },
+            ],
+            widths: [390, 1440],
+        });
+
+        expect(loads).toBe(2);
+
+        expect(violations).toEqual([]);
+    } finally {
+        const closed = once(interactiveServer, 'close');
+        interactiveServer.close();
+        interactiveServer.closeAllConnections();
+        await closed;
+    }
+});
+
+it('runs pages in parallel without Fetch or input cross-talk and keeps deterministic order', async () => {
+    const { checkPages } = require('./check-pages');
+    const crossApiOrigin = 'http://127.0.0.1:39999';
+    const parallelServer = createServer((request, response) => {
+        const match = request.url.match(/^\/p\/([a-d])$/);
+        if (!match) {
+            response.writeHead(404).end();
+            return;
+        }
+        const id = match[1];
+        response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(`<!doctype html>
+            <html lang="en">
+            <head>
+                <meta charset="utf-8">
+                <title>Page ${id}</title>
+                <style>
+                    button, input { box-sizing: border-box; border: 0; width: 44px; height: 44px; }
+                </style>
+            </head>
+            <body>
+                <main>
+                    <h1>Page ${id}</h1>
+                    <input aria-label="Filter ${id}" id="filter">
+                    <p id="status"></p>
+                    <button style="width: 36px; height: 44px">Small ${id}</button>
+                </main>
+                <script>
+                    fetch('${crossApiOrigin}/api/item/${id}', { headers: { Authorization: 'Bearer tok' } })
+                        .then((res) => res.json())
+                        .then(({ label }) => {
+                            document.getElementById('status').textContent = label;
+                        });
+                    document.getElementById('filter').addEventListener('input', (event) => {
+                        document.getElementById('status').textContent = 'Typed ' + event.target.value;
+                    });
+                </script>
+            </body>
+            </html>`);
+    });
+    parallelServer.listen(0, '127.0.0.1');
+    await once(parallelServer, 'listening');
+    const parallelOrigin = `http://127.0.0.1:${parallelServer.address().port}`;
+
+    try {
+        const pages = ['a', 'b', 'c', 'd'].map((id) => ({
+            name: `page-${id}`,
+            route: `/p/${id}`,
+            shows: `Loaded ${id}`,
+            reply: (url) => ({
+                status: 200,
+                body: { label: url.pathname === `/api/item/${id}` ? `Loaded ${id}` : 'WRONG' },
+            }),
+            type: { into: `Filter ${id}`, text: `val-${id}`, shows: `Typed val-${id}` },
+        }));
+
+        const violations = await checkPages({
+            origin: parallelOrigin,
+            apiOrigin: crossApiOrigin,
+            pages,
+            widths: [390],
+            concurrency: 3,
+        });
+
+        expect(violations).toEqual(
+            ['a', 'b', 'c', 'd'].map((id) => ({
+                page: `page-${id}`,
+                width: 390,
+                rule: 'hit-area',
+                name: `Small ${id}`,
+                detail: 'answers across 36 by 44',
+            })),
+        );
+    } finally {
+        const closed = once(parallelServer, 'close');
+        parallelServer.close();
+        parallelServer.closeAllConnections();
+        await closed;
+    }
+});

@@ -1241,11 +1241,13 @@ function PlateStory({ label, children }: { label: string; children: ReactNode })
  * Every shared component, rendered live with its variants, so they can be checked in the app
  * before a screen uses them.
  *
- * @param props.section - The one component to show, by its name in `ENTRIES`. Shows all when unset.
+ * @param props.section - One component name from `ENTRIES`, or a comma-separated list of names, to
+ *   render only those sections. Shows all when unset.
  */
 export function ComponentLibrary({ section }: { section?: string }) {
     const isPhone = useBreakpoint() === 'phone';
-    const entries = section ? ENTRIES.filter(({ name }) => name === section) : ENTRIES;
+    const selected = section ? new Set(section.split(',')) : null;
+    const entries = selected ? ENTRIES.filter(({ name }) => selected.has(name)) : ENTRIES;
 
     return (
         <Paper>

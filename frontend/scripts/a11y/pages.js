@@ -78,6 +78,8 @@ const levelingUpSheet = {
 const WIDTHS = [390, 820, 1180, 1440];
 /** The widths where Stats is a tab. Desktop always shows it, so there's nothing to click. */
 const STATS_TAB_WIDTHS = [390, 820, 1180];
+/** Simple centered status screens share one wide layout across tablet and desktop. */
+const STATUS_WIDTHS = [390, 1440];
 
 const CHARACTERS = [
     {
@@ -175,14 +177,28 @@ const PAGES = [
         route: '/',
         shows: 'No characters yet',
         reply: () => ({ status: 200, body: { characters: [], drafts: [] } }),
+        widths: STATUS_WIDTHS,
     },
-    { name: 'loading', route: '/', shows: 'Loading characters…', reply: () => null },
-    { name: 'signed out', route: '/', shows: 'Not signed in', reply: errorReply(401) },
+    {
+        name: 'loading',
+        route: '/',
+        shows: 'Loading characters…',
+        reply: () => null,
+        widths: STATUS_WIDTHS,
+    },
+    {
+        name: 'signed out',
+        route: '/',
+        shows: 'Not signed in',
+        reply: errorReply(401),
+        widths: STATUS_WIDTHS,
+    },
     {
         name: "couldn't load",
         route: '/',
         shows: "Couldn't load your characters",
         reply: errorReply(500),
+        widths: STATUS_WIDTHS,
     },
     {
         name: 'sheet',
@@ -351,30 +367,35 @@ const PAGES = [
         route: '/characters/brenna',
         shows: 'Loading character…',
         reply: () => null,
+        widths: STATUS_WIDTHS,
     },
     {
         name: "sheet couldn't load",
         route: '/characters/brenna',
         shows: "Couldn't load this character",
         reply: errorReply(500),
+        widths: STATUS_WIDTHS,
     },
     {
         name: 'sheet not found',
         route: '/characters/999',
         shows: 'Character not found',
         reply: errorReply(404),
+        widths: STATUS_WIDTHS,
     },
     {
         name: 'sheet signed out',
         route: '/characters/brenna',
         shows: 'Not signed in',
         reply: errorReply(401),
+        widths: STATUS_WIDTHS,
     },
     {
         name: 'sheet without settings',
         route: '/characters/brenna',
         shows: 'API settings missing',
         unset: 'EXPO_PUBLIC_API_TOKEN',
+        widths: STATUS_WIDTHS,
     },
     ...readdirSync(path.join(__dirname, 'pages'))
         .filter((name) => name.endsWith('.js'))
