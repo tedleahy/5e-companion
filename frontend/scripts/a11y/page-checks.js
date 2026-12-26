@@ -79,8 +79,8 @@
      * `MIN_SIZE`, because each point takes a while to look up and a row is hundreds wide.
      *
      * Probes outward in 1-point coarse steps (`4 * 0.25`) so any obstruction at least 1 point wide
-     * lands on a sample regardless of CSS clipping, transforms, or pseudo-elements, then refines
-     * by binary search at `0.25` points before the first miss.
+     * lands on a sample regardless of CSS clipping or transforms, then refines by binary search at
+     * `0.25` points before the first miss.
      *
      * @param control - The element that has to be hit, directly or through something inside it.
      * @param pointAt - Returns the `[x, y]` that is a signed distance from the center.
