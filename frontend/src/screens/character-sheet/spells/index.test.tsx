@@ -721,9 +721,13 @@ describe('SpellsTab beside Play', () => {
     });
 
     it('puts casting cards side by side from 1024, and stacks them below it', async () => {
-        await setWindow({ width: 1023 });
         await render(<SpellsTab sheet={loadSheetFixture('brenna')} />);
         const cards = () => screen.getByTestId('casting-cards');
+
+        // The phone the test starts on.
+        expect(cards()).toHaveStyle({ flexDirection: 'column' });
+
+        await setWindow({ width: 1023 });
 
         expect(cards()).toHaveStyle({ flexDirection: 'column' });
 

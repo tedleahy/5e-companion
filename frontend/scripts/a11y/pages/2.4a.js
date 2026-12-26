@@ -5,7 +5,7 @@ const thorn = require('../../../../contracts/character-sheet/thorn.json');
 /** The narrowest window for each wide layout, where the columns are tightest, in points. */
 const NARROWEST = [720, 1024, 1280];
 
-/** A Cleric with Magic initiate: two casting cards, and Change in the half-width one. */
+/** A Cleric with Magic initiate: two casting cards, one with Change. They stack at 720. */
 const twoCastingCards = {
     ...alarra,
     spellcasting: [...alarra.spellcasting, { ...brenna.spellcasting[1], resource_ids: [] }],
@@ -21,11 +21,11 @@ module.exports = [
         reuseAcrossWidths: true,
     },
     {
-        name: 'sheet casting cards side by side',
+        name: 'sheet two casting cards, one preparing',
         route: '/characters/alarra?tab=spells',
         shows: 'Magic initiate',
         reply: () => ({ status: 200, body: twoCastingCards }),
-        widths: [1024, 1280, 1440],
+        widths: NARROWEST,
         reuseAcrossWidths: true,
     },
     {

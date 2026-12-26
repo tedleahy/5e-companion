@@ -101,6 +101,33 @@ describe('PlayTab', () => {
         expect(blocks().Resources).toEqual(expectedResources);
     });
 
+    // On a wide sheet these are the only counters, because Spells leaves its own out.
+    it.each([720, 1024, 1280])('counts every slot and use once at %i points', async (width) => {
+        await setWindow({ width });
+        await render(<PlayTab sheet={loadSheetFixture('brenna')} />);
+        const counters = () =>
+            screen.getAllByRole('adjustable').map(({ props }) => props['aria-label']);
+
+        expect(counters()).toEqual([
+            'Pact magic',
+            "Dark One's own luck",
+            'Hit dice',
+            'Magic initiate',
+            'Ring of spell storing',
+        ]);
+
+        await screen.rerender(<PlayTab sheet={loadSheetFixture('alarra')} />);
+
+        expect(counters()).toEqual([
+            '1st-level slots',
+            '2nd-level slots',
+            '3rd-level slots',
+            '4th-level slots',
+            'Channel divinity',
+            'Hit dice',
+        ]);
+    });
+
     it('shows a single level of spell slots as an ordinary row', async () => {
         const sheet = loadSheetFixture('alarra');
         const resources = sheet.resources.filter(
