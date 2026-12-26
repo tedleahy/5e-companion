@@ -321,7 +321,7 @@ async function scroll(testID: string, y: number) {
     });
 }
 
-/** The scrollers moved by the app from here on, as `[testID, y]`, oldest first. */
+/** Each scroll view moved by the app from here on, as `[testID, y]`, oldest first. */
 function recordScrolls() {
     const scrolls: [string | undefined, number][] = [];
     jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(function (

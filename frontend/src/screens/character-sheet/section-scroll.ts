@@ -24,7 +24,7 @@ type SectionScrollOptions = {
  * show the section, and give the scroller the handlers it returns.
  *
  * @param options.scrollRef - The scroller.
- * @param options.positionsRef - Every section's place, shared by all the scrollers of one sheet.
+ * @param options.positionsRef - Every section's place, shared by everything that scrolls in one sheet.
  * @param options.section - The section inside this scroller.
  * @param options.active - Whether this is the scroller that moves the section in this layout. When it
  *   becomes that, it goes to the section's place.
