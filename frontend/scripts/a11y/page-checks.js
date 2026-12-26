@@ -1,4 +1,5 @@
 /* global axe, document, getComputedStyle, IntersectionObserver, requestAnimationFrame, window */
+// cspell:words scrollers
 
 // check-pages.js runs this file inside the page, so it can't import or export anything.
 {
