@@ -5,6 +5,8 @@ import { HitArea, type HitSlop } from '@/components/hit-area';
 import { usePressFeedback } from '@/hooks/use-press-feedback';
 import { colors, fonts } from '@/theme';
 
+import { plateControlProps } from './plate-control';
+
 const REST_HIT_SLOP: HitSlop = { top: 8, bottom: 8, left: 0, right: 0 };
 
 type RestButtonProps = {
@@ -24,6 +26,7 @@ export function RestButton({ onPress, style }: RestButtonProps) {
     return (
         <Pressable
             role="button"
+            {...plateControlProps('rest')}
             hitSlop={REST_HIT_SLOP}
             onPress={onPress}
             {...handlers}
