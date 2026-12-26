@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
+import type { CharacterSheet } from '@/api/character-sheet';
 import type { Breakpoint } from '@/hooks/use-breakpoint';
 import { usePressFeedback } from '@/hooks/use-press-feedback';
 import { scaleText, useTextScale } from '@/hooks/use-text-scale';
@@ -18,6 +19,7 @@ import { colors, dropShadow, fonts } from '@/theme';
 import { focusRings } from './focus-ring';
 import { Heading, type HeadingLevel } from './heading';
 import { HitArea, type HitSlop } from './hit-area';
+import { SHEET_MAX_WIDTH } from './sheet-plate/plate-frame';
 
 /** The five sections of a character sheet with their labels, in display order. */
 export const SHEET_TABS = [
@@ -32,6 +34,14 @@ export const SHEET_TABS = [
 export type SheetTab = (typeof SHEET_TABS)[number]['key'];
 
 type TabDefinition = (typeof SHEET_TABS)[number];
+
+/** Whether a character has a Spells section: a way to cast, or a spell from something like an item. */
+export function hasSpellAccess({
+    spellcasting,
+    spells,
+}: Pick<CharacterSheet, 'spellcasting' | 'spells'>): boolean {
+    return spellcasting.length > 0 || spells.length > 0;
+}
 
 /** The sections each layout always shows, each in a column of its own. */
 const PERMANENT_SECTIONS: Record<Breakpoint, readonly SheetTab[]> = {
@@ -93,9 +103,6 @@ const MAX_LABEL_SCALE = 1.4;
 /** The narrowest window where equal tabs have room for "Character", and the design's phone width. */
 const MIN_EQUAL_TABS_WIDTH = 390;
 
-/** The widest the strip's contents get, lined up with the plate and columns, in points. */
-const MAX_CONTENT_WIDTH = 1440;
-
 /** Brings a 40-point desktop tab up to 44. */
 const DESKTOP_TAB_HIT_SLOP: HitSlop = { top: 2, bottom: 2 };
 
@@ -105,6 +112,7 @@ type SheetTabsProps = {
     includeSpells?: boolean;
     layout?: Breakpoint;
     headingLevel?: HeadingLevel;
+    panelId?: string;
 };
 
 type WebKeyEvent = {
@@ -128,6 +136,7 @@ type WebFocusable = { focus: (options?: { preventScroll?: boolean }) => void };
  *   tabs both layouts have mounted, with their keyboard focus.
  * @param props.headingLevel - The depth of the strip's headings. Defaults to 2, under the
  *   character's name.
+ * @param props.panelId - The id of the selected tab's panel, which ties the two together on the web.
  */
 export function SheetTabs({
     activeTab,
@@ -135,6 +144,7 @@ export function SheetTabs({
     includeSpells = true,
     layout = 'phone',
     headingLevel = 2,
+    panelId,
 }: SheetTabsProps) {
     const { permanent, tabs: visibleTabs } = sheetSections(layout, includeSpells);
     const wide = layout !== 'phone';
@@ -209,7 +219,8 @@ export function SheetTabs({
                             scale={scale}
                             fitsText={fitsText}
                             grow={
-                                wide && tab.key === 'character'
+                                // Text back at its normal size leaves its last measurement behind.
+                                wide && scale > 1 && tab.key === 'character'
                                     ? characterGrow(
                                           stripTabsWidth,
                                           visibleTabs.length,
@@ -222,6 +233,7 @@ export function SheetTabs({
                             }
                             selected={tab.key === activeTab}
                             focusable={tab.key === rovingTab}
+                            panelId={tab.key === activeTab ? panelId : undefined}
                             tabRef={(node) => {
                                 tabRefs.current[tab.key] = node;
                             }}
@@ -299,6 +311,7 @@ type TabButtonProps = {
     grow: number;
     selected: boolean;
     focusable: boolean;
+    panelId?: string;
     tabRef: (node: ViewInstance | null) => void;
     onPress: () => void;
     onKeyDown: (event: WebKeyEvent) => void;
@@ -313,6 +326,7 @@ function TabButton({
     grow,
     selected,
     focusable,
+    panelId,
     tabRef,
     onPress,
     onKeyDown,
@@ -325,7 +339,13 @@ function TabButton({
     // Roving tabIndex is web-only: on Android React Native maps tabIndex=-1 to focusable=false,
     // which clears the click listener and blocks TalkBack activation.
     const webProps =
-        Platform.OS === 'web' ? ({ tabIndex: focusable ? 0 : -1, onKeyDown } as object) : undefined;
+        Platform.OS === 'web'
+            ? ({
+                  tabIndex: focusable ? 0 : -1,
+                  'aria-controls': panelId,
+                  onKeyDown,
+              } as object)
+            : undefined;
     const handleUnmount = useEffectEvent(onUnmount);
     // A layout effect's cleanup runs before React removes the button, while it can still hold focus.
     useLayoutEffect(() => () => handleUnmount(), []);
@@ -446,7 +466,7 @@ const styles = StyleSheet.create({
     columns: {
         flexDirection: 'row',
         width: '100%',
-        maxWidth: MAX_CONTENT_WIDTH,
+        maxWidth: SHEET_MAX_WIDTH,
         alignSelf: 'center',
     },
     columnsTablet: {

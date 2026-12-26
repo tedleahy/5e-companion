@@ -1,10 +1,17 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Platform, StyleSheet, View } from 'react-native';
 
+import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
 import { setFontScale, setWindow } from '@/test-utils/window';
 import { colors, dropShadow, fonts } from '@/theme';
 
-import { selectedSheetTab, sheetSections, SheetTabs, type SheetTab } from './sheet-tabs';
+import {
+    hasSpellAccess,
+    selectedSheetTab,
+    sheetSections,
+    SheetTabs,
+    type SheetTab,
+} from './sheet-tabs';
 
 beforeEach(() => setWindow({ width: 390, fontScale: 1 }));
 
@@ -22,6 +29,18 @@ function recordFocusedTabs() {
     });
     return testIds;
 }
+
+describe('hasSpellAccess', () => {
+    it('takes either spellcasting or a spell, such as one from an item', () => {
+        const { spellcasting, spells } = loadSheetFixture('brenna');
+
+        expect(hasSpellAccess({ spellcasting, spells: [] })).toBe(true);
+
+        expect(hasSpellAccess({ spellcasting: [], spells })).toBe(true);
+
+        expect(hasSpellAccess({ spellcasting: [], spells: [] })).toBe(false);
+    });
+});
 
 describe('sheetSections', () => {
     it.each([
@@ -408,6 +427,25 @@ describe('SheetTabs', () => {
                 expect(share).toBeGreaterThanOrEqual(word + around + 1 - 0.001);
             },
         );
+
+        it('makes the tabs equal again when enlarged text goes back to normal', async () => {
+            await setFontScale(2);
+            await render(<SheetTabs activeTab="character" onSelect={jest.fn()} layout="tablet" />);
+            await fireEvent(screen.getByLabelText('Sheet sections'), 'layout', {
+                nativeEvent: { layout: { x: 0, y: 0, width: 312, height: 44 } },
+            });
+            await fireEvent(
+                screen.getByTestId('sheet-tab-measure', { includeHiddenElements: true }),
+                'layout',
+                { nativeEvent: { layout: { x: 0, y: 0, width: 83, height: 18 } } },
+            );
+
+            expect(screen.getByRole('tab', { name: 'Character' })).not.toHaveStyle({ flexGrow: 1 });
+
+            await setFontScale(1);
+
+            for (const tab of screen.getAllByRole('tab')) expect(tab).toHaveStyle({ flexGrow: 1 });
+        });
 
         it.each(['android', 'web'] as const)(
             'resizes the same row and tabs as the layout changes, which keeps their focus: %s',

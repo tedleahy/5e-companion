@@ -1,5 +1,5 @@
 import { Link } from 'expo-router';
-import { useEffect, useRef, useState, type ComponentType } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
     Platform,
     ScrollView,
@@ -14,7 +14,6 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import type { CharacterSheet, SheetWarning } from '@/api/character-sheet';
 import { ApiError, MissingConfigError } from '@/api/client';
 import { SecondaryButton } from '@/components/buttons';
 import { Paper } from '@/components/paper';
@@ -22,8 +21,14 @@ import { CompactSheetPlate } from '@/components/sheet-plate/compact-sheet-plate'
 import { SHEET_MAX_WIDTH } from '@/components/sheet-plate/plate-frame';
 import { PLATE_CONTROL_ATTRIBUTE } from '@/components/sheet-plate/plate-control';
 import { SheetPlate } from '@/components/sheet-plate/sheet-plate';
-import { SHEET_TABS, SheetTabs, type SheetTab } from '@/components/sheet-tabs';
-import { WarningStrip } from '@/components/warning-strip';
+import { WideSheetPlate } from '@/components/sheet-plate/wide-sheet-plate';
+import {
+    hasSpellAccess,
+    selectedSheetTab,
+    SHEET_TABS,
+    SheetTabs,
+    type SheetTab,
+} from '@/components/sheet-tabs';
 import { useBreakpoint } from '@/hooks/use-breakpoint';
 import { useCharacterSheet } from '@/hooks/use-character-sheet';
 import { CardScaleProvider } from '@/screens/characters/card-scale';
@@ -36,15 +41,10 @@ import {
     SignedOutNotice,
 } from '@/screens/characters/list-messages';
 
-import { CharacterTab } from './character';
-import { GearTab } from './gear';
+import { SheetColumns, sheetBodyStyle } from './columns';
 import { Plate } from './plate';
-import { PlayTab } from './play';
-import { SpellsTab } from './spells';
-import { StatsTab } from './stats';
-
-/** Width of a loaded sheet's centered column on screens wider than a phone, until step 2.3b. */
-const PHONE_COLUMN_WIDTH = 390;
+import { SECTION_CONTENT } from './sections';
+import { Warnings } from './warnings';
 
 /** Scroll offset in points where the tall header snaps to the compact header. */
 const COLLAPSE_SCROLL_Y = 56;
@@ -57,15 +57,6 @@ const DEFAULT_TALL_PLATE_HEIGHT = 246;
 
 /** Fallback compact plate height in points before layout measures the rendered plate. */
 const DEFAULT_COMPACT_PLATE_HEIGHT = 54;
-
-/** What each tab shows. */
-const TAB_CONTENT: Record<SheetTab, ComponentType<{ sheet: CharacterSheet }>> = {
-    play: PlayTab,
-    stats: StatsTab,
-    spells: SpellsTab,
-    gear: GearTab,
-    character: CharacterTab,
-};
 
 /**
  * Returns a sheet tab name from a URL parameter, falling back to `play`.
@@ -83,12 +74,14 @@ type CharacterSheetScreenProps = {
 };
 
 /**
- * One character's sheet. Shows the tall or compact header plate attached to the tab bar above a
- * scrollable body with any rules warnings and the active tab panel. A sheet that has loaded stays
- * on screen when refreshing it fails, so a player doesn't lose it in the middle of a session.
+ * One character's sheet. A phone shows the tall or compact header plate attached to the tab bar,
+ * above a scrollable body with any rules warnings and the active tab panel. Wider windows pin the
+ * wide plate and the strip above columns that scroll on their own. A sheet that has loaded stays on
+ * screen when refreshing it fails, so a player doesn't lose it in the middle of a session.
  *
  * @param props.id - The character's id from the URL, which may not be a real one.
- * @param props.initialTab - The tab to show when the sheet opens. Defaults to `play`.
+ * @param props.initialTab - The tab to show when the sheet opens. Defaults to `play`. A layout
+ *   without that tab opens on its own first choice.
  */
 export function CharacterSheetScreen({ id, initialTab = 'play' }: CharacterSheetScreenProps) {
     // Another character or tab link starts afresh: on its first tab, scrolled to the top, with the
@@ -101,13 +94,14 @@ export function CharacterSheetScreen({ id, initialTab = 'play' }: CharacterSheet
  * changes, so its state only ever belongs to one of each.
  *
  * @param props.id - The character's id from the URL.
- * @param props.initialTab - The tab selected when it mounts.
+ * @param props.initialTab - The tab asked for when it mounts.
  */
 function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
     const { data, error, refetch } = useCharacterSheet(id);
     const breakpoint = useBreakpoint();
     const wide = breakpoint !== 'phone';
-    const [tab, setTab] = useState(initialTab);
+    const [requested, setRequested] = useState(initialTab);
+    const panelId = useId();
     const [compact, setCompact] = useState(false);
     const [headerHeight, setHeaderHeight] = useState(0);
     const scrollRef = useRef<ScrollViewInstance>(null);
@@ -121,10 +115,15 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
     });
     const scrollMetrics = useRef({ layoutHeight: 0, contentHeight: 0 });
 
-    const includeSpells = data ? hasSpellsTab(data) : false;
-    // A refresh that drops the last spell moves Spells to Play, which stays selected if spells
-    // come back. So does a Spells link for a character without spells.
-    if (data && !includeSpells && tab === 'spells') setTab('play');
+    const columns = data !== undefined && wide;
+    const hasSpells = data ? hasSpellAccess(data) : false;
+    const tab = selectedSheetTab({ layout: breakpoint, hasSpells, requested });
+    // A refresh that drops the last spell moves Spells to the layout's first choice, which stays
+    // selected if spells come back. So does a Spells link for a character without spells.
+    if (data && !hasSpells && requested === 'spells') setRequested(tab);
+    // Only a phone's plate shrinks. It's tall if the window narrows again, because the columns leave
+    // the phone's scroller at the top.
+    if (wide && compact) setCompact(false);
 
     useEffect(() => {
         const previous = focusBeforeSwap.current;
@@ -149,7 +148,7 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
     };
 
     const selectTab = (next: SheetTab) => {
-        setTab(next);
+        setRequested(next);
         setCompact(false);
         scrollRef.current?.scrollTo({ y: 0, animated: false });
     };
@@ -209,27 +208,31 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
     // On Android a sticky header can keep its old touch bounds after scrollTo(0), so a
     // finger moving even slightly cancels the next tab press. Keep it out of that transform.
     const separateHeader = Platform.OS === 'android';
-    const TabContent = TAB_CONTENT[tab];
+    const TabContent = SECTION_CONTENT[tab];
     const header = (
         <View
             testID="sheet-header"
             onLayout={({ nativeEvent }) => setHeaderHeight(nativeEvent.layout.height)}
-            style={[
-                styles.header,
-                separateHeader && styles.overlay,
-                data && wide && styles.centeredColumn,
-            ]}
+            style={[styles.header, separateHeader && styles.overlay]}
         >
             {data ? (
                 <>
                     <View ref={plateRef} testID="sheet-plate-slot" onLayout={handlePlateLayout}>
-                        {compact ? (
+                        {wide ? (
+                            <WideSheetPlate sheet={data} testID="sheet-plate-wide" />
+                        ) : compact ? (
                             <CompactSheetPlate sheet={data} testID="sheet-plate-compact" />
                         ) : (
                             <SheetPlate sheet={data} testID="sheet-plate-tall" />
                         )}
                     </View>
-                    <SheetTabs activeTab={tab} onSelect={selectTab} includeSpells={includeSpells} />
+                    <SheetTabs
+                        activeTab={tab}
+                        onSelect={selectTab}
+                        includeSpells={hasSpells}
+                        layout={breakpoint}
+                        panelId={panelId}
+                    />
                 </>
             ) : (
                 <Plate title="Character" />
@@ -250,12 +253,15 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
                     testID="sheet-scroll"
                     style={[styles.scroll, Platform.OS === 'web' && webScrollStyle(headerHeight)]}
                     contentContainerStyle={[
-                        styles.grow,
+                        columns ? styles.exactHeight : styles.grow,
                         separateHeader && { paddingTop: headerHeight },
                     ]}
                     keyboardShouldPersistTaps="handled"
                     stickyHeaderIndices={separateHeader ? undefined : [0]}
-                    onScroll={data ? handleScroll : undefined}
+                    // The columns do the scrolling on a wide sheet. A browser has nothing to scroll
+                    // here then, and turning it off would also turn off pinch zoom.
+                    scrollEnabled={!columns || Platform.OS === 'web'}
+                    onScroll={data && !wide ? handleScroll : undefined}
                     scrollEventThrottle={16}
                     onLayout={handleScrollLayout}
                     onContentSizeChange={handleContentSizeChange}
@@ -267,22 +273,24 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
                         tabIndex={-1}
                         style={[
                             styles.body,
-                            styles.grow,
-                            wide && (data ? styles.centeredColumn : styles.wideMessage),
+                            columns ? styles.columns : [sheetBodyStyle, styles.grow],
+                            columns && breakpoint === 'desktop' && styles.desktopColumns,
+                            !data && wide && styles.wideMessage,
                             !data && breakpoint === 'desktop' && styles.desktopMessage,
                         ]}
                     >
-                        {data ? (
+                        {columns ? (
+                            <SheetColumns
+                                sheet={data}
+                                layout={breakpoint}
+                                tab={tab}
+                                panelId={panelId}
+                            />
+                        ) : data ? (
                             <>
-                                {data.warnings.map((warning, index) => (
-                                    <WarningStrip
-                                        key={`${warning.code}:${warning.target_id ?? ''}:${index}`}
-                                        lead={warning.lead}
-                                        detail={warning.detail}
-                                        action={warningAction(warning.code)}
-                                    />
-                                ))}
+                                <Warnings warnings={data.warnings} />
                                 <View
+                                    id={panelId}
                                     role="tabpanel"
                                     aria-label={SHEET_TABS.find(({ key }) => key === tab)?.label}
                                     style={styles.panel}
@@ -297,16 +305,11 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
                         )}
                     </View>
                     {/* Lets the end of the page scroll clear of the system navigation bar. */}
-                    <SafeAreaView testID="sheet-bottom-inset" edges={['bottom']} />
+                    {!columns && <SafeAreaView testID="sheet-bottom-inset" edges={['bottom']} />}
                 </ScrollView>
             </SafeAreaView>
         </Paper>
     );
-}
-
-/** Whether a character has spell access and should show the Spells tab. */
-function hasSpellsTab(sheet: CharacterSheet): boolean {
-    return sheet.spellcasting.length > 0 || sheet.spells.length > 0;
 }
 
 /** Focuses a web element without the browser scrolling the sheet to it. */
@@ -314,13 +317,6 @@ function focusWithoutScroll(element: unknown) {
     (element as { focus?: (options: { preventScroll: boolean }) => void } | null)?.focus?.({
         preventScroll: true,
     });
-}
-
-/** Picks the action label for a warning code, or leaves it out when the code has no action. */
-function warningAction(code: SheetWarning['code']): string | undefined {
-    if (code === 'resource_over_maximum') return 'Fix';
-    if (code === 'unresolved_reference') return 'Open';
-    return undefined;
 }
 
 type CompactStateInput = {
@@ -440,24 +436,35 @@ const styles = StyleSheet.create({
     scroll: {
         flex: 1,
     },
-    centeredColumn: {
-        maxWidth: PHONE_COLUMN_WIDTH,
-        alignSelf: 'center',
-    },
     // Lets the loading spinner center itself in the space the sheet will fill.
     grow: {
         flexGrow: 1,
     },
+    // Holds the columns to the space under the header, so that they scroll instead of the page.
+    exactHeight: {
+        height: '100%',
+    },
     body: {
         width: '100%',
-        paddingTop: 17,
-        paddingHorizontal: 12,
-        paddingBottom: 16,
-        gap: 13,
         // It only takes focus from Try again, so a ring around it would mean nothing. The browser's
         // own ring has the style auto, which ignores the width.
         outlineStyle: 'solid',
         outlineWidth: 0,
+    },
+    // Lines the blocks up with the strip's cells, which are 12 points further in on each side. It
+    // grows from no height, because Android only reads a view's flexBasis once.
+    columns: {
+        flexDirection: 'row',
+        flexGrow: 1,
+        height: 0,
+        maxWidth: SHEET_MAX_WIDTH,
+        alignSelf: 'center',
+        paddingHorizontal: 16,
+        columnGap: 16,
+    },
+    desktopColumns: {
+        paddingHorizontal: 22,
+        columnGap: 24,
     },
     // A message in place of the sheet, as wide as the contents of the plate above it.
     wideMessage: {

@@ -5,7 +5,7 @@ import { CharacterSheetScreen } from '@/screens/character-sheet';
 import { createTestQueryClient, renderWithQuery } from '@/test-utils/render-with-query';
 import { type Element, headings, texts } from '@/test-utils/sheet-queries';
 import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
-import { setFontScale } from '@/test-utils/window';
+import { setFontScale, setWindow } from '@/test-utils/window';
 import { colors } from '@/theme';
 
 import { StatsTab } from './index';
@@ -198,7 +198,8 @@ describe('StatsTab', () => {
         ]);
     });
 
-    it('renders the five Stats headings under the character name when switching to Stats in the shell', async () => {
+    it('renders the five Stats headings under the character name when switching to Stats on a phone', async () => {
+        await setWindow({ width: 390 });
         const client = createTestQueryClient();
         client.setDefaultOptions({
             queries: { ...client.getDefaultOptions().queries, staleTime: Infinity, gcTime: 0 },

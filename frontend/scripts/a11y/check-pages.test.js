@@ -184,6 +184,33 @@ it('finds axe and hit-area violations below the fold of an inner scroller', asyn
     );
 });
 
+it('finds violations at the end of columns that scroll on their own', async () => {
+    const column = (height, name) => `
+        <div style="flex: 1; overflow-y: auto">
+            <div style="height: ${height}px"></div>
+            <button aria-label="${name}" style="width: 40px; height: 40px"></button>
+        </div>`;
+    const violations = await check(`
+        <div style="display: flex; height: calc(100vh - 100px)">
+            ${column(1200, 'Short')}${column(3000, 'Long')}
+        </div>
+    `);
+
+    // One that's still out of view is reported too, but as 0 by 0.
+    expect(violations.map(({ name, detail }) => [name, detail])).toEqual([
+        ['Short', 'answers across 40 by 40'],
+        ['Long', 'answers across 40 by 40'],
+    ]);
+});
+
+it("opens a page at its own widths instead of the run's", async () => {
+    const violations = await check('<button style="width: 40px">Save</button>', {
+        widths: [720, 1280],
+    });
+
+    expect(violations.map((violation) => violation.width)).toEqual([720, 1280]);
+});
+
 it('answers an API request with the reply status and body before checking the page', async () => {
     const reply = jest.fn(() => ({ status: 401, body: { message: 'Sign in to continue' } }));
     const violations = await check(

@@ -1,5 +1,11 @@
 import { useId, type ReactNode } from 'react';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import {
+    StyleSheet,
+    useWindowDimensions,
+    View,
+    type StyleProp,
+    type ViewStyle,
+} from 'react-native';
 import Svg, { Circle, Defs, Pattern, Rect } from 'react-native-svg';
 
 import { colors } from '@/theme';
@@ -26,11 +32,15 @@ export function Paper({ children, style }: PaperProps) {
     const id = useId();
     const linesId = `${id}-lines`;
     const dotsId = `${id}-dots`;
+    const { width, height } = useWindowDimensions();
 
     return (
         <View style={[styles.paper, style]}>
             {/* Without an explicit size, the web build draws the SVG at its default 300 by 150. */}
             <Svg
+                // Android works out the 100% sizes inside only once, so in a window that grew, the grid
+                // would stop at its first size. A new one measures again.
+                key={`${width}x${height}`}
                 width="100%"
                 height="100%"
                 style={StyleSheet.absoluteFill}

@@ -76,6 +76,8 @@ const levelingUpSheet = {
 
 /** One window width for each layout in `useBreakpoint()`, in points. */
 const WIDTHS = [390, 820, 1180, 1440];
+/** The widths where Stats is a tab. Desktop always shows it, so there's nothing to click. */
+const STATS_TAB_WIDTHS = [390, 820, 1180];
 
 const CHARACTERS = [
     {
@@ -149,6 +151,8 @@ function errorReply(status) {
  *   fails instead of passing with nothing on it.
  * - `reply`: answers an API request, given its `URL`, with `{ status, body }`, or with null to
  *   leave it loading. Leave this out on a page that calls no API.
+ * - `widths`: the window widths to check instead of `WIDTHS`, for a state that only some layouts
+ *   have or that's tightest at another width.
  * - `unset`: a setting to open the page without, such as `EXPO_PUBLIC_API_TOKEN`.
  * - `type`: types `text` into the input whose `aria-label` is `into`, then waits for `shows`.
  * - `click`: clicks `selector`, then waits for `waitFor` (a CSS selector) or `shows` (text).
@@ -197,6 +201,7 @@ const PAGES = [
                 selector: `[data-testid="sheet-tab-${tab}"]`,
                 waitFor: `[role="tabpanel"][aria-label="${label}"]`,
             },
+            widths: tab === 'stats' ? STATS_TAB_WIDTHS : WIDTHS,
         };
     }),
     {
@@ -214,6 +219,8 @@ const PAGES = [
             fillHeight: 1600,
             waitFor: '[data-testid="sheet-plate-compact"]',
         },
+        // Only a phone's plate shrinks.
+        widths: [390],
     },
     {
         name: 'sheet with spell slots',

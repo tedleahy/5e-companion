@@ -42,7 +42,12 @@ import { RailTile } from '@/components/sheet-plate/rail-tile';
 import { SheetPlate } from '@/components/sheet-plate/sheet-plate';
 import { VitalsCutout } from '@/components/sheet-plate/vitals-cutout';
 import { WideSheetPlate } from '@/components/sheet-plate/wide-sheet-plate';
-import { selectedSheetTab, SheetTabs, type SheetTab } from '@/components/sheet-tabs';
+import {
+    hasSpellAccess,
+    selectedSheetTab,
+    SheetTabs,
+    type SheetTab,
+} from '@/components/sheet-tabs';
 import { Spinner } from '@/components/spinner';
 import { VisuallyHidden } from '@/components/visually-hidden';
 import { WarningIcon } from '@/components/warning-icon';
@@ -594,7 +599,7 @@ const ENTRIES: Entry[] = [
         name: 'SheetTabs',
         path: 'src/components/sheet-tabs.tsx',
         description:
-            'The attached tab bar under the sheet plate, or a strip of headings and tabs from 720 wide. Tap a tab or use arrow keys on web.',
+            'The attached tab bar under the sheet plate on a phone. Tap a tab or use arrow keys on web.',
         demo: () => (
             <View style={styles.stack}>
                 <PlateStory label="Five tabs (spellcaster)">
@@ -603,9 +608,16 @@ const ENTRIES: Entry[] = [
                 <PlateStory label="Four tabs (no spellcasting)">
                     <InteractiveSheetTabs includeSpells={false} />
                 </PlateStory>
-                <StripStories />
             </View>
         ),
+    },
+    {
+        name: 'SheetStrip',
+        path: 'src/components/sheet-tabs.tsx',
+        description:
+            'SheetTabs from 720 wide: a heading above each column that never changes, then the tabs for the last one.',
+        fullWidth: true,
+        demo: () => <StripStories />,
     },
     {
         name: 'SheetPlate',
@@ -1119,14 +1131,15 @@ function InteractiveSheetTabs({
     );
 }
 
-/** The strips for the window's own layout, with the tabs each character has. A phone has none. */
+/** The strips for the window's own layout, with the tabs each character has. */
 function StripStories() {
     const layout = useBreakpoint();
-    if (!DEMO_SHEETS || layout === 'phone') return null;
+    if (layout === 'phone') return <WideOnlyNote part="strip" />;
+    if (!DEMO_SHEETS) return null;
 
     const { brenna, thorn } = DEMO_SHEETS;
     return (
-        <>
+        <View style={styles.wideDemos}>
             {[
                 { label: 'Strip, Brenna (spellcaster)', sheet: brenna },
                 { label: 'Strip, Thorn (no spellcasting)', sheet: thorn },
@@ -1137,15 +1150,17 @@ function StripStories() {
                 },
             ].map(({ label, sheet, initialTab }) => (
                 <View key={label} style={styles.plateStory}>
-                    <Text style={[typography.smallLabel, styles.label]}>{label}</Text>
+                    <Text style={[typography.smallLabel, styles.label, styles.stripLabel]}>
+                        {label}
+                    </Text>
                     <InteractiveSheetTabs
-                        includeSpells={sheet.spellcasting.length > 0 || sheet.spells.length > 0}
+                        includeSpells={hasSpellAccess(sheet)}
                         initialTab={initialTab}
                         layout={layout}
                     />
                 </View>
             ))}
-        </>
+        </View>
     );
 }
 
@@ -1185,17 +1200,10 @@ function AttachedPlateDemo({
  * @param props.sheets - The fixture characters to show.
  */
 function WidePlateDemos({ sheets }: { sheets: DemoSheets }) {
-    if (useBreakpoint() === 'phone') {
-        return (
-            <Text style={[typography.subtitle, styles.label]}>
-                Phones don&apos;t use this plate. Open the library in a window at least 720 points
-                wide.
-            </Text>
-        );
-    }
+    if (useBreakpoint() === 'phone') return <WideOnlyNote part="plate" />;
 
     return (
-        <View style={styles.widePlates}>
+        <View style={styles.wideDemos}>
             {[
                 sheets.brenna,
                 sheets.alarra,
@@ -1206,6 +1214,15 @@ function WidePlateDemos({ sheets }: { sheets: DemoSheets }) {
                 <WideSheetPlate key={sheet.id} sheet={sheet} headingLevel={3} attached={false} />
             ))}
         </View>
+    );
+}
+
+/** What a phone shows instead of a demo that only wide windows use. */
+function WideOnlyNote({ part }: { part: 'plate' | 'strip' }) {
+    return (
+        <Text style={[typography.subtitle, styles.label]}>
+            {`Phones don't use this ${part}. Open the library in a window at least 720 points wide.`}
+        </Text>
     );
 }
 
@@ -1447,8 +1464,11 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         gap: 8,
     },
-    widePlates: {
+    wideDemos: {
         gap: 24,
+    },
+    stripLabel: {
+        paddingHorizontal: PAGE_PADDING,
     },
     plateStory: {
         gap: 10,

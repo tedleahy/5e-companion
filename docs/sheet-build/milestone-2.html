@@ -16,7 +16,7 @@
       </p>
       <div class="status" aria-label="Plan status">
         <span class="draft">Planning</span>
-        <span>5 stages · 10 steps</span>
+        <span>5 stages · 11 steps</span>
         <span>3 concurrent builds to start</span>
       </div>
     </header>
@@ -49,6 +49,7 @@
           <li><a href="#step-2-3b">2.3b Assemble the sheet</a></li>
           <li><a href="#step-2-4a">2.4a Play and Spells</a></li>
           <li><a href="#step-2-4b">2.4b Stats, Gear and Character</a></li>
+          <li><a href="#step-2-4c">2.4c Compact wide plate</a></li>
           <li><a href="#step-2-5">2.5 Resize and focus</a></li>
           <li><a href="#step-2-6">2.6 Integration</a></li>
         </ol>
@@ -95,7 +96,9 @@
               1440 points. Extend the blue background and paper grid to the window edges.</li>
             <li><b>Scrolling.</b> Keep the tall wide plate and strip pinned. Each column scrolls
               independently. Choosing a different tab starts its content at the top and leaves the
-              other columns alone. Only the phone plate can collapse.</li>
+              other columns alone. Only the phone plate collapses on scroll; short wide windows
+              such as a landscape phone use a height-based compact wide plate from the start (see
+              <a href="#step-2-4c">2.4c</a>).</li>
             <li><b>Resizing.</b> Keep the selected section in view and preserve the scroll positions
               of sections that stay visible, within their new scroll ranges. Rotation is a resize.
               See <a href="#step-2-5">2.5</a> for examples.</li>
@@ -161,11 +164,12 @@
               <h3 id="stage-4">Stage 4 · Content, resizing and focus</h3>
               <a href="#step-2-4a">2.4a Play and Spells<small>ThinkPad · After 2.3b</small></a>
               <a href="#step-2-4b">2.4b Stats, Gear and Character<small>ThinkPad · After 2.3b</small></a>
+              <a href="#step-2-4c">2.4c Compact wide plate<small>ted-tsm · After 2.3b</small></a>
               <a href="#step-2-5">2.5 Resize and focus<small>ted-tsm · After 2.3b</small></a>
             </li>
             <li>
               <h3 id="stage-5">Stage 5 · Integration and verification</h3>
-              <a href="#step-2-6">2.6 Integration<small>ThinkPad · After 2.0b, 2.4a, 2.4b, 2.5 and the simplification review</small></a>
+              <a href="#step-2-6">2.6 Integration<small>ThinkPad · After 2.0b, 2.4a, 2.4b, 2.4c, 2.5 and the simplification review</small></a>
             </li>
           </ol>
           <p>For example, if 2.1 merges first, start 2.3a while the capture script is still
@@ -173,7 +177,7 @@
             for all three changes to the assembled sheet and the coordination work.</p>
 
           <h3>Before each launch</h3>
-          <p><b>All ten steps</b> default to Opus 5.6 on Claude at high effort for the build and
+          <p><b>All eleven steps</b> default to Opus 5.6 on Claude at high effort for the build and
             GPT-6.3 Astra on Codex at medium effort for review. Check availability on the assigned
             machine. Apply any launch overrides with <code>--implementer</code> or
             <code>--reviewer</code> and record both assignments in the brief.</p>
@@ -423,6 +427,32 @@
               Check for clipped controls, overlapping rows and horizontal page scrolling.</li>
           </ul>
 
+          <h3 id="step-2-4c">2.4c Compact wide plate</h3>
+          <p>After 2.3b. Runs in parallel with 2.4a, 2.4b and 2.5. Own
+            <code>components/sheet-plate/</code>, the wide plate examples in
+            <code>screens/component-library.tsx</code>, the short-window references in
+            <code>mockups/character-sheet.html</code> and <code>docs/design-system.html</code>,
+            <code>frontend/scripts/a11y/pages/2.4c.js</code> and <code>frames/2.4c.json</code>.
+            Leave <code>screens/character-sheet/index.tsx</code> and <code>columns.tsx</code> to
+            2.5, and leave section folders and <code>sheet-blocks/</code> to 2.4a and 2.4b.</p>
+          <ul>
+            <li>Height-based, not scroll-triggered: when a wide window is short (such as a phone
+              held sideways), <code>WideSheetPlate</code> renders a single-row compact wide plate
+              so the columns below keep usable vertical space. Taller wide windows keep the tall
+              wide plate.</li>
+            <li>Propose the single-row layout, height threshold and surviving controls in the brief
+              before building. Reuse existing plate pieces where they fit, keep
+              <code>data-plate-control</code> attributes on controls that survive across layouts so
+              2.5's focus handling stays compatible, and update the mockup, design system and
+              component library preview in the same step.</li>
+          </ul>
+          <ul class="checks">
+            <li>Compare the new short-window frame and check a landscape phone (such as 844 × 390)
+              and taller wide windows in Chromium and Expo Go at normal and double text size. Verify
+              portrait-to-landscape rotation, hit areas, keyboard focus and zero clipping or
+              overlap.</li>
+          </ul>
+
           <h3 id="step-2-5">2.5 Keep the player's place and focus</h3>
           <p>After 2.3b. Own the sheet screen's selection, focus, scroll state and transition
             tests. Run alongside 2.4a and 2.4b using the content already in 2.3b. Track the
@@ -446,7 +476,7 @@
           </ul>
 
           <h3 id="step-2-6">2.6 Verify the integrated sheet</h3>
-          <p><b>Before 2.6.</b> Once 2.0b, 2.4a, 2.4b and 2.5 merge, a fresh reviewer compares
+          <p><b>Before 2.6.</b> Once 2.0b, 2.4a, 2.4b, 2.4c and 2.5 merge, a fresh reviewer compares
             the whole milestone against <code>origin/main</code>. Combine handoff ideas with a search
             for repeated layout logic, inconsistent behaviour, unnecessary abstractions and redundant
             tests. You select the changes to make. Merge those through reviewed PRs first and record
@@ -488,7 +518,8 @@
             <li>Every seeded sheet opens from the list and returns to it. Each section is
               reachable, including on a sparse sheet or a character without spells.</li>
             <li>The <a href="#frames">frame comparisons</a> cover the desktop and both tablet
-              layouts, request states and phone regressions. Only phones have a compact plate.</li>
+              layouts, short wide windows, request states and phone regressions. Only phones
+              collapse on scroll.</li>
             <li>At each breakpoint the plate, strip and columns align. At 1920 the content
               stays centred at 1440 while the backgrounds fill the window.</li>
             <li>Changing tabs, rotating and resizing preserve the expected selection, focus
@@ -496,7 +527,7 @@
             <li>The simplification decisions and independent final review are recorded.
               <code>bin/check-milestone</code> passes frontend, accessibility, hit areas, smoke
               tests and Rails CI at the final commit.
-              All ten steps have a review and a <a href="log/">log entry</a> before
+              All eleven steps have a review and a <a href="log/">log entry</a> before
               <code>feature/sheet-m2</code> merges into <code>main</code>.</li>
           </ul>
         </section>

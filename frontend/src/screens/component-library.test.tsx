@@ -42,6 +42,7 @@ describe('ComponentLibrary', () => {
             'RailTile',
             'Mark',
             'SheetTabs',
+            'SheetStrip',
             'SheetPlate',
             'CompactSheetPlate',
             'WideSheetPlate',
@@ -141,7 +142,14 @@ describe('ComponentLibrary', () => {
         async (width, selected) => {
             const { width: usualWidth } = Dimensions.get('window');
             await setWindow({ width });
-            await render(<ComponentLibrary />);
+            await render(<ComponentLibrary section="SheetStrip" />);
+
+            // Across the whole window, as on the sheet. A phone has a note in the card instead.
+            expect(screen.queryAllByTestId('full-width-demo')).toHaveLength(width < 720 ? 0 : 1);
+
+            expect(screen.queryAllByText(/^Phones don't use this strip\./)).toHaveLength(
+                width < 720 ? 1 : 0,
+            );
 
             const strips = screen.queryAllByTestId('sheet-strip');
 
