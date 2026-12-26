@@ -1,38 +1,24 @@
-import { act, fireEvent, screen, within } from '@testing-library/react-native';
+import { fireEvent, screen, within } from '@testing-library/react-native';
 
+import { characterSheetQueryKey } from '@/api/characters';
 import type { SheetTab } from '@/components/sheet-tabs';
-import { renderWithQuery } from '@/test-utils/render-with-query';
+import { createTestQueryClient, renderWithQuery } from '@/test-utils/render-with-query';
 import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
 import { texts } from '@/test-utils/sheet-queries';
 import { setWindow } from '@/test-utils/window';
 
 import { CharacterSheetScreen } from '../index';
 
-beforeEach(() => {
-    jest.useFakeTimers();
-    process.env.EXPO_PUBLIC_API_URL = 'http://api.test';
-    process.env.EXPO_PUBLIC_API_TOKEN = 'test-token';
-    globalThis.fetch = jest.fn(
-        async () =>
-            ({ ok: true, status: 200, json: async () => loadSheetFixture('brenna') }) as Response,
-    );
-});
-
-afterEach(() => {
-    jest.restoreAllMocks();
-    jest.useRealTimers();
-    delete process.env.EXPO_PUBLIC_API_URL;
-    delete process.env.EXPO_PUBLIC_API_TOKEN;
-});
-
-/** Opens Brenna's sheet on desktop, with `tab` in the column beside Play and Stats. */
+/** Opens Brenna's sheet on desktop, already loaded, with `tab` in the column beside Play and Stats. */
 async function openBeside(tab: SheetTab) {
+    const client = createTestQueryClient();
+    const queryKey = characterSheetQueryKey('brenna');
+    // Keeps the screen from asking the API again, and starts no timer that could drop the sheet
+    // before the screen opens or outlast the test.
+    client.setQueryDefaults(queryKey, { staleTime: Infinity, gcTime: Infinity });
+    client.setQueryData(queryKey, loadSheetFixture('brenna'));
     await setWindow({ width: 1440, fontScale: 1 });
-    await renderWithQuery(<CharacterSheetScreen id="brenna" initialTab={tab} />);
-    // Lets the response arrive and React Query pass it on.
-    await act(async () => {
-        await jest.advanceTimersByTimeAsync(0);
-    });
+    await renderWithQuery(<CharacterSheetScreen id="brenna" initialTab={tab} />, client);
 }
 
 const column = (section: SheetTab) => screen.getByTestId(`sheet-column-${section}`);
