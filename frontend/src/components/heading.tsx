@@ -1,10 +1,12 @@
-import { Text, type TextProps } from 'react-native';
+import type { Ref } from 'react';
+import { Text, type TextInstance, type TextProps } from 'react-native';
 
 /** Where a heading sits in the screen's outline: 1 for the screen title, then each level under it. */
 export type HeadingLevel = 1 | 2 | 3;
 
 type HeadingProps = Omit<TextProps, 'role'> & {
     level: HeadingLevel;
+    ref?: Ref<TextInstance>;
 };
 
 /**
