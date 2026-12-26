@@ -78,20 +78,49 @@
      * How far `control` answers along one line through its center, in points. Stops counting at
      * `MIN_SIZE`, because each point takes a while to look up and a row is hundreds wide.
      *
+     * Probes outward in 1-point coarse steps (`4 * 0.25`) so any obstruction at least 1 point wide
+     * lands on a sample regardless of CSS clipping or transforms, then refines by binary search at
+     * `0.25` points before the first miss.
+     *
      * @param control - The element that has to be hit, directly or through something inside it.
      * @param pointAt - Returns the `[x, y]` that is a signed distance from the center.
      */
     function answeringLength(control, pointAt) {
-        const step = 0.25;
-        const answers = (offset) => control.contains(elementAt(...pointAt(offset)));
+        const STEP = 0.25;
+        // 1 point: guarantees every >= 1px obstruction hits a coarse sample without CSS heuristics.
+        const COARSE_STEPS = 4;
+        const MAX_STEPS = MIN_SIZE / STEP;
+        const answers = (steps) => control.contains(elementAt(...pointAt(steps * STEP)));
         if (!answers(0)) return 0;
 
-        // Each point that answers stands for one step of length.
-        let points = 1;
-        const isEnough = () => points * step >= MIN_SIZE;
-        for (let offset = step; !isEnough() && answers(offset); offset += step) points += 1;
-        for (let offset = -step; !isEnough() && answers(offset); offset -= step) points += 1;
-        return points * step;
+        // Largest step count in [0, limit] before the first miss in `direction` (+1 or -1).
+        const reach = (direction, limit) => {
+            let low = 0;
+            let high = 0;
+            while (low < limit) {
+                const next = Math.min(low + COARSE_STEPS, limit);
+                if (answers(direction * next)) {
+                    low = next;
+                } else {
+                    high = next;
+                    break;
+                }
+            }
+            if (high === 0) return limit;
+
+            while (high - low > 1) {
+                const mid = (low + high) >> 1;
+                if (answers(direction * mid)) low = mid;
+                else high = mid;
+            }
+            return low;
+        };
+
+        // Center counts as one step, so positive + negative need at most MAX_STEPS - 1 more.
+        const positive = reach(1, MAX_STEPS - 1);
+        const remaining = MAX_STEPS - 1 - positive;
+        const negative = remaining > 0 ? reach(-1, remaining) : 0;
+        return (1 + positive + negative) * STEP;
     }
 
     /**

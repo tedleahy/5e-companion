@@ -107,8 +107,8 @@ milestone_scope() {
     backend_touched=1
 }
 
-# Runs an npm script that builds the web app and drives it in Chromium, and sets the variable
-# named by $1 to its result. Quick mode and backend-only steps skip the build.
+# Runs an npm script that drives the web app in Chromium, and sets the variable named by $1 to its
+# result. Reuses the shared web build when one was built for this run.
 run_browser_check() {
     local -n label=$1
     local script=$2
@@ -116,9 +116,17 @@ run_browser_check() {
         label="skipped, quick mode"
     elif [[ "$frontend_touched" -eq 0 ]]; then
         label="skipped, no frontend changes"
+    elif [[ "$web_build_failed" -eq 1 ]]; then
+        label=failed
     else
         echo "Running npm run $script"
-        if (cd frontend && env mise exec -- npm run "$script"); then
+        if (
+            cd frontend
+            if [[ -n "${web_build_dir:-}" ]]; then
+                export WEB_BUILD_DIR="$web_build_dir"
+            fi
+            env mise exec -- npm run "$script"
+        ); then
             label=passed
         else
             label=failed
@@ -135,8 +143,27 @@ run_checks() {
     # mise has to run inside frontend so it selects the Node version pinned there.
     (cd frontend && env mise exec -- npm run "$frontend_script") || frontend_status=1
 
+    web_build_dir=
+    web_build_failed=0
+    cleanup_web_build() {
+        if [[ -n "${web_build_dir:-}" ]]; then
+            rm -rf "$web_build_dir"
+        fi
+    }
+    trap cleanup_web_build EXIT
+
+    if [[ "$quick" -eq 0 && "$frontend_touched" -eq 1 && -f frontend/scripts/web-build.js ]]; then
+        web_build_dir=$(mktemp -d)
+        echo "Running shared web build"
+        if ! (cd frontend && env mise exec -- node scripts/web-build.js "$web_build_dir"); then
+            web_build_failed=1
+        fi
+    fi
+
     run_browser_check accessibility_label check:a11y
     run_browser_check smoke_label check:smoke
+    cleanup_web_build
+    web_build_dir=
 
     backend_status=0
     if [[ "$quick" -eq 1 ]]; then

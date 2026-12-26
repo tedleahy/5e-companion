@@ -7,28 +7,45 @@ const path = require('node:path');
 const { promisify } = require('node:util');
 
 /**
- * Serves one temporary web export, then removes it even if a browser check fails.
- * @param options.dev - Keep development routes and point API requests at the test server for interception.
- * @param check - Runs the checks with the local origin while the server is listening.
+ * Fixed loopback API origin baked into development browser-check builds. Chromium's Fetch
+ * interception answers every `/api/*` request to this origin before it touches the network, so
+ * using a constant address lets one build be shared across checks and lets Metro reuse its cache.
+ */
+const DEV_API_ORIGIN = 'http://127.0.0.1:39999';
+
+/**
+ * Serves one web export, building into a temporary directory unless `dev` is true and
+ * `WEB_BUILD_DIR` points to an already-built export. Removes temporary builds even on failure.
+ *
+ * @param options.dev - Keep development routes and point API requests at `DEV_API_ORIGIN` for
+ *   interception.
+ * @param check - Runs the checks with `(origin, apiOrigin)` while the server is listening.
+ *   `apiOrigin` is `DEV_API_ORIGIN` for dev builds and `null` for release builds.
  */
 async function withWebBuild({ dev }, check) {
-    const directory = mkdtempSync(path.join(tmpdir(), 'web-build-'));
+    const shared = dev ? process.env.WEB_BUILD_DIR : null;
+    if (shared && !statSync(path.join(shared, 'index.html'), { throwIfNoEntry: false })?.isFile()) {
+        throw new Error(`WEB_BUILD_DIR does not contain a web build: ${shared}`);
+    }
+    const directory = shared || mkdtempSync(path.join(tmpdir(), 'web-build-'));
     const server = createServer((request, response) => serve(directory, request, response));
     // Ctrl-C reaches the build and Chromium too. Their stopping is what ends this run, through its
     // cleanup.
-    for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => {});
+    const ignoreSignal = () => {};
+    for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, ignoreSignal);
 
     try {
-        // Metro puts the API's address in the build, so the port has to be known first.
+        if (!shared) await buildWeb(directory, { dev });
         server.listen(0, '127.0.0.1');
         await once(server, 'listening');
         const origin = `http://127.0.0.1:${server.address().port}`;
 
-        await build(directory, dev ? origin : null);
-        await check(origin);
+        await check(origin, dev ? DEV_API_ORIGIN : null);
     } finally {
+        for (const signal of ['SIGINT', 'SIGTERM']) process.off(signal, ignoreSignal);
         server.close();
-        rmSync(directory, { recursive: true, force: true });
+        server.closeAllConnections?.();
+        if (!shared) rmSync(directory, { recursive: true, force: true });
     }
 }
 
@@ -46,18 +63,23 @@ function serve(directory, request, response) {
     }
 }
 
-/** Builds the app into `directory`, using the environment's API settings when `origin` is null. Prints the output if it fails. */
-async function build(directory, origin) {
-    // --dev keeps the component library, and --clear drops the last build's API address, which
-    // Metro caches.
-    const args = ['expo', 'export', '-p', 'web', '--clear', '--output-dir', directory];
-    if (origin) args.push('--dev');
+/**
+ * Exports the web app into `directory`. Dev builds include the component library and use
+ * `DEV_API_ORIGIN`; release builds keep the caller's environment. `metro.config.js` keys the
+ * transform cache on every `EXPO_PUBLIC_*` variable, so `--clear` is not needed.
+ *
+ * @param directory - Output folder for `expo export`.
+ * @param options.dev - Whether to build in development mode for browser checks.
+ */
+async function buildWeb(directory, { dev }) {
+    const args = ['expo', 'export', '-p', 'web', '--output-dir', directory];
+    if (dev) args.push('--dev');
     try {
         await promisify(execFile)('npx', args, {
-            env: origin
+            env: dev
                 ? {
                       ...process.env,
-                      EXPO_PUBLIC_API_URL: origin,
+                      EXPO_PUBLIC_API_URL: DEV_API_ORIGIN,
                       EXPO_PUBLIC_API_TOKEN: 'check-a11y',
                   }
                 : process.env,
@@ -68,4 +90,17 @@ async function build(directory, origin) {
     }
 }
 
-module.exports = { withWebBuild };
+if (require.main === module) {
+    const [directory] = process.argv.slice(2);
+    if (!directory) {
+        console.error('Usage: node scripts/web-build.js <output-dir>');
+        process.exitCode = 1;
+    } else {
+        buildWeb(directory, { dev: true }).catch((error) => {
+            console.error(error.message);
+            process.exitCode = 1;
+        });
+    }
+}
+
+module.exports = { DEV_API_ORIGIN, buildWeb, withWebBuild };

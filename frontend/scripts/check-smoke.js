@@ -34,7 +34,7 @@ function reply(url) {
  * `bin/compare-frames 1.9` runs the same test against the seeded API.
  */
 async function main() {
-    await withWebBuild({ dev: true }, (origin) =>
+    await withWebBuild({ dev: true }, (origin, apiOrigin) =>
         withBrowser(async (tab) => {
             await tab.send('Emulation.setDeviceMetricsOverride', {
                 width: 390,
@@ -42,7 +42,7 @@ async function main() {
                 deviceScaleFactor: 1,
                 mobile: false,
             });
-            await tab.answerApi(origin, reply);
+            await tab.answerApi(apiOrigin, reply);
             await smokeTest(tab, origin);
             console.log('Sheet smoke test passed');
         }),

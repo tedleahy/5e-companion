@@ -78,6 +78,13 @@ const levelingUpSheet = {
 const WIDTHS = [390, 820, 1180, 1440];
 /** The widths where Stats is a tab. Desktop always shows it, so there's nothing to click. */
 const STATS_TAB_WIDTHS = [390, 820, 1180];
+/**
+ * Phone, tablet and desktop cover every distinct layout/padding branch on simple status screens:
+ * tablet (`820`) tests `PlateFrame`'s tablet padding, `wideMessage` (28px), and the character
+ * list's portrait bottom padding; desktop (`1440`) tests `PlateFrame`'s desktop padding,
+ * `desktopMessage` (34px), and `wideList`. `tabletLandscape` (`1180`) has no distinct status style.
+ */
+const STATUS_WIDTHS = [390, 820, 1440];
 
 const CHARACTERS = [
     {
@@ -160,9 +167,13 @@ function errorReply(status) {
  *   `fillSelector` when the page is too short to scroll), waits for `waitFor`, and skips
  *   `growToFit`. Use a page with no controls in what scrolls. One that's scrolled out of view fails,
  *   although a person could scroll to it.
+ * - `reuseAcrossWidths`: opt-in for pages verified to derive every layout detail reactively from
+ *   `useBreakpoint()` / `useWindowDimensions()`, so the checker loads the SPA once and resizes
+ *   across widths instead of cold-reloading per width. Ignored when `click`, `type`, `scroll` or
+ *   `unset` is present.
  */
 const PAGES = [
-    { name: 'list', route: '/', shows: 'Corwin Pell', reply: listReply },
+    { name: 'list', route: '/', shows: 'Corwin Pell', reply: listReply, reuseAcrossWidths: true },
     {
         name: 'no results',
         route: '/',
@@ -175,20 +186,39 @@ const PAGES = [
         route: '/',
         shows: 'No characters yet',
         reply: () => ({ status: 200, body: { characters: [], drafts: [] } }),
+        widths: STATUS_WIDTHS,
+        reuseAcrossWidths: true,
     },
-    { name: 'loading', route: '/', shows: 'Loading characters…', reply: () => null },
-    { name: 'signed out', route: '/', shows: 'Not signed in', reply: errorReply(401) },
+    {
+        name: 'loading',
+        route: '/',
+        shows: 'Loading characters…',
+        reply: () => null,
+        widths: STATUS_WIDTHS,
+        reuseAcrossWidths: true,
+    },
+    {
+        name: 'signed out',
+        route: '/',
+        shows: 'Not signed in',
+        reply: errorReply(401),
+        widths: STATUS_WIDTHS,
+        reuseAcrossWidths: true,
+    },
     {
         name: "couldn't load",
         route: '/',
         shows: "Couldn't load your characters",
         reply: errorReply(500),
+        widths: STATUS_WIDTHS,
+        reuseAcrossWidths: true,
     },
     {
         name: 'sheet',
         route: '/characters/brenna',
         shows: 'Pact magic',
         reply: () => ({ status: 200, body: brenna }),
+        reuseAcrossWidths: true,
     },
     ...['stats', 'spells', 'gear', 'character'].map((tab) => {
         const label = tab[0].toUpperCase() + tab.slice(1);
@@ -227,30 +257,35 @@ const PAGES = [
         route: '/characters/alarra',
         shows: 'Spell slots',
         reply: () => ({ status: 200, body: alarra }),
+        reuseAcrossWidths: true,
     },
     {
         name: 'sheet with two classes',
         route: '/characters/vesper',
         shows: 'Rogue hit dice',
         reply: () => ({ status: 200, body: vesper }),
+        reuseAcrossWidths: true,
     },
     {
         name: 'sheet without spells',
         route: '/characters/thorn',
         shows: 'Warhammer',
         reply: () => ({ status: 200, body: thorn }),
+        reuseAcrossWidths: true,
     },
     {
         name: 'sheet spells preparing',
         route: '/characters/alarra?tab=spells',
         shows: '11 of 11 prepared',
         reply: () => ({ status: 200, body: alarra }),
+        reuseAcrossWidths: true,
     },
     {
         name: 'sheet spells multiclass',
         route: '/characters/vesper?tab=spells',
         shows: '8 of 8 prepared',
         reply: () => ({ status: 200, body: vesper }),
+        reuseAcrossWidths: true,
     },
     {
         name: 'sheet spells no results',
@@ -268,6 +303,7 @@ const PAGES = [
         route: `/characters/${id}?tab=gear`,
         shows,
         reply: () => ({ status: 200, body }),
+        reuseAcrossWidths: true,
     })),
     {
         name: 'sheet gear no results',
@@ -281,6 +317,7 @@ const PAGES = [
         route: '/characters/brenna?tab=gear',
         shows: 'Tap to change',
         reply: () => ({ status: 200, body: { ...brenna, items: [] } }),
+        reuseAcrossWidths: true,
     },
     {
         name: 'sheet character with the note open',
@@ -297,84 +334,102 @@ const PAGES = [
         route: '/characters/alarra?tab=character',
         shows: 'About Alarra',
         reply: () => ({ status: 200, body: alarra }),
+        reuseAcrossWidths: true,
     },
     {
         name: 'sheet character with two classes',
         route: '/characters/vesper?tab=character',
         shows: 'Wizard 5 / Rogue 2',
         reply: () => ({ status: 200, body: vesper }),
+        reuseAcrossWidths: true,
     },
     {
         name: 'sheet character without notes',
         route: '/characters/thorn?tab=character',
         shows: 'About Thorn',
         reply: () => ({ status: 200, body: thorn }),
+        reuseAcrossWidths: true,
     },
     {
         name: 'sheet character leveling up',
         route: '/characters/kethra?tab=character',
         shows: 'Level 3 to 4, three of five choices made.',
         reply: () => ({ status: 200, body: levelingUpSheet }),
+        reuseAcrossWidths: true,
     },
     {
         name: 'sheet sparse',
         route: '/characters/kethra',
         shows: 'Lay on hands',
         reply: () => ({ status: 200, body: sparseSheet }),
+        reuseAcrossWidths: true,
     },
     {
         name: 'sheet stats with override',
         route: '/characters/alarra?tab=stats',
         shows: 'Set by you',
         reply: () => ({ status: 200, body: alarra }),
+        reuseAcrossWidths: true,
     },
     {
         name: 'sheet stats with note',
         route: '/characters/thorn?tab=stats',
         shows: 'Remarkable athlete',
         reply: () => ({ status: 200, body: thorn }),
+        reuseAcrossWidths: true,
     },
     {
         name: 'sheet stats with expertise',
         route: '/characters/vesper?tab=stats',
         shows: "Thieves' tools (expertise)",
         reply: () => ({ status: 200, body: vesper }),
+        reuseAcrossWidths: true,
     },
     {
         name: 'sheet stats sparse',
         route: '/characters/kethra?tab=stats',
         shows: 'Proficiencies and languages',
         reply: () => ({ status: 200, body: sparseSheet }),
+        reuseAcrossWidths: true,
     },
     {
         name: 'sheet loading',
         route: '/characters/brenna',
         shows: 'Loading character…',
         reply: () => null,
+        widths: STATUS_WIDTHS,
+        reuseAcrossWidths: true,
     },
     {
         name: "sheet couldn't load",
         route: '/characters/brenna',
         shows: "Couldn't load this character",
         reply: errorReply(500),
+        widths: STATUS_WIDTHS,
+        reuseAcrossWidths: true,
     },
     {
         name: 'sheet not found',
         route: '/characters/999',
         shows: 'Character not found',
         reply: errorReply(404),
+        widths: STATUS_WIDTHS,
+        reuseAcrossWidths: true,
     },
     {
         name: 'sheet signed out',
         route: '/characters/brenna',
         shows: 'Not signed in',
         reply: errorReply(401),
+        widths: STATUS_WIDTHS,
+        reuseAcrossWidths: true,
     },
     {
         name: 'sheet without settings',
         route: '/characters/brenna',
         shows: 'API settings missing',
         unset: 'EXPO_PUBLIC_API_TOKEN',
+        widths: STATUS_WIDTHS,
     },
     ...readdirSync(path.join(__dirname, 'pages'))
         .filter((name) => name.endsWith('.js'))

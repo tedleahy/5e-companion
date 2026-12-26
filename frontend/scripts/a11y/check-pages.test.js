@@ -381,3 +381,424 @@ it('retries a text probe interrupted by navigation without hiding other browser 
 
     await expect(waitForText({ evaluate }, 'SecondaryButton')).rejects.toThrow('Chromium closed');
 });
+
+it('keeps 0.25-point precision at the 44-point threshold', async () => {
+    const violations = await check(`
+        <button style="width: 43.25px; height: 44px">Too narrow</button>
+        <button style="width: 43.5px; height: 44px">Just enough</button>
+    `);
+
+    expect(violations).toEqual([
+        {
+            page,
+            width,
+            rule: 'hit-area',
+            name: 'Too narrow',
+            detail: 'answers across 43 by 44',
+        },
+    ]);
+});
+
+it('catches 1px interior obstructions regardless of clipping or pseudo-elements', async () => {
+    const violations = await check(`
+        <style>
+            .pseudo-overlay { position: absolute; inset: 0; pointer-events: none; }
+            .pseudo-overlay::before {
+                content: '';
+                position: absolute;
+                top: 0;
+                bottom: 0;
+                left: 39px;
+                width: 1px;
+                pointer-events: auto;
+            }
+        </style>
+        <div style="position: relative; width: 60px; height: 44px">
+            <button style="width: 60px; height: 44px">Plain overlay</button>
+            <div style="position: absolute; top: 0; bottom: 0; left: 39px; width: 1px"></div>
+        </div>
+        <div style="position: relative; width: 60px; height: 44px">
+            <button style="width: 60px; height: 44px">Clipped</button>
+            <div style="position: absolute; inset: 0; clip-path: inset(0 20px 0 39px)"></div>
+        </div>
+        <div style="position: relative; width: 60px; height: 44px">
+            <button style="width: 60px; height: 44px">Overflow border</button>
+            <div style="position: absolute; inset: 0; overflow: hidden; pointer-events: none; border: solid transparent; border-width: 0 20px 0 39px">
+                <div style="position: absolute; inset: 0 -20px 0 -39px; pointer-events: auto"></div>
+            </div>
+        </div>
+        <div style="position: relative; width: 60px; height: 44px">
+            <button style="width: 60px; height: 44px">Pseudo overlay</button>
+            <div class="pseudo-overlay"></div>
+        </div>
+    `);
+
+    expect(violations).toEqual([
+        {
+            page,
+            width,
+            rule: 'hit-area',
+            name: 'Plain overlay',
+            detail: 'answers across 39 by 44',
+        },
+        {
+            page,
+            width,
+            rule: 'hit-area',
+            name: 'Clipped',
+            detail: 'answers across 39 by 44',
+        },
+        {
+            page,
+            width,
+            rule: 'hit-area',
+            name: 'Overflow border',
+            detail: 'answers across 38 by 44',
+        },
+        {
+            page,
+            width,
+            rule: 'hit-area',
+            name: 'Pseudo overlay',
+            detail: 'answers across 38 by 44',
+        },
+    ]);
+});
+
+it('reloads per width by default so starting-width state cannot hide violations', async () => {
+    const { checkPages } = require('./check-pages');
+    let loads = 0;
+    const initWidthServer = createServer((request, response) => {
+        if (request.url === '/init-width') {
+            loads += 1;
+            response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+                .end(`<!doctype html>
+                <html lang="en">
+                <head>
+                    <meta charset="utf-8">
+                    <title>Init width</title>
+                    <style>button { box-sizing: border-box; border: 0; width: 44px; height: 44px; }</style>
+                </head>
+                <body>
+                    <main><h1>Init width</h1><button id="target">Go</button></main>
+                    <script>
+                        if (window.innerWidth > 1000) {
+                            document.getElementById('target').style.width = '36px';
+                        }
+                    </script>
+                </body>
+                </html>`);
+        } else {
+            response.writeHead(404).end();
+        }
+    });
+    initWidthServer.listen(0, '127.0.0.1');
+    await once(initWidthServer, 'listening');
+    const initWidthOrigin = `http://127.0.0.1:${initWidthServer.address().port}`;
+
+    try {
+        const violations = await checkPages({
+            origin: initWidthOrigin,
+            pages: [{ name: 'init-width', route: '/init-width', shows: 'Init width' }],
+            widths: [390, 1440],
+        });
+
+        expect(loads).toBe(2);
+
+        expect(violations).toEqual([
+            {
+                page: 'init-width',
+                width: 1440,
+                rule: 'hit-area',
+                name: 'Go',
+                detail: 'answers across 36 by 44',
+            },
+        ]);
+    } finally {
+        const closed = once(initWidthServer, 'close');
+        initWidthServer.close();
+        initWidthServer.closeAllConnections();
+        await closed;
+    }
+});
+
+it('reuses one load across widths when opted in and still catches responsive violations', async () => {
+    const { checkPages } = require('./check-pages');
+    let loads = 0;
+    const responsiveServer = createServer((request, response) => {
+        if (request.url === '/responsive') {
+            loads += 1;
+            response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+                .end(`<!doctype html>
+                <html lang="en">
+                <head>
+                    <meta charset="utf-8">
+                    <title>Responsive</title>
+                    <style>
+                        button { box-sizing: border-box; border: 0; width: 44px; height: 44px; }
+                        @media (min-width: 1000px) { button { width: 38px; } }
+                    </style>
+                </head>
+                <body><main><h1>Responsive page</h1><button>Go</button></main></body>
+                </html>`);
+        } else {
+            response.writeHead(404).end();
+        }
+    });
+    responsiveServer.listen(0, '127.0.0.1');
+    await once(responsiveServer, 'listening');
+    const responsiveOrigin = `http://127.0.0.1:${responsiveServer.address().port}`;
+
+    try {
+        const violations = await checkPages({
+            origin: responsiveOrigin,
+            pages: [
+                {
+                    name: 'responsive',
+                    route: '/responsive',
+                    shows: 'Responsive page',
+                    reuseAcrossWidths: true,
+                },
+            ],
+            widths: [390, 1440],
+        });
+
+        expect(loads).toBe(1);
+
+        expect(violations).toEqual([
+            {
+                page: 'responsive',
+                width: 1440,
+                rule: 'hit-area',
+                name: 'Go',
+                detail: 'answers across 38 by 44',
+            },
+        ]);
+    } finally {
+        const closed = once(responsiveServer, 'close');
+        responsiveServer.close();
+        responsiveServer.closeAllConnections();
+        await closed;
+    }
+});
+
+it('reloads per width for interactive pages even when reuseAcrossWidths is set', async () => {
+    const { checkPages } = require('./check-pages');
+    let loads = 0;
+    const interactiveServer = createServer((request, response) => {
+        if (request.url === '/interactive') {
+            loads += 1;
+            response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+                .end(`<!doctype html>
+                <html lang="en">
+                <head>
+                    <meta charset="utf-8">
+                    <title>Interactive</title>
+                    <style>button { box-sizing: border-box; border: 0; width: 44px; height: 44px; }</style>
+                </head>
+                <body>
+                    <main>
+                        <h1>Interactive</h1>
+                        <button id="toggle" aria-expanded="false">More</button>
+                    </main>
+                    <script>
+                        document.getElementById('toggle').addEventListener('click', (event) => {
+                            event.currentTarget.setAttribute('aria-expanded', 'true');
+                        });
+                    </script>
+                </body>
+                </html>`);
+        } else {
+            response.writeHead(404).end();
+        }
+    });
+    interactiveServer.listen(0, '127.0.0.1');
+    await once(interactiveServer, 'listening');
+    const interactiveOrigin = `http://127.0.0.1:${interactiveServer.address().port}`;
+
+    try {
+        const violations = await checkPages({
+            origin: interactiveOrigin,
+            pages: [
+                {
+                    name: 'interactive',
+                    route: '/interactive',
+                    shows: 'Interactive',
+                    reuseAcrossWidths: true,
+                    click: {
+                        selector: '#toggle[aria-expanded="false"]',
+                        waitFor: '#toggle[aria-expanded="true"]',
+                    },
+                },
+            ],
+            widths: [390, 1440],
+        });
+
+        expect(loads).toBe(2);
+
+        expect(violations).toEqual([]);
+    } finally {
+        const closed = once(interactiveServer, 'close');
+        interactiveServer.close();
+        interactiveServer.closeAllConnections();
+        await closed;
+    }
+});
+
+it('rejects and cleans up Chromium when an API reply throws alongside another worker', async () => {
+    const { checkPages } = require('./check-pages');
+    const directory = mkdtempSync(path.join(tmpdir(), 'a11y-throw-test-'));
+    const profileFile = path.join(directory, 'profile');
+    const originalPath = env.PATH;
+    writeFileSync(
+        path.join(directory, 'chromium'),
+        `#!/bin/sh
+for arg do
+    case "$arg" in
+        --user-data-dir=*) printf '%s\\n' "\${arg#*=}" > "$(dirname "$0")/profile" ;;
+    esac
+done
+PATH="\${PATH#*:}" exec chromium "$@"
+`,
+        { mode: 0o755 },
+    );
+    env.PATH = `${directory}${path.delimiter}${originalPath}`;
+
+    const throwServer = createServer((request, response) => {
+        if (request.url === '/boom') {
+            response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+                .end(`<!doctype html>
+                <html lang="en"><body><main><h1>Boom</h1></main>
+                <script>fetch('/api/boom');</script></body></html>`);
+        } else if (request.url === '/slow') {
+            response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+                .end(`<!doctype html>
+                <html lang="en"><body><main><h1>Slow</h1></main>
+                <script>fetch('/api/slow');</script></body></html>`);
+        } else {
+            response.writeHead(404).end();
+        }
+    });
+    throwServer.listen(0, '127.0.0.1');
+    await once(throwServer, 'listening');
+    const throwOrigin = `http://127.0.0.1:${throwServer.address().port}`;
+
+    try {
+        const result = checkPages({
+            origin: throwOrigin,
+            pages: [
+                {
+                    name: 'throwing fixture',
+                    route: '/boom',
+                    shows: 'Never shown',
+                    reply: () => {
+                        throw new Error('fixture failed');
+                    },
+                },
+                {
+                    name: 'other worker',
+                    route: '/slow',
+                    shows: 'Never shown either',
+                    reply: () => null,
+                },
+            ],
+            widths: [width],
+            concurrency: 2,
+        });
+
+        await expect(result).rejects.toThrow('throwing fixture at 390: fixture failed');
+
+        const profile = readFileSync(profileFile, 'utf8').trim();
+        expect(existsSync(profile)).toBe(false);
+
+        const processes = execFileSync('ps', ['-ww', '-eo', 'args='], { encoding: 'utf8' });
+        expect(processes).not.toContain(`--user-data-dir=${profile}`);
+    } finally {
+        env.PATH = originalPath;
+        const closed = once(throwServer, 'close');
+        throwServer.close();
+        throwServer.closeAllConnections();
+        await closed;
+        rmSync(directory, { recursive: true, force: true });
+    }
+});
+
+it('runs pages in parallel without Fetch or input cross-talk and keeps deterministic order', async () => {
+    const { checkPages } = require('./check-pages');
+    const crossApiOrigin = 'http://127.0.0.1:39999';
+    const parallelServer = createServer((request, response) => {
+        const match = request.url.match(/^\/p\/([a-d])$/);
+        if (!match) {
+            response.writeHead(404).end();
+            return;
+        }
+        const id = match[1];
+        response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(`<!doctype html>
+            <html lang="en">
+            <head>
+                <meta charset="utf-8">
+                <title>Page ${id}</title>
+                <style>
+                    button, input { box-sizing: border-box; border: 0; width: 44px; height: 44px; }
+                </style>
+            </head>
+            <body>
+                <main>
+                    <h1>Page ${id}</h1>
+                    <input aria-label="Filter ${id}" id="filter">
+                    <p id="status"></p>
+                    <button style="width: 36px; height: 44px">Small ${id}</button>
+                </main>
+                <script>
+                    fetch('${crossApiOrigin}/api/item/${id}', { headers: { Authorization: 'Bearer tok' } })
+                        .then((res) => res.json())
+                        .then(({ label }) => {
+                            document.getElementById('status').textContent = label;
+                        });
+                    document.getElementById('filter').addEventListener('input', (event) => {
+                        document.getElementById('status').textContent = 'Typed ' + event.target.value;
+                    });
+                </script>
+            </body>
+            </html>`);
+    });
+    parallelServer.listen(0, '127.0.0.1');
+    await once(parallelServer, 'listening');
+    const parallelOrigin = `http://127.0.0.1:${parallelServer.address().port}`;
+
+    try {
+        const pages = ['a', 'b', 'c', 'd'].map((id) => ({
+            name: `page-${id}`,
+            route: `/p/${id}`,
+            shows: `Loaded ${id}`,
+            reply: (url) => ({
+                status: 200,
+                body: { label: url.pathname === `/api/item/${id}` ? `Loaded ${id}` : 'WRONG' },
+            }),
+            type: { into: `Filter ${id}`, text: `val-${id}`, shows: `Typed val-${id}` },
+        }));
+
+        const violations = await checkPages({
+            origin: parallelOrigin,
+            apiOrigin: crossApiOrigin,
+            pages,
+            widths: [390],
+            concurrency: 3,
+        });
+
+        expect(violations).toEqual(
+            ['a', 'b', 'c', 'd'].map((id) => ({
+                page: `page-${id}`,
+                width: 390,
+                rule: 'hit-area',
+                name: `Small ${id}`,
+                detail: 'answers across 36 by 44',
+            })),
+        );
+    } finally {
+        const closed = once(parallelServer, 'close');
+        parallelServer.close();
+        parallelServer.closeAllConnections();
+        await closed;
+    }
+});
