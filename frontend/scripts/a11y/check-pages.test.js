@@ -429,6 +429,25 @@ it('catches 1px and fractional-width interior overlays between coarse samples', 
     ]);
 });
 
+it('catches a narrow clip-path obstruction whose bounding box matches the button', async () => {
+    const violations = await check(`
+        <div style="position: relative; width: 60px; height: 44px">
+            <button style="width: 60px; height: 44px">Clipped</button>
+            <div style="position: absolute; inset: 0; clip-path: inset(0 20px 0 39px)"></div>
+        </div>
+    `);
+
+    expect(violations).toEqual([
+        {
+            page,
+            width,
+            rule: 'hit-area',
+            name: 'Clipped',
+            detail: 'answers across 39 by 44',
+        },
+    ]);
+});
+
 it('reloads per width by default so starting-width state cannot hide violations', async () => {
     const { checkPages } = require('./check-pages');
     let loads = 0;

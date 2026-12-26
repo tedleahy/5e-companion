@@ -172,8 +172,8 @@ function errorReply(status) {
  *   across widths instead of cold-reloading per width. Ignored when `click`, `type`, `scroll` or
  *   `unset` is present.
  */
-const APP_PAGES = [
-    { name: 'list', route: '/', shows: 'Corwin Pell', reply: listReply },
+const PAGES = [
+    { name: 'list', route: '/', shows: 'Corwin Pell', reply: listReply, reuseAcrossWidths: true },
     {
         name: 'no results',
         route: '/',
@@ -187,6 +187,7 @@ const APP_PAGES = [
         shows: 'No characters yet',
         reply: () => ({ status: 200, body: { characters: [], drafts: [] } }),
         widths: STATUS_WIDTHS,
+        reuseAcrossWidths: true,
     },
     {
         name: 'loading',
@@ -194,6 +195,7 @@ const APP_PAGES = [
         shows: 'Loading characters…',
         reply: () => null,
         widths: STATUS_WIDTHS,
+        reuseAcrossWidths: true,
     },
     {
         name: 'signed out',
@@ -201,6 +203,7 @@ const APP_PAGES = [
         shows: 'Not signed in',
         reply: errorReply(401),
         widths: STATUS_WIDTHS,
+        reuseAcrossWidths: true,
     },
     {
         name: "couldn't load",
@@ -208,12 +211,14 @@ const APP_PAGES = [
         shows: "Couldn't load your characters",
         reply: errorReply(500),
         widths: STATUS_WIDTHS,
+        reuseAcrossWidths: true,
     },
     {
         name: 'sheet',
         route: '/characters/brenna',
         shows: 'Pact magic',
         reply: () => ({ status: 200, body: brenna }),
+        reuseAcrossWidths: true,
     },
     ...['stats', 'spells', 'gear', 'character'].map((tab) => {
         const label = tab[0].toUpperCase() + tab.slice(1);
@@ -252,30 +257,35 @@ const APP_PAGES = [
         route: '/characters/alarra',
         shows: 'Spell slots',
         reply: () => ({ status: 200, body: alarra }),
+        reuseAcrossWidths: true,
     },
     {
         name: 'sheet with two classes',
         route: '/characters/vesper',
         shows: 'Rogue hit dice',
         reply: () => ({ status: 200, body: vesper }),
+        reuseAcrossWidths: true,
     },
     {
         name: 'sheet without spells',
         route: '/characters/thorn',
         shows: 'Warhammer',
         reply: () => ({ status: 200, body: thorn }),
+        reuseAcrossWidths: true,
     },
     {
         name: 'sheet spells preparing',
         route: '/characters/alarra?tab=spells',
         shows: '11 of 11 prepared',
         reply: () => ({ status: 200, body: alarra }),
+        reuseAcrossWidths: true,
     },
     {
         name: 'sheet spells multiclass',
         route: '/characters/vesper?tab=spells',
         shows: '8 of 8 prepared',
         reply: () => ({ status: 200, body: vesper }),
+        reuseAcrossWidths: true,
     },
     {
         name: 'sheet spells no results',
@@ -293,6 +303,7 @@ const APP_PAGES = [
         route: `/characters/${id}?tab=gear`,
         shows,
         reply: () => ({ status: 200, body }),
+        reuseAcrossWidths: true,
     })),
     {
         name: 'sheet gear no results',
@@ -306,6 +317,7 @@ const APP_PAGES = [
         route: '/characters/brenna?tab=gear',
         shows: 'Tap to change',
         reply: () => ({ status: 200, body: { ...brenna, items: [] } }),
+        reuseAcrossWidths: true,
     },
     {
         name: 'sheet character with the note open',
@@ -322,54 +334,63 @@ const APP_PAGES = [
         route: '/characters/alarra?tab=character',
         shows: 'About Alarra',
         reply: () => ({ status: 200, body: alarra }),
+        reuseAcrossWidths: true,
     },
     {
         name: 'sheet character with two classes',
         route: '/characters/vesper?tab=character',
         shows: 'Wizard 5 / Rogue 2',
         reply: () => ({ status: 200, body: vesper }),
+        reuseAcrossWidths: true,
     },
     {
         name: 'sheet character without notes',
         route: '/characters/thorn?tab=character',
         shows: 'About Thorn',
         reply: () => ({ status: 200, body: thorn }),
+        reuseAcrossWidths: true,
     },
     {
         name: 'sheet character leveling up',
         route: '/characters/kethra?tab=character',
         shows: 'Level 3 to 4, three of five choices made.',
         reply: () => ({ status: 200, body: levelingUpSheet }),
+        reuseAcrossWidths: true,
     },
     {
         name: 'sheet sparse',
         route: '/characters/kethra',
         shows: 'Lay on hands',
         reply: () => ({ status: 200, body: sparseSheet }),
+        reuseAcrossWidths: true,
     },
     {
         name: 'sheet stats with override',
         route: '/characters/alarra?tab=stats',
         shows: 'Set by you',
         reply: () => ({ status: 200, body: alarra }),
+        reuseAcrossWidths: true,
     },
     {
         name: 'sheet stats with note',
         route: '/characters/thorn?tab=stats',
         shows: 'Remarkable athlete',
         reply: () => ({ status: 200, body: thorn }),
+        reuseAcrossWidths: true,
     },
     {
         name: 'sheet stats with expertise',
         route: '/characters/vesper?tab=stats',
         shows: "Thieves' tools (expertise)",
         reply: () => ({ status: 200, body: vesper }),
+        reuseAcrossWidths: true,
     },
     {
         name: 'sheet stats sparse',
         route: '/characters/kethra?tab=stats',
         shows: 'Proficiencies and languages',
         reply: () => ({ status: 200, body: sparseSheet }),
+        reuseAcrossWidths: true,
     },
     {
         name: 'sheet loading',
@@ -377,6 +398,7 @@ const APP_PAGES = [
         shows: 'Loading character…',
         reply: () => null,
         widths: STATUS_WIDTHS,
+        reuseAcrossWidths: true,
     },
     {
         name: "sheet couldn't load",
@@ -384,6 +406,7 @@ const APP_PAGES = [
         shows: "Couldn't load this character",
         reply: errorReply(500),
         widths: STATUS_WIDTHS,
+        reuseAcrossWidths: true,
     },
     {
         name: 'sheet not found',
@@ -391,6 +414,7 @@ const APP_PAGES = [
         shows: 'Character not found',
         reply: errorReply(404),
         widths: STATUS_WIDTHS,
+        reuseAcrossWidths: true,
     },
     {
         name: 'sheet signed out',
@@ -398,6 +422,7 @@ const APP_PAGES = [
         shows: 'Not signed in',
         reply: errorReply(401),
         widths: STATUS_WIDTHS,
+        reuseAcrossWidths: true,
     },
     {
         name: 'sheet without settings',
@@ -406,17 +431,6 @@ const APP_PAGES = [
         unset: 'EXPO_PUBLIC_API_TOKEN',
         widths: STATUS_WIDTHS,
     },
-];
-
-// All read-only app pages above derive layout reactively from `useBreakpoint()` /
-// `useWindowDimensions()` without starting-width state; pages with interactions or `unset` still
-// reload per width inside `check-pages.js`.
-const PAGES = [
-    ...APP_PAGES.map((page) =>
-        page.click || page.type || page.scroll || page.unset
-            ? page
-            : { ...page, reuseAcrossWidths: true },
-    ),
     ...readdirSync(path.join(__dirname, 'pages'))
         .filter((name) => name.endsWith('.js'))
         .sort()
