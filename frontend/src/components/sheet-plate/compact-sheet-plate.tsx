@@ -1,24 +1,17 @@
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import type { CharacterSheet } from '@/api/character-sheet';
-import { firstName, hitPoints as formatHitPoints } from '@/characters/display';
-import { focusRings } from '@/components/focus-ring';
+import { firstName } from '@/characters/display';
 import { Heading, type HeadingLevel } from '@/components/heading';
-import { HitArea, type HitSlop } from '@/components/hit-area';
-import { MarkButton, type MarkTone } from '@/components/marks';
-import { usePressFeedback } from '@/hooks/use-press-feedback';
-import { scaleText, useTextScale } from '@/hooks/use-text-scale';
 import { colors, dropShadow, fonts } from '@/theme';
 
 import { ArmorRing } from './armor-ring';
+import { CompactStatusMark } from './compact-status-mark';
 import { BackLink } from './icon-buttons';
-import { plateControlProps } from './plate-control';
+import { VitalsCutout } from './vitals-cutout';
 
-/** Above this system text size, the compact plate has no room for a status mark. */
-const MAX_COMPACT_STATUS_FONT_SCALE = 1.3;
-
-/** The most the compact plate's text grows. iOS goes past 3, which can't fit in one row. */
-const MAX_COMPACT_TEXT_SCALE = 2;
+/** The most the name grows. iOS goes past 3, which can't fit in one row. */
+const MAX_NAME_SCALE = 2;
 
 export type CompactSheetPlateProps = {
     sheet: CharacterSheet;
@@ -57,12 +50,6 @@ export function CompactSheetPlate({
     onVitalsPress,
     onArmorPress,
 }: CompactSheetPlateProps) {
-    const { fontScale } = useWindowDimensions();
-    const status =
-        fontScale > MAX_COMPACT_STATUS_FONT_SCALE
-            ? null
-            : pickCompactStatus(sheet, { onConcentrationPress, onStatusPress });
-
     return (
         <View
             testID={testID}
@@ -72,28 +59,17 @@ export function CompactSheetPlate({
             <Heading
                 level={headingLevel}
                 numberOfLines={1}
-                maxFontSizeMultiplier={MAX_COMPACT_TEXT_SCALE}
+                maxFontSizeMultiplier={MAX_NAME_SCALE}
                 style={styles.compactName}
             >
                 {firstName(sheet.name)}
             </Heading>
-            {status ? (
-                <MarkButton
-                    label={status.label}
-                    tone={status.tone}
-                    aria-label={status.ariaLabel}
-                    opensDialog={status.opensDialog}
-                    plateControl={status.tone === 'conc' ? 'concentration' : 'status'}
-                    style={styles.compactStatusMark}
-                    onPress={status.onPress}
-                />
-            ) : null}
-            <CompactHpButton
-                current={sheet.hit_points.current}
-                maximum={sheet.hit_points.maximum}
-                temporary={sheet.hit_points.temporary}
-                onPress={onVitalsPress}
+            <CompactStatusMark
+                sheet={sheet}
+                onConcentrationPress={onConcentrationPress}
+                onStatusPress={onStatusPress}
             />
+            <VitalsCutout hitPoints={sheet.hit_points} size="compact" onPress={onVitalsPress} />
             <ArmorRing
                 value={sheet.armor_class.value}
                 overridden={sheet.armor_class.override !== null}
@@ -101,149 +77,6 @@ export function CompactSheetPlate({
                 onPress={onArmorPress}
             />
         </View>
-    );
-}
-
-type CompactStatus = {
-    label: string;
-    tone: MarkTone;
-    ariaLabel: string;
-    opensDialog: boolean;
-    onPress?: () => void;
-};
-
-/** Picks the single highest-priority status mark for the compact plate: bad, then conc, then ok. */
-function pickCompactStatus(
-    sheet: CharacterSheet,
-    handlers: { onConcentrationPress?: () => void; onStatusPress?: () => void },
-): CompactStatus | null {
-    const badLabels = [
-        ...sheet.conditions.map((condition) => condition.name),
-        ...(sheet.exhaustion_level > 0 ? [`Exhaustion ${sheet.exhaustion_level}`] : []),
-    ];
-
-    if (badLabels.length === 1) {
-        return {
-            label: badLabels[0],
-            tone: 'bad',
-            ariaLabel: `${badLabels[0]}, open status`,
-            opensDialog: true,
-            onPress: handlers.onStatusPress,
-        };
-    }
-
-    if (badLabels.length > 1) {
-        const label = `${badLabels[0]} +${badLabels.length - 1}`;
-        return {
-            label,
-            tone: 'bad',
-            ariaLabel: `${label}. ${badLabels.join(', ')}, open status`,
-            opensDialog: true,
-            onPress: handlers.onStatusPress,
-        };
-    }
-
-    if (sheet.concentration) {
-        const { name } = sheet.concentration;
-        return {
-            label: name,
-            tone: 'conc',
-            ariaLabel: `Concentrating on ${name}, open ${name}`,
-            opensDialog: false,
-            onPress: handlers.onConcentrationPress,
-        };
-    }
-
-    if (sheet.inspiration) {
-        return {
-            label: 'Inspired',
-            tone: 'ok',
-            ariaLabel: 'Inspired, open status',
-            opensDialog: true,
-            onPress: handlers.onStatusPress,
-        };
-    }
-
-    return null;
-}
-
-/** Compact hit points text size before the system text size is applied. */
-const COMPACT_HP_TEXT = { fontSize: 12.5, lineHeight: 16 };
-
-const COMPACT_HP_HIT_SLOP: HitSlop = { top: 10, bottom: 10, left: 0, right: 0 };
-
-function CompactHpButton({
-    current,
-    maximum,
-    temporary,
-    onPress,
-}: {
-    current: number | null;
-    maximum: number | null;
-    temporary: number;
-    onPress?: () => void;
-}) {
-    const { pressed, focusVisible, handlers } = usePressFeedback();
-    const scale = useTextScale(MAX_COMPACT_TEXT_SCALE);
-    const textSize = scaleText(COMPACT_HP_TEXT, scale);
-    // Shares hitPoints()'s unset rule so a 0 maximum matches VitalsCutout as unset.
-    const isSet = formatHitPoints({ current, maximum, temporary }).meter !== null;
-    const ariaLabel = !isSet
-        ? 'Hit points not set. Open the hit point pad'
-        : temporary > 0
-          ? `${current}/${maximum} +${temporary} temp hit points. Open the hit point pad`
-          : `${current}/${maximum} hit points. Open the hit point pad`;
-
-    return (
-        <Pressable
-            role="button"
-            aria-label={ariaLabel}
-            aria-haspopup="dialog"
-            aria-expanded={false}
-            {...plateControlProps('hit-points')}
-            hitSlop={COMPACT_HP_HIT_SLOP}
-            onPress={onPress}
-            {...handlers}
-            style={[
-                styles.compactHp,
-                pressed && styles.compactHpPressed,
-                focusVisible && focusRings.plate,
-            ]}
-        >
-            <HitArea hitSlop={COMPACT_HP_HIT_SLOP} />
-            {isSet ? (
-                <>
-                    <Text
-                        allowFontScaling={false}
-                        numberOfLines={1}
-                        style={[styles.compactHpText, textSize]}
-                    >
-                        <Text allowFontScaling={false} style={styles.compactHpCurrent}>
-                            {current}
-                        </Text>
-                        /{maximum}
-                    </Text>
-                    {temporary > 0 ? (
-                        <Text
-                            allowFontScaling={false}
-                            numberOfLines={1}
-                            style={[styles.compactHpTemp, textSize]}
-                        >
-                            {/* Enlarged text has no room for the word. The accessible name keeps it. */}
-                            {scale > 1 ? `+${temporary}` : `+${temporary} temp`}
-                        </Text>
-                    ) : null}
-                </>
-            ) : (
-                <Text
-                    allowFontScaling={false}
-                    numberOfLines={1}
-                    style={[styles.compactHpUnset, textSize]}
-                >
-                    –
-                </Text>
-            )}
-        </Pressable>
     );
 }
 
@@ -263,41 +96,5 @@ const styles = StyleSheet.create({
         fontSize: 14.5,
         letterSpacing: -0.29,
         color: colors.onStructural,
-    },
-    compactStatusMark: {
-        alignSelf: 'center',
-        flexShrink: 1,
-        maxWidth: 112,
-    },
-    compactHp: {
-        position: 'relative',
-        flexDirection: 'row',
-        alignItems: 'baseline',
-        justifyContent: 'center',
-        gap: 5,
-        flexShrink: 0,
-        minWidth: 44,
-        paddingVertical: 4,
-        paddingHorizontal: 8,
-        backgroundColor: colors.card,
-    },
-    compactHpPressed: {
-        boxShadow: `inset 0 0 0 2px ${colors.structural}`,
-    },
-    compactHpText: {
-        fontFamily: fonts.medium,
-        color: colors.dim,
-    },
-    compactHpCurrent: {
-        fontFamily: fonts.bold,
-        color: colors.structural,
-    },
-    compactHpTemp: {
-        fontFamily: fonts.medium,
-        color: colors.overprint,
-    },
-    compactHpUnset: {
-        fontFamily: fonts.bold,
-        color: colors.dim,
     },
 });

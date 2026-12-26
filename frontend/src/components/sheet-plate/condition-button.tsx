@@ -7,6 +7,8 @@ import { MARK_BORDER_WIDTH, MARK_BUTTON_HIT_SLOP } from '@/components/marks';
 import { usePressFeedback } from '@/hooks/use-press-feedback';
 import { colors, fonts } from '@/theme';
 
+import { plateControlProps } from './plate-control';
+
 type ConditionButtonProps = {
     onPress?: () => void;
 };
@@ -27,6 +29,7 @@ export function ConditionButton({ onPress }: ConditionButtonProps) {
             aria-label="Condition. Open status: inspiration, conditions and exhaustion"
             aria-haspopup="dialog"
             aria-expanded={false}
+            {...plateControlProps('condition')}
             hitSlop={MARK_BUTTON_HIT_SLOP}
             onPress={onPress}
             style={[

@@ -9,6 +9,7 @@ export const SHEET_MAX_WIDTH = 1440;
 
 type PlateFrameProps = {
     attached: boolean;
+    compact?: boolean;
     testID?: string;
     children: ReactNode;
 };
@@ -19,10 +20,12 @@ type PlateFrameProps = {
  * between them.
  *
  * @param props.attached - Whether something hangs off the plate, which then has no shadow of its own.
+ * @param props.compact - Whether it's a one-row plate, which never wraps and has less space above,
+ *   below and between its parts. Its sides stay in line with the strip. Defaults to false.
  * @param props.testID - Optional test identifier on the band.
  * @param props.children - The parts of the plate, in reading order.
  */
-export function PlateFrame({ attached, testID, children }: PlateFrameProps) {
+export function PlateFrame({ attached, compact = false, testID, children }: PlateFrameProps) {
     const breakpoint = useBreakpoint();
     const { width } = useWindowDimensions();
     // Narrow desktops give up space between the parts, so that a long name still fits.
@@ -33,7 +36,14 @@ export function PlateFrame({ attached, testID, children }: PlateFrameProps) {
             testID={testID}
             style={[styles.band, !attached && { boxShadow: dropShadow(5, 'accent') }]}
         >
-            <View style={[styles.contents, styles[breakpoint], tight && styles.tight]}>
+            <View
+                style={[
+                    styles.contents,
+                    styles[breakpoint],
+                    tight && styles.tight,
+                    compact && styles.compact,
+                ]}
+            >
                 {children}
             </View>
         </View>
@@ -76,5 +86,11 @@ const styles = StyleSheet.create({
     },
     tight: {
         columnGap: 12,
+    },
+    compact: {
+        flexWrap: 'nowrap',
+        columnGap: 9,
+        paddingTop: 6,
+        paddingBottom: 6,
     },
 });
