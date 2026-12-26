@@ -67,17 +67,17 @@ describe('CoinTiles', () => {
         }
     });
 
-    it('wraps for a six-digit count, but fits five digits five across', async () => {
+    it('wraps for a five-digit count, but fits four digits five across', async () => {
         const { money } = loadSheetFixture('brenna');
-        await render(<CoinTiles money={{ ...money, copper: 99999 }} />);
+        await render(<CoinTiles money={{ ...money, copper: 9999 }} />);
 
         expect(screen.getAllByRole('button')[0]).toHaveStyle({ flexBasis: 0 });
 
-        await screen.rerender(<CoinTiles money={{ ...money, copper: 100000 }} />);
+        await screen.rerender(<CoinTiles money={{ ...money, copper: 10000 }} />);
 
         const tiles = [...screen.getAllByRole('button'), screen.getByTestId('coin-spacer', hidden)];
 
-        for (const tile of tiles) expect(tile).toHaveStyle({ flexBasis: '30%', minWidth: 64 });
+        for (const tile of tiles) expect(tile).toHaveStyle({ flexBasis: '30%', minWidth: 54 });
     });
 
     it('keeps enlarged tiles wide enough for the widest name or count', async () => {

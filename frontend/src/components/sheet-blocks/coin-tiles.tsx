@@ -20,8 +20,8 @@ const DIGIT_WIDTH = 10;
 const NAME_WIDTH = 44;
 const PADDING = 2;
 
-/** The longest count that fits when all five tiles share a row in the narrowest column. */
-const DIGITS_FIVE_ACROSS = 5;
+/** The longest count that fits five tiles across a 720-point window's column with a scrollbar. */
+const DIGITS_FIVE_ACROSS = 4;
 
 /**
  * A tile for each kind of coin, zero included. Each one opens its own pad.
@@ -31,7 +31,7 @@ const DIGITS_FIVE_ACROSS = 5;
 export function CoinTiles({ money }: { money: Money }) {
     const { fontScale } = useWindowDimensions();
     const digits = Math.max(...COINS.map(([key]) => String(money[key]).length));
-    // Five enlarged names or six-digit counts don't fit across, so the tiles wrap to rows of three.
+    // Five enlarged names or five-digit counts don't fit across, so the tiles wrap to rows of three.
     // The minimum width makes that two where a third of the block is still too narrow.
     const wrapped = (fontScale > 1 || digits > DIGITS_FIVE_ACROSS) && [
         styles.third,
