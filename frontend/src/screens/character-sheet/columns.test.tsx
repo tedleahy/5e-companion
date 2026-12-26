@@ -552,7 +552,7 @@ describe('scroll positions as the window is resized', () => {
     });
 });
 
-it("leaves room for focus rings at both ends of a column, and around a phone's section", async () => {
+it('leaves room for focus rings at both ends of what scrolls', async () => {
     jest.replaceProperty(Platform, 'OS', 'web');
     await open('brenna', 820);
 
@@ -561,6 +561,4 @@ it("leaves room for focus rings at both ends of a column, and around a phone's s
     await setWindow({ width: 390 });
 
     expect(screen.getByTestId('sheet-scroll')).toHaveStyle({ scrollPaddingBottom: 12 } as object);
-
-    expect(column('spells')).toHaveStyle({ overflow: 'visible' });
 });

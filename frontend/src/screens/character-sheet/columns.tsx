@@ -100,7 +100,7 @@ function Column({ section, label, panelId, scrolls, positionsRef, children }: Co
             aria-label={label}
             style={[
                 scrolls ? styles.column : styles.page,
-                Platform.OS === 'web' && (scrolls ? webColumn : styles.webPage),
+                Platform.OS === 'web' && (scrolls ? webColumn : webPage),
             ]}
             contentContainerStyle={scrolls ? sheetBodyStyle : styles.pageContent}
             keyboardShouldPersistTaps="handled"
@@ -132,10 +132,19 @@ export const sheetBodyStyle = {
  */
 export const FOCUS_CLEARANCE = 12;
 
-// React Native's types don't know these.
+// React Native's types don't know the styles in these two.
 const webColumn = {
     scrollPaddingTop: FOCUS_CLEARANCE,
     scrollPaddingBottom: FOCUS_CLEARANCE,
+} as ViewStyle;
+
+/**
+ * Stops a phone's section from cutting off its cards' shadows and focus rings. React Native Web sets
+ * each direction on a `ScrollView`, which `overflow` alone doesn't replace.
+ */
+const webPage = {
+    overflowX: 'visible',
+    overflowY: 'visible',
 } as ViewStyle;
 
 const styles = StyleSheet.create({
@@ -149,10 +158,6 @@ const styles = StyleSheet.create({
         flexGrow: 0,
         flexShrink: 0,
         width: '100%',
-    },
-    // Otherwise it would cut off focus rings, and take the page's place as what scrolls.
-    webPage: {
-        overflow: 'visible',
     },
     pageContent: {
         gap: BLOCK_GAP,

@@ -153,6 +153,11 @@ async function checkPlaceKept(tab, origin) {
     await resize(tab, 390);
     await assertPlace(390, SCROLLER);
     await waitForSelector(tab, '[data-testid="sheet-plate-compact"]');
+    assert.equal(
+        await tab.evaluate(`getComputedStyle(${column('gear')}).overflow`),
+        'visible',
+        "A phone's section must not cut off its cards' shadows or its focus rings",
+    );
 
     await resize(tab, 820);
     await assertPlace('820 again', column('gear'));
