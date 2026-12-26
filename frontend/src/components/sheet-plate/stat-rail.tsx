@@ -17,8 +17,8 @@ type StatRailProps = {
 };
 
 /**
- * The armor class ring and stat tiles on every plate but the phone's compact one: Initiative, Speed, then Spell save, or
- * Proficiency for a character with no spellcasting.
+ * The armor class ring and stat tiles on every plate but the phone's compact one: Initiative, Speed,
+ * then Spell save, or Proficiency for a character with no spellcasting.
  *
  * @param props.sheet - The character whose numbers to show.
  * @param props.onArmorPress - Runs when the armor class ring is pressed.
