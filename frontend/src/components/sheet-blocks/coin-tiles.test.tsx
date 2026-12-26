@@ -8,6 +8,8 @@ import { CoinTiles } from './coin-tiles';
 
 beforeEach(() => setFontScale(1));
 
+const hidden = { includeHiddenElements: true };
+
 describe('CoinTiles', () => {
     it('has a button per coin from copper to platinum, zero included', async () => {
         await render(<CoinTiles money={loadSheetFixture('brenna').money} />);
@@ -63,5 +65,33 @@ describe('CoinTiles', () => {
         for (const tile of [...screen.getAllByRole('button'), spacer]) {
             expect(tile).toHaveStyle({ flexBasis: '30%', flexGrow: 1 });
         }
+    });
+
+    it('wraps for a six-digit count, but fits five digits five across', async () => {
+        const { money } = loadSheetFixture('brenna');
+        await render(<CoinTiles money={{ ...money, copper: 99999 }} />);
+
+        expect(screen.getAllByRole('button')[0]).toHaveStyle({ flexBasis: 0 });
+
+        await screen.rerender(<CoinTiles money={{ ...money, copper: 100000 }} />);
+
+        const tiles = [...screen.getAllByRole('button'), screen.getByTestId('coin-spacer', hidden)];
+
+        for (const tile of tiles) expect(tile).toHaveStyle({ flexBasis: '30%', minWidth: 64 });
+    });
+
+    it('keeps enlarged tiles wide enough for the widest name or count', async () => {
+        const { money } = loadSheetFixture('brenna');
+        await setFontScale(2);
+        await render(<CoinTiles money={money} />);
+
+        // Wider than a third of the block at 720, so two go across there. Three still fit at 360.
+        expect(screen.getAllByRole('button')[0]).toHaveStyle({ minWidth: 92 });
+
+        await screen.rerender(<CoinTiles money={{ ...money, gold: 12345 }} />);
+
+        const tiles = [...screen.getAllByRole('button'), screen.getByTestId('coin-spacer', hidden)];
+
+        for (const tile of tiles) expect(tile).toHaveStyle({ minWidth: 104 });
     });
 });

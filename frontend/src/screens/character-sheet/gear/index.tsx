@@ -4,6 +4,7 @@ import { Block } from '@/components/sheet-blocks/block';
 import { CoinTiles } from '@/components/sheet-blocks/coin-tiles';
 import { ItemRow } from '@/components/sheet-blocks/item-row';
 import { useCharacterSearch } from '@/hooks/use-character-search';
+import { usePressVerb } from '@/hooks/use-press-verb';
 
 import { NoMatches } from '../no-matches';
 
@@ -16,6 +17,7 @@ const ATTUNEMENT_LIMIT = 3;
  */
 export function GearTab({ sheet }: { sheet: CharacterSheet }) {
     const [search, setSearch] = useCharacterSearch(sheet.id);
+    const pressVerb = usePressVerb();
 
     const trimmed = search.trim();
     const shown = trimmed ? matchingItems(sheet.items, trimmed) : sheet.items;
@@ -37,7 +39,7 @@ export function GearTab({ sheet }: { sheet: CharacterSheet }) {
 
     return (
         <>
-            <Block title="Money" note="Tap to change">
+            <Block title="Money" note={`${pressVerb} to change`}>
                 <CoinTiles money={sheet.money} />
             </Block>
             {sheet.items.length > 0 && (

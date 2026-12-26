@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import type { DerivedValue, Rank } from '@/api/character-sheet';
@@ -21,21 +22,35 @@ export type SkillRowData = {
 };
 
 /**
+ * The narrowest two-column block, in points, whose rows fit "Investigation" with a two-digit bonus
+ * and its badge beside it.
+ */
+const BADGE_BESIDE_WIDTH = 330;
+
+/**
  * Skills or saving throws in two columns, read across. Each opens its own detail. Enlarged text
- * gets one column, because "Investigation" no longer fits in half the width.
+ * gets one column, because "Investigation" no longer fits in half the width. A narrow block puts an
+ * override's badge under its bonus.
  *
  * @param props.rows - The rows to show, in order.
  */
 export function SkillRows({ rows }: { rows: SkillRowData[] }) {
     const columns = useWindowDimensions().fontScale > 1 ? 1 : 2;
+    const [width, setWidth] = useState<number | null>(null);
+    const badgeBelow = columns === 2 && width !== null && width < BADGE_BESIDE_WIDTH;
 
     return (
-        <View testID="skill-rows" style={styles.grid}>
+        <View
+            testID="skill-rows"
+            onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
+            style={styles.grid}
+        >
             {rows.map((row, index) => (
                 <SkillRow
                     key={row.key}
                     row={row}
                     fullWidth={columns === 1}
+                    badgeBelow={badgeBelow}
                     ruled={index >= columns}
                 />
             ))}
@@ -52,10 +67,12 @@ const RANK_NAMES: Record<Rank, string> = {
 function SkillRow({
     row: { name, rank, bonus },
     fullWidth,
+    badgeBelow,
     ruled,
 }: {
     row: SkillRowData;
     fullWidth: boolean;
+    badgeBelow: boolean;
     ruled: boolean;
 }) {
     const value = formatSigned(bonus.value);
@@ -75,8 +92,10 @@ function SkillRow({
         >
             <RankShape rank={rank} />
             <Text style={styles.name}>{name}</Text>
-            <Text style={[styles.bonus, value === null && styles.unset]}>{value ?? '–'}</Text>
-            {overridden && <OverrideBadge />}
+            <View style={[styles.values, overridden && badgeBelow && styles.valuesStacked]}>
+                <Text style={[styles.bonus, value === null && styles.unset]}>{value ?? '–'}</Text>
+                {overridden && <OverrideBadge />}
+            </View>
         </InsetPressable>
     );
 }
@@ -109,6 +128,17 @@ const styles = StyleSheet.create({
         fontFamily: fonts.medium,
         fontSize: 13,
         color: colors.text,
+    },
+    values: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+    },
+    valuesStacked: {
+        flexDirection: 'column',
+        gap: 1,
+        // Lets the longest names come closer, which they need beside a browser's scrollbar.
+        marginLeft: -5,
     },
     bonus: {
         fontFamily: fonts.bold,

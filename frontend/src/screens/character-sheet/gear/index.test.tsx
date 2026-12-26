@@ -4,11 +4,11 @@ import { AccessibilityInfo, Platform, StyleSheet, View } from 'react-native';
 import type { CharacterSheet, Item } from '@/api/character-sheet';
 import { type Element, headings, texts } from '@/test-utils/sheet-queries';
 import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
-import { setFontScale } from '@/test-utils/window';
+import { setWindow } from '@/test-utils/window';
 
 import { GearTab } from './index';
 
-beforeEach(() => setFontScale(1));
+beforeEach(() => setWindow({ width: 390, fontScale: 1 }));
 
 afterEach(() => jest.restoreAllMocks());
 
@@ -87,6 +87,20 @@ describe('GearTab', () => {
             ...['2', 'Platinum'],
         ];
         expect(texts(block('Money'))).toEqual(expectedMoney);
+    });
+
+    it('says Click on desktop and Tap below it, and keeps a search as the window resizes', async () => {
+        await setWindow({ width: 1280 });
+        await render(<GearTab sheet={loadSheetFixture('brenna')} />);
+        await search('rope');
+
+        expect(screen.getByText('Click to change')).toBeOnTheScreen();
+
+        await setWindow({ width: 1279 });
+
+        expect(screen.getByText('Tap to change')).toBeOnTheScreen();
+
+        expect(screen.getByLabelText('Find an item').props.value).toBe('rope');
     });
 
     it("shows Brenna's items grouped as frame 14 does, with Attuned's count", async () => {

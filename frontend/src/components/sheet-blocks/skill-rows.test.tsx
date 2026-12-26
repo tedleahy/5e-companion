@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
 import { savingThrowRows } from '@/characters/display';
@@ -91,12 +91,40 @@ describe('SkillRows', () => {
 
         expect(screen.getAllByTestId('override-badge', hidden)).toHaveLength(1);
 
-        // The badge comes last, after the bonus.
-        expect(medicine.children.at(-2)).toHaveTextContent('+9');
+        const badge = within(medicine).getByTestId('override-badge', hidden);
 
-        expect(medicine.children.at(-1)).toBe(
-            within(medicine).getByTestId('override-badge', hidden),
-        );
+        // The badge comes last, after the bonus.
+        expect(badge.parent).toHaveTextContent('+9');
+
+        expect(badge.parent?.children.at(-1)).toBe(badge);
+    });
+
+    it('puts the badge under its bonus only while the rows are too narrow for both', async () => {
+        await render(<SkillRows rows={loadSheetFixture('alarra').skills} />);
+        const layout = (width: number) =>
+            fireEvent(screen.getByTestId('skill-rows'), 'layout', {
+                nativeEvent: { layout: { width } },
+            });
+        const values = () => screen.getByTestId('override-badge', hidden).parent;
+
+        // The block's inner width at 390, then at 720, then at 820.
+        await layout(338);
+
+        expect(values()).toHaveStyle({ flexDirection: 'row' });
+
+        await layout(284);
+
+        expect(values()).toHaveStyle({ flexDirection: 'column' });
+
+        await layout(334);
+
+        expect(values()).toHaveStyle({ flexDirection: 'row' });
+
+        // Enlarged text has one column, so even a narrow block has room beside the bonus.
+        await layout(284);
+        await setFontScale(1.3);
+
+        expect(values()).toHaveStyle({ flexDirection: 'row' });
     });
 
     it('shows a dim dash for an unknown bonus', async () => {
