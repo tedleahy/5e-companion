@@ -3,11 +3,11 @@ import { render, screen, within } from '@testing-library/react-native';
 import type { CharacterSheet } from '@/api/character-sheet';
 import { blocks, headings } from '@/test-utils/sheet-queries';
 import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
-import { setFontScale } from '@/test-utils/window';
+import { setWindow } from '@/test-utils/window';
 
 import { PlayTab } from './index';
 
-beforeEach(() => setFontScale(1));
+beforeEach(() => setWindow({ width: 390, fontScale: 1 }));
 
 /** Frame 62's Play: no attacks, and a resource too big for boxes. */
 function sparseSheet(): CharacterSheet {
@@ -101,6 +101,33 @@ describe('PlayTab', () => {
         expect(blocks().Resources).toEqual(expectedResources);
     });
 
+    // On a wide sheet these are the only counters, because Spells leaves its own out.
+    it.each([720, 1024, 1280])('counts every slot and use once at %i points', async (width) => {
+        await setWindow({ width });
+        await render(<PlayTab sheet={loadSheetFixture('brenna')} />);
+        const counters = () =>
+            screen.getAllByRole('adjustable').map(({ props }) => props['aria-label']);
+
+        expect(counters()).toEqual([
+            'Pact magic',
+            "Dark One's own luck",
+            'Hit dice',
+            'Magic initiate',
+            'Ring of spell storing',
+        ]);
+
+        await screen.rerender(<PlayTab sheet={loadSheetFixture('alarra')} />);
+
+        expect(counters()).toEqual([
+            '1st-level slots',
+            '2nd-level slots',
+            '3rd-level slots',
+            '4th-level slots',
+            'Channel divinity',
+            'Hit dice',
+        ]);
+    });
+
     it('shows a single level of spell slots as an ordinary row', async () => {
         const sheet = loadSheetFixture('alarra');
         const resources = sheet.resources.filter(
@@ -174,6 +201,17 @@ describe('PlayTab', () => {
         expect(screen.getByText('12/15')).toBeOnTheScreen();
 
         expect(screen.queryByText('Tap a box to spend')).toBeNull();
+    });
+
+    it.each([
+        [390, 'Tap a box to spend'],
+        [1279, 'Tap a box to spend'],
+        [1280, 'Click a box to spend'],
+    ])('words the hint for a %i-point window as "%s"', async (width, hint) => {
+        await setWindow({ width });
+        await render(<PlayTab sheet={loadSheetFixture('thorn')} />);
+
+        expect(blocks().Resources[0]).toBe(hint);
     });
 
     it('shows the hint when only some resources have a box to tap', async () => {

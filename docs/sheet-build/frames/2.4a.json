@@ -1,0 +1,11 @@
+{
+  "2.4a": [
+    {"frame": "d1", "mockup": "character-sheet", "route": "/characters/brenna", "data": "fixtures", "viewport": "1440x900", "shows": "Pact magic", "change": "Casting cards sit side by side without their counters, and the Resources hint says Click."},
+    {"frame": "t1", "mockup": "character-sheet", "route": "/characters/brenna", "data": "fixtures", "viewport": "1180x820", "shows": "Pact magic", "change": "Casting cards sit side by side without their counters."},
+    {"frame": "t2", "mockup": "character-sheet", "route": "/characters/brenna", "data": "fixtures", "viewport": "820x1180", "shows": "Pact magic", "change": "Casting cards stay stacked and drop their counters."},
+    {"frame": "d6", "mockup": "character-sheet", "route": "/characters/alarra", "data": "fixtures", "viewport": "1440x900", "shows": "Spell slots", "change": "The Spells column drops the Spell slots block, because Resources has the same slots. The hint says Click."},
+    {"frame": "t7", "mockup": "character-sheet", "route": "/characters/alarra", "data": "fixtures", "viewport": "1180x820", "shows": "Spell slots", "change": "The Spells column drops the Spell slots block, because Resources has the same slots."},
+    {"frame": "t8", "mockup": "character-sheet", "route": "/characters/alarra", "data": "fixtures", "viewport": "820x1180", "shows": "Spell slots", "change": "The Spells column drops the Spell slots block, because Resources has the same slots."},
+    {"frame": "d41", "mockup": "character-sheet", "route": "/characters/thorn", "data": "fixtures", "viewport": "1440x900", "shows": "Warhammer", "change": "The Resources hint says Click."}
+  ]
+}
