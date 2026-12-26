@@ -1,9 +1,13 @@
+import { StyleSheet, View } from 'react-native';
+
 import type { CharacterSheet, Resource, Spell } from '@/api/character-sheet';
 import { ordinal, visibleResources } from '@/characters/display';
 import { ActionRow } from '@/components/sheet-blocks/action-row';
 import { FindField } from '@/components/find-field';
 import { Block } from '@/components/sheet-blocks/block';
+import { useBreakpoint } from '@/hooks/use-breakpoint';
 import { useCharacterSearch } from '@/hooks/use-character-search';
+import { useStackedRows } from '@/hooks/use-text-scale';
 
 import { NoMatches } from '../no-matches';
 import { CastingCard } from './casting-card';
@@ -16,10 +20,17 @@ type SpellGroup = {
 
 /**
  * The Spells tab: casting cards, shared spell slots, a live find field, and castable spells
- * grouped by level in the API's order.
+ * grouped by level in the API's order. A wide sheet shows Play beside it, so there the slots and uses
+ * are left to Play's Resources.
  */
 export function SpellsTab({ sheet }: { sheet: CharacterSheet }) {
     const [search, setSearch] = useCharacterSearch(sheet.id);
+    const layout = useBreakpoint();
+    const enlarged = useStackedRows();
+    const besidePlay = layout !== 'phone';
+    // A portrait tablet's columns are as narrow as a phone.
+    const sideBySide =
+        sheet.spellcasting.length > 1 && besidePlay && layout !== 'tablet' && !enlarged;
 
     const prepares = sheet.spellcasting.some(({ preparation }) => preparation !== null);
     const resources = visibleResources(sheet);
@@ -41,16 +52,24 @@ export function SpellsTab({ sheet }: { sheet: CharacterSheet }) {
 
     return (
         <>
-            {sheet.spellcasting.map((source) => (
-                <CastingCard
-                    key={source.id}
-                    source={source}
-                    classes={sheet.classes}
-                    resources={resources}
-                    spells={sheet.spells}
-                />
-            ))}
-            {slotResources.length > 0 && <SpellSlotsBlock slots={slotResources} />}
+            {sheet.spellcasting.length > 0 && (
+                <View
+                    testID="casting-cards"
+                    style={[styles.cards, sideBySide && styles.sideBySide]}
+                >
+                    {sheet.spellcasting.map((source) => (
+                        <CastingCard
+                            key={source.id}
+                            source={source}
+                            classes={sheet.classes}
+                            resources={besidePlay ? [] : resources}
+                            spells={sheet.spells}
+                            sideBySide={sideBySide}
+                        />
+                    ))}
+                </View>
+            )}
+            {!besidePlay && slotResources.length > 0 && <SpellSlotsBlock slots={slotResources} />}
             {castableSpells.length > 0 && (
                 <>
                     <FindField
@@ -134,3 +153,16 @@ function levelNote(
 
     return undefined;
 }
+
+const styles = StyleSheet.create({
+    cards: {
+        flexDirection: 'column',
+        // The space between blocks on the sheet, so stacked cards look like any other two blocks.
+        gap: 13,
+    },
+    sideBySide: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 12,
+    },
+});

@@ -3,11 +3,11 @@ import { render, screen, within } from '@testing-library/react-native';
 import type { CharacterSheet } from '@/api/character-sheet';
 import { blocks, headings } from '@/test-utils/sheet-queries';
 import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
-import { setFontScale } from '@/test-utils/window';
+import { setWindow } from '@/test-utils/window';
 
 import { PlayTab } from './index';
 
-beforeEach(() => setFontScale(1));
+beforeEach(() => setWindow({ width: 390, fontScale: 1 }));
 
 /** Frame 62's Play: no attacks, and a resource too big for boxes. */
 function sparseSheet(): CharacterSheet {
@@ -174,6 +174,17 @@ describe('PlayTab', () => {
         expect(screen.getByText('12/15')).toBeOnTheScreen();
 
         expect(screen.queryByText('Tap a box to spend')).toBeNull();
+    });
+
+    it.each([
+        [390, 'Tap a box to spend'],
+        [1279, 'Tap a box to spend'],
+        [1280, 'Click a box to spend'],
+    ])('words the hint for a %i-point window as "%s"', async (width, hint) => {
+        await setWindow({ width });
+        await render(<PlayTab sheet={loadSheetFixture('thorn')} />);
+
+        expect(blocks().Resources[0]).toBe(hint);
     });
 
     it('shows the hint when only some resources have a box to tap', async () => {

@@ -14,6 +14,15 @@ const WIDE_ROW_PIP_WIDTH = 20;
 const WIDE_ROW = 5;
 const PIP_GAP = 4;
 
+function pipWidth(maximum: number): number {
+    return maximum >= WIDE_ROW ? WIDE_ROW_PIP_WIDTH : PIP_SIZE;
+}
+
+/** How wide a row of `maximum` pips is, in points. It never shrinks or grows with the text. */
+export function pipRowWidth(maximum: number): number {
+    return maximum * pipWidth(maximum) + (maximum - 1) * PIP_GAP;
+}
+
 type PipRowProps = {
     label: string;
     current: number;
@@ -53,7 +62,7 @@ export function PipRow({ label, current, maximum }: PipRowProps) {
                 <Pip
                     key={index}
                     filled={index < current}
-                    width={maximum >= WIDE_ROW ? WIDE_ROW_PIP_WIDTH : PIP_SIZE}
+                    width={pipWidth(maximum)}
                     alone={maximum === 1}
                 />
             ))}
