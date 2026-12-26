@@ -1,0 +1,6 @@
+{
+  "2.4c": [
+    {"frame": "t66", "mockup": "character-sheet", "route": "/characters/brenna", "data": "fixtures", "viewport": "844x390", "shows": "Pact magic", "change": "A wide window under 480 points tall gets a one-row plate. It had the tall two-row plate, which left the columns about 149 points."},
+    {"frame": "t67", "mockup": "character-sheet", "route": "/characters/thorn", "data": "fixtures", "viewport": "915x412", "shows": "Warhammer", "change": "A wide window under 480 points tall gets a one-row plate. It had the tall two-row plate."}
+  ]
+}
