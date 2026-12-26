@@ -240,7 +240,12 @@ describe('WideSheetPlate in a short window', () => {
         const onStatusPress = jest.fn();
         await render(<WideSheetPlate sheet={THORN} onStatusPress={onStatusPress} />);
 
-        await fireEvent.press(screen.getByRole('button', { name: /^Condition\./ }));
+        const condition = screen.getByRole('button', { name: /^Condition\./ });
+
+        // At the top of the row, the window's edge would cut into its touch area.
+        expect(condition).toHaveStyle({ alignSelf: 'center' });
+
+        await fireEvent.press(condition);
 
         expect(onStatusPress).toHaveBeenCalledTimes(1);
     });

@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { focusRings } from '@/components/focus-ring';
@@ -11,15 +11,17 @@ import { plateControlProps } from './plate-control';
 
 type ConditionButtonProps = {
     onPress?: () => void;
+    style?: StyleProp<ViewStyle>;
 };
 
 /**
- * The dashed `+ Condition` control on the tall header plate that opens the status sheet for
+ * The dashed `+ Condition` control on the header plates that opens the status sheet for
  * inspiration, conditions, and exhaustion.
  *
  * @param props.onPress - Runs when pressed. Leave unset until the status sheet exists.
+ * @param props.style - Where the button goes in its row. It's at the top by default.
  */
-export function ConditionButton({ onPress }: ConditionButtonProps) {
+export function ConditionButton({ onPress, style }: ConditionButtonProps) {
     const { pressed, focusVisible, handlers } = usePressFeedback();
 
     return (
@@ -36,6 +38,7 @@ export function ConditionButton({ onPress }: ConditionButtonProps) {
                 styles.condition,
                 pressed && styles.conditionPressed,
                 focusVisible && focusRings.plate,
+                style,
             ]}
         >
             <HitArea hitSlop={MARK_BUTTON_HIT_SLOP} borderWidth={MARK_BORDER_WIDTH} />

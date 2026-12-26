@@ -102,7 +102,9 @@ export function WideSheetPlate(props: WideSheetPlateProps) {
                 sheet={sheet}
                 onConcentrationPress={props.onConcentrationPress}
                 onStatusPress={props.onStatusPress}
-                whenNone={<ConditionButton onPress={props.onStatusPress} />}
+                whenNone={
+                    <ConditionButton onPress={props.onStatusPress} style={styles.condition} />
+                }
             />
         ),
         vitals: (
@@ -174,6 +176,9 @@ const styles = StyleSheet.create({
     },
     marks: {
         marginTop: 10,
+    },
+    condition: {
+        alignSelf: 'center',
     },
     // Grows from no width, like `flex: 1`. But with `flex` or `flexBasis`, a tablet would keep
     // starting from the desktop width after a resize, which pushes the rail onto a third row.
