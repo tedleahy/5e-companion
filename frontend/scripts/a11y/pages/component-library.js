@@ -60,4 +60,5 @@ module.exports = BATCHES.map(({ name, sections, shows }) => ({
     name,
     route: `/component-library?section=${sections.join(',')}`,
     shows,
+    reuseAcrossWidths: true,
 }));

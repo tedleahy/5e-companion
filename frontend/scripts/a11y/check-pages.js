@@ -156,20 +156,26 @@ async function connect(address) {
         setRequestHandler: (sessionId, handler) => requestHandlers.set(sessionId, handler),
         clearRequestHandler: (sessionId) => requestHandlers.delete(sessionId),
     };
+    let failConnection;
     const disconnected = new Promise((_, reject) => {
+        failConnection = reject;
         socket.addEventListener('close', () => reject(new Error('Chromium closed')));
     });
     // Nothing may be waiting on a command when Chromium closes.
     disconnected.catch(() => {});
 
     socket.addEventListener('message', ({ data }) => {
-        const message = JSON.parse(data);
-        if (message.id) {
-            const resolve = replies.get(message.id);
-            replies.delete(message.id);
-            resolve?.(message);
-        } else if (message.method === 'Fetch.requestPaused') {
-            requestHandlers.get(message.sessionId)?.(message.params);
+        try {
+            const message = JSON.parse(data);
+            if (message.id) {
+                const resolve = replies.get(message.id);
+                replies.delete(message.id);
+                resolve?.(message);
+            } else if (message.method === 'Fetch.requestPaused') {
+                requestHandlers.get(message.sessionId)?.(message.params);
+            }
+        } catch (error) {
+            failConnection(error);
         }
     });
 
@@ -209,12 +215,30 @@ async function openTab(browser, { isolated = false } = {}) {
         ...(browserContextId ? { browserContextId, newWindow: true } : {}),
     });
     const { sessionId } = await browser.send('Target.attachToTarget', { targetId, flatten: true });
-    const send = (method, params) => browser.send(method, params, sessionId);
+    let tabError = null;
+    let rejectTab;
+    const tabFailed = new Promise((_, reject) => {
+        rejectTab = reject;
+    });
+    tabFailed.catch(() => {});
+    const failTab = (error) => {
+        if (tabError) return;
+        tabError = error;
+        rejectTab(error);
+    };
+    const send = (method, params) => {
+        if (tabError) return Promise.reject(tabError);
+        return Promise.race([browser.send(method, params, sessionId), tabFailed]);
+    };
     // Scripts added for a new document only run once this is on.
     await send('Page.enable');
 
     return {
         send,
+        /** Re-throws any asynchronous failure captured from this tab's interception handler. */
+        throwIfFailed() {
+            if (tabError) throw tabError;
+        },
         /** Runs JavaScript in the page and resolves to its value, awaiting a promise. */
         async evaluate(expression) {
             const { result, exceptionDetails } = await send('Runtime.evaluate', {
@@ -237,43 +261,47 @@ async function openTab(browser, { isolated = false } = {}) {
          */
         async answerApi(origin, reply) {
             browser.setRequestHandler(sessionId, ({ requestId, request }) => {
-                // A page on another origin asks permission first, and gives up unless that succeeds,
-                // even when the actual reply is an error or pending.
-                if (request.method === 'OPTIONS') {
-                    send('Fetch.fulfillRequest', {
-                        requestId,
-                        responseCode: 200,
-                        responseHeaders: [
-                            { name: 'Access-Control-Allow-Origin', value: '*' },
-                            { name: 'Access-Control-Allow-Headers', value: 'Authorization' },
-                            {
-                                name: 'Access-Control-Allow-Methods',
-                                value: 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
-                            },
-                        ],
-                        body: '',
-                    }).catch(() => {});
-                    return;
+                try {
+                    // A page on another origin asks permission first, and gives up unless that
+                    // succeeds, even when the actual reply is an error or pending.
+                    if (request.method === 'OPTIONS') {
+                        send('Fetch.fulfillRequest', {
+                            requestId,
+                            responseCode: 200,
+                            responseHeaders: [
+                                { name: 'Access-Control-Allow-Origin', value: '*' },
+                                { name: 'Access-Control-Allow-Headers', value: 'Authorization' },
+                                {
+                                    name: 'Access-Control-Allow-Methods',
+                                    value: 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
+                                },
+                            ],
+                            body: '',
+                        }).catch(() => {});
+                        return;
+                    }
+
+                    const answer = reply(new URL(request.url));
+                    if (!answer) return;
+
+                    const sent = answer.networkError
+                        ? send('Fetch.failRequest', { requestId, errorReason: answer.networkError })
+                        : send('Fetch.fulfillRequest', {
+                              requestId,
+                              responseCode: answer.status,
+                              responseHeaders: [
+                                  { name: 'Content-Type', value: 'application/json' },
+                                  { name: 'Access-Control-Allow-Origin', value: '*' },
+                                  { name: 'Access-Control-Allow-Headers', value: 'Authorization' },
+                              ],
+                              body: Buffer.from(JSON.stringify(answer.body)).toString('base64'),
+                          });
+                    sent.catch(() => {
+                        // The page canceled the request, as a new search does to the last one.
+                    });
+                } catch (error) {
+                    failTab(error);
                 }
-
-                const answer = reply(new URL(request.url));
-                if (!answer) return;
-
-                const sent = answer.networkError
-                    ? send('Fetch.failRequest', { requestId, errorReason: answer.networkError })
-                    : send('Fetch.fulfillRequest', {
-                          requestId,
-                          responseCode: answer.status,
-                          responseHeaders: [
-                              { name: 'Content-Type', value: 'application/json' },
-                              { name: 'Access-Control-Allow-Origin', value: '*' },
-                              { name: 'Access-Control-Allow-Headers', value: 'Authorization' },
-                          ],
-                          body: Buffer.from(JSON.stringify(answer.body)).toString('base64'),
-                      });
-                sent.catch(() => {
-                    // The page canceled the request, as a new search does to the last one.
-                });
             });
             await send('Fetch.enable', { patterns: [{ urlPattern: `${origin}/api/*` }] });
         },
@@ -286,11 +314,14 @@ async function openTab(browser, { isolated = false } = {}) {
 }
 
 /**
- * Pure read-only pages reactively update their layout on viewport resize, so they only need one
- * SPA load across all widths. Pages with interactive mutations or env overrides reload per width.
+ * Only pages explicitly marked `reuseAcrossWidths` reuse one loaded SPA across widths, and never
+ * when they have interactive mutations or environment overrides. Fresh loads stay the safe default
+ * so starting-width-dependent state cannot hide bugs on unverified pages.
  */
 function canReuseAcrossWidths(page) {
-    return !page.click && !page.type && !page.scroll && !page.unset;
+    return (
+        Boolean(page.reuseAcrossWidths) && !page.click && !page.type && !page.scroll && !page.unset
+    );
 }
 
 /** Checks one page across all of its widths, reusing the loaded SPA across widths when safe. */
@@ -319,7 +350,9 @@ async function recheckAtWidth(tab, { shows }, width) {
     await waitTwoFrames(tab);
     await waitForText(tab, shows);
     await growToFit(tab, width);
-    return tab.evaluate('pageChecks.violations()');
+    const found = await tab.evaluate('pageChecks.violations()');
+    tab.throwIfFailed();
+    return found;
 }
 
 async function checkPage(
@@ -399,7 +432,9 @@ async function checkPage(
     // A scrolled state (such as a compact sticky header) would un-scroll if the window grew to fit.
     if (!scroll) await growToFit(tab, width);
     else await waitTwoFrames(tab);
-    return tab.evaluate('pageChecks.violations()');
+    const found = await tab.evaluate('pageChecks.violations()');
+    tab.throwIfFailed();
+    return found;
 }
 
 function waitTwoFrames(tab) {

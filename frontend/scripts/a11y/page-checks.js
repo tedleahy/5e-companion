@@ -58,12 +58,36 @@
     }
 
     function smallHitAreas(controls) {
+        // Snapshot every visible element box once so answeringLength can probe every box edge
+        // crossing a control's axis without missing narrow overlays or gaps between coarse samples.
+        const boxes = [];
+        for (const element of document.querySelectorAll('*')) {
+            const { left, right, top, bottom, width, height } = element.getBoundingClientRect();
+            if (width > 0 && height > 0) boxes.push({ left, right, top, bottom });
+        }
+
         return controls.flatMap((control) => {
             const { left, right, top, bottom } = control.getBoundingClientRect();
             const x = (left + right) / 2;
             const y = (top + bottom) / 2;
-            const width = answeringLength(control, (offset) => [x + offset, y]);
-            const height = answeringLength(control, (offset) => [x, y + offset]);
+            const width = answeringLength(control, (offset) => [x + offset, y], {
+                origin: x,
+                perp: y,
+                axisStart: 'left',
+                axisEnd: 'right',
+                perpStart: 'top',
+                perpEnd: 'bottom',
+                boxes,
+            });
+            const height = answeringLength(control, (offset) => [x, y + offset], {
+                origin: y,
+                perp: x,
+                axisStart: 'top',
+                axisEnd: 'bottom',
+                perpStart: 'left',
+                perpEnd: 'right',
+                boxes,
+            });
             if (Math.min(width, height) >= MIN_SIZE - ROUNDING) return [];
 
             return {
@@ -78,27 +102,58 @@
      * How far `control` answers along one line through its center, in points. Stops counting at
      * `MIN_SIZE`, because each point takes a while to look up and a row is hundreds wide.
      *
-     * Walks outward in coarse steps and refines by binary search at `STEP` near the first miss,
-     * keeping `STEP`-point precision at edges and partial occlusions without probing every
-     * sub-pixel across wide controls.
+     * Walks outward across coarse samples plus every element-box entry and exit crossing the probe
+     * line, then refines by binary search at `STEP` before the first miss. Including box edges
+     * ensures narrow overlays or gaps (down to `STEP`) cannot fall between coarse samples.
      *
      * @param control - The element that has to be hit, directly or through something inside it.
      * @param pointAt - Returns the `[x, y]` that is a signed distance from the center.
+     * @param axis - Probe line geometry and page element boxes used to place edge samples.
      */
-    function answeringLength(control, pointAt) {
+    function answeringLength(control, pointAt, axis) {
         const STEP = 0.25;
-        // 2 points: any occlusion at least as wide as a 2-point border or rule lands on a sample.
         const COARSE_STEPS = 8;
         const MAX_STEPS = MIN_SIZE / STEP;
         const answers = (steps) => control.contains(elementAt(...pointAt(steps * STEP)));
         if (!answers(0)) return 0;
 
+        // Collect all box entry/exit steps along `direction` (+1 or -1) within [1, limit].
+        const edgeSteps = (direction, limit) => {
+            const { origin, perp, axisStart, axisEnd, perpStart, perpEnd, boxes } = axis;
+            const steps = [];
+            for (const box of boxes) {
+                if (perp < box[perpStart] || perp >= box[perpEnd]) continue;
+                const a = box[axisStart];
+                const b = box[axisEnd];
+                if (direction === 1) {
+                    const enter = Math.ceil((a - origin) / STEP);
+                    if (enter >= 1 && enter <= limit && origin + enter * STEP < b) {
+                        steps.push(enter);
+                    }
+                    const exit = Math.ceil((b - origin) / STEP);
+                    if (exit >= 1 && exit <= limit) steps.push(exit);
+                } else {
+                    const enter = Math.floor((origin - b) / STEP) + 1;
+                    if (enter >= 1 && enter <= limit && origin - enter * STEP >= a) {
+                        steps.push(enter);
+                    }
+                    const exit = Math.floor((origin - a) / STEP) + 1;
+                    if (exit >= 1 && exit <= limit) steps.push(exit);
+                }
+            }
+            return steps;
+        };
+
         // Largest step count in [0, limit] before the first miss in `direction` (+1 or -1).
         const reach = (direction, limit) => {
+            const probes = new Set(edgeSteps(direction, limit));
+            for (let step = COARSE_STEPS; step < limit; step += COARSE_STEPS) probes.add(step);
+            probes.add(limit);
+            const sorted = [...probes].sort((first, second) => first - second);
+
             let low = 0;
             let high = 0;
-            while (low < limit) {
-                const next = Math.min(low + COARSE_STEPS, limit);
+            for (const next of sorted) {
                 if (answers(direction * next)) {
                     low = next;
                 } else {
@@ -106,7 +161,7 @@
                     break;
                 }
             }
-            if (low === limit) return limit;
+            if (high === 0) return limit;
 
             while (high - low > 1) {
                 const mid = (low + high) >> 1;

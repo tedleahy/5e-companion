@@ -4,5 +4,6 @@ module.exports = [
         name: 'wide sheet plates',
         route: '/component-library?section=WideSheetPlate',
         shows: 'WideSheetPlate',
+        reuseAcrossWidths: true,
     },
 ];

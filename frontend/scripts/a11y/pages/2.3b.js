@@ -34,6 +34,7 @@ module.exports = [
         shows,
         reply: () => ({ status: 200, body: brenna }),
         widths,
+        reuseAcrossWidths: true,
     })),
     {
         // Stats has no tab here, so this text can only be in its permanent column.
@@ -42,6 +43,7 @@ module.exports = [
         shows: 'Remarkable athlete',
         reply: () => ({ status: 200, body: thorn }),
         widths: [NARROWEST.desktop, 1440, 1920],
+        reuseAcrossWidths: true,
     },
     {
         name: 'sheet with warnings',
@@ -49,11 +51,13 @@ module.exports = [
         shows: 'Hunger of Hadar is no longer in your sources.',
         reply: () => ({ status: 200, body: warnedSheet }),
         widths: [390, NARROWEST.tablet, 1440],
+        reuseAcrossWidths: true,
     },
     {
         name: 'sheet strips',
         route: '/component-library?section=SheetStrip',
         shows: 'SheetStrip',
         widths: [390, ...Object.values(NARROWEST)],
+        reuseAcrossWidths: true,
     },
 ];

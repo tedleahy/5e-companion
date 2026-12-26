@@ -78,8 +78,13 @@ const levelingUpSheet = {
 const WIDTHS = [390, 820, 1180, 1440];
 /** The widths where Stats is a tab. Desktop always shows it, so there's nothing to click. */
 const STATS_TAB_WIDTHS = [390, 820, 1180];
-/** Simple centered status screens share one wide layout across tablet and desktop. */
-const STATUS_WIDTHS = [390, 1440];
+/**
+ * Phone, tablet and desktop cover every distinct layout/padding branch on simple status screens:
+ * tablet (`820`) tests `PlateFrame`'s tablet padding, `wideMessage` (28px), and the character
+ * list's portrait bottom padding; desktop (`1440`) tests `PlateFrame`'s desktop padding,
+ * `desktopMessage` (34px), and `wideList`. `tabletLandscape` (`1180`) has no distinct status style.
+ */
+const STATUS_WIDTHS = [390, 820, 1440];
 
 const CHARACTERS = [
     {
@@ -162,8 +167,12 @@ function errorReply(status) {
  *   `fillSelector` when the page is too short to scroll), waits for `waitFor`, and skips
  *   `growToFit`. Use a page with no controls in what scrolls. One that's scrolled out of view fails,
  *   although a person could scroll to it.
+ * - `reuseAcrossWidths`: opt-in for pages verified to derive every layout detail reactively from
+ *   `useBreakpoint()` / `useWindowDimensions()`, so the checker loads the SPA once and resizes
+ *   across widths instead of cold-reloading per width. Ignored when `click`, `type`, `scroll` or
+ *   `unset` is present.
  */
-const PAGES = [
+const APP_PAGES = [
     { name: 'list', route: '/', shows: 'Corwin Pell', reply: listReply },
     {
         name: 'no results',
@@ -397,6 +406,17 @@ const PAGES = [
         unset: 'EXPO_PUBLIC_API_TOKEN',
         widths: STATUS_WIDTHS,
     },
+];
+
+// All read-only app pages above derive layout reactively from `useBreakpoint()` /
+// `useWindowDimensions()` without starting-width state; pages with interactions or `unset` still
+// reload per width inside `check-pages.js`.
+const PAGES = [
+    ...APP_PAGES.map((page) =>
+        page.click || page.type || page.scroll || page.unset
+            ? page
+            : { ...page, reuseAcrossWidths: true },
+    ),
     ...readdirSync(path.join(__dirname, 'pages'))
         .filter((name) => name.endsWith('.js'))
         .sort()

@@ -399,11 +399,15 @@ it('keeps 0.25-point precision at the 44-point threshold', async () => {
     ]);
 });
 
-it('catches a narrow interior overlay that breaks a control below 44 points', async () => {
+it('catches 1px and fractional-width interior overlays between coarse samples', async () => {
     const violations = await check(`
         <div style="position: relative; width: 60px; height: 44px">
-            <button style="width: 60px; height: 44px">Save</button>
-            <div style="position: absolute; top: 0; bottom: 0; left: 40px; width: 2px"></div>
+            <button style="width: 60px; height: 44px">One pixel</button>
+            <div style="position: absolute; top: 0; bottom: 0; left: 39px; width: 1px"></div>
+        </div>
+        <div style="position: relative; width: 60px; height: 44px">
+            <button style="width: 60px; height: 44px">Fractional</button>
+            <div style="position: absolute; top: 0; bottom: 0; left: 39.1px; width: 0.5px"></div>
         </div>
     `);
 
@@ -412,13 +416,77 @@ it('catches a narrow interior overlay that breaks a control below 44 points', as
             page,
             width,
             rule: 'hit-area',
-            name: 'Save',
-            detail: 'answers across 40 by 44',
+            name: 'One pixel',
+            detail: 'answers across 39 by 44',
+        },
+        {
+            page,
+            width,
+            rule: 'hit-area',
+            name: 'Fractional',
+            detail: 'answers across 39 by 44',
         },
     ]);
 });
 
-it('reuses one load across widths for read-only pages and still catches responsive violations', async () => {
+it('reloads per width by default so starting-width state cannot hide violations', async () => {
+    const { checkPages } = require('./check-pages');
+    let loads = 0;
+    const initWidthServer = createServer((request, response) => {
+        if (request.url === '/init-width') {
+            loads += 1;
+            response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+                .end(`<!doctype html>
+                <html lang="en">
+                <head>
+                    <meta charset="utf-8">
+                    <title>Init width</title>
+                    <style>button { box-sizing: border-box; border: 0; width: 44px; height: 44px; }</style>
+                </head>
+                <body>
+                    <main><h1>Init width</h1><button id="target">Go</button></main>
+                    <script>
+                        if (window.innerWidth > 1000) {
+                            document.getElementById('target').style.width = '36px';
+                        }
+                    </script>
+                </body>
+                </html>`);
+        } else {
+            response.writeHead(404).end();
+        }
+    });
+    initWidthServer.listen(0, '127.0.0.1');
+    await once(initWidthServer, 'listening');
+    const initWidthOrigin = `http://127.0.0.1:${initWidthServer.address().port}`;
+
+    try {
+        const violations = await checkPages({
+            origin: initWidthOrigin,
+            pages: [{ name: 'init-width', route: '/init-width', shows: 'Init width' }],
+            widths: [390, 1440],
+        });
+
+        expect(loads).toBe(2);
+
+        expect(violations).toEqual([
+            {
+                page: 'init-width',
+                width: 1440,
+                rule: 'hit-area',
+                name: 'Go',
+                detail: 'answers across 36 by 44',
+            },
+        ]);
+    } finally {
+        const closed = once(initWidthServer, 'close');
+        initWidthServer.close();
+        initWidthServer.closeAllConnections();
+        await closed;
+    }
+});
+
+it('reuses one load across widths when opted in and still catches responsive violations', async () => {
     const { checkPages } = require('./check-pages');
     let loads = 0;
     const responsiveServer = createServer((request, response) => {
@@ -448,7 +516,14 @@ it('reuses one load across widths for read-only pages and still catches responsi
     try {
         const violations = await checkPages({
             origin: responsiveOrigin,
-            pages: [{ name: 'responsive', route: '/responsive', shows: 'Responsive page' }],
+            pages: [
+                {
+                    name: 'responsive',
+                    route: '/responsive',
+                    shows: 'Responsive page',
+                    reuseAcrossWidths: true,
+                },
+            ],
             widths: [390, 1440],
         });
 
@@ -471,7 +546,7 @@ it('reuses one load across widths for read-only pages and still catches responsi
     }
 });
 
-it('reloads per width for interactive pages that click or type', async () => {
+it('reloads per width for interactive pages even when reuseAcrossWidths is set', async () => {
     const { checkPages } = require('./check-pages');
     let loads = 0;
     const interactiveServer = createServer((request, response) => {
@@ -513,6 +588,7 @@ it('reloads per width for interactive pages that click or type', async () => {
                     name: 'interactive',
                     route: '/interactive',
                     shows: 'Interactive',
+                    reuseAcrossWidths: true,
                     click: {
                         selector: '#toggle[aria-expanded="false"]',
                         waitFor: '#toggle[aria-expanded="true"]',
@@ -530,6 +606,84 @@ it('reloads per width for interactive pages that click or type', async () => {
         interactiveServer.close();
         interactiveServer.closeAllConnections();
         await closed;
+    }
+});
+
+it('rejects and cleans up Chromium when an API reply throws alongside another worker', async () => {
+    const { checkPages } = require('./check-pages');
+    const directory = mkdtempSync(path.join(tmpdir(), 'a11y-throw-test-'));
+    const profileFile = path.join(directory, 'profile');
+    const originalPath = env.PATH;
+    writeFileSync(
+        path.join(directory, 'chromium'),
+        `#!/bin/sh
+for arg do
+    case "$arg" in
+        --user-data-dir=*) printf '%s\\n' "\${arg#*=}" > "$(dirname "$0")/profile" ;;
+    esac
+done
+PATH="\${PATH#*:}" exec chromium "$@"
+`,
+        { mode: 0o755 },
+    );
+    env.PATH = `${directory}${path.delimiter}${originalPath}`;
+
+    const throwServer = createServer((request, response) => {
+        if (request.url === '/boom') {
+            response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+                .end(`<!doctype html>
+                <html lang="en"><body><main><h1>Boom</h1></main>
+                <script>fetch('/api/boom');</script></body></html>`);
+        } else if (request.url === '/slow') {
+            response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+                .end(`<!doctype html>
+                <html lang="en"><body><main><h1>Slow</h1></main>
+                <script>fetch('/api/slow');</script></body></html>`);
+        } else {
+            response.writeHead(404).end();
+        }
+    });
+    throwServer.listen(0, '127.0.0.1');
+    await once(throwServer, 'listening');
+    const throwOrigin = `http://127.0.0.1:${throwServer.address().port}`;
+
+    try {
+        const result = checkPages({
+            origin: throwOrigin,
+            pages: [
+                {
+                    name: 'throwing fixture',
+                    route: '/boom',
+                    shows: 'Never shown',
+                    reply: () => {
+                        throw new Error('fixture failed');
+                    },
+                },
+                {
+                    name: 'other worker',
+                    route: '/slow',
+                    shows: 'Never shown either',
+                    reply: () => null,
+                },
+            ],
+            widths: [width],
+            concurrency: 2,
+        });
+
+        await expect(result).rejects.toThrow('throwing fixture at 390: fixture failed');
+
+        const profile = readFileSync(profileFile, 'utf8').trim();
+        expect(existsSync(profile)).toBe(false);
+
+        const processes = execFileSync('ps', ['-ww', '-eo', 'args='], { encoding: 'utf8' });
+        expect(processes).not.toContain(`--user-data-dir=${profile}`);
+    } finally {
+        env.PATH = originalPath;
+        const closed = once(throwServer, 'close');
+        throwServer.close();
+        throwServer.closeAllConnections();
+        await closed;
+        rmSync(directory, { recursive: true, force: true });
     }
 });
 
