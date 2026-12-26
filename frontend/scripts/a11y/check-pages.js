@@ -345,23 +345,15 @@ async function checkOnePage(tab, origin, apiOrigin, page, pageWidths) {
 }
 
 /** Resizes an already-loaded, already-instrumented page to `width` and re-runs the checks. */
-async function recheckAtWidth(tab, { shows }, width) {
+async function recheckAtWidth(tab, page, width) {
     await resize(tab, width, START_HEIGHT);
     await waitTwoFrames(tab);
-    await waitForText(tab, shows);
-    await growToFit(tab, width);
-    const found = await tab.evaluate('pageChecks.violations()');
-    tab.throwIfFailed();
-    return found;
+    await waitForText(tab, page.shows);
+    return runChecks(tab, page, width);
 }
 
-async function checkPage(
-    tab,
-    origin,
-    apiOrigin,
-    { route, shows, reply, type, click, scroll, unset },
-    width,
-) {
+async function checkPage(tab, origin, apiOrigin, page, width) {
+    const { route, shows, reply, type, click, scroll, unset } = page;
     await resize(tab, width, START_HEIGHT);
     if (reply) await tab.answerApi(apiOrigin, reply);
     else await tab.disableApi();
@@ -429,12 +421,19 @@ async function checkPage(
     }
 
     await tab.evaluate(PAGE_SCRIPT);
+    return runChecks(tab, page, width);
+}
+
+/** Runs the checks on an open page that already has `PAGE_SCRIPT`. */
+async function runChecks(tab, { fits, scroll }, width) {
+    // Before the window grows, because the scrollbars that make a page narrowest go away then.
+    const misfits = fits ? await tab.evaluate('pageChecks.misfits()') : [];
     // A scrolled state (such as a compact sticky header) would un-scroll if the window grew to fit.
     if (!scroll) await growToFit(tab, width);
     else await waitTwoFrames(tab);
     const found = await tab.evaluate('pageChecks.violations()');
     tab.throwIfFailed();
-    return found;
+    return [...misfits, ...found];
 }
 
 function waitTwoFrames(tab) {

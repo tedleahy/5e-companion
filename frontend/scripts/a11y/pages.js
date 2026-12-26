@@ -167,6 +167,8 @@ function errorReply(status) {
  *   `fillSelector` when the page is too short to scroll), waits for `waitFor`, and skips
  *   `growToFit`. Use a page with no controls in what scrolls. One that's scrolled out of view fails,
  *   although a person could scroll to it.
+ * - `fits`: also reports a page or column that scrolls sideways and content that sticks out of its
+ *   control. Runs before the window grows, so a scrollbar still takes its width.
  * - `reuseAcrossWidths`: opt-in for pages verified to derive every layout detail reactively from
  *   `useBreakpoint()` / `useWindowDimensions()`, so the checker loads the SPA once and resizes
  *   across widths instead of cold-reloading per width. Ignored when `click`, `type`, `scroll` or
