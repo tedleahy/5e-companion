@@ -477,26 +477,61 @@ describe('scroll positions as the window is resized', () => {
         expect(scrolls).toEqual([['sheet-scroll', 500]]);
     });
 
-    it('waits on a phone or tablet for the new layout, which has room to scroll', async () => {
+    // Android fits the old layout to the new window first, which can leave less room to scroll.
+    it("remembers the player's place, not one the scroller was cut short to", async () => {
+        await open('brenna', 390, 'gear');
+        await scroll('sheet-scroll', 500);
+        await fireEvent.scroll(screen.getByTestId('sheet-scroll'), {
+            nativeEvent: {
+                contentOffset: { x: 0, y: 200 },
+                contentSize: { width: 820, height: 1200 },
+                layoutMeasurement: { width: 820, height: 1000 },
+            },
+        });
+        const scrolls = recordScrolls();
+
+        await setWindow({ width: 820 });
+
+        expect(scrolls).toEqual([['sheet-column-gear', 500]]);
+    });
+
+    it('waits on Android and iOS for layouts with room to scroll, until it gets there', async () => {
         jest.replaceProperty(Platform, 'OS', 'android');
         await open('brenna', 390, 'gear');
         await scroll('sheet-scroll', 500);
         const scrolls = recordScrolls();
-        const layOut = () =>
-            fireEvent(column('gear'), 'layout', { nativeEvent: { layout: { height: 600 } } });
+        const layOut = (height: number) =>
+            fireEvent(column('gear'), 'layout', { nativeEvent: { layout: { height } } });
 
         await setWindow({ width: 820 });
 
         expect(scrolls).toEqual([]);
 
-        await layOut();
+        // The first layout still has the phone's header height, so the column is too tall to get
+        // all the way there.
+        await layOut(1300);
+        await fireEvent.scroll(column('gear'), {
+            nativeEvent: {
+                contentOffset: { x: 0, y: 400 },
+                contentSize: { width: 390, height: 1700 },
+                layoutMeasurement: { width: 390, height: 1300 },
+            },
+        });
+        await layOut(1100);
+        // Then the space for the navigation bar is added to the end.
+        await fireEvent(column('gear'), 'contentSizeChange', 390, 1748);
 
-        expect(scrolls).toEqual([['sheet-column-gear', 500]]);
+        expect(scrolls).toEqual([
+            ['sheet-column-gear', 500],
+            ['sheet-column-gear', 500],
+            ['sheet-column-gear', 500],
+        ]);
 
         // Later layouts, such as the keyboard opening, leave the player where they are.
-        await layOut();
+        await scroll('sheet-column-gear', 500);
+        await layOut(700);
 
-        expect(scrolls).toHaveLength(1);
+        expect(scrolls).toHaveLength(3);
     });
 });
 

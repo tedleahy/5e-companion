@@ -36,18 +36,23 @@ export function useSectionScroll({
     active,
 }: SectionScrollOptions) {
     const isActive = useRef(false);
-    const waitsForLayout = useRef(false);
+    // Whether it's still on its way to the section's place.
+    const isRestoring = useRef(false);
 
     const restore = () => {
         const y = positionsRef.current[section];
         if (y) scrollRef.current?.scrollTo({ y, animated: false });
     };
     const start = useEffectEvent(() => {
-        // A browser lays the page out when asked to scroll it. Android and iOS do it later, and
-        // can't scroll past the end of the old layout until then.
+        // A browser lays the page out when asked to scroll it. Android and iOS do it later, and can
+        // take a few layouts to have room: the header's new height and the navigation bar's come late.
         if (Platform.OS === 'web') restore();
-        else waitsForLayout.current = true;
+        else isRestoring.current = true;
     });
+
+    const keepRestoring = () => {
+        if (isRestoring.current) restore();
+    };
 
     useLayoutEffect(() => {
         if (!active) return;
@@ -55,20 +60,29 @@ export function useSectionScroll({
         start();
         return () => {
             isActive.current = false;
-            waitsForLayout.current = false;
+            isRestoring.current = false;
         };
     }, [active]);
 
     return {
-        onLayout: () => {
-            if (!waitsForLayout.current) return;
-            waitsForLayout.current = false;
-            restore();
-        },
+        onLayout: keepRestoring,
+        onContentSizeChange: keepRestoring,
         onScroll: ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
             // React Native Web reports the end of a scroll 100 ms late, which can be after another
             // scroller has taken over and this one is back at the top.
-            if (isActive.current) positionsRef.current[section] = nativeEvent.contentOffset.y;
+            if (!isActive.current) return;
+
+            const { contentOffset, contentSize, layoutMeasurement } = nativeEvent;
+            const { y } = contentOffset;
+            // Moving up from anywhere leaves the end behind, so this is a scroller cut short by a new
+            // size. Android does it to the old layout as the window changes, before React can.
+            const cutShort =
+                y < (positionsRef.current[section] ?? 0) &&
+                y >= Math.floor(contentSize.height - layoutMeasurement.height);
+            if (cutShort) return;
+
+            positionsRef.current[section] = y;
+            isRestoring.current = false;
         },
     };
 }

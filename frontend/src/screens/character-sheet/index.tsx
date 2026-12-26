@@ -208,6 +208,7 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
     const handleContentSizeChange = (_width: number, height: number) => {
         scrollMetrics.current.contentHeight = height;
         checkCompactLayout();
+        scroll.onContentSizeChange();
     };
 
     // On Android a sticky header can keep its old touch bounds after scrollTo(0), so a
