@@ -1,11 +1,16 @@
 const vesper = require('../../../../contracts/character-sheet/vesper.json');
 
-/** A bonus the player set, with two digits. */
-const overridden = ({ calculated }) => ({ value: 12, calculated, override: 12 });
+/** A bonus the player set, as wide as two digits get. */
+const overridden = ({ calculated }) => ({ value: 40, calculated, override: 40 });
 
-/** Vesper with the longest content that Stats and Gear have to fit in a narrow column. */
+/** Vesper with the longest content that Stats, Gear and Character have to fit in a narrow column. */
 const crowdedSheet = {
     ...vesper,
+    total_level: 8,
+    classes: [
+        ...vesper.classes,
+        { ...vesper.classes[0], name: 'Ranger', level: 1, subclass_name: null },
+    ],
     saving_throws: vesper.saving_throws.map((save) => ({ ...save, bonus: overridden(save.bonus) })),
     skills: vesper.skills.map((skill) => ({ ...skill, bonus: overridden(skill.bonus) })),
     money: { copper: 123456, silver: 98765, electrum: 0, gold: 10250, platinum: 2 },
@@ -23,14 +28,17 @@ const crowdedSheet = {
 };
 
 module.exports = [
-    // Desktop shows Stats beside Gear. 360 is the narrowest phone.
-    ['stats', 'Set by you', [360, 720, 1024]],
+    // 360 is the narrowest phone. At 850 a scrollbar leaves Stats barely room for badges beside
+    // their bonuses. Desktop shows Stats beside Gear.
+    ['stats', 'Set by you', [360, 720, 850, 1024]],
     ['gear', 'Strapped underneath the cloak', [360, 720, 1024, 1280]],
+    ['character', 'Ranger 1', [360, 720, 1024, 1280]],
 ].map(([tab, shows, widths]) => ({
     name: `sheet ${tab} with long content`,
     route: `/characters/vesper?tab=${tab}`,
     shows,
     reply: () => ({ status: 200, body: crowdedSheet }),
     widths,
+    fits: true,
     reuseAcrossWidths: true,
 }));

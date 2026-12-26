@@ -22,22 +22,23 @@ export type SkillRowData = {
 };
 
 /**
- * The narrowest two-column block, in points, whose rows fit "Investigation" with a two-digit bonus
- * and its badge beside it.
+ * The narrowest two-column blocks, in points, whose rows fit "Investigation" and "+40", the widest
+ * two-digit bonus: with the badge beside the bonus, and with the usual space before the name.
  */
-const BADGE_BESIDE_WIDTH = 330;
+const BADGE_BESIDE_WIDTH = 334;
+const NAME_SPACE_WIDTH = 278;
 
 /**
  * Skills or saving throws in two columns, read across. Each opens its own detail. Enlarged text
  * gets one column, because "Investigation" no longer fits in half the width. A narrow block puts an
- * override's badge under its bonus.
+ * override's badge under its bonus, and the narrowest also brings names closer to their ranks.
  *
  * @param props.rows - The rows to show, in order.
  */
 export function SkillRows({ rows }: { rows: SkillRowData[] }) {
     const columns = useWindowDimensions().fontScale > 1 ? 1 : 2;
     const [width, setWidth] = useState<number | null>(null);
-    const badgeBelow = columns === 2 && width !== null && width < BADGE_BESIDE_WIDTH;
+    const isNarrowerThan = (limit: number) => columns === 2 && width !== null && width < limit;
 
     return (
         <View
@@ -50,7 +51,8 @@ export function SkillRows({ rows }: { rows: SkillRowData[] }) {
                     key={row.key}
                     row={row}
                     fullWidth={columns === 1}
-                    badgeBelow={badgeBelow}
+                    badgeBelow={isNarrowerThan(BADGE_BESIDE_WIDTH)}
+                    tight={isNarrowerThan(NAME_SPACE_WIDTH)}
                     ruled={index >= columns}
                 />
             ))}
@@ -68,11 +70,13 @@ function SkillRow({
     row: { name, rank, bonus },
     fullWidth,
     badgeBelow,
+    tight,
     ruled,
 }: {
     row: SkillRowData;
     fullWidth: boolean;
     badgeBelow: boolean;
+    tight: boolean;
     ruled: boolean;
 }) {
     const value = formatSigned(bonus.value);
@@ -91,7 +95,7 @@ function SkillRow({
             style={[styles.row, fullWidth && styles.fullWidth, ruled && styles.ruled]}
         >
             <RankShape rank={rank} />
-            <Text style={styles.name}>{name}</Text>
+            <Text style={[styles.name, tight && styles.tightName]}>{name}</Text>
             <View style={[styles.values, overridden && badgeBelow && styles.valuesStacked]}>
                 <Text style={[styles.bonus, value === null && styles.unset]}>{value ?? '–'}</Text>
                 {overridden && <OverrideBadge />}
@@ -109,7 +113,8 @@ const styles = StyleSheet.create({
     row: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 8,
+        // Only the longest names come this close to their bonus. The name adds more on its left.
+        gap: 3,
         minHeight: 44,
         // Too wide for three in a line, and growing evenly makes two equal columns.
         flexGrow: 1,
@@ -125,9 +130,13 @@ const styles = StyleSheet.create({
     },
     name: {
         flex: 1,
+        marginLeft: 5,
         fontFamily: fonts.medium,
         fontSize: 13,
         color: colors.text,
+    },
+    tightName: {
+        marginLeft: 0,
     },
     values: {
         flexDirection: 'row',
@@ -137,8 +146,6 @@ const styles = StyleSheet.create({
     valuesStacked: {
         flexDirection: 'column',
         gap: 1,
-        // Lets the longest names come closer, which they need beside a browser's scrollbar.
-        marginLeft: -5,
     },
     bonus: {
         fontFamily: fonts.bold,

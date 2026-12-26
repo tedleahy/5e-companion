@@ -107,7 +107,7 @@ describe('SkillRows', () => {
             });
         const values = () => screen.getByTestId('override-badge', hidden).parent;
 
-        // The block's inner width at 390, then at 720, then at 820.
+        // The block's inner width at 390, then at 720, then at 820, which only just has room.
         await layout(338);
 
         expect(values()).toHaveStyle({ flexDirection: 'row' });
@@ -120,11 +120,39 @@ describe('SkillRows', () => {
 
         expect(values()).toHaveStyle({ flexDirection: 'row' });
 
+        await layout(333);
+
+        expect(values()).toHaveStyle({ flexDirection: 'column' });
+
         // Enlarged text has one column, so even a narrow block has room beside the bonus.
         await layout(284);
         await setFontScale(1.3);
 
         expect(values()).toHaveStyle({ flexDirection: 'row' });
+    });
+
+    it('brings every name closer to its rank only beside a scrollbar at 720', async () => {
+        const { skills } = loadSheetFixture('alarra');
+        await render(<SkillRows rows={skills} />);
+        const gaps = async (width: number) => {
+            await fireEvent(screen.getByTestId('skill-rows'), 'layout', {
+                nativeEvent: { layout: { width } },
+            });
+            const margins = skills.map(
+                ({ name }) => StyleSheet.flatten(screen.getByText(name).props.style).marginLeft,
+            );
+            return [...new Set(margins)];
+        };
+
+        // The block's inner width at 720 with a scrollbar, then without one.
+        expect(await gaps(269)).toEqual([0]);
+
+        expect(await gaps(284)).toEqual([5]);
+
+        // Enlarged text has one column, so there's room to spare.
+        await setFontScale(1.3);
+
+        expect(await gaps(269)).toEqual([5]);
     });
 
     it('shows a dim dash for an unknown bonus', async () => {
