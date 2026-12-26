@@ -104,6 +104,9 @@ describe('AbilityTiles', () => {
 
         for (const tile of screen.getAllByTestId('ability-tile')) {
             expect(tile).toHaveStyle({ flexBasis: '40%', flexGrow: 1 });
+
+            // At 720 and double text size, "Constitution" needs almost the whole tile.
+            expect(tile).toHaveStyle({ paddingHorizontal: 2 });
         }
     });
 });

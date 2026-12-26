@@ -1,4 +1,5 @@
 /* global axe, document, getComputedStyle, IntersectionObserver, requestAnimationFrame, window */
+// cspell:words scrollers
 
 // check-pages.js runs this file inside the page, so it can't import or export anything.
 {
@@ -19,31 +20,95 @@
      */
     async function verticalOverflow() {
         // The first frame lets React respond to the resize, and the second draws its response.
-        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-        const scrolling = [...document.querySelectorAll(':not(textarea, select)')].filter(
+        await twoFrames();
+        return Math.max(
+            ...verticalScrollers().map((element) => element.scrollHeight - element.clientHeight),
+        );
+    }
+
+    function twoFrames() {
+        return new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        );
+    }
+
+    /** The page itself, and every element that scrolls up and down or would with more content. */
+    function verticalScrollers() {
+        const scrollers = [...document.querySelectorAll(':not(textarea, select)')].filter(
             (element) => ['auto', 'scroll'].includes(getComputedStyle(element).overflowY),
         );
-        return Math.max(
-            ...[document.documentElement, ...scrolling].map(
-                (element) => element.scrollHeight - element.clientHeight,
-            ),
-        );
+        return [document.documentElement, ...scrollers];
+    }
+
+    /**
+     * Everything too wide or tall for its place, as `{ rule, name, detail }`: a page or column with
+     * content past its side, and a control with content outside it. Run it before the window grows,
+     * because a scrollbar takes width that growing gives back.
+     */
+    async function misfits() {
+        await document.fonts.ready;
+        // Lets a component that measures itself respond to its new width.
+        await twoFrames();
+        const sideways = verticalScrollers()
+            .map((element) => ({ element, extra: element.scrollWidth - element.clientWidth }))
+            .filter(({ extra }) => extra > 0)
+            .map(({ element, extra }) => ({
+                rule: 'sideways-scroll',
+                name: element === document.documentElement ? 'page' : nameOf(element).slice(0, 40),
+                detail: `content is ${extra} wider than its ${element.clientWidth}`,
+            }));
+        return [...sideways, ...visibleControls().flatMap(contentOutside)];
+    }
+
+    /** The part of a control's content that's furthest outside it, or nothing when it all fits. */
+    function contentOutside(control) {
+        const all = [...control.querySelectorAll('*')];
+        // Hit areas, corner badges and text for screen readers are meant to leave the layout.
+        const lifted = all.filter((part) => getComputedStyle(part).position === 'absolute');
+        const box = control.getBoundingClientRect();
+        const [furthest] = all
+            .filter((part) => !lifted.some((parent) => parent.contains(part)))
+            .map((part) => ({ part, partBox: part.getBoundingClientRect() }))
+            // An element that isn't drawn has an empty box at the window's corner.
+            .filter(({ partBox }) => partBox.width > 0 && partBox.height > 0)
+            .map(({ part, partBox }) => ({
+                part,
+                distance: Math.max(
+                    box.left - partBox.left,
+                    partBox.right - box.right,
+                    box.top - partBox.top,
+                    partBox.bottom - box.bottom,
+                ),
+            }))
+            .sort((first, second) => second.distance - first.distance);
+        if (!furthest || furthest.distance <= ROUNDING) return [];
+
+        const partName = nameOf(furthest.part) || furthest.part.dataset.testid || 'something';
+        return {
+            rule: 'outside',
+            name: nameOf(control),
+            detail: `"${partName}" is ${furthest.distance.toFixed(1)} outside it`,
+        };
     }
 
     /** Every violation on the page, as `{ rule, name, detail }`. */
     async function violations() {
         // Tapping a disabled control does nothing. React Native Web also lets taps through its box but
         // not its children, so it would measure as small as its text.
-        const controls = [...document.querySelectorAll(CONTROLS)].filter(
-            (control) =>
-                control.checkVisibility({ visibilityProperty: true }) &&
-                !control.matches(':disabled, [aria-disabled=true]'),
+        const controls = visibleControls().filter(
+            (control) => !control.matches(':disabled, [aria-disabled=true]'),
         );
         return [
             ...(await axeViolations()),
             ...smallHitAreas(controls),
             ...(await overlaps(controls)),
         ];
+    }
+
+    function visibleControls() {
+        return [...document.querySelectorAll(CONTROLS)].filter((control) =>
+            control.checkVisibility({ visibilityProperty: true }),
+        );
     }
 
     async function axeViolations() {
@@ -213,5 +278,5 @@
         return text.replace(/\s+/g, ' ').trim();
     }
 
-    window.pageChecks = { verticalOverflow, violations };
+    window.pageChecks = { misfits, verticalOverflow, violations };
 }
