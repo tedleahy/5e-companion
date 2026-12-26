@@ -67,6 +67,10 @@ export function useSectionScroll({
     return {
         onLayout: keepRestoring,
         onContentSizeChange: keepRestoring,
+        // From here on, more room is the player's doing, such as by opening a backpack.
+        onTouchStart: () => {
+            isRestoring.current = false;
+        },
         onScroll: ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
             // React Native Web reports the end of a scroll 100 ms late, which can be after another
             // scroller has taken over and this one is back at the top.

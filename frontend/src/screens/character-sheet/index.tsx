@@ -273,6 +273,7 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
                     scrollEventThrottle={16}
                     onLayout={handleScrollLayout}
                     onContentSizeChange={handleContentSizeChange}
+                    onTouchStart={scroll.onTouchStart}
                 >
                     {!separateHeader && header}
                     <View

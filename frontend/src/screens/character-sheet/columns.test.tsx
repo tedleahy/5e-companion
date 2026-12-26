@@ -533,11 +533,34 @@ describe('scroll positions as the window is resized', () => {
 
         expect(scrolls).toHaveLength(3);
     });
+
+    it.each([
+        ['sheet-column-gear', 390, 820],
+        ['sheet-scroll', 820, 390],
+    ])('stops moving %s once the player touches it', async (scroller, from, to) => {
+        jest.replaceProperty(Platform, 'OS', 'android');
+        await open('brenna', from, 'gear');
+        await scroll(from === 390 ? 'sheet-scroll' : 'sheet-column-gear', 500);
+        const scrolls = recordScrolls();
+        await setWindow({ width: to });
+
+        await fireEvent(screen.getByTestId(scroller), 'touchStart');
+        // Such as when they open a backpack.
+        await fireEvent(screen.getByTestId(scroller), 'contentSizeChange', 390, 2000);
+
+        expect(scrolls).toEqual([]);
+    });
 });
 
-it('leaves room for a focus ring at both ends of a column', async () => {
+it("leaves room for focus rings at both ends of a column, and around a phone's section", async () => {
     jest.replaceProperty(Platform, 'OS', 'web');
     await open('brenna', 820);
 
     expect(column('play')).toHaveStyle({ scrollPaddingTop: 12, scrollPaddingBottom: 12 } as object);
+
+    await setWindow({ width: 390 });
+
+    expect(screen.getByTestId('sheet-scroll')).toHaveStyle({ scrollPaddingBottom: 12 } as object);
+
+    expect(column('spells')).toHaveStyle({ overflow: 'visible' });
 });
