@@ -545,7 +545,7 @@ describe('scroll positions as the window is resized', () => {
         await setWindow({ width: to });
 
         await fireEvent(screen.getByTestId(scroller), 'touchStart');
-        // Such as when they open a backpack.
+        // Such as when they press Show all on a note.
         await fireEvent(screen.getByTestId(scroller), 'contentSizeChange', 390, 2000);
 
         expect(scrolls).toEqual([]);

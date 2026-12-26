@@ -67,7 +67,7 @@ export function useSectionScroll({
     return {
         onLayout: keepRestoring,
         onContentSizeChange: keepRestoring,
-        // From here on, more room is the player's doing, such as by opening a backpack.
+        // From here on, more room is the player's doing, such as with a note's Show all.
         onTouchStart: () => {
             isRestoring.current = false;
         },
