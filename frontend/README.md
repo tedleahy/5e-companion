@@ -79,9 +79,9 @@ EXPO_PUBLIC_FIXTURES=true ./scripts/shoot.sh '/characters/brenna?tab=spells'
 
 - `frame` and `mockup` are what `mockups/shoot.sh` takes. `mockupScroll` scrolls a phone frame down by that many points first. An entry with only these is a mockup frame the app doesn't have yet.
 - `route` is the app page to pair with it. `/component-library` works too, from a development build, and `/component-library?section=SheetPlate` shows that section alone.
-- `data` is `fixtures`, where a sheet is at its name, such as `/characters/brenna`, or `seeded`, which starts Rails on freshly seeded data, where Brenna is `/characters/4`.
+- `data` is `fixtures`, where a sheet is at its name, such as `/characters/brenna`, or `seeded`, which starts Rails on freshly seeded data, where Brenna is `/characters/4`. Leave it out for the component library, which calls no API. Any other value stops the run.
 - `viewport` is the window size in points.
-- `shows` is text on the finished page, which the script waits for. If it never appears, the run fails.
+- `shows` is text on the finished page, which the script waits for. Every entry with a `route` needs it. If it never appears, the run fails.
 - `state` is optional: `compact` scrolls until the phone plate collapses, `loading` never answers the request, `failed` drops the connection, and `unauthorized` answers 401.
 - `change` is what the step changes about an existing frame. Run `bin/compare-frames <id> --before` on the original code to keep the picture it's compared with.
 

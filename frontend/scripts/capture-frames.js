@@ -20,6 +20,8 @@ const STATE_REPLIES = {
     unauthorized: () => error(401, 'unauthorized'),
 };
 const STATES = ['compact', ...Object.keys(STATE_REPLIES)];
+/** Where an entry's API replies come from. One that leaves `data` out gets the fixtures. */
+const DATA_SOURCES = ['fixtures', 'seeded'];
 
 /**
  * Draws at 2x, as `mockups/shoot.sh` does. DevTools can emulate the scale instead, but rounds
@@ -49,10 +51,16 @@ function error(status, code) {
  * @param options.api - The API origin the release build calls, which only seeded entries reach.
  */
 async function captureFrames({ entries, output, api }) {
-    for (const { frame, shows, state } of entries) {
+    for (const { frame, shows, state, data } of entries) {
         if (!shows) throw new Error(`Frame ${frame}: add "shows", text that's on the loaded page`);
         if (state && !STATES.includes(state)) {
             throw new Error(`Frame ${frame}: unknown state "${state}", not ${STATES.join(', ')}`);
+        }
+        // Any other value would get the fixtures, so a typo in "seeded" would skip Rails unnoticed.
+        if (data !== undefined && !DATA_SOURCES.includes(data)) {
+            throw new Error(
+                `Frame ${frame}: unknown data "${data}", not ${DATA_SOURCES.join(', ')}`,
+            );
         }
     }
 
