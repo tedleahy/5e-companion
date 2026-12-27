@@ -16,6 +16,9 @@ export type SheetApi = {
     paths: string[];
 };
 
+/** Puts back what `startSheetApi` replaced. */
+let restore = () => {};
+
 /**
  * Starts a fake API and a fake clock, for tests of a whole sheet. It serves every sheet fixture
  * under its own id, answers 404 for any other id, and lists Brenna alone. Call it before each test,
@@ -23,6 +26,14 @@ export type SheetApi = {
  */
 export function startSheetApi(): SheetApi {
     jest.useFakeTimers();
+    const { fetch } = globalThis;
+    const url = process.env.EXPO_PUBLIC_API_URL;
+    const token = process.env.EXPO_PUBLIC_API_TOKEN;
+    restore = () => {
+        globalThis.fetch = fetch;
+        setEnv('EXPO_PUBLIC_API_URL', url);
+        setEnv('EXPO_PUBLIC_API_TOKEN', token);
+    };
     process.env.EXPO_PUBLIC_API_URL = 'http://api.test';
     process.env.EXPO_PUBLIC_API_TOKEN = 'test-token';
 
@@ -48,6 +59,12 @@ export function startSheetApi(): SheetApi {
     return api;
 }
 
+/** Sets an environment variable, or removes it, as assigning undefined would store the word. */
+function setEnv(name: string, value: string | undefined) {
+    if (value === undefined) delete process.env[name];
+    else process.env[name] = value;
+}
+
 function respond(status: number, body: unknown) {
     return {
         ok: status === 200,
@@ -61,8 +78,7 @@ function respond(status: number, body: unknown) {
 export function stopSheetApi() {
     jest.restoreAllMocks();
     jest.useRealTimers();
-    delete process.env.EXPO_PUBLIC_API_URL;
-    delete process.env.EXPO_PUBLIC_API_TOKEN;
+    restore();
 }
 
 /**

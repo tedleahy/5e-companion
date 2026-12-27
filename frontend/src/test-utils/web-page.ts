@@ -26,7 +26,7 @@ export type WebPage = {
  * Selectors can only be made of `[name="value"]` parts, with the attribute names the web uses.
  */
 export function mockWebPage(): WebPage {
-    jest.replaceProperty(Platform, 'OS', 'web');
+    const platform = jest.replaceProperty(Platform, 'OS', 'web');
     const body = {};
     const page = { body, activeElement: body as unknown };
     const mounted = new Set<WebElement>();
@@ -78,9 +78,10 @@ export function mockWebPage(): WebPage {
             },
         },
     };
-    const undo = [View.prototype, Text.prototype].map((prototype) => addTo(prototype, domMethods));
-    const globals = globalThis as { document?: unknown };
-    globals.document = page;
+    const undo = [
+        ...[View.prototype, Text.prototype].map((prototype) => addTo(prototype, domMethods)),
+        addTo(globalThis, { document: { value: page } }),
+    ];
 
     return {
         focus,
@@ -95,24 +96,24 @@ export function mockWebPage(): WebPage {
         focusedAttribute: (name) =>
             page.activeElement === body ? null : attribute(page.activeElement as WebElement, name),
         restore: () => {
-            delete globals.document;
-            for (const restorePrototype of undo) restorePrototype();
+            for (const putBack of undo) putBack();
+            platform.restore();
         },
     };
 }
 
-/** Puts properties on a prototype, and returns a function that puts back what was there. */
-function addTo(prototype: object, properties: PropertyDescriptorMap) {
+/** Puts properties on an object, and returns a function that puts back what was there. */
+function addTo(target: object, properties: PropertyDescriptorMap) {
     const before = Object.keys(properties).map(
-        (name) => [name, Object.getOwnPropertyDescriptor(prototype, name)] as const,
+        (name) => [name, Object.getOwnPropertyDescriptor(target, name)] as const,
     );
     for (const [name, property] of Object.entries(properties)) {
-        Object.defineProperty(prototype, name, { ...property, configurable: true });
+        Object.defineProperty(target, name, { ...property, configurable: true });
     }
     return () => {
         for (const [name, property] of before) {
-            if (property) Object.defineProperty(prototype, name, property);
-            else delete (prototype as Record<string, unknown>)[name];
+            if (property) Object.defineProperty(target, name, property);
+            else delete (target as Record<string, unknown>)[name];
         }
     };
 }

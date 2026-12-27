@@ -237,11 +237,11 @@ async function checkSpellsFocusHandedOn(tab, origin) {
         await tab.evaluate(`document.querySelector('[data-testid="sheet-tab-spells"]').focus()`);
         await scrollTo(tab, scroller, 40);
         await tab.evaluate(REMOVE_SPELLS);
+        await waitForSelector(tab, `[data-testid="sheet-tab-${section}"][aria-selected="true"]`);
         await assertFocus(
             tab,
             `document.activeElement.matches('[data-testid="sheet-tab-${section}"]')`,
         );
-        await assertSelected(tab, section);
         assert.equal(await tab.evaluate(`${scroller}.scrollTop`), 40);
     }
 }
@@ -250,21 +250,20 @@ async function checkSpellsFocusHandedOn(tab, origin) {
  * Takes the spells off the sheet on screen. The app only fetches a sheet again when it's opened, so
  * this puts the answer in its query client, which React's tree leads to.
  */
-const REMOVE_SPELLS = `(async () => {
+const REMOVE_SPELLS = `(() => {
     const root = document.getElementById('root');
     const pending = [root[Object.keys(root).find((key) => key.startsWith('__reactContainer'))]];
     let client;
     while (!client) {
         const fiber = pending.pop();
-        client = fiber.memoizedProps?.client;
+        if (!fiber) throw new Error('No query client in the page');
+        const candidate = fiber.memoizedProps?.client;
+        if (candidate?.setQueryData) client = candidate;
         pending.push(...[fiber.sibling, fiber.child].filter(Boolean));
     }
-    client.setQueriesData({ predicate: ({ state }) => state.data?.spells }, (sheet) => ({
-        ...sheet,
-        spellcasting: [],
-        spells: [],
-    }));
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    const key = ['characters', 'sheet', '4'];
+    if (!client.getQueryData(key)) throw new Error('No sheet for Brenna in the query client');
+    client.setQueryData(key, (sheet) => ({ ...sheet, spellcasting: [], spells: [] }));
 })()`;
 
 /** Changes the plate with focus on the second of two bad marks, which a compact plate draws as one. */

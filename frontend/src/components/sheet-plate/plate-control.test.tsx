@@ -65,7 +65,7 @@ describe('plate control names', () => {
         for (const Plate of [SheetPlate, WideSheetPlate]) {
             await render(<Plate sheet={sheet} testID="plate" />);
 
-            expect(statuses()).toEqual(['status:poisoned', 'status:exhaustion']);
+            expect(statuses()).toEqual(['status:condition:poisoned', 'status:exhaustion']);
 
             await screen.unmount();
         }
@@ -75,7 +75,7 @@ describe('plate control names', () => {
         expect(statuses()).toEqual(['status']);
 
         for (const [change, status] of [
-            [{ exhaustion_level: 0 }, 'status:poisoned'],
+            [{ exhaustion_level: 0 }, 'status:condition:poisoned'],
             [{ conditions: [] }, 'status:exhaustion'],
             [{ conditions: [], exhaustion_level: 0, inspiration: true }, 'status:inspiration'],
         ] as const) {

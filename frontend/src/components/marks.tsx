@@ -6,7 +6,11 @@ import { colors, typography } from '@/theme';
 
 import { focusRings } from './focus-ring';
 import { HitArea } from './hit-area';
-import { plateControlProps, type PlateControl } from './sheet-plate/plate-control';
+import {
+    plateControlProps,
+    type PlateControl,
+    type PlateStatus,
+} from './sheet-plate/plate-control';
 
 /** Visual tone for a mark: `ok` (structural), `bad` (accent), or `conc` (overprint). */
 export type MarkTone = ApiMark['tone'];
@@ -62,7 +66,7 @@ type MarkButtonProps = {
     opensDialog?: boolean;
     onPlate?: boolean;
     plateControl?: PlateControl;
-    plateStatus?: string;
+    plateStatus?: PlateStatus;
     onPress?: () => void;
     style?: StyleProp<ViewStyle>;
 };

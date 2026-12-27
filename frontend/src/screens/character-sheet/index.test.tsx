@@ -782,6 +782,16 @@ describe('loaded sheet shell', () => {
 
         const focusedPlateControl = () => page.focusedAttribute('data-plate-control');
 
+        /** Goes from the Stats tab to Spells with the keyboard, which must take focus along. */
+        async function moveToSpells() {
+            await fireEvent(screen.getByTestId('sheet-tab-stats'), 'keyDown', {
+                key: 'ArrowRight',
+                preventDefault: jest.fn(),
+            });
+
+            expect(focusedTestId()).toBe('sheet-tab-spells');
+        }
+
         it('resets scroll and restores the tall plate on tab switch without losing tab focus', async () => {
             const scrollTo = jest
                 .spyOn(ScrollView.prototype, 'scrollTo')
@@ -933,6 +943,22 @@ describe('loaded sheet shell', () => {
                 },
             );
 
+            // The server lets a condition have any key.
+            it.each([
+                ['exhaustion', 'Exhaustion 2'],
+                ['inspiration', 'Inspired'],
+            ])('keeps focus on its mark beside a condition keyed %s', async (key, mark) => {
+                api.sheets.brenna.conditions = [{ key, name: 'Poisoned', instances: 1 }];
+                await renderScreen('brenna');
+                page.focusOn(`[aria-label="${mark}, open status"]`);
+
+                for (const width of [820, 390]) {
+                    await setWindow({ width });
+
+                    expect(focusedMark()).toBe(`${mark}, open status`);
+                }
+            });
+
             it('keeps focus on a mark that a compact plate shows alone', async () => {
                 api.sheets.brenna.conditions = [];
                 await renderScreen('brenna');
@@ -983,8 +1009,8 @@ describe('loaded sheet shell', () => {
 
         it('moves focus from a Spells tab that goes to the Play tab, once and without scrolling', async () => {
             const { client } = await renderScreen('brenna');
-            await fireEvent.press(screen.getByTestId('sheet-tab-spells'));
-            page.focusOn('[data-testid="sheet-tab-spells"]');
+            await moveToSpells();
+            page.focus.mockClear();
 
             await refreshSheet(api, client, withoutSpells(loadSheetFixture('brenna')));
 
@@ -995,8 +1021,9 @@ describe('loaded sheet shell', () => {
 
         it('leaves focus alone when Spells goes without it, such as after a click on the page', async () => {
             const { client } = await renderScreen('brenna');
-            await fireEvent.press(screen.getByTestId('sheet-tab-spells'));
+            await moveToSpells();
             page.blur();
+            page.focus.mockClear();
 
             await refreshSheet(api, client, withoutSpells(loadSheetFixture('brenna')));
 

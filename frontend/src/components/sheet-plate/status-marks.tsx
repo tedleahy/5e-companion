@@ -42,7 +42,7 @@ export function StatusMarks({
                     aria-label={`${condition.name}, open status`}
                     opensDialog
                     plateControl="status"
-                    plateStatus={condition.key}
+                    plateStatus={`condition:${condition.key}`}
                     onPress={onStatusPress}
                     style={styles.typedName}
                 />

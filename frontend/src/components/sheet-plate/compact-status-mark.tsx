@@ -4,6 +4,8 @@ import { StyleSheet, useWindowDimensions } from 'react-native';
 import type { CharacterSheet } from '@/api/character-sheet';
 import { MarkButton, type MarkTone } from '@/components/marks';
 
+import type { PlateStatus } from './plate-control';
+
 /** Above this system text size, a one-row plate has no room for a status mark. */
 const MAX_FONT_SCALE = 1.3;
 
@@ -43,7 +45,7 @@ export function CompactStatusMark({
             aria-label={status.ariaLabel}
             opensDialog={status.opensDialog}
             plateControl={status.tone === 'conc' ? 'concentration' : 'status'}
-            plateStatus={status.key}
+            plateStatus={status.plateStatus}
             style={styles.mark}
             onPress={status.onPress}
         />
@@ -52,7 +54,7 @@ export function CompactStatusMark({
 
 type CompactStatus = {
     /** Which status it is, as `plateControlProps` takes it. Left out when it stands for several. */
-    key?: string;
+    plateStatus?: PlateStatus;
     label: string;
     tone: MarkTone;
     ariaLabel: string;
@@ -65,17 +67,17 @@ function pickCompactStatus(
     sheet: CharacterSheet,
     handlers: { onConcentrationPress?: () => void; onStatusPress?: () => void },
 ): CompactStatus | null {
-    const bad = [
-        ...sheet.conditions.map(({ key, name }) => ({ key, label: name })),
-        ...(sheet.exhaustion_level > 0
-            ? [{ key: 'exhaustion', label: `Exhaustion ${sheet.exhaustion_level}` }]
-            : []),
-    ];
+    const bad: { plateStatus: PlateStatus; label: string }[] = sheet.conditions.map(
+        ({ key, name }) => ({ plateStatus: `condition:${key}`, label: name }),
+    );
+    if (sheet.exhaustion_level > 0) {
+        bad.push({ plateStatus: 'exhaustion', label: `Exhaustion ${sheet.exhaustion_level}` });
+    }
 
     if (bad.length === 1) {
-        const [{ key, label }] = bad;
+        const [{ plateStatus, label }] = bad;
         return {
-            key,
+            plateStatus,
             label,
             tone: 'bad',
             ariaLabel: `${label}, open status`,
@@ -108,7 +110,7 @@ function pickCompactStatus(
 
     if (sheet.inspiration) {
         return {
-            key: 'inspiration',
+            plateStatus: 'inspiration',
             label: 'Inspired',
             tone: 'ok',
             ariaLabel: 'Inspired, open status',
