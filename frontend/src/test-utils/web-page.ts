@@ -119,11 +119,16 @@ function addTo(prototype: object, properties: PropertyDescriptorMap) {
 
 /** An element's attribute as React Native Web would write it, or null without one. */
 function attribute({ props }: WebElement, name: string): string | null {
-    const value = name.startsWith('data-')
-        ? { testid: props.testID, ...props.dataSet }[camelCase(name.slice('data-'.length))]
-        : name === 'aria-selected'
-          ? (props['aria-selected'] ?? props.accessibilityState?.selected)
-          : props[name];
+    // Pressable hands the first two to its View under their older React Native names.
+    const values: Record<string, unknown> = {
+        ...props,
+        'aria-label': props['aria-label'] ?? props.accessibilityLabel,
+        'aria-selected': props['aria-selected'] ?? props.accessibilityState?.selected,
+        'data-testid': props.testID,
+    };
+    const value =
+        values[name] ??
+        (name.startsWith('data-') ? props.dataSet?.[camelCase(name.slice('data-'.length))] : null);
     return value == null ? null : String(value);
 }
 

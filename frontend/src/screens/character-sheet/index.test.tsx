@@ -860,6 +860,33 @@ describe('loaded sheet shell', () => {
             expect(page.focus.mock.calls).toEqual([[{ preventScroll: true }]]);
         });
 
+        it("keeps focus on a casting card's uses as the cards pair up at 1024 and part again", async () => {
+            await setWindow({ width: 1023 });
+            await renderScreen('brenna');
+            page.focusOn('[aria-label="Two slots"]');
+
+            for (const width of [1024, 1023]) {
+                await setWindow({ width });
+
+                expect(page.focusedAttribute('aria-label')).toBe('Two slots');
+            }
+
+            expect(page.focus).not.toHaveBeenCalled();
+        });
+
+        it('moves focus to the Spells tab when the slot block only a phone has goes', async () => {
+            await setWindow({ width: 719 });
+            await renderScreen('alarra');
+            await fireEvent.press(screen.getByTestId('sheet-tab-spells'));
+            page.focusOn('[aria-label="1st-level slots"]');
+
+            await setWindow({ width: 720 });
+
+            expect(focusedTestId()).toBe('sheet-tab-spells');
+
+            expect(page.focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+        });
+
         it('leaves focus alone when it is still there', async () => {
             await renderScreen('brenna');
             page.focusOn('[data-testid="sheet-tab-play"]');

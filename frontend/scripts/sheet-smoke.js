@@ -190,6 +190,7 @@ async function checkFocusMoves(tab, origin) {
     assert.equal(await tab.evaluate(`${SCROLLER}.scrollTop`), 200);
 
     await checkPlateFocusKept(tab, origin);
+    await checkCastingFocusKept(tab, origin);
 }
 
 /** Every control on Brenna's wide plate, all of which the tall phone plate has too. */
@@ -228,6 +229,30 @@ async function checkPlateFocusKept(tab, origin) {
     for (const height of [400, 600]) {
         await resize(tab, 820, height);
         await assertControl('concentration');
+    }
+}
+
+/** Focuses Brenna's pact slots as her casting cards pair up and part. The control must stay put. */
+async function checkCastingFocusKept(tab, origin) {
+    await openSheet(tab, `${origin}/characters/4?tab=spells`, 1023);
+    await tab.evaluate(`document.querySelector('[aria-label="Two slots"]').focus()`);
+    await tab.evaluate('void (window.focusedUses = document.activeElement)');
+
+    for (const [width, direction] of [
+        [1024, 'row'],
+        [1023, 'column'],
+    ]) {
+        await resize(tab, width);
+        assert.equal(
+            await tab.evaluate(
+                `getComputedStyle(document.querySelector('[data-testid="casting-cards"]')).flexDirection`,
+            ),
+            direction,
+        );
+        await assertFocus(
+            tab,
+            `document.activeElement.matches('[aria-label="Two slots"]') && document.activeElement === window.focusedUses`,
+        );
     }
 }
 
