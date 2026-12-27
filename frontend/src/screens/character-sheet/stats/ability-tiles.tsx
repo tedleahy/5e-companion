@@ -68,7 +68,8 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         paddingTop: 7,
         paddingBottom: 8,
-        paddingHorizontal: 6,
+        // Leaves an enlarged "Constitution" just enough room in half of a 720-point window's column.
+        paddingHorizontal: 2,
         backgroundColor: colors.wash,
         boxShadow: `inset 0 0 0 1.5px ${colors.rule}`,
         // Fits three across and never four; growing evenly makes three equal columns.
