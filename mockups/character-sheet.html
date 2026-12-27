@@ -926,6 +926,11 @@ button.mark{font-family:inherit;cursor:pointer}
 .dcol{position:relative;min-height:0;overflow-y:auto;scrollbar-width:none}
 .dcol::-webkit-scrollbar{display:none}
 .dcasts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+/* Side by side, a card is too narrow for a hint beside the boxes, so the hint gets the full width
+   of the line below. */
+.desk:not(.portrait) .dcasts .res{display:grid;grid-template-columns:minmax(0,1fr) auto;row-gap:4px}
+.desk:not(.portrait) .dcasts .resl{display:contents}
+.desk:not(.portrait) .dcasts .resl span{grid-area:2/1/auto/-1;margin-top:0}
 /* Both halves stay equal, and at 720 "Animal handling" wraps inside its 44-point row instead of
    pushing the bonuses past the card's padding. */
 .desk .skills{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -991,6 +996,16 @@ button.mark{font-family:inherit;cursor:pointer}
 /* Portrait columns are phone width, so casting cards stack and tabs put icons above labels. */
 .desk.portrait .dcasts{grid-template-columns:1fr}
 .desk.portrait .dtabs .tab{flex-direction:column;gap:3px;padding:6px 2px 5px;font-size:11.5px}
+
+/* ---- short window: one row, under 480 tall ----
+   A phone on its side is wide enough for columns but has no height to spare. The row keeps every
+   number, and only the strip follows it. Side padding stays, so the row lines up with the strip. */
+.desk.short .dplate{flex-wrap:nowrap;gap:9px;padding-top:6px;padding-bottom:6px}
+.desk.short .dplate::after{content:none}
+.desk.short .dplate .sname{flex:1 1 0;min-width:0;font-size:16.5px;letter-spacing:-.02em}
+.desk.short .dplate .mark{flex:0 1 auto;max-width:112px}
+.desk.short .dplate .rail{order:0;margin-top:0}
+.desk.short .dplate .tile{width:auto;min-width:44px}
 </style>
 </head>
 <body>
@@ -1013,7 +1028,8 @@ button.mark{font-family:inherit;cursor:pointer}
     <p>The first section also has <b>desktop frames at 1440 by 900</b>, each after its phone frame. The plate stays tall,
     Play and Stats sit side by side with Spells, Gear and Character tabbed in a third column, and details open in a
     <b>side panel</b> over that column. The scrolled frame has no desktop version, because the plate never shrinks.
-    <b>Tablet frames</b> show two columns with Play on the left. The plate stays tall here too.</p>
+    <b>Tablet frames</b> show two columns with Play on the left. The plate stays tall here too,
+      except in the last two, which show a phone on its side.</p>
     <p>The second section is <b>Alarra Vane, a Life cleric</b>. She prepares spells, which a warlock cannot show, and two of
     her values are replaced by the player, which introduces the override badge. She has the same desktop and tablet
     frames. Prepare spells opens in the side panel, with Save on its bottom edge. The Spells tab has no desktop
@@ -1722,6 +1738,10 @@ button.mark{font-family:inherit;cursor:pointer}
           <div><b>15</b><em>Save DC</em></div>
           <div><b>+7</b><em>Attack</em></div>
         </div>
+        <div class="res" style="margin-top:10px;border-top:1.5px solid transparent;padding-top:11px">
+          <div class="resl"><b>Two slots</b><span>Always cast at 3rd level, short rest</span></div>
+          <div class="pips" role="spinbutton" tabindex="0" aria-label="Two slots" aria-valuemin="0" aria-valuemax="2" aria-valuenow="1" aria-valuetext="1 of 2 left"><i data-on></i><i></i></div>
+        </div>
       </div>
       <div class="cast">
         <div class="casttop"><b>Magic initiate</b><span>Feat</span></div>
@@ -1729,6 +1749,10 @@ button.mark{font-family:inherit;cursor:pointer}
           <div><b>Wis</b><em>Ability</em></div>
           <div><b>12</b><em>Save DC</em></div>
           <div><b>+4</b><em>Attack</em></div>
+        </div>
+        <div class="res" style="margin-top:10px;border-top:1.5px solid transparent;padding-top:11px">
+          <div class="resl"><b>One casting</b><span>Cure wounds, once per long rest</span></div>
+          <div class="pips" role="spinbutton" tabindex="0" aria-label="One casting" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1" aria-valuetext="1 of 1 left"><i data-on></i></div>
         </div>
       </div>
     </div>
@@ -10304,6 +10328,74 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
 </div>
 </template>
 
+<!-- ============================================================
+     SHORT WIDE WINDOWS, a phone held sideways. The plate is one row.
+     ============================================================ -->
+<template id="tpl-part-brenna-short-plate">
+  <button class="icnbtn" aria-label="Back to characters"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 3 5 8l5 5"/></svg></button>
+  <h2 class="sname">Brenna Duskhollow</h2>
+  <button class="mark" data-t="conc" aria-label="Concentrating on Hex, open Hex">Hex</button>
+  <button class="minihp" aria-label="Hit points 31 of 44, 5 temporary, open the pad" aria-haspopup="dialog" aria-expanded="false"><b>31</b>/44<em>+5 temp</em></button>
+  <div class="rail">
+    <div class="ac" role="button" tabindex="0" aria-label="Armor class 13"><span>13<em>AC</em></span></div>
+    <button class="tile"><b>+2</b><em>Initiative</em></button>
+    <button class="tile"><b>30</b><em>Speed</em></button>
+    <button class="tile"><b>15</b><em>Spell save</em></button>
+  </div>
+  <button class="restbtn">Rest</button>
+  <button class="icnbtn" aria-label="Sheet menu" aria-haspopup="dialog" aria-expanded="false"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="3.2" r="1.1"/><circle cx="8" cy="8" r="1.1"/><circle cx="8" cy="12.8" r="1.1"/></svg></button>
+</template>
+
+<template id="tpl-part-thorn-short-plate">
+  <button class="icnbtn" aria-label="Back to characters"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 3 5 8l5 5"/></svg></button>
+  <h2 class="sname">Thorn Grimsby</h2>
+  <button class="addmark" aria-label="Open status: inspiration, conditions and exhaustion" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Condition</button>
+  <button class="minihp" aria-label="Hit points 68 of 72, open the pad" aria-haspopup="dialog" aria-expanded="false"><b>68</b>/72</button>
+  <div class="rail">
+    <div class="ac" role="button" tabindex="0" aria-label="Armor class 18"><span>18<em>AC</em></span></div>
+    <button class="tile"><b>+3</b><em>Initiative</em></button>
+    <button class="tile"><b>25</b><em>Speed</em></button>
+    <button class="tile"><b>+3</b><em>Proficiency</em></button>
+  </div>
+  <button class="restbtn">Rest</button>
+  <button class="icnbtn" aria-label="Sheet menu" aria-haspopup="dialog" aria-expanded="false"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="3.2" r="1.1"/><circle cx="8" cy="8" r="1.1"/><circle cx="8" cy="12.8" r="1.1"/></svg></button>
+</template>
+
+<template id="tpl-t-short-caster" data-size="844x390">
+<div class="desk tablet portrait short">
+  <div class="shead attached dplate" data-part="brenna-short-plate"></div>
+  <div class="dmain">
+    <div class="dstrip" data-part="brenna-strip-tablet" data-tab="1"></div>
+    <div class="dcols">
+      <section class="dcol" aria-label="Play" data-part="brenna-play"></section>
+      <section class="dcol" aria-label="Stats, spells, gear and character">
+        <div role="tabpanel" aria-label="Stats" data-part="brenna-stats"></div>
+        <div role="tabpanel" aria-label="Spells" data-part="brenna-spells"></div>
+        <div role="tabpanel" aria-label="Gear" data-part="brenna-gear"></div>
+        <div role="tabpanel" aria-label="Character" data-part="brenna-character"></div>
+      </section>
+    </div>
+  </div>
+</div>
+</template>
+
+<template id="tpl-t-short-fighter" data-size="915x412">
+<div class="desk tablet portrait short">
+  <div class="shead attached dplate" data-part="thorn-short-plate"></div>
+  <div class="dmain">
+    <div class="dstrip" data-part="thorn-strip-tablet" data-tab="0"></div>
+    <div class="dcols">
+      <section class="dcol" aria-label="Play" data-part="thorn-play"></section>
+      <section class="dcol" aria-label="Stats, gear and character">
+        <div role="tabpanel" aria-label="Stats" data-part="thorn-stats"></div>
+        <div role="tabpanel" aria-label="Gear" data-part="thorn-gear"></div>
+        <div role="tabpanel" aria-label="Character" data-part="thorn-character"></div>
+      </section>
+    </div>
+  </div>
+</div>
+</template>
+
 <script>
 (function(){
   var BASE = {paper:'#eae6de', card:'#f0ece4', structural:'#2560b0', accent:'#e0689c', overprint:'#5c3d88'};
@@ -10314,9 +10406,9 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
     {id:'play', label:'Play tab',
      note:'The default screen. The tabs hang off the bottom of the header plate and stick to the top as you scroll, so they never leave the screen. Below them are resources, attacks and actions.'},
     {id:'d-play', desktop:true, label:'Play, spells and stats side by side',
-     note:'The plate runs the full width in one row and stays tall, so there is no compact header on desktop. The strip hanging off it heads each column. Play and Stats are always on screen, and Spells, Gear and Character share the third column as tabs, with Spells first for a caster. Each column scrolls on its own. Because Play and Spells are usually both in view, each counter appears once: the casting cards drop their slot rows and Magic initiate&rsquo;s use, which Resources already shows.'},
+     note:'The plate runs the full width in one row and stays tall, so there is no compact header on desktop. The strip hanging off it heads each column. Play and Stats are always on screen, and Spells, Gear and Character share the third column as tabs, with Spells first for a caster. Each column scrolls on its own. The casting cards keep their slots and uses, though Resources counts them too, so each way of casting reads in one place. The cards are narrow here, so a hint takes the line under its title and boxes.'},
     {id:'t-landscape', tablet:true, label:'Two columns, landscape at 1180 by 820',
-     note:'Three columns would leave cards narrower than on phone, so a tablet gets two. Play stays on the left, and Stats, Spells, Gear and Character share the right column as tabs in the phone&rsquo;s order, with Spells open by default for a caster. The plate wraps into two rows: name and marks with the rail, Rest and the menu, then the vitals across the full width. Hints say tap, because a tablet is a touch screen. Cards are about 540 wide here, so the casting cards still share a row.'},
+     note:'Three columns would leave cards narrower than on phone, so a tablet gets two. Play stays on the left, and Stats, Spells, Gear and Character share the right column as tabs in the phone&rsquo;s order, with Spells open by default for a caster. The plate wraps into two rows: name and marks with the rail, Rest and the menu, then the vitals across the full width. Hints say tap, because a tablet is a touch screen. Cards are about 540 wide here, so the casting cards still share a row, each with its hint under its title and boxes.'},
     {id:'t-portrait', tablet:true, label:'Two columns, portrait at 820 by 1180',
      note:'Each column is about 360 wide, close to the phone&rsquo;s 366, so every component fits as drawn. The name needs all of row one, so the rail drops to row two beside the vitals. The casting cards stack again, and the tabs put icons above labels to fit four across.'},
     {id:'play-scrolled', label:'Play tab, scrolled',
@@ -10704,7 +10796,13 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
     {id:'t-sheet-sparse-landscape', tablet:true, label:'Sparse sheet, Kethra Ironsong, landscape',
      note:'Without Spells the right column opens on Stats. The two short columns leave bare paper under them, and nothing stretches to fill it.'},
     {id:'t-sheet-sparse-portrait', tablet:true, label:'Sparse sheet, Kethra Ironsong, portrait',
-     note:'The same two columns. Her four tabs drop to three beside Play&rsquo;s heading, so each is wider than Brenna&rsquo;s.'}
+     note:'The same two columns. Her four tabs drop to three beside Play&rsquo;s heading, so each is wider than Brenna&rsquo;s.'},
+    {section:'Short wide windows',
+     text:'A phone on its side is wide enough for two columns but only about 400 tall. Under 480 the plate is one row, about 58 tall instead of 181. It depends on the window&rsquo;s height, not on scrolling, because nothing here has a taller plate to scroll back to.'},
+    {id:'t-short-caster', tablet:true, label:'Caster, phone held sideways at 844 by 390',
+     note:'Every number stays, and so do Rest and the menu. The token, class line, meter and hint go. One mark shows, by the phone&rsquo;s compact priority, so Inspired waits behind Hex.'},
+    {id:'t-short-fighter', tablet:true, label:'Fighter, phone held sideways at 915 by 412',
+     note:'With no marks to show, their place holds the Condition control, so a condition can still be added.'}
   ];
 
   /**
