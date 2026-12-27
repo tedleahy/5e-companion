@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/react-native';
-import { Platform } from 'react-native';
+import { render, screen, within } from '@testing-library/react-native';
+import { Platform, StyleSheet } from 'react-native';
 
 import { setFontScale } from '@/test-utils/window';
 import { colors } from '@/theme';
@@ -126,5 +126,65 @@ describe('ResourceRow', () => {
         await setFontScale(2);
 
         expect(screen.getByTestId('resource-row')).toHaveStyle({ flexDirection: 'column' });
+    });
+
+    // How wide each name's longest word is in the bold font at 13.5 points, from its glyph widths.
+    it.each([
+        ['Staff of the woodlands', 71.1],
+        ['Divine intervention', 81],
+        ['Mummy warlock', 51.6],
+    ])('keeps room for the longest word of "%s", or wraps the pips', async (name, wordWidth) => {
+        await render(<ResourceRow name={name} summary="Long rest" current={5} maximum={8} />);
+        const reserved = () =>
+            StyleSheet.flatten(screen.getByTestId('resource-text').props.style).flexBasis;
+
+        expect(screen.getByTestId('resource-row')).toHaveStyle({ flexWrap: 'wrap' });
+
+        expect(reserved()).toBeGreaterThanOrEqual(wordWidth);
+
+        // Android ignores the reserved width of a child that can also shrink.
+        expect(screen.getByTestId('resource-text')).toHaveStyle({ flexGrow: 1, flexShrink: 0 });
+
+        // Any more would wrap the pips when there's plenty of room.
+        expect(reserved()).toBeLessThan(wordWidth * 1.25);
+
+        await setFontScale(1.3);
+
+        expect(reserved()).toBeGreaterThanOrEqual(wordWidth * 1.3);
+    });
+
+    it('puts the summary on its own line under the name and pips when asked', async () => {
+        await render(
+            <ResourceRow
+                name="Two slots"
+                summary="Short rest"
+                current={1}
+                maximum={2}
+                summaryBelow
+            />,
+        );
+        const titleLine = screen.getByTestId('resource-title-line');
+
+        expect(titleLine).toHaveTextContent('Two slots');
+
+        expect(within(titleLine).getByRole('adjustable', { name: 'Two slots' })).toBeOnTheScreen();
+
+        // Pips that don't fit beside the name go under it instead of squeezing it.
+        expect(titleLine).toHaveStyle({ flexDirection: 'row', flexWrap: 'wrap' });
+
+        // Android ignores the name's own width if it can also shrink, and squeezes it instead.
+        expect(within(titleLine).getByText('Two slots')).toHaveStyle({ flexShrink: 0 });
+
+        // Above the summary, so presses just below a pip still reach it.
+        expect(titleLine).toHaveStyle({ zIndex: 1 });
+
+        expect(screen.getByText('Short rest')).toHaveStyle({ color: colors.dim });
+
+        expect(screen.getByTestId('resource-row')).toHaveStyle({ flexDirection: 'column' });
+
+        // Enlarged text needs the pips' width too, so they go last as in any other row.
+        await setFontScale(2);
+
+        expect(screen.queryByTestId('resource-title-line')).toBeNull();
     });
 });
