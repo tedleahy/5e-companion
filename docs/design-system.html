@@ -1026,7 +1026,7 @@ button.mark{font-family:inherit;cursor:pointer}
     <b>5e Companion</b>
     <h1>Design system, v0.6</h1>
     <p>Distilled from <code>character-list.html</code> and <code>character-sheet.html</code>. It records the "riso" direction: two-ink risograph printing on toned paper, with a third overprint colour where the inks would overlap. Everything on this page is rendered with the same CSS as the mockups, so the specimens are the source of truth, not the prose.</p>
-    <p style="margin-top:8px">Updated 27 December 2026: casting cards keep their counters from 720 wide. See <a href="#layouts">layouts</a> and <a href="#decisions">decisions</a>.<br>
+    <p style="margin-top:8px">Updated 27 December 2026: casting cards keep their counters from 720 wide. See <a href="#layouts">layouts</a> and <a href="#decisions">decisions</a>. Skill rows and coins say how they fit a narrow column. See <a href="#displays">value displays</a> and <a href="#pads">pads</a>.<br>
     Updated 26 December 2026: a one-row plate for short wide windows. See <a href="#sheet-header">sheet header</a> and <a href="#decisions">decisions</a>.<br>
     Updated 23 December 2026: the character sheet from 720 wide. See <a href="#sheet-header">sheet header</a>, <a href="#tabs">tabs</a>, <a href="#layouts">layouts</a> and <a href="#decisions">decisions</a>.<br>
     Updated 15 October 2026: a clear button in the search field. See <a href="#search">search and sort</a> and <a href="#decisions">decisions</a>.<br>
@@ -2943,6 +2943,7 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
       <tr><td>Coin switch</td><td><code>.coinseg</code> on the plate, a <code>tablist</code> of the five denominations.</td></tr>
       <tr><td>Gain or spend</td><td>The pad's two tabs are a <code>radiogroup</code>, because the choice changes what the commit does rather than what shows.</td></tr>
       <tr><td>Coin tiles</td><td><code>.coin</code> on the Gear tab: a wash tile with the count at 16 / 700 in structural and the denomination in dim, 52 tall at least. Each opens its pad.</td></tr>
+      <tr><td>Coins that wrap</td><td>Five across while every count has four digits or fewer. Once any count has five, or the system text is enlarged at all, they wrap to three across, and to two where a third of the block is too narrow for the longest count or &ldquo;Electrum&rdquo;. All the tiles stay the same width, so the last row can end in a gap.</td></tr>
     </tbody>
   </table>
 
@@ -3088,6 +3089,8 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
       <tr><td>Ability tiles</td><td><code>.abil</code>, three columns of wash tiles: the name in dim, the modifier at 22 / 700 in structural, the score under it in dim. The modifier is the number that matters, so it is the bold one.</td></tr>
       <tr><td>Skill rows</td><td><code>.skills</code>, two columns. Each row is 44 tall because it opens its own detail: the <a href="#controls">rank shape</a>, the name, the bonus in structural. All 18 skills and all six saving throws are always visible; proficiency is marked by shape, never filtered.</td></tr>
       <tr><td>Overrides</td><td>A replaced value carries the override badge inline after its bonus, and the block's legend names it "Set by you".</td></tr>
+      <tr><td>Narrow skill blocks</td><td>Set by the width of the rows, not the window, so a scrollbar counts. Under 334 the override badge goes under its bonus, 1 apart, and the row stays 44 tall. Under 278, as at 720 beside a scrollbar, every name also moves from 8 to 3 from its rank shape. At 334 a row just fits &ldquo;Investigation&rdquo;, &ldquo;+40&rdquo; and the badge side by side.</td></tr>
+      <tr><td>Enlarged text</td><td>Skills and saving throws take one column as soon as the system text is enlarged. A whole row has room, so the badge stays beside the bonus and names keep their 8.</td></tr>
     </tbody>
   </table>
 
@@ -3456,7 +3459,7 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
       <tr><td>Columns</td><td>Equal, 24 apart on desktop and 16 on a tablet, inside side padding of 22 and 16. Each keeps the phone body's 12 of padding around its blocks.</td></tr>
       <tr><td>Widest</td><td>The plate's contents, the strip and the columns are centred together at up to 1440. The plate's structural ink and the paper fill the window.</td></tr>
       <tr><td>Scrolling</td><td>Each column scrolls alone under the pinned plate and strip. A newly chosen tab starts at the top. On web a visible scrollbar takes its width from its own column, so leave room for one at 720.</td></tr>
-      <tr><td>Wrapping</td><td>Blocks wrap as on a phone. The two skill and saving throw columns stay equal, and at 720 &ldquo;Animal handling&rdquo; and &ldquo;Sleight of hand&rdquo; take two lines inside their 44-tall rows. Bonuses never leave the card.</td></tr>
+      <tr><td>Wrapping</td><td>Blocks wrap as on a phone. The two skill and saving throw columns stay equal, and at 720 &ldquo;Animal handling&rdquo; and &ldquo;Sleight of hand&rdquo; take two lines inside their 44-tall rows. Bonuses never leave the card. The <a href="#displays">narrow skill blocks</a> and <a href="#pads">coins that wrap</a> have their own rules.</td></tr>
       <tr><td>Casting cards</td><td>Two side by side, 12 apart, from 1024. Stacked in portrait.</td></tr>
       <tr><td>Casting counters</td><td>A casting card keeps its slot or use counter and the hint under it at every width, though Resources in Play counts them too. Side by side, the title and boxes share a line and the hint takes the full width below, wrapping to two lines if it must. Stacked, the boxes sit to the right of both lines, as on a phone.</td></tr>
       <tr><td>Spell slots block</td><td>Phone only. From 720 its counts are in Resources and beside each spell level, as in &ldquo;3 slots left&rdquo;.</td></tr>
