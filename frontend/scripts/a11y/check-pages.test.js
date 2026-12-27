@@ -351,6 +351,7 @@ describe('pinned', () => {
 
     it.each([
         ['is hidden', '<div style="display: none"><button id="row">Save</button></div>'],
+        ['is transparent', '<div style="opacity: 0"><button id="row">Save</button></div>'],
         ['is outside the element', '</div><button id="row">Save</button><div>'],
     ])('refuses a page whose short layout %s', async (_case, contents) => {
         await expect(check(styles + header(contents), { pinned })).rejects.toThrow(

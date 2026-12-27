@@ -116,22 +116,23 @@
         ];
     }
 
-    function rootOf(within) {
+    function rootOf(within = null) {
         return within === null ? document : document.querySelector(within);
     }
 
     function visibleControls(root) {
-        return [...root.querySelectorAll(CONTROLS)].filter(isShown);
+        return [...root.querySelectorAll(CONTROLS)].filter((control) =>
+            control.checkVisibility({ visibilityProperty: true }),
+        );
     }
 
     /** Whether something matching `selector` shows inside the element that `within` finds. */
     function isVisible(within, selector) {
         const matches = document.querySelector(within)?.querySelectorAll(selector) ?? [];
-        return [...matches].some(isShown);
-    }
-
-    function isShown(element) {
-        return element.checkVisibility({ visibilityProperty: true });
+        // A transparent control still answers taps, so only this check counts opacity.
+        return [...matches].some((element) =>
+            element.checkVisibility({ visibilityProperty: true, opacityProperty: true }),
+        );
     }
 
     async function axeViolations(root) {
