@@ -594,6 +594,22 @@ describe('SheetTabs', () => {
             },
         );
 
+        it('hands focus on from Stats after Home moves it there on a tablet', async () => {
+            const { rerender } = await render(tabs('character', 'tablet'));
+            await fireEvent(screen.getByRole('tab', { name: 'Character' }), 'keyDown', {
+                key: 'Home',
+                preventDefault: jest.fn(),
+            });
+
+            expect(focused()).toEqual(['tab', 'stats']);
+
+            await rerender(tabs('gear', 'desktop'));
+
+            expect(focused()).toEqual(['heading', 'stats']);
+
+            expect(page.focus).toHaveBeenLastCalledWith({ preventScroll: true });
+        });
+
         it.each([
             ['play', 'tablet', 'phone'],
             ['play', 'desktop', 'phone'],

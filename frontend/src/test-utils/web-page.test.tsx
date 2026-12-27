@@ -26,7 +26,10 @@ it('puts back everything the fake page and API replace', () => {
     const { OS } = Platform;
     const { fetch } = globalThis;
     const { focus } = View.prototype;
+    // One setting to put back and one to take away, whatever this machine has set.
+    const before = { ...process.env };
     process.env.EXPO_PUBLIC_API_URL = 'http://before.test';
+    delete process.env.EXPO_PUBLIC_API_TOKEN;
     try {
         startSheetApi();
         const page = mockWebPage();
@@ -52,5 +55,6 @@ it('puts back everything the fake page and API replace', () => {
         expect(process.env).not.toHaveProperty('EXPO_PUBLIC_API_TOKEN');
     } finally {
         delete process.env.EXPO_PUBLIC_API_URL;
+        Object.assign(process.env, before);
     }
 });
