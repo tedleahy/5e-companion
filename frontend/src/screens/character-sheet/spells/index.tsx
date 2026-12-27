@@ -32,6 +32,9 @@ export function SpellsTab({ sheet }: { sheet: CharacterSheet }) {
     const sideBySide =
         sheet.spellcasting.length > 1 && besidePlay && layout !== 'tablet' && !enlarged;
 
+    // An odd last card has a row to itself.
+    const pairedCards = sheet.spellcasting.length - (sheet.spellcasting.length % 2);
+
     const prepares = sheet.spellcasting.some(({ preparation }) => preparation !== null);
     const resources = visibleResources(sheet);
     const slotResources = resources.filter(({ kind }) => kind === 'spell_slots');
@@ -57,14 +60,14 @@ export function SpellsTab({ sheet }: { sheet: CharacterSheet }) {
                     testID="casting-cards"
                     style={[styles.cards, sideBySide && styles.sideBySide]}
                 >
-                    {sheet.spellcasting.map((source) => (
+                    {sheet.spellcasting.map((source, index) => (
                         <CastingCard
                             key={source.id}
                             source={source}
                             classes={sheet.classes}
                             resources={resources}
                             spells={sheet.spells}
-                            sideBySide={sideBySide}
+                            sideBySide={sideBySide && index < pairedCards}
                         />
                     ))}
                 </View>

@@ -34,8 +34,8 @@ type CastingCardProps = {
  * @param props.resources - The resources the card may count, resolved through
  *   `source.resource_ids`.
  * @param props.spells - The character's spells, used to name a single-use casting resource's spell.
- * @param props.sideBySide - Whether it shares a row with another card. It takes half the row, or all
- *   of it when it's the odd one out, with Change under the prepared total and each hint under its uses.
+ * @param props.sideBySide - Whether it shares a row with another card. It takes half the row, with
+ *   Change under the prepared total and each hint under its uses.
  */
 export function CastingCard({
     source,
@@ -55,7 +55,7 @@ export function CastingCard({
     const hasRows = source.preparation !== null || cardResources.length > 0;
 
     return (
-        <View testID="casting-card" style={[styles.card, sideBySide && styles.half]}>
+        <View testID="casting-card" style={[styles.card, sideBySide ? styles.half : styles.full]}>
             <View style={styles.head}>
                 <Heading level={2} style={[typography.rowName, styles.name]}>
                     {source.name}
@@ -186,6 +186,9 @@ const styles = StyleSheet.create({
         borderWidth: 2,
         borderColor: colors.structural,
         boxShadow: offsetShadow(5, 'accent'),
+    },
+    full: {
+        width: '100%',
     },
     // Too wide for three in a row, and growing evenly makes two equal cards.
     half: {

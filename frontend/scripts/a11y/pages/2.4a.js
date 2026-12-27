@@ -18,6 +18,23 @@ const twoCastingCards = {
     ],
 };
 
+/**
+ * Three casting cards, so the last has a row to itself. The second has eight uses and a long name,
+ * which put its boxes under the text at 720.
+ */
+const threeCastingCards = {
+    ...brenna,
+    spellcasting: [
+        ...brenna.spellcasting,
+        { ...brenna.spellcasting[1], id: 'ring', resource_ids: ['brenna-res-ring'] },
+    ],
+    resources: brenna.resources.map((resource) =>
+        resource.id === 'brenna-res-magic-initiate'
+            ? { ...resource, name: 'Staff of the woodlands', current: 5, maximum: 8 }
+            : resource,
+    ),
+};
+
 module.exports = [
     {
         name: 'sheet slot grid and spells at their narrowest',
@@ -32,6 +49,14 @@ module.exports = [
         route: '/characters/alarra?tab=spells',
         shows: 'Magic initiate',
         reply: () => ({ status: 200, body: twoCastingCards }),
+        widths: NARROWEST,
+        reuseAcrossWidths: true,
+    },
+    {
+        name: 'sheet three casting cards, one with eight uses',
+        route: '/characters/brenna?tab=spells',
+        shows: 'Staff of the woodlands',
+        reply: () => ({ status: 200, body: threeCastingCards }),
         widths: NARROWEST,
         reuseAcrossWidths: true,
     },

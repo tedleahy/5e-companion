@@ -667,6 +667,14 @@ function preparingWithFeat(): CharacterSheet {
     return { ...sheet, spellcasting: [...sheet.spellcasting, { ...featCard, resource_ids: [] }] };
 }
 
+/** Brenna with a third casting card, which has uses of its own. */
+function threeCastingCards(): CharacterSheet {
+    const sheet = loadSheetFixture('brenna');
+    const [, featCard] = sheet.spellcasting;
+    const ringCard = { ...featCard, id: 'ring', resource_ids: ['brenna-res-ring'] };
+    return { ...sheet, spellcasting: [...sheet.spellcasting, ringCard] };
+}
+
 describe('SpellsTab beside Play', () => {
     it.each(WIDE)('keeps card counters but no slot block in a %i-point window', async (width) => {
         await setWindow({ width });
@@ -747,10 +755,32 @@ describe('SpellsTab beside Play', () => {
 
         expect(cards()).toHaveStyle({ flexDirection: 'row', flexWrap: 'wrap', gap: 12 });
 
-        // Two to a row, and a card with no neighbor grows to fill its own.
+        // Two to a row.
         for (const card of screen.getAllByTestId('casting-card')) {
             expect(card).toHaveStyle({ flexBasis: '40%', flexGrow: 1 });
         }
+    });
+
+    it('gives an odd last card its whole row and the layout of a card on its own', async () => {
+        await setWindow({ width: 1280 });
+        await render(<SpellsTab sheet={threeCastingCards()} />);
+        const cards = screen.getAllByTestId('casting-card');
+
+        expect(cards).toHaveLength(3);
+
+        for (const card of cards.slice(0, 2)) {
+            expect(card).toHaveStyle({ flexBasis: '40%' });
+
+            expect(within(card).getByTestId('resource-title-line')).toBeOnTheScreen();
+        }
+
+        expect(cards[2]).toHaveStyle({ width: '100%' });
+
+        expect(cards[2]).not.toHaveStyle({ flexBasis: '40%' });
+
+        expect(within(cards[2]).getByTestId('resource-row')).toBeOnTheScreen();
+
+        expect(within(cards[2]).queryByTestId('resource-title-line')).toBeNull();
     });
 
     it('stacks casting cards again when enlarged text needs the width', async () => {

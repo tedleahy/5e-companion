@@ -1,5 +1,5 @@
 import { render, screen, within } from '@testing-library/react-native';
-import { Platform } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 
 import { setFontScale } from '@/test-utils/window';
 import { colors } from '@/theme';
@@ -128,6 +128,31 @@ describe('ResourceRow', () => {
         expect(screen.getByTestId('resource-row')).toHaveStyle({ flexDirection: 'column' });
     });
 
+    // How wide each name's longest word is in the bold font at 13.5 points, from its glyph widths.
+    it.each([
+        ['Staff of the woodlands', 71.1],
+        ['Divine intervention', 81],
+        ['Mummy warlock', 51.6],
+    ])('keeps room for the longest word of "%s", or wraps the pips', async (name, wordWidth) => {
+        await render(<ResourceRow name={name} summary="Long rest" current={5} maximum={8} />);
+        const reserved = () =>
+            StyleSheet.flatten(screen.getByTestId('resource-text').props.style).flexBasis;
+
+        expect(screen.getByTestId('resource-row')).toHaveStyle({ flexWrap: 'wrap' });
+
+        expect(reserved()).toBeGreaterThanOrEqual(wordWidth);
+
+        // Android ignores the reserved width of a child that can also shrink.
+        expect(screen.getByTestId('resource-text')).toHaveStyle({ flexGrow: 1, flexShrink: 0 });
+
+        // Any more would wrap the pips when there's plenty of room.
+        expect(reserved()).toBeLessThan(wordWidth * 1.25);
+
+        await setFontScale(1.3);
+
+        expect(reserved()).toBeGreaterThanOrEqual(wordWidth * 1.3);
+    });
+
     it('puts the summary on its own line under the name and pips when asked', async () => {
         await render(
             <ResourceRow
@@ -146,6 +171,9 @@ describe('ResourceRow', () => {
 
         // Pips that don't fit beside the name go under it instead of squeezing it.
         expect(titleLine).toHaveStyle({ flexDirection: 'row', flexWrap: 'wrap' });
+
+        // Android ignores the name's own width if it can also shrink, and squeezes it instead.
+        expect(within(titleLine).getByText('Two slots')).toHaveStyle({ flexShrink: 0 });
 
         // Above the summary, so presses just below a pip still reach it.
         expect(titleLine).toHaveStyle({ zIndex: 1 });

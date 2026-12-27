@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { useStackedRows } from '@/hooks/use-text-scale';
 import { colors, typography } from '@/theme';
@@ -19,6 +19,7 @@ type ResourceRowProps = {
 
 /**
  * Something with uses to spend: its name, a line about it, and its uses, as `ResourceUses` draws them.
+ * The uses go under the text when the name would have to split a word to fit beside them.
  *
  * @param props.name - The visible name of the resource.
  * @param props.controlLabel - Accessible name for the uses control. Defaults to the visible name.
@@ -41,6 +42,7 @@ export function ResourceRow({
     summaryBelow = false,
 }: ResourceRowProps) {
     const stacked = useStackedRows();
+    const { fontScale } = useWindowDimensions();
     const uses = (
         <ResourceUses
             name={controlLabel}
@@ -54,7 +56,7 @@ export function ResourceRow({
         return (
             <View testID="resource-row" style={[styles.rowBelow, ruled && styles.ruled]}>
                 <View testID="resource-title-line" style={styles.titleLine}>
-                    <Text style={[typography.rowName, styles.name]}>{name}</Text>
+                    <Text style={[typography.rowName, styles.text, styles.name]}>{name}</Text>
                     {uses}
                 </View>
                 <Text style={[typography.rowSummary, styles.summary]}>{summary}</Text>
@@ -67,15 +69,36 @@ export function ResourceRow({
             testID="resource-row"
             style={[styles.row, ruled && styles.ruled, stacked && styles.rowStacked]}
         >
-            <RowText name={name} summary={summary} stacked={stacked} />
+            <View
+                testID="resource-text"
+                style={!stacked && [styles.text, { flexBasis: longestWordWidth(name) * fontScale }]}
+            >
+                <RowText name={name} summary={summary} stacked />
+            </View>
             {uses}
         </View>
     );
 }
 
+/**
+ * At least how wide a name's longest word is at normal text size, in points. Each kind of letter
+ * counts as its widest in the bold font, so a word never gets less room than it needs.
+ */
+function longestWordWidth(name: string): number {
+    const ems = name.split(/\s+/).map((word) =>
+        [...word].reduce((sum, letter) => {
+            if (/[ijl'’.,]/.test(letter)) return sum + 0.3;
+            if (/[frt]/.test(letter)) return sum + 0.46;
+            return sum + (/[mw]/i.test(letter) ? 0.9 : 0.68);
+        }, 0),
+    );
+    return Math.max(...ems) * typography.rowName.fontSize;
+}
+
 const styles = StyleSheet.create({
     row: {
         flexDirection: 'row',
+        flexWrap: 'wrap',
         alignItems: 'center',
         gap: 10,
         paddingBottom: 11,
@@ -87,7 +110,15 @@ const styles = StyleSheet.create({
     },
     rowStacked: {
         flexDirection: 'column',
+        flexWrap: 'nowrap',
         alignItems: 'flex-start',
+    },
+    // It can't shrink, because native layout ignores the basis of a row's only child that can both
+    // grow and shrink, and the uses would never wrap.
+    text: {
+        flexGrow: 1,
+        flexShrink: 0,
+        maxWidth: '100%',
     },
     rowBelow: {
         flexDirection: 'column',
@@ -105,8 +136,6 @@ const styles = StyleSheet.create({
         zIndex: 1,
     },
     name: {
-        flexGrow: 1,
-        flexShrink: 1,
         color: colors.text,
     },
     summary: {
