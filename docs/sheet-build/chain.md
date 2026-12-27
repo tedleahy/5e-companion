@@ -188,8 +188,9 @@ So a step that changes what a screen or a mockup frame looks like lists those fr
 
 An entry with a `route` also needs `shows`, which is text on the finished page. The capture waits for it
 and fails without it. `data` is `fixtures` or `seeded`. Leave it out for `/component-library`, which calls
-no API. `state` is optional: `compact`, `loading`, `failed` or `unauthorized`. The capture refuses any
-other `data` or `state` before it builds the app.
+no API. `state` is optional: `compact`, `skills`, `loading`, `failed` or `unauthorized`. `tab` is optional
+too, and names the sheet tab to press. The capture refuses any other `data`, `state` or `tab` before it
+builds the app.
 [The front end's README](../../frontend/README.md#web-screenshots) says what each value does and describes
 the other fields.
 
