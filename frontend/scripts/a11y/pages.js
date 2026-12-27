@@ -4,6 +4,7 @@ const alarra = require('../../../contracts/character-sheet/alarra.json');
 const brenna = require('../../../contracts/character-sheet/brenna.json');
 const thorn = require('../../../contracts/character-sheet/thorn.json');
 const vesper = require('../../../contracts/character-sheet/vesper.json');
+const { ALL_WIDTHS, WIDTHS } = require('./widths');
 
 /** Frame 62. Kethra has no training, so saves and skills use the ability modifiers. */
 const scores = { str: 16, dex: 12, con: 14, int: 8, wis: 10, cha: 14 };
@@ -74,8 +75,6 @@ const levelingUpSheet = {
     level_up_draft: { id: 'draft-1', to_level: 4, completed_choices: 3, total_choices: 5 },
 };
 
-/** One window width for each layout in `useBreakpoint()`, in points. */
-const WIDTHS = [390, 820, 1180, 1440];
 /** The widths where Stats is a tab. Desktop always shows it, so there's nothing to click. */
 const STATS_TAB_WIDTHS = [390, 820, 1180];
 /**
@@ -269,10 +268,13 @@ const PAGES = [
         reuseAcrossWidths: true,
     },
     {
+        // Eight hit dice are the longest row of pips.
         name: 'sheet without spells',
         route: '/characters/thorn',
         shows: 'Warhammer',
         reply: () => ({ status: 200, body: thorn }),
+        widths: ALL_WIDTHS,
+        fits: true,
         reuseAcrossWidths: true,
     },
     {
@@ -280,6 +282,8 @@ const PAGES = [
         route: '/characters/alarra?tab=spells',
         shows: '11 of 11 prepared',
         reply: () => ({ status: 200, body: alarra }),
+        widths: ALL_WIDTHS,
+        fits: true,
         reuseAcrossWidths: true,
     },
     {

@@ -1,8 +1,6 @@
 const brenna = require('../../../../contracts/character-sheet/brenna.json');
 const thorn = require('../../../../contracts/character-sheet/thorn.json');
-
-/** The narrowest window for each wide layout, where the columns are tightest, in points. */
-const NARROWEST = { tablet: 720, tabletLandscape: 1024, desktop: 1280 };
+const { NARROWEST, NARROWEST_WIDTHS } = require('../widths');
 
 const warnedSheet = {
     ...brenna,
@@ -25,9 +23,9 @@ const warnedSheet = {
 module.exports = [
     ...[
         ['stats', 'Saving throws', [NARROWEST.tablet, NARROWEST.tabletLandscape]],
-        ['spells', 'Cantrips', Object.values(NARROWEST)],
-        ['gear', 'Prayer book', Object.values(NARROWEST)],
-        ['character', 'About Brenna', Object.values(NARROWEST)],
+        ['spells', 'Cantrips', NARROWEST_WIDTHS],
+        ['gear', 'Prayer book', NARROWEST_WIDTHS],
+        ['character', 'About Brenna', NARROWEST_WIDTHS],
     ].map(([tab, shows, widths]) => ({
         name: `sheet ${tab} column at its narrowest`,
         route: `/characters/brenna?tab=${tab}`,
@@ -51,13 +49,6 @@ module.exports = [
         shows: 'Hunger of Hadar is no longer in your sources.',
         reply: () => ({ status: 200, body: warnedSheet }),
         widths: [390, NARROWEST.tablet, 1440],
-        reuseAcrossWidths: true,
-    },
-    {
-        name: 'sheet strips',
-        route: '/component-library?section=SheetStrip',
-        shows: 'SheetStrip',
-        widths: [390, ...Object.values(NARROWEST)],
         reuseAcrossWidths: true,
     },
 ];
