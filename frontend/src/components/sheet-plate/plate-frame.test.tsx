@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react-native';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 
 import type { Element } from '@/test-utils/sheet-queries';
 import { setWindow } from '@/test-utils/window';
@@ -10,9 +10,9 @@ import { PlateFrame } from './plate-frame';
 beforeEach(() => setWindow({ width: 1920, fontScale: 1 }));
 
 /** Renders a frame and returns its band and the row of contents inside it. */
-async function renderFrame() {
+async function renderFrame({ compact }: { compact?: boolean } = {}) {
     await render(
-        <PlateFrame attached={false} testID="plate">
+        <PlateFrame attached={false} compact={compact} testID="plate">
             <Text>Contents</Text>
         </PlateFrame>,
     );
@@ -45,5 +45,20 @@ describe('PlateFrame', () => {
         const { contents } = await renderFrame();
 
         expect(contents).toHaveStyle({ columnGap });
+    });
+
+    it.each([844, 1280, 1440])('keeps a compact plate to one tight row at %i', async (width) => {
+        await setWindow({ width });
+        const tall = await renderFrame();
+        const { paddingLeft, paddingRight } = StyleSheet.flatten(tall.contents.props.style);
+        await screen.unmount();
+        const { contents } = await renderFrame({ compact: true });
+
+        expect(contents).toHaveStyle({ flexWrap: 'nowrap', columnGap: 9 });
+
+        expect(contents).toHaveStyle({ paddingTop: 6, paddingBottom: 6 });
+
+        // The strip below keeps its sides, so the plate has to as well.
+        expect(contents).toHaveStyle({ paddingLeft, paddingRight });
     });
 });
