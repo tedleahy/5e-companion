@@ -668,16 +668,28 @@ function preparingWithFeat(): CharacterSheet {
 }
 
 describe('SpellsTab beside Play', () => {
-    it.each(WIDE)('leaves every counter to Resources in a %i-point window', async (width) => {
+    it.each(WIDE)('keeps card counters but no slot block in a %i-point window', async (width) => {
         await setWindow({ width });
         await render(<SpellsTab sheet={loadSheetFixture('brenna')} />);
 
-        expect(screen.getAllByTestId('casting-card').map(texts)).toEqual([
-            ['Pact magic', 'Warlock 6', 'Cha', 'Ability', '15', 'Save DC', '+7', 'Attack'],
-            ['Magic initiate', 'Feat', 'Wis', 'Ability', '12', 'Save DC', '+4', 'Attack'],
-        ]);
+        const expectedCards = [
+            [
+                ...['Pact magic', 'Warlock 6'],
+                ...['Cha', 'Ability', '15', 'Save DC', '+7', 'Attack'],
+                ...['Two slots', 'Always cast at 3rd level, short rest'],
+            ],
+            [
+                ...['Magic initiate', 'Feat'],
+                ...['Wis', 'Ability', '12', 'Save DC', '+4', 'Attack'],
+                ...['One casting', 'Cure wounds, once per long rest'],
+            ],
+        ];
+        expect(screen.getAllByTestId('casting-card').map(texts)).toEqual(expectedCards);
 
-        expect(screen.queryByRole('adjustable')).toBeNull();
+        expect(screen.getAllByRole('adjustable').map(({ props }) => props['aria-label'])).toEqual([
+            'Two slots',
+            'One casting',
+        ]);
 
         expect(blocks()['1st level']).toContain('2 paths');
 
@@ -703,7 +715,7 @@ describe('SpellsTab beside Play', () => {
         expect(blocks()['1st level'][0]).toBe('3 slots left');
     });
 
-    it('drops and restores its counters as the window crosses 720, keeping the search', async () => {
+    it('drops and restores the slot block as the window crosses 720, keeping the search', async () => {
         await render(<SpellsTab sheet={loadSheetFixture('alarra')} />);
         await fireEvent.changeText(screen.getByLabelText('Find a prepared spell'), 'bless');
 
@@ -750,6 +762,27 @@ describe('SpellsTab beside Play', () => {
         await setFontScale(1.5);
 
         expect(screen.getByTestId('casting-cards')).toHaveStyle({ flexDirection: 'column' });
+    });
+
+    it('gives a hint its own line only in a card that shares its row', async () => {
+        const brenna = loadSheetFixture('brenna');
+        await render(<SpellsTab sheet={brenna} />);
+        const titleLines = () => screen.queryAllByTestId('resource-title-line').map(texts);
+
+        expect(titleLines()).toEqual([]);
+
+        await setWindow({ width: 1023 });
+
+        expect(titleLines()).toEqual([]);
+
+        await setWindow({ width: 1024 });
+
+        expect(titleLines()).toEqual([['Two slots'], ['One casting']]);
+
+        const pactOnly = { ...brenna, spellcasting: brenna.spellcasting.slice(0, 1) };
+        await screen.rerender(<SpellsTab sheet={pactOnly} />);
+
+        expect(titleLines()).toEqual([]);
     });
 
     it('puts Change under the prepared total only in a card that shares its row', async () => {

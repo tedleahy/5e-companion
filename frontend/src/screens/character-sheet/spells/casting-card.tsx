@@ -32,10 +32,10 @@ type CastingCardProps = {
  * @param props.source - The casting source to render.
  * @param props.classes - The character's classes, used to name a subclass's always-prepared spells.
  * @param props.resources - The resources the card may count, resolved through
- *   `source.resource_ids`. Empty when Play is on screen too, since Resources there counts them.
+ *   `source.resource_ids`.
  * @param props.spells - The character's spells, used to name a single-use casting resource's spell.
  * @param props.sideBySide - Whether it shares a row with another card. It takes half the row, or all
- *   of it when it's the odd one out, and puts Change under the prepared total.
+ *   of it when it's the odd one out, with Change under the prepared total and each hint under its uses.
  */
 export function CastingCard({
     source,
@@ -91,6 +91,7 @@ export function CastingCard({
                             maximum={resource.maximum}
                             unlimited={resource.unlimited}
                             ruled={source.preparation !== null || index > 0}
+                            summaryBelow={sideBySide}
                         />
                     ))}
                 </View>

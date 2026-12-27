@@ -1004,10 +1004,12 @@ All dated 14 September 2026.
   scrim: the control that opened it keeps its pressed ring, opening another
   detail replaces the content, and Close or Escape returns focus to the opener.
   Its rose shadow falls left, as the bottom sheet's falls up.
-- **One counter per screen.** With Play and Spells both visible, the casting
-  cards drop their slot rows and Magic initiate's use, which Resources already
-  shows, and sit side by side. On a phone Play and Spells are separate tabs, so
-  both keep their counters.
+- **Casting cards keep their counters.** With Play and Spells both visible, the
+  cards sit side by side and still show Pact Magic's slots and Magic initiate's
+  use, with the hint under each, so a character's casting reads in one place.
+  Only the shared spell slots block goes, because Resources and the spell level
+  headings already count those. This replaced "one counter per screen" on
+  27 December 2026. Phones keep both.
 - **The pad takes typing.** The amount is a field and Enter applies it. The
   stepper and quick amounts stay.
 - Hints say click where the phone says tap.

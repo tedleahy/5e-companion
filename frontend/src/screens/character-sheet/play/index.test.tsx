@@ -101,7 +101,7 @@ describe('PlayTab', () => {
         expect(blocks().Resources).toEqual(expectedResources);
     });
 
-    // On a wide sheet these are the only counters, because Spells leaves its own out.
+    // On a wide sheet, Spells leaves its slot block out, so Play has to have every slot.
     it.each([720, 1024, 1280])('counts every slot and use once at %i points', async (width) => {
         await setWindow({ width });
         await render(<PlayTab sheet={loadSheetFixture('brenna')} />);

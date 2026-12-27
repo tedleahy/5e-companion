@@ -5,10 +5,17 @@ const thorn = require('../../../../contracts/character-sheet/thorn.json');
 /** The narrowest window for each wide layout, where the columns are tightest, in points. */
 const NARROWEST = [720, 1024, 1280];
 
-/** A Cleric with Magic initiate: two casting cards, one with Change. They stack at 720. */
+/**
+ * A Cleric with Magic initiate: two casting cards, one with Change and one with a use to spend. They
+ * stack at 720.
+ */
 const twoCastingCards = {
     ...alarra,
-    spellcasting: [...alarra.spellcasting, { ...brenna.spellcasting[1], resource_ids: [] }],
+    spellcasting: [...alarra.spellcasting, brenna.spellcasting[1]],
+    resources: [
+        ...alarra.resources,
+        ...brenna.resources.filter(({ id }) => id === 'brenna-res-magic-initiate'),
+    ],
 };
 
 module.exports = [

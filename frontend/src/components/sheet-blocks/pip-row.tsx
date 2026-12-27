@@ -112,7 +112,12 @@ function Pip({ filled, width, alone }: { filled: boolean; width: number; alone: 
 const styles = StyleSheet.create({
     pips: {
         flexDirection: 'row',
-        gap: PIP_GAP,
+        // Seven or eight don't fit across a half-width casting card. Wrapped lines are far enough
+        // apart that their hit areas don't overlap.
+        flexWrap: 'wrap',
+        maxWidth: '100%',
+        columnGap: PIP_GAP,
+        rowGap: FULL_SLOP * 2,
     },
     focusRing: {
         outlineStyle: 'solid',

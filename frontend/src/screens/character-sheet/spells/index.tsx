@@ -20,8 +20,8 @@ type SpellGroup = {
 
 /**
  * The Spells tab: casting cards, shared spell slots, a live find field, and castable spells
- * grouped by level in the API's order. A wide sheet shows Play beside it, so there the slots and uses
- * are left to Play's Resources.
+ * grouped by level in the API's order. A wide sheet shows Play beside it, so there the shared slots are
+ * left to Play's Resources. Casting cards always count their own uses.
  */
 export function SpellsTab({ sheet }: { sheet: CharacterSheet }) {
     const [search, setSearch] = useCharacterSearch(sheet.id);
@@ -62,7 +62,7 @@ export function SpellsTab({ sheet }: { sheet: CharacterSheet }) {
                             key={source.id}
                             source={source}
                             classes={sheet.classes}
-                            resources={besidePlay ? [] : resources}
+                            resources={resources}
                             spells={sheet.spells}
                             sideBySide={sideBySide}
                         />

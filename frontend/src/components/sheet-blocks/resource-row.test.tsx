@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react-native';
+import { render, screen, within } from '@testing-library/react-native';
 import { Platform } from 'react-native';
 
 import { setFontScale } from '@/test-utils/window';
@@ -126,5 +126,37 @@ describe('ResourceRow', () => {
         await setFontScale(2);
 
         expect(screen.getByTestId('resource-row')).toHaveStyle({ flexDirection: 'column' });
+    });
+
+    it('puts the summary on its own line under the name and pips when asked', async () => {
+        await render(
+            <ResourceRow
+                name="Two slots"
+                summary="Short rest"
+                current={1}
+                maximum={2}
+                summaryBelow
+            />,
+        );
+        const titleLine = screen.getByTestId('resource-title-line');
+
+        expect(titleLine).toHaveTextContent('Two slots');
+
+        expect(within(titleLine).getByRole('adjustable', { name: 'Two slots' })).toBeOnTheScreen();
+
+        // Pips that don't fit beside the name go under it instead of squeezing it.
+        expect(titleLine).toHaveStyle({ flexDirection: 'row', flexWrap: 'wrap' });
+
+        // Above the summary, so presses just below a pip still reach it.
+        expect(titleLine).toHaveStyle({ zIndex: 1 });
+
+        expect(screen.getByText('Short rest')).toHaveStyle({ color: colors.dim });
+
+        expect(screen.getByTestId('resource-row')).toHaveStyle({ flexDirection: 'column' });
+
+        // Enlarged text needs the pips' width too, so they go last as in any other row.
+        await setFontScale(2);
+
+        expect(screen.queryByTestId('resource-title-line')).toBeNull();
     });
 });

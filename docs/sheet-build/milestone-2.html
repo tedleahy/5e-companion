@@ -399,10 +399,12 @@
             resource blocks. Keeping these together gives one step responsibility for every
             counter shared between the two sections.</p>
           <ul>
-            <li>When Play and Spells share the screen, keep slot and use counters in Resources
-              alone, including Magic initiate. Retain casting statistics, prepared totals and
-              spell paths. Stack casting cards on portrait tablets and place them side by side
-              on landscape tablets and desktop. Keep phone counters as they are.</li>
+            <li>When Play and Spells share the screen, count shared spell slots in Resources
+              alone. Casting cards keep their own slots and uses, such as Pact magic and Magic
+              initiate, with each hint under its counter when cards sit side by side. Retain
+              casting statistics, prepared totals and spell paths. Stack casting cards on
+              portrait tablets and place them side by side on landscape tablets and desktop.
+              Keep phone counters as they are.</li>
             <li>Fit attacks, resource pips and the slot grid to the available width. Preserve
               spell filtering, the API's ordering and the phone blocks. Use "Tap" on tablet and
               "Click" on desktop for the Resources hint.</li>
@@ -523,7 +525,8 @@
             <li>At each breakpoint the plate, strip and columns align. At 1920 the content
               stays centred at 1440 while the backgrounds fill the window.</li>
             <li>Changing tabs, rotating and resizing preserve the expected selection, focus
-              and scroll positions. Counters appear once when Play and Spells are both visible.</li>
+              and scroll positions. When Play and Spells are both visible, shared spell
+              slots appear only in Play, and casting cards keep their own counters.</li>
             <li>The simplification decisions and independent final review are recorded.
               <code>bin/check-milestone</code> passes frontend, accessibility, hit areas, smoke
               tests and Rails CI at the final commit.
