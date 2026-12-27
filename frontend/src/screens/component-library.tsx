@@ -707,7 +707,7 @@ const ENTRIES: Entry[] = [
         name: 'WideSheetPlate',
         path: 'src/components/sheet-plate/wide-sheet-plate.tsx',
         description:
-            'The sheet header from 720 points wide: two rows on a tablet, one from 1280. Resize the window to see each.',
+            'The sheet header from 720 points wide: two rows on a tablet, one from 1280. Resize the window to see each. A window under 480 tall gets the compact row, drawn last here.',
         fullWidth: true,
         demo: () => DEMO_SHEETS && <WidePlateDemos sheets={DEMO_SHEETS} />,
     },
@@ -1195,7 +1195,7 @@ function AttachedPlateDemo({
 }
 
 /**
- * The wide plate for each character, across the whole window.
+ * The wide plate for each character, across the whole window, then the compact row a short window gets.
  *
  * @param props.sheets - The fixture characters to show.
  */
@@ -1204,15 +1204,23 @@ function WidePlateDemos({ sheets }: { sheets: DemoSheets }) {
 
     return (
         <View style={styles.wideDemos}>
-            {[
-                sheets.brenna,
-                sheets.alarra,
-                sheets.vesperAfflicted,
-                sheets.thorn,
-                sheets.kethraSparse,
-            ].map((sheet) => (
-                <WideSheetPlate key={sheet.id} sheet={sheet} headingLevel={3} attached={false} />
-            ))}
+            {[false, true].flatMap((compact) =>
+                [
+                    sheets.brenna,
+                    sheets.alarra,
+                    sheets.vesperAfflicted,
+                    sheets.thorn,
+                    sheets.kethraSparse,
+                ].map((sheet) => (
+                    <WideSheetPlate
+                        key={`${sheet.id}-${compact}`}
+                        sheet={sheet}
+                        headingLevel={3}
+                        attached={false}
+                        compact={compact}
+                    />
+                )),
+            )}
         </View>
     );
 }

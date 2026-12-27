@@ -355,7 +355,10 @@ describe('ComponentLibrary', () => {
         await setWindow({ width: 1440 });
         await render(<ComponentLibrary section="WideSheetPlate" />);
 
-        expect(screen.getByRole('heading', { name: 'Vesper Quill' })).toBeOnTheScreen();
+        // The tall plate, then the compact row, in a window of any height.
+        expect(screen.getAllByRole('heading', { name: 'Vesper Quill' })).toHaveLength(2);
+
+        expect(screen.getAllByText('Poisoned +1')).toHaveLength(1);
 
         // Cancels the page's padding. Setting the window's width would run under a scrollbar.
         expect(screen.getByTestId('full-width-demo')).toHaveStyle({ marginHorizontal: -24 });

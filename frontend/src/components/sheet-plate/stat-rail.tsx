@@ -17,8 +17,8 @@ type StatRailProps = {
 };
 
 /**
- * The armor class ring and stat tiles on the tall plates: Initiative, Speed, then Spell save, or
- * Proficiency for a character with no spellcasting.
+ * The armor class ring and stat tiles on every plate but the phone's compact one: Initiative, Speed,
+ * then Spell save, or Proficiency for a character with no spellcasting.
  *
  * @param props.sheet - The character whose numbers to show.
  * @param props.onArmorPress - Runs when the armor class ring is pressed.
@@ -49,6 +49,7 @@ export function StatRail({
             <RailTile
                 style={tileStyle}
                 label="Initiative"
+                plateControl="initiative"
                 value={formatSigned(sheet.initiative.value)}
                 overridden={sheet.initiative.override !== null}
                 onPress={onInitiativePress}
@@ -56,6 +57,7 @@ export function StatRail({
             <RailTile
                 style={tileStyle}
                 label="Speed"
+                plateControl="speed"
                 value={sheet.speed.value !== null ? String(sheet.speed.value) : null}
                 overridden={sheet.speed.override !== null}
                 onPress={onSpeedPress}
@@ -64,6 +66,7 @@ export function StatRail({
                 <RailTile
                     style={tileStyle}
                     label="Spell save"
+                    plateControl="fourth-stat"
                     value={
                         primaryCasting.save_dc.value !== null
                             ? String(primaryCasting.save_dc.value)
@@ -76,6 +79,7 @@ export function StatRail({
                 <RailTile
                     style={tileStyle}
                     label="Proficiency"
+                    plateControl="fourth-stat"
                     value={formatSigned(sheet.proficiency_bonus)}
                     onPress={onFourthTilePress}
                 />
