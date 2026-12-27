@@ -29,6 +29,20 @@ function spellNames(title: string): string[] {
     ];
 }
 
+/** Everything each of Brenna's casting cards says, at any width. */
+const BRENNA_CARDS = [
+    [
+        ...['Pact magic', 'Warlock 6'],
+        ...['Cha', 'Ability', '15', 'Save DC', '+7', 'Attack'],
+        ...['Two slots', 'Always cast at 3rd level, short rest'],
+    ],
+    [
+        ...['Magic initiate', 'Feat'],
+        ...['Wis', 'Ability', '12', 'Save DC', '+4', 'Attack'],
+        ...['One casting', 'Cure wounds, once per long rest'],
+    ],
+];
+
 describe('SpellsTab', () => {
     it("shows Brenna's casting cards, find field and spell blocks as frame 3 does", async () => {
         await render(<SpellsTab sheet={loadSheetFixture('brenna')} />);
@@ -43,11 +57,7 @@ describe('SpellsTab', () => {
         ]);
 
         const [pactCard, featCard] = screen.getAllByTestId('casting-card');
-        expect(texts(pactCard)).toEqual([
-            ...['Pact magic', 'Warlock 6'],
-            ...['Cha', 'Ability', '15', 'Save DC', '+7', 'Attack'],
-            ...['Two slots', 'Always cast at 3rd level, short rest'],
-        ]);
+        expect([pactCard, featCard].map(texts)).toEqual(BRENNA_CARDS);
 
         expect(within(pactCard).getByTestId('resource-row')).not.toHaveStyle({
             borderTopWidth: 1.5,
@@ -57,12 +67,6 @@ describe('SpellsTab', () => {
             'aria-valuetext',
             '1 of 2 left',
         );
-
-        expect(texts(featCard)).toEqual([
-            ...['Magic initiate', 'Feat'],
-            ...['Wis', 'Ability', '12', 'Save DC', '+4', 'Attack'],
-            ...['One casting', 'Cure wounds, once per long rest'],
-        ]);
 
         expect(within(featCard).getByTestId('resource-row')).not.toHaveStyle({
             borderTopWidth: 1.5,
@@ -680,19 +684,7 @@ describe('SpellsTab beside Play', () => {
         await setWindow({ width });
         await render(<SpellsTab sheet={loadSheetFixture('brenna')} />);
 
-        const expectedCards = [
-            [
-                ...['Pact magic', 'Warlock 6'],
-                ...['Cha', 'Ability', '15', 'Save DC', '+7', 'Attack'],
-                ...['Two slots', 'Always cast at 3rd level, short rest'],
-            ],
-            [
-                ...['Magic initiate', 'Feat'],
-                ...['Wis', 'Ability', '12', 'Save DC', '+4', 'Attack'],
-                ...['One casting', 'Cure wounds, once per long rest'],
-            ],
-        ];
-        expect(screen.getAllByTestId('casting-card').map(texts)).toEqual(expectedCards);
+        expect(screen.getAllByTestId('casting-card').map(texts)).toEqual(BRENNA_CARDS);
 
         expect(screen.getAllByRole('adjustable').map(({ props }) => props['aria-label'])).toEqual([
             'Two slots',
