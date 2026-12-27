@@ -29,6 +29,20 @@ function spellNames(title: string): string[] {
     ];
 }
 
+/** Everything each of Brenna's casting cards says, at any width. */
+const BRENNA_CARDS = [
+    [
+        ...['Pact magic', 'Warlock 6'],
+        ...['Cha', 'Ability', '15', 'Save DC', '+7', 'Attack'],
+        ...['Two slots', 'Always cast at 3rd level, short rest'],
+    ],
+    [
+        ...['Magic initiate', 'Feat'],
+        ...['Wis', 'Ability', '12', 'Save DC', '+4', 'Attack'],
+        ...['One casting', 'Cure wounds, once per long rest'],
+    ],
+];
+
 describe('SpellsTab', () => {
     it("shows Brenna's casting cards, find field and spell blocks as frame 3 does", async () => {
         await render(<SpellsTab sheet={loadSheetFixture('brenna')} />);
@@ -43,11 +57,7 @@ describe('SpellsTab', () => {
         ]);
 
         const [pactCard, featCard] = screen.getAllByTestId('casting-card');
-        expect(texts(pactCard)).toEqual([
-            ...['Pact magic', 'Warlock 6'],
-            ...['Cha', 'Ability', '15', 'Save DC', '+7', 'Attack'],
-            ...['Two slots', 'Always cast at 3rd level, short rest'],
-        ]);
+        expect([pactCard, featCard].map(texts)).toEqual(BRENNA_CARDS);
 
         expect(within(pactCard).getByTestId('resource-row')).not.toHaveStyle({
             borderTopWidth: 1.5,
@@ -57,12 +67,6 @@ describe('SpellsTab', () => {
             'aria-valuetext',
             '1 of 2 left',
         );
-
-        expect(texts(featCard)).toEqual([
-            ...['Magic initiate', 'Feat'],
-            ...['Wis', 'Ability', '12', 'Save DC', '+4', 'Attack'],
-            ...['One casting', 'Cure wounds, once per long rest'],
-        ]);
 
         expect(within(featCard).getByTestId('resource-row')).not.toHaveStyle({
             borderTopWidth: 1.5,
@@ -447,13 +451,13 @@ describe('SpellsTab', () => {
         expect(blocks()['3rd level'][0]).toBe('0 slots left');
 
         const slots = within(screen.getAllByTestId('block')[0]);
-        expect(slots.getAllByTestId('resource-row')[0]).toHaveStyle({ flexDirection: 'row' });
+        expect(slots.getAllByTestId('resource-line')[0]).toHaveStyle({ flexDirection: 'row' });
 
         expect(screen.getByTestId('preparation-row')).toHaveStyle({ flexDirection: 'row' });
 
         await setFontScale(1.5);
 
-        expect(slots.getAllByTestId('resource-row')[0]).toHaveStyle({ flexDirection: 'column' });
+        expect(slots.getAllByTestId('resource-line')[0]).toHaveStyle({ flexDirection: 'column' });
 
         expect(screen.getByTestId('preparation-row')).toHaveStyle({ flexDirection: 'column' });
     });
@@ -680,19 +684,7 @@ describe('SpellsTab beside Play', () => {
         await setWindow({ width });
         await render(<SpellsTab sheet={loadSheetFixture('brenna')} />);
 
-        const expectedCards = [
-            [
-                ...['Pact magic', 'Warlock 6'],
-                ...['Cha', 'Ability', '15', 'Save DC', '+7', 'Attack'],
-                ...['Two slots', 'Always cast at 3rd level, short rest'],
-            ],
-            [
-                ...['Magic initiate', 'Feat'],
-                ...['Wis', 'Ability', '12', 'Save DC', '+4', 'Attack'],
-                ...['One casting', 'Cure wounds, once per long rest'],
-            ],
-        ];
-        expect(screen.getAllByTestId('casting-card').map(texts)).toEqual(expectedCards);
+        expect(screen.getAllByTestId('casting-card').map(texts)).toEqual(BRENNA_CARDS);
 
         expect(screen.getAllByRole('adjustable').map(({ props }) => props['aria-label'])).toEqual([
             'Two slots',
@@ -765,22 +757,19 @@ describe('SpellsTab beside Play', () => {
         await setWindow({ width: 1280 });
         await render(<SpellsTab sheet={threeCastingCards()} />);
         const cards = screen.getAllByTestId('casting-card');
+        const lines = cards.map((card) => texts(within(card).getByTestId('resource-line')));
 
-        expect(cards).toHaveLength(3);
+        expect(lines).toEqual([
+            ['Two slots'],
+            ['One casting'],
+            ['Ring of spell storing', 'Stored levels, refilled by hand'],
+        ]);
 
-        for (const card of cards.slice(0, 2)) {
-            expect(card).toHaveStyle({ flexBasis: '40%' });
-
-            expect(within(card).getByTestId('resource-title-line')).toBeOnTheScreen();
-        }
+        for (const card of cards.slice(0, 2)) expect(card).toHaveStyle({ flexBasis: '40%' });
 
         expect(cards[2]).toHaveStyle({ width: '100%' });
 
         expect(cards[2]).not.toHaveStyle({ flexBasis: '40%' });
-
-        expect(within(cards[2]).getByTestId('resource-row')).toBeOnTheScreen();
-
-        expect(within(cards[2]).queryByTestId('resource-title-line')).toBeNull();
     });
 
     it('stacks casting cards again when enlarged text needs the width', async () => {
@@ -797,22 +786,26 @@ describe('SpellsTab beside Play', () => {
     it('gives a hint its own line only in a card that shares its row', async () => {
         const brenna = loadSheetFixture('brenna');
         await render(<SpellsTab sheet={brenna} />);
-        const titleLines = () => screen.queryAllByTestId('resource-title-line').map(texts);
+        const lines = () => screen.getAllByTestId('resource-line').map(texts);
+        const besideUses = [
+            ['Two slots', 'Always cast at 3rd level, short rest'],
+            ['One casting', 'Cure wounds, once per long rest'],
+        ];
 
-        expect(titleLines()).toEqual([]);
+        expect(lines()).toEqual(besideUses);
 
         await setWindow({ width: 1023 });
 
-        expect(titleLines()).toEqual([]);
+        expect(lines()).toEqual(besideUses);
 
         await setWindow({ width: 1024 });
 
-        expect(titleLines()).toEqual([['Two slots'], ['One casting']]);
+        expect(lines()).toEqual([['Two slots'], ['One casting']]);
 
         const pactOnly = { ...brenna, spellcasting: brenna.spellcasting.slice(0, 1) };
         await screen.rerender(<SpellsTab sheet={pactOnly} />);
 
-        expect(titleLines()).toEqual([]);
+        expect(lines()).toEqual(besideUses.slice(0, 1));
     });
 
     it('puts Change under the prepared total only in a card that shares its row', async () => {

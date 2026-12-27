@@ -4,6 +4,8 @@ import { StyleSheet, useWindowDimensions } from 'react-native';
 import type { CharacterSheet } from '@/api/character-sheet';
 import { MarkButton, type MarkTone } from '@/components/marks';
 
+import type { PlateStatus } from './plate-control';
+
 /** Above this system text size, a one-row plate has no room for a status mark. */
 const MAX_FONT_SCALE = 1.3;
 
@@ -43,6 +45,7 @@ export function CompactStatusMark({
             aria-label={status.ariaLabel}
             opensDialog={status.opensDialog}
             plateControl={status.tone === 'conc' ? 'concentration' : 'status'}
+            plateStatus={status.plateStatus}
             style={styles.mark}
             onPress={status.onPress}
         />
@@ -50,6 +53,8 @@ export function CompactStatusMark({
 }
 
 type CompactStatus = {
+    /** Which status it is, as `plateControlProps` takes it. Left out when it stands for several. */
+    plateStatus?: PlateStatus;
     label: string;
     tone: MarkTone;
     ariaLabel: string;
@@ -62,27 +67,31 @@ function pickCompactStatus(
     sheet: CharacterSheet,
     handlers: { onConcentrationPress?: () => void; onStatusPress?: () => void },
 ): CompactStatus | null {
-    const badLabels = [
-        ...sheet.conditions.map((condition) => condition.name),
-        ...(sheet.exhaustion_level > 0 ? [`Exhaustion ${sheet.exhaustion_level}`] : []),
-    ];
+    const bad: { plateStatus: PlateStatus; label: string }[] = sheet.conditions.map(
+        ({ key, name }) => ({ plateStatus: `condition:${key}`, label: name }),
+    );
+    if (sheet.exhaustion_level > 0) {
+        bad.push({ plateStatus: 'exhaustion', label: `Exhaustion ${sheet.exhaustion_level}` });
+    }
 
-    if (badLabels.length === 1) {
+    if (bad.length === 1) {
+        const [{ plateStatus, label }] = bad;
         return {
-            label: badLabels[0],
+            plateStatus,
+            label,
             tone: 'bad',
-            ariaLabel: `${badLabels[0]}, open status`,
+            ariaLabel: `${label}, open status`,
             opensDialog: true,
             onPress: handlers.onStatusPress,
         };
     }
 
-    if (badLabels.length > 1) {
-        const label = `${badLabels[0]} +${badLabels.length - 1}`;
+    if (bad.length > 1) {
+        const label = `${bad[0].label} +${bad.length - 1}`;
         return {
             label,
             tone: 'bad',
-            ariaLabel: `${label}. ${badLabels.join(', ')}, open status`,
+            ariaLabel: `${label}. ${bad.map((status) => status.label).join(', ')}, open status`,
             opensDialog: true,
             onPress: handlers.onStatusPress,
         };
@@ -101,6 +110,7 @@ function pickCompactStatus(
 
     if (sheet.inspiration) {
         return {
+            plateStatus: 'inspiration',
             label: 'Inspired',
             tone: 'ok',
             ariaLabel: 'Inspired, open status',

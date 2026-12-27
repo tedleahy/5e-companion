@@ -43,39 +43,40 @@ export function ResourceRow({
 }: ResourceRowProps) {
     const stacked = useStackedRows();
     const { fontScale } = useWindowDimensions();
-    const uses = (
-        <ResourceUses
-            name={controlLabel}
-            current={current}
-            maximum={maximum}
-            unlimited={unlimited}
-        />
-    );
-
-    if (summaryBelow && !stacked) {
-        return (
-            <View testID="resource-row" style={[styles.rowBelow, ruled && styles.ruled]}>
-                <View testID="resource-title-line" style={styles.titleLine}>
-                    <Text style={[typography.rowName, styles.text, styles.name]}>{name}</Text>
-                    {uses}
-                </View>
-                <Text style={[typography.rowSummary, styles.summary]}>{summary}</Text>
-            </View>
-        );
-    }
+    const below = summaryBelow && !stacked;
 
     return (
-        <View
-            testID="resource-row"
-            style={[styles.row, ruled && styles.ruled, stacked && styles.rowStacked]}
-        >
+        <View testID="resource-row" style={[styles.row, ruled && styles.ruled]}>
+            {/* The uses stay second in this line wherever the summary goes, so that they keep
+                keyboard focus when a resize moves it. */}
             <View
-                testID="resource-text"
-                style={!stacked && [styles.text, { flexBasis: longestWordWidth(name) * fontScale }]}
+                testID="resource-line"
+                style={[styles.line, below && styles.lineAbove, stacked && styles.lineStacked]}
             >
-                <RowText name={name} summary={summary} stacked />
+                {/* Different elements, because Android would keep the reserved width of one that lost it. */}
+                {below ? (
+                    <Text style={[typography.rowName, styles.text, styles.name]}>{name}</Text>
+                ) : (
+                    <View
+                        testID="resource-text"
+                        style={
+                            !stacked && [
+                                styles.text,
+                                { flexBasis: longestWordWidth(name) * fontScale },
+                            ]
+                        }
+                    >
+                        <RowText name={name} summary={summary} stacked />
+                    </View>
+                )}
+                <ResourceUses
+                    name={controlLabel}
+                    current={current}
+                    maximum={maximum}
+                    unlimited={unlimited}
+                />
             </View>
-            {uses}
+            {below && <Text style={[typography.rowSummary, styles.summary]}>{summary}</Text>}
         </View>
     );
 }
@@ -97,10 +98,7 @@ function longestWordWidth(name: string): number {
 
 const styles = StyleSheet.create({
     row: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        gap: 10,
+        gap: 4,
         paddingBottom: 11,
     },
     ruled: {
@@ -108,7 +106,20 @@ const styles = StyleSheet.create({
         borderTopWidth: 1.5,
         borderTopColor: colors.rule,
     },
-    rowStacked: {
+    // Uses that don't fit beside the text wrap under it, so a long row of pips never splits a word.
+    line: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        columnGap: 10,
+        rowGap: 10,
+    },
+    lineAbove: {
+        rowGap: 4,
+        // Pips answer 11 points below themselves, which the summary would otherwise cover.
+        zIndex: 1,
+    },
+    lineStacked: {
         flexDirection: 'column',
         flexWrap: 'nowrap',
         alignItems: 'flex-start',
@@ -119,21 +130,6 @@ const styles = StyleSheet.create({
         flexGrow: 1,
         flexShrink: 0,
         maxWidth: '100%',
-    },
-    rowBelow: {
-        flexDirection: 'column',
-        gap: 4,
-        paddingBottom: 11,
-    },
-    // Uses that don't fit beside the name wrap under it, so a long row of pips never splits a word.
-    titleLine: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        columnGap: 10,
-        rowGap: 4,
-        // Pips answer 11 points below themselves, which the summary would otherwise cover.
-        zIndex: 1,
     },
     name: {
         color: colors.text,

@@ -19,3 +19,8 @@ export function loadSheetFixture(name: SheetFixtureName): CharacterSheet {
     // scripts/sheet-contract.test.js checks that the files really match it.
     return structuredClone(fixtures[name]) as CharacterSheet;
 }
+
+/** The same character without a way to cast or a spell, so without a Spells section. */
+export function withoutSpells(sheet: CharacterSheet): CharacterSheet {
+    return { ...sheet, spellcasting: [], spells: [] };
+}

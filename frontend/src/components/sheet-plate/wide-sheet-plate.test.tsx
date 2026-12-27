@@ -53,6 +53,29 @@ async function focus(control: Element) {
     await fireEvent(control, 'focus', { currentTarget: { matches: () => true } });
 }
 
+/** Renders Brenna's plate, presses each button in reading order, and returns the handlers that ran. */
+async function pressEveryButton() {
+    const pressed: string[] = [];
+    const press = (part: string) => () => pressed.push(part);
+    await render(
+        <WideSheetPlate
+            sheet={BRENNA}
+            onMenuPress={press('menu')}
+            onVitalsPress={press('vitals')}
+            onArmorPress={press('armor')}
+            onInitiativePress={press('initiative')}
+            onSpeedPress={press('speed')}
+            onFourthTilePress={press('fourth tile')}
+            onConcentrationPress={press('concentration')}
+            onStatusPress={press('status')}
+            onRestPress={press('rest')}
+        />,
+    );
+    for (const button of screen.getAllByRole('button')) await fireEvent.press(button);
+
+    return pressed;
+}
+
 const FOCUS_RING = { outlineColor: colors.onStructural, outlineWidth: 2 };
 
 describe('WideSheetPlate', () => {
@@ -128,24 +151,7 @@ describe('WideSheetPlate', () => {
     });
 
     it('runs the handler for each control', async () => {
-        const pressed: string[] = [];
-        const press = (part: string) => () => pressed.push(part);
-        await render(
-            <WideSheetPlate
-                sheet={BRENNA}
-                onMenuPress={press('menu')}
-                onVitalsPress={press('vitals')}
-                onArmorPress={press('armor')}
-                onInitiativePress={press('initiative')}
-                onSpeedPress={press('speed')}
-                onFourthTilePress={press('fourth tile')}
-                onConcentrationPress={press('concentration')}
-                onStatusPress={press('status')}
-                onRestPress={press('rest')}
-            />,
-        );
-
-        for (const button of screen.getAllByRole('button')) await fireEvent.press(button);
+        const pressed = await pressEveryButton();
 
         expect(pressed).toEqual([
             'concentration',
@@ -266,23 +272,7 @@ describe('WideSheetPlate in a short window', () => {
 
     it('runs the handler for each control', async () => {
         await setWindow({ height: 390 });
-        const pressed: string[] = [];
-        const press = (part: string) => () => pressed.push(part);
-        await render(
-            <WideSheetPlate
-                sheet={BRENNA}
-                onMenuPress={press('menu')}
-                onVitalsPress={press('vitals')}
-                onArmorPress={press('armor')}
-                onInitiativePress={press('initiative')}
-                onSpeedPress={press('speed')}
-                onFourthTilePress={press('fourth tile')}
-                onConcentrationPress={press('concentration')}
-                onRestPress={press('rest')}
-            />,
-        );
-
-        for (const button of screen.getAllByRole('button')) await fireEvent.press(button);
+        const pressed = await pressEveryButton();
 
         expect(pressed).toEqual([
             'concentration',

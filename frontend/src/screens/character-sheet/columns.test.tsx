@@ -1,42 +1,29 @@
-import type { QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { Platform, ScrollView, StyleSheet } from 'react-native';
 
 import type { CharacterSheet, SheetWarning } from '@/api/character-sheet';
-import { characterSheetQueryKey } from '@/api/characters';
 import type { SheetTab } from '@/components/sheet-tabs';
 import { renderWithQuery } from '@/test-utils/render-with-query';
-import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
+import {
+    refreshSheet,
+    settle,
+    startSheetApi,
+    stopSheetApi,
+    type SheetApi,
+} from '@/test-utils/sheet-api';
+import { loadSheetFixture, withoutSpells } from '@/test-utils/sheet-fixtures';
 import { setWindow } from '@/test-utils/window';
 
 import { CharacterSheetScreen } from './index';
 
-/** The sheet the mocked API answers with. */
-let sheet: CharacterSheet;
+let api: SheetApi;
 
 beforeEach(async () => {
-    jest.useFakeTimers();
-    process.env.EXPO_PUBLIC_API_URL = 'http://api.test';
-    process.env.EXPO_PUBLIC_API_TOKEN = 'test-token';
+    api = startSheetApi();
     await setWindow({ width: 820, fontScale: 1 });
-    globalThis.fetch = jest.fn(
-        async () => ({ ok: true, status: 200, json: async () => sheet }) as Response,
-    );
 });
 
-afterEach(() => {
-    jest.restoreAllMocks();
-    jest.useRealTimers();
-    delete process.env.EXPO_PUBLIC_API_URL;
-    delete process.env.EXPO_PUBLIC_API_TOKEN;
-});
-
-/** Lets a response arrive and React Query pass it on. */
-async function settle() {
-    await act(async () => {
-        await jest.advanceTimersByTimeAsync(0);
-    });
-}
+afterEach(stopSheetApi);
 
 /** Opens a sheet in a window `width` points wide. */
 async function open(
@@ -44,23 +31,14 @@ async function open(
     width: number,
     initialTab?: SheetTab,
 ) {
-    sheet = typeof nextSheet === 'string' ? loadSheetFixture(nextSheet) : nextSheet;
+    const sheet = typeof nextSheet === 'string' ? loadSheetFixture(nextSheet) : nextSheet;
+    api.sheets[sheet.id] = sheet;
     await setWindow({ width });
     const view = await renderWithQuery(
         <CharacterSheetScreen id={sheet.id} initialTab={initialTab} />,
     );
     await settle();
     return view;
-}
-
-/** Serves Brenna again with or without her spells, and refreshes the sheet on screen. */
-async function refreshBrenna(client: QueryClient, withSpells: boolean) {
-    const brenna = loadSheetFixture('brenna');
-    sheet = withSpells ? brenna : { ...brenna, spellcasting: [], spells: [] };
-    await act(async () => {
-        await client.invalidateQueries({ queryKey: characterSheetQueryKey('brenna') });
-    });
-    await settle();
 }
 
 /** The section each column shows, from left to right. */
@@ -240,11 +218,11 @@ it.each([
     async (fallback, width) => {
         const { client } = await open('brenna', width, 'spells');
 
-        await refreshBrenna(client, false);
+        await refreshSheet(api, client, withoutSpells(loadSheetFixture('brenna')));
 
         expect(columns().at(-1)).toBe(fallback);
 
-        await refreshBrenna(client, true);
+        await refreshSheet(api, client, loadSheetFixture('brenna'));
 
         expect(tab('spells')).toBeOnTheScreen();
 

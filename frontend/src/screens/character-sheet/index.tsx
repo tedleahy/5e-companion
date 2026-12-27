@@ -16,10 +16,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ApiError, MissingConfigError } from '@/api/client';
 import { SecondaryButton } from '@/components/buttons';
+import { FocusKeeper } from '@/components/focus-keeper';
 import { Paper } from '@/components/paper';
 import { CompactSheetPlate } from '@/components/sheet-plate/compact-sheet-plate';
 import { SHEET_MAX_WIDTH } from '@/components/sheet-plate/plate-frame';
-import { PLATE_CONTROL_ATTRIBUTE } from '@/components/sheet-plate/plate-control';
+import { findPlateTwin } from '@/components/sheet-plate/plate-control';
 import { SheetPlate } from '@/components/sheet-plate/sheet-plate';
 import { WideSheetPlate } from '@/components/sheet-plate/wide-sheet-plate';
 import {
@@ -42,7 +43,6 @@ import {
 } from '@/screens/characters/list-messages';
 
 import { FOCUS_CLEARANCE, SheetColumns, sheetBodyStyle } from './columns';
-import { FocusKeeper } from './focus-keeper';
 import { Plate } from './plate';
 import { useSectionScroll, type ScrollPositions } from './section-scroll';
 import { Warnings } from './warnings';
@@ -138,12 +138,9 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
     if (wide && compact) setCompact(false);
 
     const followPlateControl = (removed: Element) => {
-        const control = removed.getAttribute(PLATE_CONTROL_ATTRIBUTE);
-        const twin = control
-            ? findWithin(plateRef.current, `[${PLATE_CONTROL_ATTRIBUTE}="${control}"]`)
-            : null;
+        const plate = plateRef.current as unknown as Element | null;
         // A control only the old plate had, such as Rest, leaves focus in the sheet.
-        focusWithoutScroll(twin ?? bodyRef.current);
+        focusWithoutScroll((plate && findPlateTwin(plate, removed)) ?? bodyRef.current);
     };
 
     const focusSelectedTab = () => {

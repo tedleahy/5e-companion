@@ -42,6 +42,7 @@ export function StatusMarks({
                     aria-label={`${condition.name}, open status`}
                     opensDialog
                     plateControl="status"
+                    plateStatus={`condition:${condition.key}`}
                     onPress={onStatusPress}
                     style={styles.typedName}
                 />
@@ -53,6 +54,7 @@ export function StatusMarks({
                     aria-label={`Exhaustion ${sheet.exhaustion_level}, open status`}
                     opensDialog
                     plateControl="status"
+                    plateStatus="exhaustion"
                     onPress={onStatusPress}
                 />
             ) : null}
@@ -73,6 +75,7 @@ export function StatusMarks({
                     aria-label="Inspired, open status"
                     opensDialog
                     plateControl="status"
+                    plateStatus="inspiration"
                     onPress={onStatusPress}
                 />
             ) : null}
