@@ -12,7 +12,7 @@ const PAGE_SCRIPT = [require.resolve('axe-core/axe.min.js'), path.join(__dirname
 
 /** How long a page has to show its text, in milliseconds. */
 const SHOWS_TIMEOUT = 10000;
-/** The window's height before it grows to fit the page, in points. */
+/** The window's height before it grows to fit the page, in points. A `pinned` page has its own. */
 const START_HEIGHT = 900;
 /** Upper bound on concurrent headless tabs so memory stays modest alongside parallel runs. */
 const MAX_CONCURRENCY = 6;
@@ -346,15 +346,19 @@ async function checkOnePage(tab, origin, apiOrigin, page, pageWidths) {
 
 /** Resizes an already-loaded, already-instrumented page to `width` and re-runs the checks. */
 async function recheckAtWidth(tab, page, width) {
-    await resize(tab, width, START_HEIGHT);
+    await resize(tab, width, startHeight(page));
     await waitTwoFrames(tab);
     await waitForText(tab, page.shows);
     return runChecks(tab, page, width);
 }
 
+function startHeight({ pinned }) {
+    return pinned?.height ?? START_HEIGHT;
+}
+
 async function checkPage(tab, origin, apiOrigin, page, width) {
     const { route, shows, reply, type, click, scroll, unset } = page;
-    await resize(tab, width, START_HEIGHT);
+    await resize(tab, width, startHeight(page));
     if (reply) await tab.answerApi(apiOrigin, reply);
     else await tab.disableApi();
 
@@ -425,15 +429,35 @@ async function checkPage(tab, origin, apiOrigin, page, width) {
 }
 
 /** Runs the checks on an open page that already has `PAGE_SCRIPT`. */
-async function runChecks(tab, { fits, scroll }, width) {
+async function runChecks(tab, { fits, scroll, pinned }, width) {
+    if (pinned) await waitForPinned(tab, pinned);
+    // Whatever is scrolled out of a window that doesn't grow can't answer, so a pinned page only
+    // checks the part that's always in view.
+    const within = JSON.stringify(pinned?.selector ?? null);
     // Before the window grows, because the scrollbars that make a page narrowest go away then.
-    const misfits = fits ? await tab.evaluate('pageChecks.misfits()') : [];
-    // A scrolled state (such as a compact sticky header) would un-scroll if the window grew to fit.
-    if (!scroll) await growToFit(tab, width);
-    else await waitTwoFrames(tab);
-    const found = await tab.evaluate('pageChecks.violations()');
+    const misfits = fits ? await tab.evaluate(`pageChecks.misfits(${within})`) : [];
+    // Growing the window would un-scroll a scrolled state (such as a compact sticky header), and
+    // replace a layout that only short windows have.
+    if (scroll || pinned) await waitTwoFrames(tab);
+    else await growToFit(tab, width);
+    const found = await tab.evaluate(`pageChecks.violations(${within})`);
     tab.throwIfFailed();
     return [...misfits, ...found];
+}
+
+/**
+ * Waits until a pinned element shows its short layout. Checks skip hidden controls, so without this
+ * a page that hid the element, or kept its taller layout, would pass.
+ */
+async function waitForPinned(tab, { selector, waitFor }) {
+    const deadline = Date.now() + SHOWS_TIMEOUT;
+    const probe = `pageChecks.isVisible(${JSON.stringify(selector)}, ${JSON.stringify(waitFor)})`;
+    while (!(await tab.evaluate(probe))) {
+        if (Date.now() > deadline) {
+            throw new Error(`"${waitFor}" never appeared in "${selector}"`);
+        }
+        await sleep(50);
+    }
 }
 
 function waitTwoFrames(tab) {

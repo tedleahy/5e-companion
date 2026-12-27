@@ -1,3 +1,5 @@
+const { ALL_WIDTHS } = require('../widths');
+
 // Split the library into balanced batches so no single towering page dominates `check:a11y`.
 // `WideSheetPlate` is already checked at every width in `2.2.js`.
 const BATCHES = [
@@ -23,8 +25,14 @@ const BATCHES = [
     },
     {
         name: 'component library plate parts',
-        sections: ['ArmorRing', 'VitalsCutout', 'RailTile', 'Mark', 'SheetTabs', 'SheetStrip'],
+        sections: ['ArmorRing', 'VitalsCutout', 'RailTile', 'Mark', 'SheetTabs'],
+        shows: 'SheetTabs',
+    },
+    {
+        name: 'component library strip',
+        sections: ['SheetStrip'],
         shows: 'SheetStrip',
+        widths: ALL_WIDTHS,
     },
     {
         name: 'component library sheet plate',
@@ -56,9 +64,10 @@ const BATCHES = [
     },
 ];
 
-module.exports = BATCHES.map(({ name, sections, shows }) => ({
+module.exports = BATCHES.map(({ name, sections, shows, widths }) => ({
     name,
     route: `/component-library?section=${sections.join(',')}`,
     shows,
+    widths,
     reuseAcrossWidths: true,
 }));

@@ -32,24 +32,30 @@
         );
     }
 
-    /** The page itself, and every element that scrolls up and down or would with more content. */
-    function verticalScrollers() {
-        const scrollers = [...document.querySelectorAll(':not(textarea, select)')].filter(
-            (element) => ['auto', 'scroll'].includes(getComputedStyle(element).overflowY),
+    /**
+     * The page or the element being checked, and everything in it that scrolls up and down or would
+     * with more content.
+     */
+    function verticalScrollers(root = document) {
+        const scrollers = [...root.querySelectorAll(':not(textarea, select)')].filter((element) =>
+            ['auto', 'scroll'].includes(getComputedStyle(element).overflowY),
         );
-        return [document.documentElement, ...scrollers];
+        return [root === document ? document.documentElement : root, ...scrollers];
     }
 
     /**
      * Everything too wide or tall for its place, as `{ rule, name, detail }`: a page or column with
      * content past its side, and a control with content outside it. Run it before the window grows,
      * because a scrollbar takes width that growing gives back.
+     *
+     * @param within - A CSS selector for the one element to check, or null for the whole page.
      */
-    async function misfits() {
+    async function misfits(within) {
+        const root = rootOf(within);
         await document.fonts.ready;
         // Lets a component that measures itself respond to its new width.
         await twoFrames();
-        const sideways = verticalScrollers()
+        const sideways = verticalScrollers(root)
             .map((element) => ({ element, extra: element.scrollWidth - element.clientWidth }))
             .filter(({ extra }) => extra > 0)
             .map(({ element, extra }) => ({
@@ -57,7 +63,7 @@
                 name: element === document.documentElement ? 'page' : nameOf(element).slice(0, 40),
                 detail: `content is ${extra} wider than its ${element.clientWidth}`,
             }));
-        return [...sideways, ...visibleControls().flatMap(contentOutside)];
+        return [...sideways, ...visibleControls(root).flatMap(contentOutside)];
     }
 
     /** The part of a control's content that's furthest outside it, or nothing when it all fits. */
@@ -91,28 +97,46 @@
         };
     }
 
-    /** Every violation on the page, as `{ rule, name, detail }`. */
-    async function violations() {
+    /**
+     * Every violation on the page, as `{ rule, name, detail }`.
+     *
+     * @param within - A CSS selector for the one element to check, or null for the whole page.
+     */
+    async function violations(within) {
+        const root = rootOf(within);
         // Tapping a disabled control does nothing. React Native Web also lets taps through its box but
         // not its children, so it would measure as small as its text.
-        const controls = visibleControls().filter(
+        const controls = visibleControls(root).filter(
             (control) => !control.matches(':disabled, [aria-disabled=true]'),
         );
         return [
-            ...(await axeViolations()),
+            ...(await axeViolations(root)),
             ...smallHitAreas(controls),
             ...(await overlaps(controls)),
         ];
     }
 
-    function visibleControls() {
-        return [...document.querySelectorAll(CONTROLS)].filter((control) =>
+    function rootOf(within = null) {
+        return within === null ? document : document.querySelector(within);
+    }
+
+    function visibleControls(root) {
+        return [...root.querySelectorAll(CONTROLS)].filter((control) =>
             control.checkVisibility({ visibilityProperty: true }),
         );
     }
 
-    async function axeViolations() {
-        const results = await axe.run({ runOnly: WCAG_TAGS, elementRef: true });
+    /** Whether something matching `selector` shows inside the element that `within` finds. */
+    function isVisible(within, selector) {
+        const matches = document.querySelector(within)?.querySelectorAll(selector) ?? [];
+        // A transparent control still answers taps, so only this check counts opacity.
+        return [...matches].some((element) =>
+            element.checkVisibility({ visibilityProperty: true, opacityProperty: true }),
+        );
+    }
+
+    async function axeViolations(root) {
+        const results = await axe.run(root, { runOnly: WCAG_TAGS, elementRef: true });
         return results.violations.flatMap(({ id, nodes }) =>
             nodes.map(({ element, failureSummary, html }) => ({
                 rule: id,
@@ -278,5 +302,5 @@
         return text.replace(/\s+/g, ' ').trim();
     }
 
-    window.pageChecks = { misfits, verticalOverflow, violations };
+    window.pageChecks = { isVisible, misfits, verticalOverflow, violations };
 }

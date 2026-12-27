@@ -261,6 +261,134 @@ describe('fits', () => {
     });
 });
 
+describe('pinned', () => {
+    // Under 480 tall the header has a different button, as the sheet's wide plate has another row.
+    const styles = `
+        <style>
+            #header { position: fixed; inset: 0 0 auto; height: 100px; }
+            #header > button { position: absolute; top: 20px; left: 0; }
+            #row { display: none; }
+            @media (max-height: 479px) {
+                #tall { display: none; }
+                #row { display: block; }
+            }
+        </style>`;
+    const header = (contents) => `<div id="header">${contents}</div>`;
+    const tallBody = '<div style="height: 2000px"></div>';
+    const pinned = { height: 390, selector: '#header', waitFor: '#row' };
+
+    it('keeps a layout that growing the window would replace', async () => {
+        const body =
+            styles +
+            header(
+                '<button id="tall">Tall</button><button id="row" style="width: 40px">Short</button>',
+            ) +
+            tallBody;
+        const violations = await check(body, { pinned });
+
+        expect(violations).toEqual([
+            {
+                page,
+                width,
+                rule: 'hit-area',
+                name: 'Short',
+                detail: 'answers across 40 by 44',
+            },
+        ]);
+
+        expect(await check(body)).toEqual([]);
+    });
+
+    it("reports a hit area cut off by the window's edge", async () => {
+        const button = (top) =>
+            `<button id="row" style="top: ${top}px; height: 24px">Condition
+                <span class="hit-area" style="inset: -10px 0" aria-hidden="true"></span></button>`;
+        const violations = await check(styles + header(button(6)) + tallBody, { pinned });
+
+        expect(violations.map(({ rule, name, detail }) => [rule, name, detail])).toEqual([
+            ['hit-area', 'Condition', 'answers across 44 by 40'],
+        ]);
+
+        expect(await check(styles + header(button(10)) + tallBody, { pinned })).toEqual([]);
+    });
+
+    it('checks axe rules, hit areas and overlaps only inside the selector', async () => {
+        const broken = (name) => `
+            <button aria-label="${name}" style="left: 60px">Other</button>
+            <button style="left: 120px; width: 40px">${name} small</button>
+            <button style="left: 180px">${name} left</button>
+            <button style="left: 200px">${name} right</button>`;
+        const violations = await check(
+            // The second set is outside the header, first in view and then scrolled out of it.
+            styles +
+                header('<button id="row">Back</button>' + broken('Header')) +
+                broken('Body') +
+                tallBody +
+                broken('End'),
+            { pinned },
+        );
+
+        expect(violations.map(({ rule, name }) => [rule, name])).toEqual([
+            ['label-content-name-mismatch', 'Header'],
+            ['target-size', 'Header left'],
+            ['hit-area', 'Header small'],
+            ['hit-area', 'Header left'],
+            ['overlap', 'Header left'],
+        ]);
+    });
+
+    it('keeps its height at every width of a reused page', async () => {
+        const violations = await check(
+            styles +
+                header('<button id="tall">Tall</button><button id="row">Short</button>') +
+                `<style>@media (min-width: 800px) { #row { width: 40px !important; } }</style>` +
+                tallBody,
+            { pinned, widths: [720, 844], reuseAcrossWidths: true },
+        );
+
+        expect(violations.map(({ name, width: at }) => [name, at])).toEqual([['Short', 844]]);
+    });
+
+    it.each([
+        ['is hidden', '<div style="display: none"><button id="row">Save</button></div>'],
+        ['is transparent', '<div style="opacity: 0"><button id="row">Save</button></div>'],
+        ['is outside the element', '</div><button id="row">Save</button><div>'],
+    ])('refuses a page whose short layout %s', async (_case, contents) => {
+        await expect(check(styles + header(contents), { pinned })).rejects.toThrow(
+            '"#row" never appeared in "#header"',
+        );
+    });
+
+    it('checks what fits only inside the selector', async () => {
+        const wide = (name, id = '') => `
+            <button ${id} style="display: flex; width: 60px">
+                <span style="flex: none; width: 70px">${name}</span></button>
+            <div style="overflow: hidden auto; width: 100px; height: 50px; margin-top: 60px">
+                <div style="width: 130px; height: 40px">${name} column</div></div>`;
+        const violations = await check(
+            styles + header(wide('Header', 'id="row"')) + tallBody + wide('Body'),
+            { pinned, fits: true },
+        );
+
+        expect(violations.map(({ rule, name }) => [rule, name])).toEqual([
+            ['sideways-scroll', 'Header column'],
+            ['outside', 'Header'],
+        ]);
+    });
+
+    it('reports a pinned element whose own content is wider than it', async () => {
+        const violations = await check(
+            styles + header('<button id="row" style="width: 450px">Long name</button>'),
+            { pinned, fits: true },
+        );
+
+        expect(violations.map(({ rule, detail }) => [rule, detail])).toContainEqual([
+            'sideways-scroll',
+            'content is 60 wider than its 390',
+        ]);
+    });
+});
+
 it("opens a page at its own widths instead of the run's", async () => {
     const violations = await check('<button style="width: 40px">Save</button>', {
         widths: [720, 1280],

@@ -994,9 +994,11 @@ All dated 14 September 2026.
   and Stats in the tabs; they swapped so a spell open in the side panel covers
   the list it came from instead of Stats, and so a character without spells
   needs no layout of its own.
-- **The plate stays tall.** It never shrinks on desktop, so there is no compact
-  header. It is one row: token, name with marks under it, vitals, rail, Rest
-  and the menu.
+- **The plate stays tall.** It never shrinks as a desktop sheet scrolls. It is
+  one row: token, name with marks under it, vitals, rail, Rest and the menu.
+  The exception is a short window. From 720 wide and under 480 points tall, a
+  loaded sheet starts with the one-row compact wide plate and keeps it until
+  the window is taller. Added 26 December 2026.
 - **A strip replaces the tab bar.** It hangs off the plate like the attached
   tabs and heads each column, with the tabs over the third.
 - **Details open in a side panel** over the third column, from the strip down.

@@ -185,6 +185,14 @@ So a step that changes what a screen or a mockup frame looks like lists those fr
 `route` pairs the app with its mockup frame. To capture a specific character sheet tab, add
 `?tab=<name>` (`play`, `stats`, `spells`, `gear` or `character`) to the route, which also works with
 `bin/android-shot`. One with only `frame` and `mockup` is a mockup frame the app doesn't have yet.
+
+An entry with a `route` also needs `shows`, which is text on the finished page. The capture waits for it
+and fails without it. `data` is `fixtures` or `seeded`. Leave it out for `/component-library`, which calls
+no API. `state` is optional: `compact`, `loading`, `failed` or `unauthorized`. The capture refuses any
+other `data` or `state` before it builds the app.
+[The front end's README](../../frontend/README.md#web-screenshots) says what each value does and describes
+the other fields.
+
 Fixture comparisons can run side by side across worktrees because capture servers use ephemeral ports
 and each worktree has its own Metro cache. Seeded comparisons take turns because they share port 3933
 and the seeded comparison database, and leave the shared Postgres service running for other worktrees.

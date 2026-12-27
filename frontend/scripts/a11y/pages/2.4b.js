@@ -1,4 +1,5 @@
 const vesper = require('../../../../contracts/character-sheet/vesper.json');
+const { NARROWEST, NARROWEST_WIDTHS } = require('../widths');
 
 /** A bonus the player set, as wide as two digits get. */
 const overridden = ({ calculated }) => ({ value: 40, calculated, override: 40 });
@@ -30,9 +31,9 @@ const crowdedSheet = {
 module.exports = [
     // 360 is the narrowest phone. At 850 a scrollbar leaves Stats barely room for badges beside
     // their bonuses. Desktop shows Stats beside Gear.
-    ['stats', 'Set by you', [360, 720, 850, 1024]],
-    ['gear', 'Strapped underneath the cloak', [360, 720, 1024, 1280]],
-    ['character', 'Ranger 1', [360, 720, 1024, 1280]],
+    ['stats', 'Set by you', [360, NARROWEST.tablet, 850, NARROWEST.tabletLandscape]],
+    ['gear', 'Strapped underneath the cloak', [360, ...NARROWEST_WIDTHS]],
+    ['character', 'Ranger 1', [360, ...NARROWEST_WIDTHS]],
 ].map(([tab, shows, widths]) => ({
     name: `sheet ${tab} with long content`,
     route: `/characters/vesper?tab=${tab}`,

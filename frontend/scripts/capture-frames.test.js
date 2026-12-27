@@ -163,10 +163,24 @@ it('names the frame whose text never appears', async () => {
 it.each([
     ['no text to wait for', { shows: undefined }, 'Frame 2: add "shows"'],
     ['an unknown state', { state: 'compacted' }, 'Frame 2: unknown state "compacted"'],
+    ['an empty state', { state: '' }, 'Frame 2: unknown state ""'],
+    ['a misspelled data source', { data: 'seed' }, 'Frame 2: unknown data "seed", not fixtures'],
+    ['an empty data source', { data: '' }, 'Frame 2: unknown data ""'],
 ])('refuses an entry with %s before building anything', async (_case, mistake, message) => {
     await expect(capture([{ ...sheet, frame: '2', ...mistake }])).rejects.toThrow(message);
 
     expect(withWebBuild).not.toHaveBeenCalled();
+});
+
+it('answers from the fixtures when an entry leaves its data out', async () => {
+    const { data: _seeded, ...entry } = sheet;
+    await capture([{ ...entry, frame: '44', route: '/characters/thorn', shows: 'Thorn Grimsby' }]);
+
+    expect(readdirSync(output)).toEqual(['44-app.png']);
+
+    expect(railsRequests).toEqual([]);
+
+    expect(smokeTest).not.toHaveBeenCalled();
 });
 
 it.each(['/component-library', '/component-library?section=Spinner'])(
