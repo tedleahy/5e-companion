@@ -1,7 +1,7 @@
 import { onlineManager, QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { router, Stack } from 'expo-router';
-import { AccessibilityInfo, Platform, ScrollView, View } from 'react-native';
+import { AccessibilityInfo, Dimensions, Platform, ScrollView, View } from 'react-native';
 
 import type { CharacterSheet } from '@/api/character-sheet';
 import { characterSheetQueryKey } from '@/api/characters';
@@ -13,6 +13,7 @@ import { CharacterSheetScreen } from '@/screens/character-sheet';
 import { createTestQueryClient, renderWithQuery } from '@/test-utils/render-with-query';
 import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
 import { headings } from '@/test-utils/sheet-queries';
+import { setWindow } from '@/test-utils/window';
 import { dropShadow, typography } from '@/theme';
 
 // After the screens, because it replaces Reanimated with a mock that has no useReducedMotion.
@@ -920,6 +921,22 @@ describe('loaded sheet shell', () => {
             await scrollSheet(80);
 
             expect(compactBack.focus).toHaveBeenCalledWith({ preventScroll: true });
+        });
+
+        it('moves focus to the twin when only the height changes, which the plate handles itself', async () => {
+            const { height } = Dimensions.get('window');
+            const compactMark = { focus: jest.fn() };
+            viewPrototype.querySelector = (selector: string) =>
+                selector === '[data-plate-control="concentration"]' ? compactMark : null;
+            mockWindow.width = 820;
+            await renderScreen('brenna');
+            focusRemovedElement('sheet-plate-slot', 'concentration');
+
+            await setWindow({ height: 400 });
+
+            expect(compactMark.focus).toHaveBeenCalledWith({ preventScroll: true });
+
+            await setWindow({ height });
         });
 
         it('keeps focus in the sheet when a control only the tall plate has goes', async () => {

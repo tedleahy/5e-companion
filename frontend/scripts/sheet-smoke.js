@@ -189,10 +189,46 @@ async function checkFocusMoves(tab, origin) {
     await assertFocus(tab, `document.activeElement.matches('[data-testid="sheet-tab-stats"]')`);
     assert.equal(await tab.evaluate(`${SCROLLER}.scrollTop`), 200);
 
+    await checkPlateFocusKept(tab, origin);
+}
+
+/** Every control on Brenna's wide plate, all of which the tall phone plate has too. */
+const PLATE_CONTROLS = [
+    'back',
+    'hit-points',
+    'armor',
+    'initiative',
+    'speed',
+    'fourth-stat',
+    'concentration',
+    'condition',
+    'rest',
+    'menu',
+];
+
+/** Changes the plate by width, then by height, with focus on it. Focus must stay on the control. */
+async function checkPlateFocusKept(tab, origin) {
+    const focusControl = (control) =>
+        tab.evaluate(`document.querySelector('[data-plate-control="${control}"]').focus()`);
+    const assertControl = (control) =>
+        assertFocus(tab, `document.activeElement.dataset.plateControl === '${control}'`);
+
     await openSheet(tab, `${origin}/characters/4`, 820);
-    await tab.evaluate(`document.querySelector('[aria-label="Back to characters"]').focus()`);
-    await resize(tab, 390);
-    await assertFocus(tab, `document.activeElement.matches('[aria-label="Back to characters"]')`);
+    for (const control of PLATE_CONTROLS) {
+        await focusControl(control);
+        for (const width of [390, 820]) {
+            await resize(tab, width);
+            await assertControl(control);
+        }
+    }
+
+    // Under 480 points tall, the wide plate becomes one row with a different concentration mark.
+    // Only the height changes, so the layout for the width stays the same.
+    await focusControl('concentration');
+    for (const height of [400, 600]) {
+        await resize(tab, 820, height);
+        await assertControl('concentration');
+    }
 }
 
 /** Steps through Play's column with Tab, and back, with room for a ring around each control. */
@@ -231,22 +267,22 @@ const SHIFT = 8;
 
 /** Opens a sheet in a window short enough for every section to scroll. */
 async function openSheet(tab, url, width) {
-    await setWidth(tab, width);
+    await setSize(tab, width);
     await tab.send('Page.navigate', { url });
     await waitForText(tab, 'Brenna Duskhollow');
 }
 
 /** Resizes the open page, and gives the sheet time to settle. */
-async function resize(tab, width) {
-    await setWidth(tab, width);
+async function resize(tab, width, height) {
+    await setSize(tab, width, height);
     // React Native Web reports the end of a scroll 100 ms late, which mustn't undo anything.
     await tab.evaluate('new Promise((resolve) => setTimeout(resolve, 200))');
 }
 
-async function setWidth(tab, width) {
+async function setSize(tab, width, height = 600) {
     await tab.send('Emulation.setDeviceMetricsOverride', {
         width,
-        height: 600,
+        height,
         deviceScaleFactor: 1,
         mobile: false,
     });
