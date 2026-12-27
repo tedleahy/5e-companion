@@ -163,6 +163,7 @@ it('names the frame whose text never appears', async () => {
 it.each([
     ['no text to wait for', { shows: undefined }, 'Frame 2: add "shows"'],
     ['an unknown state', { state: 'compacted' }, 'Frame 2: unknown state "compacted"'],
+    ['an empty state', { state: '' }, 'Frame 2: unknown state ""'],
     ['a misspelled data source', { data: 'seed' }, 'Frame 2: unknown data "seed", not fixtures'],
     ['an empty data source', { data: '' }, 'Frame 2: unknown data ""'],
 ])('refuses an entry with %s before building anything', async (_case, mistake, message) => {

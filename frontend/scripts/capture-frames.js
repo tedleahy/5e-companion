@@ -53,7 +53,7 @@ function error(status, code) {
 async function captureFrames({ entries, output, api }) {
     for (const { frame, shows, state, data } of entries) {
         if (!shows) throw new Error(`Frame ${frame}: add "shows", text that's on the loaded page`);
-        if (state && !STATES.includes(state)) {
+        if (state !== undefined && !STATES.includes(state)) {
             throw new Error(`Frame ${frame}: unknown state "${state}", not ${STATES.join(', ')}`);
         }
         // Any other value would get the fixtures, so a typo in "seeded" would skip Rails unnoticed.
