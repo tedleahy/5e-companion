@@ -495,6 +495,45 @@ describe('scroll positions as the window is resized', () => {
         expect(scrolls).toEqual([['sheet-column-gear', 500]]);
     });
 
+    // Searching can leave less to scroll too. Clearing the search doesn't scroll back down.
+    it('goes to the top after a search that left nothing to scroll', async () => {
+        await open('brenna', 390, 'gear');
+        await scroll('sheet-scroll', 500);
+        await fireEvent.scroll(screen.getByTestId('sheet-scroll'), {
+            nativeEvent: {
+                contentOffset: { x: 0, y: 0 },
+                contentSize: { width: 390, height: 700 },
+                layoutMeasurement: { width: 390, height: 812 },
+            },
+        });
+        const scrolls = recordScrolls();
+
+        await setWindow({ width: 820 });
+
+        expect(scrolls).toEqual([]);
+    });
+
+    it('still waits for room when Android goes back to a width it has scrolled at before', async () => {
+        jest.replaceProperty(Platform, 'OS', 'android');
+        await open('brenna', 390, 'gear');
+        await scroll('sheet-scroll', 500);
+        await setWindow({ width: 820 });
+        await scroll('sheet-column-gear', 500);
+        await setWindow({ width: 390 });
+        const scrolls = recordScrolls();
+
+        await fireEvent.scroll(screen.getByTestId('sheet-scroll'), {
+            nativeEvent: {
+                contentOffset: { x: 0, y: 400 },
+                contentSize: { width: 390, height: 1700 },
+                layoutMeasurement: { width: 390, height: 1300 },
+            },
+        });
+        await fireEvent(screen.getByTestId('sheet-scroll'), 'contentSizeChange', 390, 2000);
+
+        expect(scrolls).toEqual([['sheet-scroll', 500]]);
+    });
+
     it('waits on Android and iOS for layouts with room to scroll, until it gets there', async () => {
         jest.replaceProperty(Platform, 'OS', 'android');
         await open('brenna', 390, 'gear');

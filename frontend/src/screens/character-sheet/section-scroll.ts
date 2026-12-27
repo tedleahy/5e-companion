@@ -38,6 +38,8 @@ export function useSectionScroll({
     const isActive = useRef(false);
     // Whether it's still on its way to the section's place.
     const isRestoring = useRef(false);
+    // This scroller's width when it last recorded a place. Null until it does so in this layout.
+    const recordedWidth = useRef<number | null>(null);
 
     const restore = () => {
         const y = positionsRef.current[section];
@@ -57,6 +59,7 @@ export function useSectionScroll({
     useLayoutEffect(() => {
         if (!active) return;
         isActive.current = true;
+        recordedWidth.current = null;
         start();
         return () => {
             isActive.current = false;
@@ -79,13 +82,16 @@ export function useSectionScroll({
             const { contentOffset, contentSize, layoutMeasurement } = nativeEvent;
             const { y } = contentOffset;
             // Moving up from anywhere leaves the end behind, so this is a scroller cut short by a new
-            // size. Android does it to the old layout as the window changes, before React can.
+            // size. Android does it to the old layout as the window changes, before React can. At the
+            // same width it's the content that got shorter, such as in a search, and the place moved.
             const cutShort =
+                layoutMeasurement.width !== recordedWidth.current &&
                 y < (positionsRef.current[section] ?? 0) &&
                 y >= Math.floor(contentSize.height - layoutMeasurement.height);
             if (cutShort) return;
 
             positionsRef.current[section] = y;
+            recordedWidth.current = layoutMeasurement.width;
             isRestoring.current = false;
         },
     };
