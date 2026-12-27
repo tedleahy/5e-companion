@@ -203,6 +203,64 @@ it('finds violations at the end of columns that scroll on their own', async () =
     ]);
 });
 
+describe('fits', () => {
+    // The page's padding leaves 374 for the button, or 359 beside a scrollbar.
+    const wideRow = `
+        <div role="button" style="display: flex; height: 44px">
+            <span style="flex: none; width: 365px">Investigation +20</span>
+        </div>`;
+    const tall = '<div style="height: 2000px"></div>';
+
+    it('reports content outside its control only while a scrollbar narrows the page', async () => {
+        const beside = await check(wideRow + tall, { fits: true });
+
+        expect(beside).toEqual([
+            {
+                page,
+                width,
+                rule: 'outside',
+                name: 'Investigation +20',
+                detail: '"Investigation +20" is 6.0 outside it',
+            },
+        ]);
+
+        expect(await check(wideRow, { fits: true })).toEqual([]);
+    });
+
+    it('leaves pages that do not ask for it alone', async () => {
+        expect(await check(wideRow + tall)).toEqual([]);
+    });
+
+    it('reports a page and a column whose content is wider than they are', async () => {
+        const violations = await check(
+            `<div style="overflow: hidden auto; width: 200px; height: 100px">
+                <div style="width: 230px; height: 90px">Skills</div>
+            </div>
+            <div style="width: 500px">Gear</div>`,
+            { fits: true },
+        );
+
+        expect(violations.map(({ rule, name, detail }) => [rule, name, detail])).toEqual([
+            ['sideways-scroll', 'page', 'content is 118 wider than its 390'],
+            ['sideways-scroll', 'Skills', 'content is 30 wider than its 200'],
+        ]);
+    });
+
+    it('allows hit areas and corner badges, and checks again at each width', async () => {
+        const violations = await check(
+            `<button>Save<span class="hit-area" aria-hidden="true"></span></button>
+            <div role="button" style="display: flex; height: 44px; margin-top: 20px">
+                <span style="flex: none; width: 345px">Medicine</span>
+            </div>`,
+            { fits: true, widths: [390, 360], reuseAcrossWidths: true },
+        );
+
+        expect(violations.map(({ rule, name, width: at }) => [rule, name, at])).toEqual([
+            ['outside', 'Medicine', 360],
+        ]);
+    });
+});
+
 it("opens a page at its own widths instead of the run's", async () => {
     const violations = await check('<button style="width: 40px">Save</button>', {
         widths: [720, 1280],
