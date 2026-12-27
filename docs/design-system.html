@@ -959,6 +959,11 @@ button.mark{font-family:inherit;cursor:pointer}
 .dcol{position:relative;min-height:0;overflow-y:auto;scrollbar-width:none}
 .dcol::-webkit-scrollbar{display:none}
 .dcasts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+/* Side by side, a card is too narrow for a hint beside the boxes, so the hint gets the full width
+   of the line below. */
+.desk:not(.portrait) .dcasts .res{display:grid;grid-template-columns:minmax(0,1fr) auto;row-gap:4px}
+.desk:not(.portrait) .dcasts .resl{display:contents}
+.desk:not(.portrait) .dcasts .resl span{grid-area:2/1/auto/-1;margin-top:0}
 /* Both halves stay equal, and at 720 "Animal handling" wraps inside its 44-point row instead of
    pushing the bonuses past the card's padding. */
 .desk .skills{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -1021,7 +1026,8 @@ button.mark{font-family:inherit;cursor:pointer}
     <b>5e Companion</b>
     <h1>Design system, v0.6</h1>
     <p>Distilled from <code>character-list.html</code> and <code>character-sheet.html</code>. It records the "riso" direction: two-ink risograph printing on toned paper, with a third overprint colour where the inks would overlap. Everything on this page is rendered with the same CSS as the mockups, so the specimens are the source of truth, not the prose.</p>
-    <p style="margin-top:8px">Updated 26 December 2026: a one-row plate for short wide windows. See <a href="#sheet-header">sheet header</a> and <a href="#decisions">decisions</a>.<br>
+    <p style="margin-top:8px">Updated 27 December 2026: casting cards keep their counters from 720 wide. See <a href="#layouts">layouts</a> and <a href="#decisions">decisions</a>.<br>
+    Updated 26 December 2026: a one-row plate for short wide windows. See <a href="#sheet-header">sheet header</a> and <a href="#decisions">decisions</a>.<br>
     Updated 23 December 2026: the character sheet from 720 wide. See <a href="#sheet-header">sheet header</a>, <a href="#tabs">tabs</a>, <a href="#layouts">layouts</a> and <a href="#decisions">decisions</a>.<br>
     Updated 15 October 2026: a clear button in the search field. See <a href="#search">search and sort</a> and <a href="#decisions">decisions</a>.<br>
     v0.6, 3 October 2026: names that say what things are. Tokens are named for their role rather than a letter, buttons are primary, secondary or destructive in sizes, the tablet and desktop plate and toolbar replace the band and bar, the slate is the empty card, and the tray heading is a small label. Nothing changes how anything looks except the tray heading, which drops half a point to 11. See <a href="#decisions">decisions</a>.<br>
@@ -3334,6 +3340,10 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
                   <div><b>15</b><em>Save DC</em></div>
                   <div><b>+7</b><em>Attack</em></div>
                 </div>
+                <div class="res" style="margin-top:10px;border-top:1.5px solid transparent;padding-top:11px">
+                  <div class="resl"><b>Two slots</b><span>Always cast at 3rd level, short rest</span></div>
+                  <div class="pips" role="spinbutton" tabindex="0" aria-label="Two slots" aria-valuemin="0" aria-valuemax="2" aria-valuenow="1" aria-valuetext="1 of 2 left"><i data-on></i><i></i></div>
+                </div>
               </div>
               <div class="cast">
                 <div class="casttop"><b>Magic initiate</b><span>Feat</span></div>
@@ -3341,6 +3351,10 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
                   <div><b>Wis</b><em>Ability</em></div>
                   <div><b>12</b><em>Save DC</em></div>
                   <div><b>+4</b><em>Attack</em></div>
+                </div>
+                <div class="res" style="margin-top:10px;border-top:1.5px solid transparent;padding-top:11px">
+                  <div class="resl"><b>One casting</b><span>Cure wounds, once per long rest</span></div>
+                  <div class="pips" role="spinbutton" tabindex="0" aria-label="One casting" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1" aria-valuetext="1 of 1 left"><i data-on></i></div>
                 </div>
               </div>
             </div>
@@ -3376,6 +3390,10 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
                   <div><b>15</b><em>Save DC</em></div>
                   <div><b>+7</b><em>Attack</em></div>
                 </div>
+                <div class="res" style="margin-top:10px;border-top:1.5px solid transparent;padding-top:11px">
+                  <div class="resl"><b>Two slots</b><span>Always cast at 3rd level, short rest</span></div>
+                  <div class="pips" role="spinbutton" tabindex="0" aria-label="Two slots" aria-valuemin="0" aria-valuemax="2" aria-valuenow="1" aria-valuetext="1 of 2 left"><i data-on></i><i></i></div>
+                </div>
               </div>
               <div class="cast">
                 <div class="casttop"><b>Magic initiate</b><span>Feat</span></div>
@@ -3383,6 +3401,10 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
                   <div><b>Wis</b><em>Ability</em></div>
                   <div><b>12</b><em>Save DC</em></div>
                   <div><b>+4</b><em>Attack</em></div>
+                </div>
+                <div class="res" style="margin-top:10px;border-top:1.5px solid transparent;padding-top:11px">
+                  <div class="resl"><b>One casting</b><span>Cure wounds, once per long rest</span></div>
+                  <div class="pips" role="spinbutton" tabindex="0" aria-label="One casting" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1" aria-valuetext="1 of 1 left"><i data-on></i></div>
                 </div>
               </div>
             </div>
@@ -3436,7 +3458,8 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
       <tr><td>Scrolling</td><td>Each column scrolls alone under the pinned plate and strip. A newly chosen tab starts at the top. On web a visible scrollbar takes its width from its own column, so leave room for one at 720.</td></tr>
       <tr><td>Wrapping</td><td>Blocks wrap as on a phone. The two skill and saving throw columns stay equal, and at 720 &ldquo;Animal handling&rdquo; and &ldquo;Sleight of hand&rdquo; take two lines inside their 44-tall rows. Bonuses never leave the card.</td></tr>
       <tr><td>Casting cards</td><td>Two side by side, 12 apart, from 1024. Stacked in portrait.</td></tr>
-      <tr><td>One counter per screen</td><td>Resources in Play already counts slots and uses, so the casting cards drop theirs from 720.</td></tr>
+      <tr><td>Casting counters</td><td>A casting card keeps its slot or use counter and the hint under it at every width, though Resources in Play counts them too. Side by side, the title and boxes share a line and the hint takes the full width below, wrapping to two lines if it must. Stacked, the boxes sit to the right of both lines, as on a phone.</td></tr>
+      <tr><td>Spell slots block</td><td>Phone only. From 720 its counts are in Resources and beside each spell level, as in &ldquo;3 slots left&rdquo;.</td></tr>
       <tr><td>Unfinished level-up</td><td>The Character tab keeps the phone's draft card at every width, with the short copy and &ldquo;Resume&rdquo;. A column is too narrow for the list's wide card.</td></tr>
       <tr><td>Request states</td><td>The list's wide spinner and notice, under the plate and in line with its cards. The notice fills the width and its copy stops at 64 characters.</td></tr>
       <tr><td>Hints</td><td>&ldquo;Click&rdquo; on desktop, &ldquo;Tap&rdquo; below 1280.</td></tr>
@@ -3577,6 +3600,7 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
     <li><b>The sheet on wide screens.</b> Columns instead of tabs: two from 720 and three from 1280, each scrolling alone under a tall plate and a strip that never move, centred at up to 1440. Below 1440 the desktop plate gives up 86 of spacing and meter so a long name still fits at 1280. 23 December 2026.</li>
     <li><b>Hurt number on the sheet.</b> Current hit points below half are rose in the vitals, as on the list. The accessibility rule already said so and the sheet's styles did not. 23 December 2026.</li>
     <li><b>Short wide windows.</b> Under 480 tall, a window from 720 wide gets a one-row plate. It depends on height and never on scrolling, so it keeps every number, Rest and the menu. 26 December 2026.</li>
+    <li><b>Casting counters.</b> From 720 wide, casting cards keep their slots, uses and hints, so a character&rsquo;s casting reads in one place. Resources counts them as well. This replaces one counter per screen, which now only hides the separate Spell slots block. 27 December 2026.</li>
   </ul>
 </section>
 
