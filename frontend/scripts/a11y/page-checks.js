@@ -91,28 +91,33 @@
         };
     }
 
-    /** Every violation on the page, as `{ rule, name, detail }`. */
-    async function violations() {
+    /**
+     * Every violation on the page, as `{ rule, name, detail }`.
+     *
+     * @param within - A CSS selector for the one element to check, or null for the whole page.
+     */
+    async function violations(within) {
+        const root = within === null ? document : document.querySelector(within);
         // Tapping a disabled control does nothing. React Native Web also lets taps through its box but
         // not its children, so it would measure as small as its text.
-        const controls = visibleControls().filter(
+        const controls = visibleControls(root).filter(
             (control) => !control.matches(':disabled, [aria-disabled=true]'),
         );
         return [
-            ...(await axeViolations()),
+            ...(await axeViolations(root)),
             ...smallHitAreas(controls),
             ...(await overlaps(controls)),
         ];
     }
 
-    function visibleControls() {
-        return [...document.querySelectorAll(CONTROLS)].filter((control) =>
+    function visibleControls(root = document) {
+        return [...root.querySelectorAll(CONTROLS)].filter((control) =>
             control.checkVisibility({ visibilityProperty: true }),
         );
     }
 
-    async function axeViolations() {
-        const results = await axe.run({ runOnly: WCAG_TAGS, elementRef: true });
+    async function axeViolations(root) {
+        const results = await axe.run(root, { runOnly: WCAG_TAGS, elementRef: true });
         return results.violations.flatMap(({ id, nodes }) =>
             nodes.map(({ element, failureSummary, html }) => ({
                 rule: id,

@@ -166,6 +166,10 @@ function errorReply(status) {
  *   `fillSelector` when the page is too short to scroll), waits for `waitFor`, and skips
  *   `growToFit`. Use a page with no controls in what scrolls. One that's scrolled out of view fails,
  *   although a person could scroll to it.
+ * - `pinned`: keeps the window `height` points tall instead of growing it, and checks only what's
+ *   inside the element that `selector` finds. Use it for a header whose layout only short windows
+ *   have. Make the selector match that layout alone, because the run fails when it finds nothing.
+ *   The whole element has to be in view.
  * - `fits`: also reports a page or column that scrolls sideways and content that sticks out of its
  *   control. Runs before the window grows, so a scrollbar still takes its width.
  * - `reuseAcrossWidths`: opt-in for pages verified to derive every layout detail reactively from
