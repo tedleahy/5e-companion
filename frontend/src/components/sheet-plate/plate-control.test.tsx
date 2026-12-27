@@ -14,13 +14,17 @@ const THORN = loadSheetFixture('thorn');
 
 beforeEach(() => setWindow({ width: 844, height: 900, fontScale: 1 }));
 
-/** The name of every control on the plate, in reading order. Unnamed controls are null. */
+/**
+ * The name of every control on the plate, in reading order, with the status after a colon when a
+ * mark says which it shows. Unnamed controls are null.
+ */
 function controls(): (string | null)[] {
     const walk = (element: Element): (string | null)[] => {
         const { role, accessibilityRole, dataSet } = element.props;
         const isControl = ['button', 'link'].includes(role ?? accessibilityRole);
+        const name = [dataSet?.plateControl, dataSet?.plateStatus].filter(Boolean).join(':');
         return [
-            ...(isControl ? [dataSet?.plateControl ?? null] : []),
+            ...(isControl ? [name || null] : []),
             ...element.children.flatMap((child) => (typeof child === 'string' ? [] : walk(child))),
         ];
     };
@@ -31,7 +35,7 @@ describe('plate control names', () => {
     const RAIL = ['armor', 'initiative', 'speed', 'fourth-stat'];
 
     it.each<[string, CharacterSheet, string[]]>([
-        ['Brenna', BRENNA, ['concentration', 'status', 'condition']],
+        ['Brenna', BRENNA, ['concentration', 'status:inspiration', 'condition']],
         ['Thorn', THORN, ['condition']],
     ])('match on every plate for %s', async (_name, sheet, marks) => {
         const { rerender } = await render(<SheetPlate sheet={sheet} testID="plate" />);
@@ -51,5 +55,38 @@ describe('plate control names', () => {
         await render(<CompactSheetPlate sheet={BRENNA} testID="plate" />);
 
         expect(controls()).toEqual(['back', 'concentration', 'hit-points', 'armor']);
+    });
+
+    it('tells status marks apart, except where one stands for several', async () => {
+        const poisoned = { key: 'poisoned', name: 'Poisoned', instances: 1 };
+        const sheet: CharacterSheet = { ...THORN, conditions: [poisoned], exhaustion_level: 2 };
+        const statuses = () => controls().filter((name) => name?.startsWith('status'));
+
+        for (const Plate of [SheetPlate, WideSheetPlate]) {
+            await render(<Plate sheet={sheet} testID="plate" />);
+
+            expect(statuses()).toEqual(['status:poisoned', 'status:exhaustion']);
+
+            await screen.unmount();
+        }
+
+        await render(<CompactSheetPlate sheet={sheet} testID="plate" />);
+
+        expect(statuses()).toEqual(['status']);
+
+        for (const [change, status] of [
+            [{ exhaustion_level: 0 }, 'status:poisoned'],
+            [{ conditions: [] }, 'status:exhaustion'],
+            [{ conditions: [], exhaustion_level: 0, inspiration: true }, 'status:inspiration'],
+        ] as const) {
+            await screen.rerender(
+                <CompactSheetPlate
+                    sheet={{ ...sheet, ...change } as CharacterSheet}
+                    testID="plate"
+                />,
+            );
+
+            expect(statuses()).toEqual([status]);
+        }
     });
 });

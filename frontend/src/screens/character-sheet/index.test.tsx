@@ -887,6 +887,87 @@ describe('loaded sheet shell', () => {
             expect(page.focus.mock.calls).toEqual([[{ preventScroll: true }]]);
         });
 
+        describe('on one of several status marks', () => {
+            const focusedMark = () => page.focusedAttribute('aria-label');
+
+            beforeEach(() => {
+                api.sheets.brenna = {
+                    ...loadSheetFixture('brenna'),
+                    conditions: [{ key: 'poisoned', name: 'Poisoned', instances: 1 }],
+                    exhaustion_level: 2,
+                };
+            });
+
+            it.each(['Poisoned', 'Exhaustion 2', 'Inspired'])(
+                'keeps focus on %s as the phone and wide plates swap',
+                async (mark) => {
+                    await renderScreen('brenna');
+                    page.focusOn(`[aria-label="${mark}, open status"]`);
+
+                    for (const width of [820, 390]) {
+                        await setWindow({ width });
+
+                        expect(focusedMark()).toBe(`${mark}, open status`);
+                    }
+
+                    expect(page.focus.mock.calls).toEqual([
+                        [{ preventScroll: true }],
+                        [{ preventScroll: true }],
+                    ]);
+                },
+            );
+
+            it.each(['Poisoned', 'Exhaustion 2', 'Inspired'])(
+                'moves focus from %s to the mark that stands for them all on a compact plate',
+                async (mark) => {
+                    await renderScreen('brenna');
+                    page.focusOn(`[aria-label="${mark}, open status"]`);
+
+                    await scrollSheet(80);
+
+                    expect(focusedMark()).toBe('Poisoned +1. Poisoned, Exhaustion 2, open status');
+
+                    await scrollSheet(0);
+
+                    expect(focusedMark()).toBe('Poisoned, open status');
+                },
+            );
+
+            it('keeps focus on a mark that a compact plate shows alone', async () => {
+                api.sheets.brenna.conditions = [];
+                await renderScreen('brenna');
+                page.focusOn('[aria-label="Exhaustion 2, open status"]');
+
+                for (const y of [80, 0]) {
+                    await scrollSheet(y);
+
+                    expect(focusedMark()).toBe('Exhaustion 2, open status');
+                }
+            });
+
+            it('moves focus to a mark that is left when a refresh ends the focused one', async () => {
+                const { client } = await renderScreen('brenna');
+                page.focusOn('[aria-label="Poisoned, open status"]');
+
+                await refreshSheet(api, client, { ...api.sheets.brenna, conditions: [] });
+
+                expect(focusedMark()).toBe('Exhaustion 2, open status');
+            });
+
+            it('keeps focus in the sheet when no status mark is left', async () => {
+                await renderScreen('brenna');
+                page.focusOn('[aria-label="Exhaustion 2, open status"]');
+                // Enlarged text leaves a compact plate no room for one.
+                await setWindow({ fontScale: 1.5 });
+
+                await scrollSheet(80);
+
+                expect(focusedTestId()).toBe('sheet-body');
+
+                expect(page.focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+            });
+        });
+
         it('leaves focus alone when it is still there', async () => {
             await renderScreen('brenna');
             page.focusOn('[data-testid="sheet-tab-play"]');

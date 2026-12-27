@@ -190,8 +190,12 @@ async function checkFocusMoves(tab, origin) {
     assert.equal(await tab.evaluate(`${SCROLLER}.scrollTop`), 200);
 
     await checkPlateFocusKept(tab, origin);
+    await checkStatusFocusKept(tab, origin);
     await checkCastingFocusKept(tab, origin);
 }
+
+/** The id that must answer with Brenna, poisoned and at exhaustion level 2, for `resizeTest`. */
+const STATUSES_ID = '5';
 
 /** Every control on Brenna's wide plate, all of which the tall phone plate has too. */
 const PLATE_CONTROLS = [
@@ -202,6 +206,7 @@ const PLATE_CONTROLS = [
     'speed',
     'fourth-stat',
     'concentration',
+    'status',
     'condition',
     'rest',
     'menu',
@@ -230,6 +235,23 @@ async function checkPlateFocusKept(tab, origin) {
         await resize(tab, 820, height);
         await assertControl('concentration');
     }
+}
+
+/** Changes the plate with focus on the second of two bad marks, which a compact plate draws as one. */
+async function checkStatusFocusKept(tab, origin) {
+    const exhaustion = `document.activeElement.matches('[aria-label="Exhaustion 2, open status"]')`;
+    await openSheet(tab, `${origin}/characters/${STATUSES_ID}`, 820);
+    await tab.evaluate(
+        `document.querySelector('[aria-label="Exhaustion 2, open status"]').focus()`,
+    );
+
+    for (const width of [390, 820]) {
+        await resize(tab, width);
+        await assertFocus(tab, exhaustion);
+    }
+
+    await resize(tab, 820, 400);
+    await assertFocus(tab, `document.activeElement.matches('[aria-label^="Poisoned +1."]')`);
 }
 
 /** Focuses Brenna's pact slots as her casting cards pair up and part. The control must stay put. */
@@ -349,4 +371,4 @@ async function assertSelected(tab, section) {
     );
 }
 
-module.exports = { smokeTest, resizeTest, collapsePlate };
+module.exports = { smokeTest, resizeTest, collapsePlate, STATUSES_ID };
