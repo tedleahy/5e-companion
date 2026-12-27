@@ -1,6 +1,6 @@
 const brenna = require('../../contracts/character-sheet/brenna.json');
 const { withBrowser } = require('./a11y/check-pages');
-const { smokeTest } = require('./sheet-smoke');
+const { resizeTest, smokeTest } = require('./sheet-smoke');
 const { withWebBuild } = require('./web-build');
 
 // The smoke test opens the seeded id, so the fixture answers under it too.
@@ -30,8 +30,8 @@ function reply(url) {
 }
 
 /**
- * Runs the whole-sheet smoke test on every frontend step, against fixture replies at phone size.
- * `bin/compare-frames 1.9` runs the same test against the seeded API.
+ * Runs the whole-sheet smoke test on every frontend step, against fixture replies at phone size,
+ * then resizes the sheet. `bin/compare-frames 1.9` runs the first against the seeded API.
  */
 async function main() {
     await withWebBuild({ dev: true }, (origin, apiOrigin) =>
@@ -44,6 +44,7 @@ async function main() {
             });
             await tab.answerApi(apiOrigin, reply);
             await smokeTest(tab, origin);
+            await resizeTest(tab, origin);
             console.log('Sheet smoke test passed');
         }),
     );

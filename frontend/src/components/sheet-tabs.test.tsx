@@ -1,10 +1,11 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 
 import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
 import { setFontScale, setWindow } from '@/test-utils/window';
 import { colors, dropShadow, fonts } from '@/theme';
 
+import { focusRings } from './focus-ring';
 import {
     hasSpellAccess,
     selectedSheetTab,
@@ -494,6 +495,59 @@ describe('SheetTabs', () => {
             for (const tab of screen.getAllByRole('tab')) {
                 expect(tab).toHaveProp('hitSlop', { top: 2, bottom: 2 });
             }
+        });
+
+        it('hands focus from a tab to its new heading, and back to the selected tab', async () => {
+            jest.replaceProperty(Platform, 'OS', 'web');
+            const page = globalThis as { document?: { activeElement: unknown } };
+            page.document = { activeElement: null };
+            const focused: unknown[] = [];
+            const takeFocus = function (this: { props: { testID?: string; children?: unknown } }) {
+                page.document!.activeElement = this;
+                focused.push(this.props.testID ?? this.props.children);
+            };
+            const viewFocus = jest.spyOn(View.prototype, 'focus').mockImplementation(takeFocus);
+            const textFocus = jest.spyOn(Text.prototype, 'focus').mockImplementation(takeFocus);
+            const strip = (activeTab: SheetTab, layout: 'tablet' | 'desktop') => (
+                <SheetTabs activeTab={activeTab} onSelect={jest.fn()} layout={layout} />
+            );
+
+            try {
+                const { rerender } = await render(strip('character', 'tablet'));
+                await fireEvent(screen.getByRole('tab', { name: 'Character' }), 'keyDown', {
+                    key: 'Home',
+                    preventDefault: jest.fn(),
+                });
+                await rerender(strip('gear', 'desktop'));
+
+                expect(focused).toEqual(['sheet-tab-stats', 'Stats']);
+
+                expect(textFocus).toHaveBeenLastCalledWith({ preventScroll: true });
+
+                await rerender(strip('gear', 'tablet'));
+
+                expect(focused.at(-1)).toBe('sheet-tab-gear');
+
+                expect(viewFocus).toHaveBeenLastCalledWith({ preventScroll: true });
+            } finally {
+                delete page.document;
+            }
+        });
+
+        it('shows a ring on a heading that a keyboard user is on, and keeps it out of Tab order', async () => {
+            jest.replaceProperty(Platform, 'OS', 'web');
+            await render(<SheetTabs activeTab="gear" onSelect={jest.fn()} layout="tablet" />);
+            const heading = screen.getByRole('heading', { name: 'Play' });
+
+            expect(heading).toHaveProp('tabIndex', -1);
+
+            await fireEvent(heading, 'focus', { currentTarget: { matches: () => true } });
+
+            expect(heading).toHaveStyle(focusRings.plate);
+
+            await fireEvent(heading, 'blur', {});
+
+            expect(heading).not.toHaveStyle(focusRings.plate);
         });
 
         it('moves among the tabs alone with the keyboard, wrapping past the headings', async () => {

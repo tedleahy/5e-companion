@@ -6,13 +6,14 @@ import {
     Text,
     useWindowDimensions,
     View,
+    type TextInstance,
     type ViewInstance,
 } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import type { CharacterSheet } from '@/api/character-sheet';
 import type { Breakpoint } from '@/hooks/use-breakpoint';
-import { usePressFeedback } from '@/hooks/use-press-feedback';
+import { useFocusVisible, usePressFeedback } from '@/hooks/use-press-feedback';
 import { scaleText, useTextScale } from '@/hooks/use-text-scale';
 import { colors, dropShadow, fonts } from '@/theme';
 
@@ -158,17 +159,18 @@ export function SheetTabs({
         ? activeTab
         : visibleTabs[0].key;
     const tabRefs = useRef<Partial<Record<SheetTab, ViewInstance | null>>>({});
-    // Set when a tab goes while it has keyboard focus, such as Spells after a refresh drops the
-    // character's last spell. The browser would drop focus to the top of the page.
-    const focusedTabRemoved = useRef(false);
+    const headingRefs = useRef<Partial<Record<SheetTab, TextInstance | null>>>({});
+    // The section whose tab or heading went while it had keyboard focus. Resizing swaps one for the
+    // other, and a refresh can drop Spells. The browser would drop focus to the top of the page.
+    const focusedSectionRemoved = useRef<SheetTab | null>(null);
 
     useEffect(() => {
-        if (!focusedTabRemoved.current) return;
-        focusedTabRemoved.current = false;
+        const section = focusedSectionRemoved.current;
+        if (!section) return;
+        focusedSectionRemoved.current = null;
+        const heir = headingRefs.current[section] ?? tabRefs.current[rovingTab];
         // preventScroll stops the browser scrolling the sheet to the tab bar.
-        (tabRefs.current[rovingTab] as unknown as WebFocusable | null)?.focus({
-            preventScroll: true,
-        });
+        (heir as unknown as WebFocusable | null)?.focus({ preventScroll: true });
     });
 
     const handleKeyDown = (index: number, event: WebKeyEvent) => {
@@ -200,9 +202,17 @@ export function SheetTabs({
                 {permanent.map(({ key, label }) => (
                     <View key={key} style={styles.column}>
                         <TabIcon tab={key} color={colors.onStructural} />
-                        <Heading level={headingLevel} style={styles.heading}>
-                            {label}
-                        </Heading>
+                        <StripHeading
+                            level={headingLevel}
+                            label={label}
+                            headingRef={(node) => {
+                                headingRefs.current[key] = node;
+                            }}
+                            onUnmount={() => {
+                                if (hasWebFocus(headingRefs.current[key]))
+                                    focusedSectionRemoved.current = key;
+                            }}
+                        />
                     </View>
                 ))}
                 <View
@@ -241,7 +251,7 @@ export function SheetTabs({
                             onKeyDown={(event) => handleKeyDown(index, event)}
                             onUnmount={() => {
                                 if (hasWebFocus(tabRefs.current[tab.key]))
-                                    focusedTabRemoved.current = true;
+                                    focusedSectionRemoved.current = tab.key;
                             }}
                         />
                     ))}
@@ -298,9 +308,50 @@ function labelText(layout: Breakpoint) {
     return isInline(layout) ? INLINE_LABEL_TEXT : LABEL_TEXT;
 }
 
-/** Whether a tab button holds keyboard focus on the web. */
+/** Whether a tab button or heading holds keyboard focus on the web. */
 function hasWebFocus(node: unknown): boolean {
     return Platform.OS === 'web' && node != null && node === globalThis.document?.activeElement;
+}
+
+type StripHeadingProps = {
+    level: HeadingLevel;
+    label: string;
+    headingRef: (node: TextInstance | null) => void;
+    onUnmount: () => void;
+};
+
+/**
+ * The name above a column that's always on screen. It can take keyboard focus from the tab it
+ * replaces when the window widens, but isn't a stop for the Tab key.
+ *
+ * @param props.level - The heading's depth.
+ * @param props.label - The section's name.
+ * @param props.headingRef - Given the text on the page, which focuses on request.
+ * @param props.onUnmount - Called just before it goes, while it can still hold focus.
+ */
+function StripHeading({ level, label, headingRef, onUnmount }: StripHeadingProps) {
+    const { focusVisible, handlers } = useFocusVisible();
+    // React Native's types leave these out of Text, and only the web uses them.
+    const webProps = Platform.OS === 'web' ? ({ tabIndex: -1, ...handlers } as object) : undefined;
+    useBeforeUnmount(onUnmount);
+
+    return (
+        <Heading
+            ref={headingRef}
+            level={level}
+            style={[styles.heading, focusVisible && focusRings.plate]}
+            {...webProps}
+        >
+            {label}
+        </Heading>
+    );
+}
+
+/** Calls `callback` as a component goes, before React takes it off the page. */
+function useBeforeUnmount(callback: () => void) {
+    const handleUnmount = useEffectEvent(callback);
+    // A layout effect's cleanup runs while what's going can still hold keyboard focus.
+    useLayoutEffect(() => () => handleUnmount(), []);
 }
 
 type TabButtonProps = {
@@ -346,9 +397,7 @@ function TabButton({
                   onKeyDown,
               } as object)
             : undefined;
-    const handleUnmount = useEffectEvent(onUnmount);
-    // A layout effect's cleanup runs before React removes the button, while it can still hold focus.
-    useLayoutEffect(() => () => handleUnmount(), []);
+    useBeforeUnmount(onUnmount);
 
     return (
         <Pressable

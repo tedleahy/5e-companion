@@ -135,7 +135,8 @@ npm run check:smoke
 `check:smoke` builds the app and runs the whole-sheet smoke test in Chromium. It opens Brenna
 from the list. After scrolling Play, it presses Right Arrow and checks the Stats tab's focus, the
 tall header and the scroll position. Then it scrolls Stats, clicks Gear and checks the header and
-scroll again before going back to the list. Like `check:a11y`, it answers the API itself, so Rails
+scroll again before going back to the list. Then it resizes the sheet across every breakpoint and
+checks that scroll positions, keyboard focus and typed text survive. Like `check:a11y`, it answers the API itself, so Rails
 can be off. `bin/check-step` runs both.
 
 From the repository root, `bin/compare-frames` runs the same smoke test against the seeded API before
