@@ -6,7 +6,14 @@ const brenna = require('../../contracts/character-sheet/brenna.json');
 const thorn = require('../../contracts/character-sheet/thorn.json');
 const vesper = require('../../contracts/character-sheet/vesper.json');
 const { withBrowser, waitForText } = require('./a11y/check-pages');
-const { smokeTest, collapsePlate } = require('./sheet-smoke');
+const {
+    collapsePlate,
+    openPage,
+    resizeTest,
+    scrollToSkills,
+    showTab,
+    smokeTest,
+} = require('./sheet-smoke');
 const { withWebBuild } = require('./web-build');
 
 const CHARACTERS = '/api/v1/characters';
@@ -19,7 +26,8 @@ const STATE_REPLIES = {
     failed: () => ({ networkError: 'ConnectionRefused' }),
     unauthorized: () => error(401, 'unauthorized'),
 };
-const STATES = ['compact', ...Object.keys(STATE_REPLIES)];
+const STATES = ['compact', 'skills', ...Object.keys(STATE_REPLIES)];
+const TABS = ['play', 'stats', 'spells', 'gear', 'character'];
 /** Where an entry's API replies come from. One that leaves `data` out gets the fixtures. */
 const DATA_SOURCES = ['fixtures', 'seeded'];
 
@@ -51,10 +59,13 @@ function error(status, code) {
  * @param options.api - The API origin the release build calls, which only seeded entries reach.
  */
 async function captureFrames({ entries, output, api }) {
-    for (const { frame, shows, state, data } of entries) {
+    for (const { frame, shows, tab, state, data } of entries) {
         if (!shows) throw new Error(`Frame ${frame}: add "shows", text that's on the loaded page`);
         if (state !== undefined && !STATES.includes(state)) {
             throw new Error(`Frame ${frame}: unknown state "${state}", not ${STATES.join(', ')}`);
+        }
+        if (tab !== undefined && !TABS.includes(tab)) {
+            throw new Error(`Frame ${frame}: unknown tab "${tab}", not ${TABS.join(', ')}`);
         }
         // Any other value would get the fixtures, so a typo in "seeded" would skip Rails unnoticed.
         if (data !== undefined && !DATA_SOURCES.includes(data)) {
@@ -65,7 +76,7 @@ async function captureFrames({ entries, output, api }) {
     }
 
     const isLibrary = ({ route }) => route.split('?')[0] === '/component-library';
-    // The smoke test needs the release build, even when that has no frames of its own.
+    // The smoke tests need the release build, even when that has no frames of its own.
     const seeded = entries.some(({ data }) => data === 'seeded');
     const builds = [
         { dev: false, smoke: seeded, frames: entries.filter((entry) => !isLibrary(entry)) },
@@ -81,7 +92,8 @@ async function captureFrames({ entries, output, api }) {
                     if (smoke) {
                         await resize(tab, '390x812');
                         await smokeTest(tab, origin);
-                        console.log('Seeded sheet smoke test passed');
+                        await resizeTest(tab, origin);
+                        console.log('Seeded sheet smoke tests passed');
                     }
                     for (const entry of frames) {
                         const image = await capture(tab, { origin, api, entry });
@@ -96,24 +108,16 @@ async function captureFrames({ entries, output, api }) {
 
 /** Loads an entry's route in its state, and resolves to the screenshot in base64. */
 async function capture(tab, { origin, api, entry }) {
-    const { frame, route, viewport, data, shows, state } = entry;
+    const { frame, viewport, data, state } = entry;
     console.log('Capturing frame', frame);
-    // Empty the last page, so that `shows` can't match its text while the next one loads.
-    await tab.evaluate('document.body.replaceChildren()');
     await resize(tab, viewport);
     const reply = STATE_REPLIES[state] ?? (data === 'seeded' ? null : fixtureReply);
     if (reply) await tab.answerApi(api, reply);
     else await tab.send('Fetch.disable');
 
-    await tab.send('Page.navigate', { url: origin + route });
-    await waitForText(tab, shows).catch((cause) => {
+    await showEntry(tab, origin, entry).catch((cause) => {
         throw new Error(`Frame ${frame}: ${cause.message}`, { cause });
     });
-    if (state === 'compact') {
-        await collapsePlate(tab);
-        // Bring the first row back into view without reaching the 16-point expansion threshold.
-        await tab.evaluate(`document.querySelector('[data-testid="sheet-scroll"]').scrollTop = 17`);
-    }
     await tab.evaluate(
         'document.fonts.ready.then(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))',
     );
@@ -121,7 +125,21 @@ async function capture(tab, { origin, api, entry }) {
     return image;
 }
 
-/** Sizes the window in points, such as `390x812`. */
+/** Opens an entry's route, then its tab, and scrolls as its state asks. */
+async function showEntry(tab, origin, { route, shows, tab: section, state }) {
+    await openPage(tab, origin + route);
+    if (section) await showTab(tab, section, shows);
+    else await waitForText(tab, shows);
+
+    if (state === 'compact') {
+        await collapsePlate(tab);
+        // Bring the first row back into view without reaching the 16-point expansion threshold.
+        await tab.evaluate(`document.querySelector('[data-testid="sheet-scroll"]').scrollTop = 17`);
+    }
+    if (state === 'skills') await scrollToSkills(tab);
+}
+
+/** Sizes the window in points, such as `390x812`, and undoes the scale `resizeTest` leaves. */
 function resize(tab, viewport) {
     const [width, height] = viewport.split('x').map(Number);
     return tab.send('Emulation.setDeviceMetricsOverride', {
