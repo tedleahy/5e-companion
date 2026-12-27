@@ -430,20 +430,34 @@ async function checkPage(tab, origin, apiOrigin, page, width) {
 
 /** Runs the checks on an open page that already has `PAGE_SCRIPT`. */
 async function runChecks(tab, { fits, scroll, pinned }, width) {
-    // Also proves that the layout is the one the short window is meant to have.
-    if (pinned) await waitForSelector(tab, pinned.selector);
+    if (pinned) await waitForPinned(tab, pinned);
+    // Whatever is scrolled out of a window that doesn't grow can't answer, so a pinned page only
+    // checks the part that's always in view.
+    const within = JSON.stringify(pinned?.selector ?? null);
     // Before the window grows, because the scrollbars that make a page narrowest go away then.
-    const misfits = fits ? await tab.evaluate('pageChecks.misfits()') : [];
+    const misfits = fits ? await tab.evaluate(`pageChecks.misfits(${within})`) : [];
     // Growing the window would un-scroll a scrolled state (such as a compact sticky header), and
     // replace a layout that only short windows have.
     if (scroll || pinned) await waitTwoFrames(tab);
     else await growToFit(tab, width);
-    // Whatever is scrolled out of a window that didn't grow can't answer, so a pinned page only
-    // checks the part that's always in view.
-    const within = JSON.stringify(pinned?.selector ?? null);
     const found = await tab.evaluate(`pageChecks.violations(${within})`);
     tab.throwIfFailed();
     return [...misfits, ...found];
+}
+
+/**
+ * Waits until a pinned element shows its short layout. Checks skip hidden controls, so without this
+ * a page that hid the element, or kept its taller layout, would pass.
+ */
+async function waitForPinned(tab, { selector, waitFor }) {
+    const deadline = Date.now() + SHOWS_TIMEOUT;
+    const probe = `pageChecks.isVisible(${JSON.stringify(selector)}, ${JSON.stringify(waitFor)})`;
+    while (!(await tab.evaluate(probe))) {
+        if (Date.now() > deadline) {
+            throw new Error(`"${waitFor}" never appeared in "${selector}"`);
+        }
+        await sleep(50);
+    }
 }
 
 function waitTwoFrames(tab) {

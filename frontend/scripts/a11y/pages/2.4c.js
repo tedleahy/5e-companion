@@ -2,13 +2,12 @@ const brenna = require('../../../../contracts/character-sheet/brenna.json');
 const thorn = require('../../../../contracts/character-sheet/thorn.json');
 const { NARROWEST_WIDTHS } = require('../widths');
 
-/**
- * The sheet's plate and strip, only while the plate is the compact row. Every taller plate has a hit
- * point meter.
- */
-const COMPACT_HEADER =
-    '[data-testid="sheet-header"]:has([data-testid="sheet-plate-wide"])' +
-    ':not(:has([data-testid="vitals-segment"]))';
+/** The plate and strip. Only the compact row's hit points have a label. A taller plate's are text. */
+const COMPACT_HEADER = {
+    height: 390,
+    selector: '[data-testid="sheet-header"]',
+    waitFor: '[data-testid="sheet-plate-wide"] [data-plate-control="hit-points"][aria-label]',
+};
 
 // The library draws the compact row in the middle of a page, where the window's edge can't cut off a
 // hit area. A sheet has it at the top, in a window under 480 points tall.
@@ -23,7 +22,7 @@ module.exports = [
     reply: () => ({ status: 200, body }),
     // 844 by 390 is a phone held sideways.
     widths: [...NARROWEST_WIDTHS, 844],
-    pinned: { height: 390, selector: COMPACT_HEADER },
+    pinned: COMPACT_HEADER,
     fits: true,
     reuseAcrossWidths: true,
 }));
