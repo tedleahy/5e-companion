@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import {
     Platform,
     Pressable,
@@ -17,6 +17,7 @@ import { useFocusVisible, usePressFeedback } from '@/hooks/use-press-feedback';
 import { scaleText, useTextScale } from '@/hooks/use-text-scale';
 import { colors, dropShadow, fonts } from '@/theme';
 
+import { FocusKeeper } from './focus-keeper';
 import { focusRings } from './focus-ring';
 import { Heading, type HeadingLevel } from './heading';
 import { HitArea, type HitSlop } from './hit-area';
@@ -160,18 +161,15 @@ export function SheetTabs({
         : visibleTabs[0].key;
     const tabRefs = useRef<Partial<Record<SheetTab, ViewInstance | null>>>({});
     const headingRefs = useRef<Partial<Record<SheetTab, TextInstance | null>>>({});
-    // The section whose tab or heading went while it had keyboard focus. Resizing swaps one for the
-    // other, and a refresh can drop Spells. The browser would drop focus to the top of the page.
-    const focusedSectionRemoved = useRef<SheetTab | null>(null);
+    const rootRef = useRef<ViewInstance>(null);
 
-    useEffect(() => {
-        const section = focusedSectionRemoved.current;
-        if (!section) return;
-        focusedSectionRemoved.current = null;
+    // Resizing swaps a section's tab for a heading or back, and a refresh can drop Spells.
+    const replaceFocus = (removed: Element) => {
+        const section = removed.getAttribute(SECTION_ATTRIBUTE) as SheetTab;
         const heir = headingRefs.current[section] ?? tabRefs.current[rovingTab];
         // preventScroll stops the browser scrolling the sheet to the tab bar.
         (heir as unknown as WebFocusable | null)?.focus({ preventScroll: true });
-    });
+    };
 
     const handleKeyDown = (index: number, event: WebKeyEvent) => {
         let nextIndex: number | null = null;
@@ -189,93 +187,88 @@ export function SheetTabs({
     };
 
     return (
-        <View testID={wide ? 'sheet-strip' : undefined} style={wide && styles.strip}>
-            <View
-                testID={wide ? 'sheet-strip-columns' : undefined}
-                style={
-                    wide && [
-                        styles.columns,
-                        layout === 'desktop' ? styles.columnsDesktop : styles.columnsTablet,
-                    ]
-                }
-            >
-                {permanent.map(({ key, label }) => (
-                    <View key={key} style={styles.column}>
-                        <TabIcon tab={key} color={colors.onStructural} />
-                        <StripHeading
-                            level={headingLevel}
-                            label={label}
-                            headingRef={(node) => {
-                                headingRefs.current[key] = node;
-                            }}
-                            onUnmount={() => {
-                                if (hasWebFocus(headingRefs.current[key]))
-                                    focusedSectionRemoved.current = key;
-                            }}
-                        />
-                    </View>
-                ))}
+        <View ref={rootRef} testID={wide ? 'sheet-strip' : undefined} style={wide && styles.strip}>
+            <FocusKeeper within={rootRef} onFocusRemoved={replaceFocus}>
                 <View
-                    role="tablist"
-                    aria-label="Sheet sections"
-                    onLayout={({ nativeEvent }) => setStripTabsWidth(nativeEvent.layout.width)}
-                    style={wide ? styles.stripTabs : styles.bar}
+                    testID={wide ? 'sheet-strip-columns' : undefined}
+                    style={
+                        wide && [
+                            styles.columns,
+                            layout === 'desktop' ? styles.columnsDesktop : styles.columnsTablet,
+                        ]
+                    }
                 >
-                    {visibleTabs.map((tab, index) => (
-                        <TabButton
-                            key={tab.key}
-                            tab={tab}
-                            layout={layout}
-                            scale={scale}
-                            fitsText={fitsText}
-                            grow={
-                                // Text back at its normal size leaves its last measurement behind.
-                                wide && scale > 1 && tab.key === 'character'
-                                    ? characterGrow(
-                                          stripTabsWidth,
-                                          visibleTabs.length,
-                                          characterLabelWidth +
-                                              (isInline(layout)
-                                                  ? INLINE_TAB_EXTRA
-                                                  : STACKED_TAB_EXTRA),
-                                      )
-                                    : 1
-                            }
-                            selected={tab.key === activeTab}
-                            focusable={tab.key === rovingTab}
-                            panelId={tab.key === activeTab ? panelId : undefined}
-                            tabRef={(node) => {
-                                tabRefs.current[tab.key] = node;
-                            }}
-                            onPress={() => onSelect(tab.key)}
-                            onKeyDown={(event) => handleKeyDown(index, event)}
-                            onUnmount={() => {
-                                if (hasWebFocus(tabRefs.current[tab.key]))
-                                    focusedSectionRemoved.current = tab.key;
-                            }}
-                        />
+                    {permanent.map(({ key, label }) => (
+                        <View key={key} style={styles.column}>
+                            <TabIcon tab={key} color={colors.onStructural} />
+                            <StripHeading
+                                section={key}
+                                level={headingLevel}
+                                label={label}
+                                headingRef={(node) => {
+                                    headingRefs.current[key] = node;
+                                }}
+                            />
+                        </View>
                     ))}
-                </View>
-                {/* Android's letter widths change with the screen's density, so nothing but drawing
-                    the longest label, in the bold it has when selected, says how much room it needs. */}
-                {wide && scale > 1 && (
-                    <Text
-                        aria-hidden
-                        testID="sheet-tab-measure"
-                        allowFontScaling={false}
-                        onLayout={({ nativeEvent }) =>
-                            setCharacterLabelWidth(nativeEvent.layout.width)
-                        }
-                        style={[
-                            scaleText(labelText(layout), scale),
-                            styles.labelSelected,
-                            styles.measure,
-                        ]}
+                    <View
+                        role="tablist"
+                        aria-label="Sheet sections"
+                        onLayout={({ nativeEvent }) => setStripTabsWidth(nativeEvent.layout.width)}
+                        style={wide ? styles.stripTabs : styles.bar}
                     >
-                        Character
-                    </Text>
-                )}
-            </View>
+                        {visibleTabs.map((tab, index) => (
+                            <TabButton
+                                key={tab.key}
+                                tab={tab}
+                                layout={layout}
+                                scale={scale}
+                                fitsText={fitsText}
+                                grow={
+                                    // Text back at its normal size leaves its last measurement behind.
+                                    wide && scale > 1 && tab.key === 'character'
+                                        ? characterGrow(
+                                              stripTabsWidth,
+                                              visibleTabs.length,
+                                              characterLabelWidth +
+                                                  (isInline(layout)
+                                                      ? INLINE_TAB_EXTRA
+                                                      : STACKED_TAB_EXTRA),
+                                          )
+                                        : 1
+                                }
+                                selected={tab.key === activeTab}
+                                focusable={tab.key === rovingTab}
+                                panelId={tab.key === activeTab ? panelId : undefined}
+                                tabRef={(node) => {
+                                    tabRefs.current[tab.key] = node;
+                                }}
+                                onPress={() => onSelect(tab.key)}
+                                onKeyDown={(event) => handleKeyDown(index, event)}
+                            />
+                        ))}
+                    </View>
+                    {/* Android's letter widths change with the screen's density, so nothing but drawing
+                    the longest label, in the bold it has when selected, says how much room it needs. */}
+                    {wide && scale > 1 && (
+                        <Text
+                            aria-hidden
+                            testID="sheet-tab-measure"
+                            allowFontScaling={false}
+                            onLayout={({ nativeEvent }) =>
+                                setCharacterLabelWidth(nativeEvent.layout.width)
+                            }
+                            style={[
+                                scaleText(labelText(layout), scale),
+                                styles.labelSelected,
+                                styles.measure,
+                            ]}
+                        >
+                            Character
+                        </Text>
+                    )}
+                </View>
+            </FocusKeeper>
         </View>
     );
 }
@@ -308,32 +301,37 @@ function labelText(layout: Breakpoint) {
     return isInline(layout) ? INLINE_LABEL_TEXT : LABEL_TEXT;
 }
 
-/** Whether a tab button or heading holds keyboard focus on the web. */
-function hasWebFocus(node: unknown): boolean {
-    return Platform.OS === 'web' && node != null && node === globalThis.document?.activeElement;
+/** The DOM attribute on each tab and heading that names its section, on the web. */
+const SECTION_ATTRIBUTE = 'data-sheet-section';
+
+/** Web props that name a tab or heading's section, as `SECTION_ATTRIBUTE`. */
+function sectionProps(section: SheetTab): object {
+    return { dataSet: { sheetSection: section } };
 }
 
 type StripHeadingProps = {
+    section: SheetTab;
     level: HeadingLevel;
     label: string;
     headingRef: (node: TextInstance | null) => void;
-    onUnmount: () => void;
 };
 
 /**
  * The name above a column that's always on screen. It can take keyboard focus from the tab it
  * replaces when the window widens, but isn't a stop for the Tab key.
  *
+ * @param props.section - The section's key.
  * @param props.level - The heading's depth.
  * @param props.label - The section's name.
  * @param props.headingRef - Given the text on the page, which focuses on request.
- * @param props.onUnmount - Called just before it goes, while it can still hold focus.
  */
-function StripHeading({ level, label, headingRef, onUnmount }: StripHeadingProps) {
+function StripHeading({ section, level, label, headingRef }: StripHeadingProps) {
     const { focusVisible, handlers } = useFocusVisible();
     // React Native's types leave these out of Text, and only the web uses them.
-    const webProps = Platform.OS === 'web' ? ({ tabIndex: -1, ...handlers } as object) : undefined;
-    useBeforeUnmount(onUnmount);
+    const webProps =
+        Platform.OS === 'web'
+            ? ({ tabIndex: -1, ...sectionProps(section), ...handlers } as object)
+            : undefined;
 
     return (
         <Heading
@@ -345,13 +343,6 @@ function StripHeading({ level, label, headingRef, onUnmount }: StripHeadingProps
             {label}
         </Heading>
     );
-}
-
-/** Calls `callback` as a component goes, before React takes it off the page. */
-function useBeforeUnmount(callback: () => void) {
-    const handleUnmount = useEffectEvent(callback);
-    // A layout effect's cleanup runs while what's going can still hold keyboard focus.
-    useLayoutEffect(() => () => handleUnmount(), []);
 }
 
 type TabButtonProps = {
@@ -366,7 +357,6 @@ type TabButtonProps = {
     tabRef: (node: ViewInstance | null) => void;
     onPress: () => void;
     onKeyDown: (event: WebKeyEvent) => void;
-    onUnmount: () => void;
 };
 
 function TabButton({
@@ -381,7 +371,6 @@ function TabButton({
     tabRef,
     onPress,
     onKeyDown,
-    onUnmount,
 }: TabButtonProps) {
     const inline = isInline(layout);
     const hitSlop = layout === 'desktop' ? DESKTOP_TAB_HIT_SLOP : undefined;
@@ -395,9 +384,9 @@ function TabButton({
                   tabIndex: focusable ? 0 : -1,
                   'aria-controls': panelId,
                   onKeyDown,
+                  ...sectionProps(tab.key),
               } as object)
             : undefined;
-    useBeforeUnmount(onUnmount);
 
     return (
         <Pressable

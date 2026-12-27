@@ -1,7 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
+import { mockWebPage, type WebPage } from '@/test-utils/web-page';
 import { setFontScale, setWindow } from '@/test-utils/window';
 import { colors, dropShadow, fonts } from '@/theme';
 
@@ -497,43 +498,6 @@ describe('SheetTabs', () => {
             }
         });
 
-        it('hands focus from a tab to its new heading, and back to the selected tab', async () => {
-            jest.replaceProperty(Platform, 'OS', 'web');
-            const page = globalThis as { document?: { activeElement: unknown } };
-            page.document = { activeElement: null };
-            const focused: unknown[] = [];
-            const takeFocus = function (this: { props: { testID?: string; children?: unknown } }) {
-                page.document!.activeElement = this;
-                focused.push(this.props.testID ?? this.props.children);
-            };
-            const viewFocus = jest.spyOn(View.prototype, 'focus').mockImplementation(takeFocus);
-            const textFocus = jest.spyOn(Text.prototype, 'focus').mockImplementation(takeFocus);
-            const strip = (activeTab: SheetTab, layout: 'tablet' | 'desktop') => (
-                <SheetTabs activeTab={activeTab} onSelect={jest.fn()} layout={layout} />
-            );
-
-            try {
-                const { rerender } = await render(strip('character', 'tablet'));
-                await fireEvent(screen.getByRole('tab', { name: 'Character' }), 'keyDown', {
-                    key: 'Home',
-                    preventDefault: jest.fn(),
-                });
-                await rerender(strip('gear', 'desktop'));
-
-                expect(focused).toEqual(['sheet-tab-stats', 'Stats']);
-
-                expect(textFocus).toHaveBeenLastCalledWith({ preventScroll: true });
-
-                await rerender(strip('gear', 'tablet'));
-
-                expect(focused.at(-1)).toBe('sheet-tab-gear');
-
-                expect(viewFocus).toHaveBeenLastCalledWith({ preventScroll: true });
-            } finally {
-                delete page.document;
-            }
-        });
-
         it('shows a ring on a heading that a keyboard user is on, and keeps it out of Tab order', async () => {
             jest.replaceProperty(Platform, 'OS', 'web');
             await render(<SheetTabs activeTab="gear" onSelect={jest.fn()} layout="tablet" />);
@@ -580,6 +544,116 @@ describe('SheetTabs', () => {
             expect(screen.getAllByRole('tab').map(({ props }) => props.tabIndex)).toEqual([
                 0, -1, -1,
             ]);
+        });
+    });
+
+    describe('when the tab or heading with keyboard focus goes', () => {
+        let page: WebPage;
+
+        beforeEach(() => {
+            page = mockWebPage();
+        });
+
+        afterEach(() => page.restore());
+
+        const tabs = (
+            activeTab: SheetTab,
+            layout: 'phone' | 'tablet' | 'desktop',
+            includeSpells = true,
+        ) => (
+            <SheetTabs
+                activeTab={activeTab}
+                onSelect={jest.fn()}
+                layout={layout}
+                includeSpells={includeSpells}
+            />
+        );
+
+        /** The focused section, and whether that's its tab or its heading. */
+        const focused = () => [
+            page.focusedAttribute('role'),
+            page.focusedAttribute('data-sheet-section'),
+        ];
+
+        it.each([
+            ['play', 'phone', 'tablet'],
+            ['play', 'phone', 'desktop'],
+            ['stats', 'phone', 'desktop'],
+            ['stats', 'tablet', 'desktop'],
+        ] as const)(
+            "hands focus from %s's tab to its heading, from %s to %s, without scrolling",
+            async (section, from, to) => {
+                const { rerender } = await render(tabs(section, from));
+                page.focusOn(`[role="tab"][data-sheet-section="${section}"]`);
+
+                await rerender(tabs('gear', to));
+
+                expect(focused()).toEqual(['heading', section]);
+
+                expect(page.focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+            },
+        );
+
+        it.each([
+            ['play', 'tablet', 'phone'],
+            ['play', 'desktop', 'phone'],
+            ['stats', 'desktop', 'phone'],
+            ['stats', 'desktop', 'tablet'],
+        ] as const)(
+            "hands focus from %s's heading to the selected tab, from %s to %s, without scrolling",
+            async (section, from, to) => {
+                const { rerender } = await render(tabs('gear', from));
+                page.focusOn(`[role="heading"][data-sheet-section="${section}"]`);
+
+                await rerender(tabs('gear', to));
+
+                expect(focused()).toEqual(['tab', 'gear']);
+
+                expect(page.focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+            },
+        );
+
+        it.each([
+            ['phone', 'play'],
+            ['tablet', 'stats'],
+            ['desktop', 'gear'],
+        ] as const)(
+            'hands focus from a Spells tab that is dropped on %s to the selected tab, without scrolling',
+            async (layout, fallback) => {
+                const { rerender } = await render(tabs('spells', layout));
+                page.focusOn('[role="tab"][data-sheet-section="spells"]');
+
+                await rerender(tabs(fallback, layout, false));
+
+                expect(focused()).toEqual(['tab', fallback]);
+
+                expect(page.focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+            },
+        );
+
+        it('moves to the tab that Tab reaches when the section passed as selected is missing', async () => {
+            const { rerender } = await render(tabs('spells', 'phone'));
+            page.focusOn('[role="tab"][data-sheet-section="spells"]');
+
+            await rerender(tabs('spells', 'phone', false));
+
+            expect(focused()).toEqual(['tab', 'play']);
+        });
+
+        it('leaves focus alone on a tab that stays, and off the tabs', async () => {
+            const { rerender } = await render(tabs('gear', 'phone'));
+            page.focusOn('[role="tab"][data-sheet-section="gear"]');
+
+            for (const layout of ['tablet', 'desktop', 'phone'] as const) {
+                await rerender(tabs('gear', layout));
+
+                expect(focused()).toEqual(['tab', 'gear']);
+            }
+
+            page.blur();
+            await rerender(tabs('gear', 'desktop', false));
+
+            expect(page.focus).not.toHaveBeenCalled();
         });
     });
 });
