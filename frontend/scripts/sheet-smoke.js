@@ -405,7 +405,11 @@ async function openSheet(tab, url, width) {
  */
 async function showTab(tab, section, shows) {
     const selector = `[data-testid="sheet-tab-${section}"]`;
-    await waitForSelector(tab, selector);
+    await waitUntil(
+        tab,
+        `Boolean(document.querySelector('${selector}'))`,
+        `The ${section} tab never appeared`,
+    );
     const selected = `document.querySelector('${selector}[aria-selected="true"]')`;
     if (!(await tab.evaluate(`Boolean(${selected})`))) {
         const { x, y } = await tab.evaluate(`(() => {
@@ -413,7 +417,13 @@ async function showTab(tab, section, shows) {
             return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
         })()`);
         for (const type of ['mousePressed', 'mouseReleased']) {
-            await mouse(tab, type, { x, y, button: 'left', clickCount: 1 });
+            await tab.send('Input.dispatchMouseEvent', {
+                type,
+                x,
+                y,
+                button: 'left',
+                clickCount: 1,
+            });
         }
     }
 
@@ -442,7 +452,7 @@ async function scrollToSkills(tab) {
             end: Math.min(deltaY, ${stats}.scrollHeight - ${stats}.clientHeight),
         };
     })()`);
-    await mouse(tab, 'mouseWheel', { x, y, deltaX: 0, deltaY });
+    await tab.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 0, deltaY });
 
     // The browser animates the wheel, and Stats can end before Skills gets to the top.
     await waitUntil(
@@ -454,15 +464,16 @@ async function scrollToSkills(tab) {
     assert.equal(await tab.evaluate(`${column('play')}.scrollTop`), 0, 'Play must stay at the top');
 }
 
-/** Sends a mouse event at a point in the window. */
-function mouse(tab, type, options) {
-    return tab.send('Input.dispatchMouseEvent', { type, ...options });
-}
-
 /** Waits up to 10 seconds for `expression` to be true in the page, then throws `message`. */
 async function waitUntil(tab, expression, message) {
     const deadline = Date.now() + 10000;
-    while (!(await tab.evaluate(expression))) {
+    const check = () =>
+        tab.evaluate(expression).catch((error) => {
+            // Chromium can still be replacing the document just after `openPage`.
+            if (error.message !== 'Runtime.evaluate: Inspected target navigated or closed')
+                throw error;
+        });
+    while (!(await check())) {
         if (Date.now() > deadline) throw new Error(message);
         await sleep(50);
     }
