@@ -58,6 +58,25 @@ describe('SlotGrid', () => {
         for (const level of levels()) expect(level).toHaveStyle({ flexBasis: '100%' });
     });
 
+    it('keeps room in each column for its label and the longest row of pips', async () => {
+        await render(<SlotGrid slots={alarraSlots} />);
+
+        // A 28-point label, a gap of 10, then four 22-point pips 4 apart. Two that don't fit side by
+        // side wrap into one column, instead of running into each other.
+        for (const level of levels()) expect(level).toHaveStyle({ minWidth: 28 + 10 + 100 });
+
+        await setFontScale(1.25);
+
+        expect(levels()[0]).toHaveStyle({ minWidth: 35 + 10 + 100 });
+
+        // Five pips or more are 20 points wide.
+        const [first, ...rest] = alarraSlots;
+        await setFontScale(1);
+        await screen.rerender(<SlotGrid slots={[{ ...first, maximum: 5 }, ...rest]} />);
+
+        expect(levels()[3]).toHaveStyle({ minWidth: 28 + 10 + 116 });
+    });
+
     it.each([
         { maximum: null, count: '3/?' },
         { maximum: 2, count: '3/2' },

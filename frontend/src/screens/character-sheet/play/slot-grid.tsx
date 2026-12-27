@@ -2,6 +2,7 @@ import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import type { Resource } from '@/api/character-sheet';
 import { ordinal, resourceSummary } from '@/characters/display';
+import { pipRowWidth } from '@/components/sheet-blocks/pip-row';
 import { hasPips, ResourceUses } from '@/components/sheet-blocks/resource-uses';
 import { RowText } from '@/components/sheet-blocks/row-text';
 import { useStackedRows } from '@/hooks/use-text-scale';
@@ -9,6 +10,8 @@ import { colors, fonts } from '@/theme';
 
 /** Room for the widest level, "4th", at normal text size, in points. */
 const LABEL_WIDTH = 28;
+/** Between a level's label and its pips, in points. */
+const LABEL_GAP = 10;
 
 type SlotGridProps = {
     slots: Resource[];
@@ -17,8 +20,8 @@ type SlotGridProps = {
 
 /**
  * Every level of spell slots as one entry in Resources: two columns read across, each level with
- * its own pips. Enlarged text gets one column, because four pips no longer fit in half the width, and
- * so does a level that needs a count between minus and plus.
+ * its own pips. A grid too narrow for two gets one column. So does enlarged text, and a level that
+ * needs a count between minus and plus.
  *
  * @param props.slots - The `spell_slots` resources, in the API's order. At least two, since a
  *   single level is an ordinary row. They all come back on the same rest, so the first one's line
@@ -29,6 +32,12 @@ export function SlotGrid({ slots, ruled = false }: SlotGridProps) {
     const { fontScale } = useWindowDimensions();
     const stacked = useStackedRows();
     const oneColumn = stacked || !slots.every(hasPips);
+    // Grows with the text, so the pips still line up down the column.
+    const labelWidth = LABEL_WIDTH * fontScale;
+    // Every level reserves room for the longest row of pips. Two that don't fit side by side wrap,
+    // and the levels all wrap together.
+    const longestPips = pipRowWidth(Math.max(...slots.map(({ maximum }) => maximum ?? 0)));
+    const twoColumns = { minWidth: labelWidth + LABEL_GAP + longestPips };
 
     return (
         <View testID="slot-grid" style={[styles.entry, ruled && styles.ruled]}>
@@ -38,10 +47,9 @@ export function SlotGrid({ slots, ruled = false }: SlotGridProps) {
                     <View
                         key={id}
                         testID="slot-level"
-                        style={[styles.level, oneColumn && styles.fullWidth]}
+                        style={[styles.level, oneColumn ? styles.fullWidth : twoColumns]}
                     >
-                        {/* Grows with the text, so the pips still line up down the column. */}
-                        <Text style={[styles.label, { width: LABEL_WIDTH * fontScale }]}>
+                        <Text style={[styles.label, { width: labelWidth }]}>
                             {slot_level !== null && ordinal(slot_level)}
                         </Text>
                         <ResourceUses
@@ -75,7 +83,7 @@ const styles = StyleSheet.create({
     level: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 10,
+        gap: LABEL_GAP,
         minHeight: 44,
         // Too wide for three in a line, and growing evenly makes two equal columns.
         flexGrow: 1,

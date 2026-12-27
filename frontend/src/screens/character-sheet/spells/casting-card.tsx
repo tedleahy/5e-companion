@@ -21,6 +21,7 @@ type CastingCardProps = {
     classes: SheetClass[];
     resources: Resource[];
     spells: Spell[];
+    sideBySide?: boolean;
 };
 
 /**
@@ -30,11 +31,21 @@ type CastingCardProps = {
  *
  * @param props.source - The casting source to render.
  * @param props.classes - The character's classes, used to name a subclass's always-prepared spells.
- * @param props.resources - The character's resources, resolved through `source.resource_ids`.
+ * @param props.resources - The resources the card may count, resolved through
+ *   `source.resource_ids`.
  * @param props.spells - The character's spells, used to name a single-use casting resource's spell.
+ * @param props.sideBySide - Whether it shares a row with another card. It takes half the row, with
+ *   Change under the prepared total and each hint under its uses.
  */
-export function CastingCard({ source, classes, resources, spells }: CastingCardProps) {
-    const stacked = useStackedRows();
+export function CastingCard({
+    source,
+    classes,
+    resources,
+    spells,
+    sideBySide = false,
+}: CastingCardProps) {
+    const enlarged = useStackedRows();
+    const stacked = enlarged || sideBySide;
     const resourcesById = new Map(resources.map((resource) => [resource.id, resource]));
     const cardResources = source.resource_ids
         .map((id) => resourcesById.get(id))
@@ -44,7 +55,7 @@ export function CastingCard({ source, classes, resources, spells }: CastingCardP
     const hasRows = source.preparation !== null || cardResources.length > 0;
 
     return (
-        <View testID="casting-card" style={styles.card}>
+        <View testID="casting-card" style={[styles.card, sideBySide ? styles.half : styles.full]}>
             <View style={styles.head}>
                 <Heading level={2} style={[typography.rowName, styles.name]}>
                     {source.name}
@@ -80,6 +91,7 @@ export function CastingCard({ source, classes, resources, spells }: CastingCardP
                             maximum={resource.maximum}
                             unlimited={resource.unlimited}
                             ruled={source.preparation !== null || index > 0}
+                            summaryBelow={sideBySide}
                         />
                     ))}
                 </View>
@@ -174,6 +186,14 @@ const styles = StyleSheet.create({
         borderWidth: 2,
         borderColor: colors.structural,
         boxShadow: offsetShadow(5, 'accent'),
+    },
+    full: {
+        width: '100%',
+    },
+    // Too wide for three in a row, and growing evenly makes two equal cards.
+    half: {
+        flexGrow: 1,
+        flexBasis: '40%',
     },
     head: {
         flexDirection: 'row',
