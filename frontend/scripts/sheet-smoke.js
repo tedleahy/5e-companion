@@ -22,21 +22,16 @@ async function smokeTest(tab, origin) {
     // Focus first. Chromium can scroll the sticky tabs back to the top when they gain focus.
     await tab.evaluate(`document.querySelector('[data-testid="sheet-tab-play"]').focus()`);
     await collapsePlate(tab);
-    assert.ok(
-        await tab.evaluate(`document.querySelector('[data-testid="sheet-scroll"]').scrollTop > 0`),
-    );
+    assert.ok(await tab.evaluate(`${SCROLLER}.scrollTop > 0`));
 
-    for (const type of ['keyDown', 'keyUp']) {
-        await tab.send('Input.dispatchKeyEvent', { type, key: 'ArrowRight', code: 'ArrowRight' });
-    }
+    await pressKey(tab, 'ArrowRight');
     await waitForText(tab, 'Saving throws');
     await assertAtTop(tab);
 
-    assert.ok(
-        await tab.evaluate(
-            `document.activeElement.matches('[data-testid="sheet-tab-stats"][aria-selected="true"]')`,
-        ),
-        'Stats must stay selected and focused',
+    // Stats must stay selected and focused.
+    await assertFocus(
+        tab,
+        `document.activeElement.matches('[data-testid="sheet-tab-stats"][aria-selected="true"]')`,
     );
 
     // Keyboard focus can scroll the sticky tab into view and hide a missing reset in the app.
@@ -50,39 +45,40 @@ async function smokeTest(tab, origin) {
     assert.equal(await tab.evaluate('location.pathname'), '/');
 }
 
+/** Every control on Brenna's compact phone plate, all of which her tall one has too. */
+const COMPACT_PLATE_CONTROLS = ['back', 'hit-points', 'armor', 'concentration'];
+
 /**
  * Focuses controls on the tall plate and collapses it. Focus must move to the same control on the
  * compact plate and back, or to the sheet for Rest, which only the tall plate has, without the
  * page scrolling.
  */
 async function checkPlateFocus(tab) {
-    const tall = '[data-testid="sheet-plate-tall"]';
-    const compact = '[data-testid="sheet-plate-compact"]';
-    const rest = `[...document.querySelectorAll('${tall} [role="button"]')].find((button) => button.textContent === 'Rest')`;
-    const cases = [
-        ['[aria-label="Back to characters"]', '[aria-label="Back to characters"]'],
-        // The tall cutout takes its name from its text, and the compact button has a label.
-        ['[data-plate-control="hit-points"]', '[aria-label$="Open the hit point pad"]'],
-        ['[aria-label^="Concentrating: Hex"]', '[aria-label^="Concentrating on Hex"]'],
-    ];
-    const assertFocused = async (selector, message) =>
-        assert.ok(await tab.evaluate(`document.activeElement.matches('${selector}')`), message);
-
-    for (const [tallControl, compactControl] of cases) {
-        await tab.evaluate(`document.querySelector('${tall} ${tallControl}').focus()`);
+    for (const control of COMPACT_PLATE_CONTROLS) {
+        await focusPlateControl(tab, control);
         await collapsePlate(tab);
-        await assertFocused(`${compact} ${compactControl}`, `Focus must follow ${tallControl}`);
+        await assertPlateControl(tab, control);
         assert.equal(await tab.evaluate(`${SCROLLER}.scrollTop`), 120);
 
         await expandPlate(tab);
-        await assertFocused(`${tall} ${tallControl}`, `Focus must come back to ${tallControl}`);
+        await assertPlateControl(tab, control);
     }
 
-    await tab.evaluate(`${rest}.focus()`);
+    await focusPlateControl(tab, 'rest');
     await collapsePlate(tab);
-    await assertFocused('[data-testid="sheet-body"]', 'Focus must stay in the sheet');
+    await assertFocus(tab, `document.activeElement.matches('[data-testid="sheet-body"]')`);
     assert.equal(await tab.evaluate(`${SCROLLER}.scrollTop`), 120);
     await expandPlate(tab);
+}
+
+/** Focuses a control on whichever plate is showing, by its `PlateControl` name. */
+async function focusPlateControl(tab, control) {
+    await tab.evaluate(`document.querySelector('[data-plate-control="${control}"]').focus()`);
+}
+
+/** Fails unless focus is on the control with this name on the plate that's showing. */
+async function assertPlateControl(tab, control) {
+    await assertFocus(tab, `document.activeElement.dataset.plateControl === '${control}'`);
 }
 
 /** Check both the scroll offset and plate after the new panel has painted. */
@@ -90,16 +86,13 @@ async function assertAtTop(tab) {
     await tab.evaluate(
         'new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))',
     );
-    assert.equal(
-        await tab.evaluate(`document.querySelector('[data-testid="sheet-scroll"]').scrollTop`),
-        0,
-    );
+    assert.equal(await tab.evaluate(`${SCROLLER}.scrollTop`), 0);
     await waitForSelector(tab, '[data-testid="sheet-plate-tall"]');
 }
 
 /** Scrolls real tab content past the snap point, failing if the plate stays tall. */
 async function collapsePlate(tab) {
-    await tab.evaluate(`document.querySelector('[data-testid="sheet-scroll"]').scrollTop = 120`);
+    await tab.evaluate(`${SCROLLER}.scrollTop = 120`);
     await waitForSelector(tab, '[data-testid="sheet-plate-compact"]');
 }
 
@@ -190,6 +183,7 @@ async function checkFocusMoves(tab, origin) {
     assert.equal(await tab.evaluate(`${SCROLLER}.scrollTop`), 200);
 
     await checkPlateFocusKept(tab, origin);
+    await checkSpellsFocusHandedOn(tab, origin);
     await checkStatusFocusKept(tab, origin);
     await checkCastingFocusKept(tab, origin);
 }
@@ -214,28 +208,64 @@ const PLATE_CONTROLS = [
 
 /** Changes the plate by width, then by height, with focus on it. Focus must stay on the control. */
 async function checkPlateFocusKept(tab, origin) {
-    const focusControl = (control) =>
-        tab.evaluate(`document.querySelector('[data-plate-control="${control}"]').focus()`);
-    const assertControl = (control) =>
-        assertFocus(tab, `document.activeElement.dataset.plateControl === '${control}'`);
-
     await openSheet(tab, `${origin}/characters/4`, 820);
     for (const control of PLATE_CONTROLS) {
-        await focusControl(control);
+        await focusPlateControl(tab, control);
         for (const width of [390, 820]) {
             await resize(tab, width);
-            await assertControl(control);
+            await assertPlateControl(tab, control);
         }
     }
 
     // Under 480 points tall, the wide plate becomes one row with a different concentration mark.
     // Only the height changes, so the layout for the width stays the same.
-    await focusControl('concentration');
+    await focusPlateControl(tab, 'concentration');
     for (const height of [400, 600]) {
         await resize(tab, 820, height);
-        await assertControl('concentration');
+        await assertPlateControl(tab, 'concentration');
     }
 }
+
+/** Refreshes Brenna without her spells, with focus on her Spells tab. The tab that opens gets it. */
+async function checkSpellsFocusHandedOn(tab, origin) {
+    for (const [width, section, scroller] of [
+        [390, 'play', SCROLLER],
+        [820, 'stats', column('play')],
+        [1440, 'gear', column('play')],
+    ]) {
+        await openSheet(tab, `${origin}/characters/4?tab=spells`, width);
+        await tab.evaluate(`document.querySelector('[data-testid="sheet-tab-spells"]').focus()`);
+        await scrollTo(tab, scroller, 40);
+        await tab.evaluate(REMOVE_SPELLS);
+        await assertFocus(
+            tab,
+            `document.activeElement.matches('[data-testid="sheet-tab-${section}"]')`,
+        );
+        await assertSelected(tab, section);
+        assert.equal(await tab.evaluate(`${scroller}.scrollTop`), 40);
+    }
+}
+
+/**
+ * Takes the spells off the sheet on screen. The app only fetches a sheet again when it's opened, so
+ * this puts the answer in its query client, which React's tree leads to.
+ */
+const REMOVE_SPELLS = `(async () => {
+    const root = document.getElementById('root');
+    const pending = [root[Object.keys(root).find((key) => key.startsWith('__reactContainer'))]];
+    let client;
+    while (!client) {
+        const fiber = pending.pop();
+        client = fiber.memoizedProps?.client;
+        pending.push(...[fiber.sibling, fiber.child].filter(Boolean));
+    }
+    client.setQueriesData({ predicate: ({ state }) => state.data?.spells }, (sheet) => ({
+        ...sheet,
+        spellcasting: [],
+        spells: [],
+    }));
+    await new Promise((resolve) => setTimeout(resolve, 200));
+})()`;
 
 /** Changes the plate with focus on the second of two bad marks, which a compact plate draws as one. */
 async function checkStatusFocusKept(tab, origin) {
@@ -344,13 +374,18 @@ async function scrollTo(tab, element, y) {
     assert.equal(await tab.evaluate(`${element}.scrollTop`), y);
 }
 
-async function pressKey(tab, key, modifiers) {
+/** The key codes DevTools needs to act on each key the tests press. */
+const KEY_CODES = { Tab: 9, ArrowRight: 39 };
+
+/** Presses and releases a key in `KEY_CODES`, with modifiers such as `SHIFT` held down. */
+async function pressKey(tab, key, modifiers = 0) {
+    assert.ok(key in KEY_CODES, `${key} needs a code in KEY_CODES`);
     for (const type of ['rawKeyDown', 'keyUp']) {
         await tab.send('Input.dispatchKeyEvent', {
             type,
             key,
             code: key,
-            windowsVirtualKeyCode: 9,
+            windowsVirtualKeyCode: KEY_CODES[key],
             modifiers,
         });
     }
