@@ -488,17 +488,26 @@
             the list and return with Back. Check every <a href="#frames">wide reference</a> against
             the running app.</p>
           <ul>
-            <li>Register the seeded pairs in <code>frames/2.6.json</code>. Extend the shared capture
-              script to scroll just the Stats column or panel to Skills for d2, t3, d8 and t10.
-              Use the actual tab and scroll controls. Keep Play at the top and confirm the
-              intended content is visible before taking each shot.</li>
+            <li>Register the seeded pairs in <code>frames/2.6.json</code>, including the short-window
+              frames t66 and t67. Extend the shared capture script to scroll just the Stats column or
+              panel to Skills for d2, t3, d8 and t10 using the actual tab and scroll controls. Wait for
+              the intended navigation and active panel rather than text that can match the previous page
+              or Play, keep Play at the top, and confirm Skills is visible before taking each shot.</li>
             <li>Hold and block the request for the loading and failure captures. Use a real
               404 for the missing sheet. Retry a failed request, then open Kethra and check
               the sparse sheet. Document any deliberate differences in the handoff.</li>
-            <li>Extend the browser smoke test with a tablet tab switch and a desktop resize
-              that preserves an independently scrolled column and keyboard focus. Run it with
-              fixtures in <code>npm run check:smoke</code> and with the seeded comparison.
-              Retain the phone checks from <a href="handoffs/1.9.md">1.9</a>.</li>
+            <li>Reuse <code>resizeTest</code> in <code>frontend/scripts/sheet-smoke.js</code> for the
+              seeded capture instead of adding a second smoke sequence, and extend it with a real tablet
+              tab switch (not only a deep link) plus a desktop resize that preserves an independently
+              scrolled column and keyboard focus. Restore the screenshot device scale after the resize
+              sequence. Run it with fixtures in <code>npm run check:smoke</code> and with the seeded
+              comparison, retaining the phone checks from <a href="handoffs/1.9.md">1.9</a>.</li>
+            <li>Recheck the known scroll boundary cases from 2.5 against the integrated seeded content
+              before adding complexity: jumping from a short wide window to a much taller wide window
+              near the end of a section (such as Gear), any brief tall phone plate before restoring a
+              scrolled section, Android's staged layout measurements during rotation around filtering
+              and clearing a search, and Android scrolling a still-focused Find field into view after
+              rotation.</li>
           </ul>
           <ul class="checks">
             <li>Review <code>bin/compare-frames 2.6</code> and rerun
@@ -512,6 +521,12 @@
             across steps. Include caster and non-caster defaults, shared counters, request recovery
             and focus during resize with fully populated columns. Record both revisions, results,
             findings and gaps in the milestone PR. Recheck fixes on the new tip before approval.</p>
+          <p><b>Deferred past milestone 2.</b> Two simplification items from the pre-2.6 review wait
+            until after <code>feature/sheet-m2</code> merges into <code>main</code> (recorded in the
+            <a href="../character-sheet-build-plan.html#map">milestone map</a>): taking mockup shots
+            through DevTools with one reused Chromium instance (to avoid shifting reference pixels
+            before 2.6 compares them) and moving the phone plate-collapse scroll/snap logic out of
+            <code>character-sheet/index.tsx</code> into its own hook.</p>
         </section>
 
         <section id="m2-done">
