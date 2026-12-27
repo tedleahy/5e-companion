@@ -66,6 +66,7 @@ export function MenuButton({ onPress }: { onPress?: () => void }) {
             aria-label="Sheet menu"
             aria-haspopup="dialog"
             aria-expanded={false}
+            {...plateControlProps('menu')}
             hitSlop={MENU_HIT_SLOP}
             onPress={onPress}
             {...handlers}
