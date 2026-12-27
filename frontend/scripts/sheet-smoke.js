@@ -42,8 +42,8 @@ async function smokeTest(tab, origin) {
     await assertAtTop(tab);
 
     await tab.evaluate(`document.querySelector('[aria-label="Back to characters"]').click()`);
-    await waitForSelector(tab, 'a[href="/characters/4"]');
-    assert.equal(await tab.evaluate('location.pathname'), '/');
+    // The list is still in the page under the sheet, so its links don't show that Back worked.
+    await waitUntil(tab, `location.pathname === '/'`, 'Back never returned to the list');
 }
 
 /** Opens a page. Empties the last one first, so its text can't pass for the new page's. */
@@ -430,7 +430,7 @@ async function showTab(tab, section, shows) {
 /** Scrolls Stats to Skills with the mouse wheel, failing if Play moves too. */
 async function scrollToSkills(tab) {
     const stats = column('stats');
-    const skills = `[...${stats}.querySelectorAll('h3')].find((one) => one.textContent === 'Skills')`;
+    const skills = `[...${stats}.querySelectorAll('h2')].find((one) => one.textContent === 'Skills')`;
     const { x, y, deltaY, end } = await tab.evaluate(`(() => {
         const box = ${stats}.getBoundingClientRect();
         // Leaves the top of the Skills block and a little of the gap above it in view.

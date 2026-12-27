@@ -72,7 +72,7 @@ const WIDE_SHEET = `<!doctype html>
             stats.setAttribute('aria-selected', 'true');
             spells.removeAttribute('aria-selected');
             panel.dataset.testid = 'sheet-column-stats';
-            panel.innerHTML = '<p>Saving throws</p><h3>Skills</h3><p>Acrobatics</p>';
+            panel.innerHTML = '<p>Saving throws</p><h2>Skills</h2><p>Acrobatics</p>';
         });
         if (location.search === '?stuck') {
             addEventListener('wheel', (event) => event.preventDefault(), { passive: false });
