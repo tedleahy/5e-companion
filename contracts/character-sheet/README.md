@@ -45,12 +45,15 @@ Checked in this order. The first that applies is the answer, as `{ "error": { "c
 | ------ | --------------- | --------------------------------------------------------------------------------- |
 | 401    | `unauthorized`  | No valid token.                                                                   |
 | 404    | `not_found`     | The character is missing or someone else's. The two look the same.                |
-| 422    | `invalid_input` | The body is malformed: a missing version, an unknown `kind`, an amount of 0.      |
+| 422    | `invalid_input` | The body is malformed: a missing version, an unknown `kind`, damage of 0.         |
 | 409    | `stale_version` | The sheet has a newer version. Fetch it before offering another try.              |
 | 404    | `not_found`     | The resource in the path isn't on this sheet.                                     |
 | 422    | `invalid_input` | This sheet doesn't allow it: overspending, an effect that has ended, a long rest at 0. |
 
-A 422 also has a `message`, one sentence the app can show the player.
+An amount of 0 is malformed for money, damage and healing. For `set_temporary` it clears the temporary hit
+points.
+
+A 422 also has a `message`, one sentence the app can show the player. A 401 has one for developers.
 
 ## Reading an example
 

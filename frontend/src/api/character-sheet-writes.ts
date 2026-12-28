@@ -200,6 +200,8 @@ export type WriteRefusal = {
               /** What to fix, written for the player. */
               message: string;
           }
+        /** No valid token. The message is for developers. */
+        | { code: 'unauthorized'; message: string }
         | { code: 'stale_version' }
         | { code: 'not_found' };
 };

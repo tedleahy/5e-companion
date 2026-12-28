@@ -49,6 +49,13 @@ class SheetContractTest < ActiveSupport::TestCase
       prepared.preview.fetch("spending").fetch("spends").pluck("resource_id")
   end
 
+  test "a prepared request keeps what the player typed, even when it reads like an id" do
+    example = write_examples("notes").first
+    example["request"]["body"]["notes"] = "brenna"
+
+    assert_equal "brenna", prepare_example(example).body.fetch("notes")
+  end
+
   private
 
   # Compares only the parts that differ, so a failure shows nothing else.

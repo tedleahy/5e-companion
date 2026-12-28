@@ -112,3 +112,13 @@ ${lines.join('')}`,
     });
     expect(compileErrors(Object.fromEntries(sources))).toBe('');
 }, 30_000);
+
+test("a refusal can be Rails' reply to a missing token, which no example shows", () => {
+    const body = {
+        error: { code: 'unauthorized', message: 'A valid bearer token is required.' },
+    };
+    const source = `import type { WriteRefusal } from '${writeTypes}';
+export const refusal: WriteRefusal = ${JSON.stringify(body)};
+`;
+    expect(compileErrors({ refusal: source })).toBe('');
+}, 30_000);

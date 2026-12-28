@@ -65,6 +65,13 @@
     "response": { "status": 200, "version_delta": 1, "changes": { "hit_points": { "temporary": 3 } } }
   },
   {
+    "name": "an amount of 0 clears temporary hit points",
+    "sheet": "brenna",
+    "given": {},
+    "request": { "method": "POST", "path": "/api/v1/characters/brenna/hit_points", "body": { "lock_version": 0, "kind": "set_temporary", "amount": 0 } },
+    "response": { "status": 200, "version_delta": 1, "changes": { "hit_points": { "temporary": 0 } } }
+  },
+  {
     "name": "refuses to heal toward an unknown maximum",
     "sheet": "brenna",
     "given": { "hit_points": { "maximum": null } },

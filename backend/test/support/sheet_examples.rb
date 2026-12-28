@@ -107,11 +107,11 @@ module SheetExamples
     end
   end
 
+  # Swaps only id fields, because a note or a name can read like an id.
   def with_row_ids(value, ids)
     case value
-    when Hash then value.transform_values { |child| with_row_ids(child, ids) }
+    when Hash then value.to_h { |key, child| [ key, key.end_with?("_id") && child ? ids.fetch(child) : with_row_ids(child, ids) ] }
     when Array then value.map { |child| with_row_ids(child, ids) }
-    when String then ids.fetch(value, value)
     else value
     end
   end
