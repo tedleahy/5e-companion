@@ -18,6 +18,7 @@ class CatalogCharacterLinksTest < ActiveSupport::TestCase
     item = add(Equipment, "Lantern")
     proficiency = add(Proficiency, "Arcana", category: "skill", ability: "int")
     language = add(Language, "Dwarvish", language_type: "Standard")
+    condition = add(Condition, "Poisoned")
 
     @character.update!(race: race, race_name: "Saved ancestry", subrace: subrace, subrace_name: "Saved subrace")
     class_row = @character.character_classes.create!(catalog_class: catalog_class, name: "Saved class",
@@ -29,6 +30,7 @@ class CatalogCharacterLinksTest < ActiveSupport::TestCase
     proficiency_row = @character.character_proficiencies.create!(
       proficiency: proficiency, name: "Saved skill", rank: "proficient", category: "skill")
     language_row = @character.character_languages.create!(language: language, name: "Saved language")
+    effect_row = @character.character_effects.create!(condition: condition, effect_key: "venom", name: "Saved condition")
 
     # Delete dependents first where the relationship between catalog rows is restricted.
     [
@@ -42,6 +44,7 @@ class CatalogCharacterLinksTest < ActiveSupport::TestCase
       [ item_row, :equipment, item, :name, "Saved item" ],
       [ proficiency_row, :proficiency, proficiency, :name, "Saved skill" ],
       [ language_row, :language, language, :name, "Saved language" ],
+      [ effect_row, :condition, condition, :name, "Saved condition" ],
     ].each do |row, association, target, label, name|
       assert_equal target, row.reload.public_send(association)
 
@@ -107,6 +110,7 @@ class CatalogCharacterLinksTest < ActiveSupport::TestCase
     item = add(Equipment, "Lantern", equipment_category: category)
     add(Proficiency, "Lantern training", category: "tool", equipment: item)
     add(Language, "Dwarvish", language_type: "Standard")
+    add(Condition, "Hexed")
     spell_row = spell_path
 
     yield @owner
@@ -115,7 +119,7 @@ class CatalogCharacterLinksTest < ActiveSupport::TestCase
 
     [
       CatalogClass, Subclass, Feature, Trait, Race, Subrace, Spell,
-      Equipment, EquipmentCategory, Proficiency, Language,
+      Equipment, EquipmentCategory, Proficiency, Language, Condition,
     ].each do |model|
       assert_not model.exists?(content_source: @source)
     end

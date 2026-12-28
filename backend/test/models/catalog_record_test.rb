@@ -22,6 +22,7 @@ class CatalogRecordTest < ActiveSupport::TestCase
       EquipmentCategory => {},
       Proficiency => { category: "skill", ability: "wis" },
       Language => { language_type: "Secret", script: "Dwarvish" },
+      Condition => { description: "Can't see" },
     }.each do |model, promoted|
       first = add(model, "shared-key", **promoted, data: { "rule" => [ "example" ] })
       second = add(model, "shared-key", **promoted, content_source: other)

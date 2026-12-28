@@ -30,13 +30,13 @@ class SrdImporterTest < ActiveSupport::TestCase
     end
   end
 
-  test "imports the eleven catalogs and resolves forward references" do
+  test "imports the twelve catalogs and resolves forward references" do
     edit("Traits", &:reverse!)
     edit("Features", &:reverse!)
     assert_silent { import }
 
-    models = [ CatalogClass, Subclass, Feature, Race, Subrace, Trait, Spell, Equipment, EquipmentCategory, Proficiency, Language ]
-    assert_equal [ 12, 12, 407, 9, 4, 38, 319, 599, 39, 117, 16 ], models.map { |m| m.where(content_source: @source).count }
+    models = [ CatalogClass, Subclass, Feature, Race, Subrace, Trait, Spell, Equipment, EquipmentCategory, Proficiency, Language, Condition ]
+    assert_equal [ 12, 12, 407, 9, 4, 38, 319, 599, 39, 117, 16, 15 ], models.map { |m| m.where(content_source: @source).count }
 
     barbarian = record(CatalogClass, "barbarian")
     assert_equal 12, barbarian.hit_die
@@ -70,6 +70,9 @@ class SrdImporterTest < ActiveSupport::TestCase
     assert_equal "light-armor", record(Proficiency, "light-armor").equipment_category.external_key
 
     assert_equal({}, record(Proficiency, "light-armor").data)
+
+    assert_equal "- A blinded creature can't see and automatically fails any ability check that requires sight.",
+      record(Condition, "blinded").description.lines(chomp: true).first
 
     fireball = record(Spell, "fireball")
     assert_equal 3, fireball.level
