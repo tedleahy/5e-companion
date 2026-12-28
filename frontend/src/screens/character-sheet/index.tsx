@@ -1,6 +1,7 @@
 import { Link } from 'expo-router';
 import { useEffectEvent, useId, useLayoutEffect, useRef, useState } from 'react';
 import {
+    Dimensions,
     Platform,
     ScrollView,
     StyleSheet,
@@ -122,6 +123,8 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
         tall: DEFAULT_TALL_PLATE_HEIGHT,
         compact: DEFAULT_COMPACT_PLATE_HEIGHT,
     });
+    // The tall plate's height at each window width it has been drawn at, since its text wraps.
+    const tallHeights = useRef(new Map<number, number>());
     const scrollMetrics = useRef({ layoutHeight: 0, contentHeight: 0 });
 
     const columns = data !== undefined && wide;
@@ -143,13 +146,16 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
         const plate = plateRef.current as unknown as Element | null;
         const height =
             (Platform.OS === 'web' && plate?.getBoundingClientRect?.().height) || reported;
+        const { width } = Dimensions.get('window');
+        if (height > 0 && !compact) tallHeights.current.set(width, height);
         if (height > 0) plateHeights.current[compact ? 'compact' : 'tall'] = height;
+        plateHeights.current.tall = tallHeights.current.get(width) ?? plateHeights.current.tall;
     };
     // `useFocusInView` needs the height before that event comes.
     const recordNewPlate = useEffectEvent(() => recordPlateHeight(0));
     useLayoutEffect(() => {
         if (Platform.OS === 'web') recordNewPlate();
-    }, [compact, breakpoint, data]);
+    });
     useFocusInView({
         bodyRef,
         headerRef,

@@ -395,6 +395,16 @@ async function checkFocusInView(tab, origin) {
     await assertPlateStill(tab, () => settle(tab));
     await assertFocusInView(tab, '719 × 650');
 
+    // The tall plate wraps onto more lines at 360. Back at 412, it must return with its own height.
+    await openSheet(tab, `${origin}/characters/4?tab=spells`, 412, 732);
+    await tabTo(tab, IN_FIND_FIELD);
+    await resize(tab, 360, 680);
+    await waitForSelector(tab, '[data-testid="sheet-plate-compact"]');
+    await assertFocusInView(tab, '360 × 680');
+    await resize(tab, 412, 732);
+    await assertAtTop(tab);
+    await assertFocusInView(tab, '412 × 732');
+
     // The note wraps onto more lines, which it only finds out after the sheet has rendered.
     await openSheet(tab, `${origin}/characters/4?tab=character`, 1000);
     await tabTo(tab, `document.activeElement.textContent === 'Show all'`);
