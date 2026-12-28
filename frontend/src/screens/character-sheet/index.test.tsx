@@ -3,6 +3,7 @@ import { fireEvent, screen, within } from '@testing-library/react-native';
 import { router, Stack } from 'expo-router';
 import { AccessibilityInfo, Platform, ScrollView } from 'react-native';
 
+import type { SheetWarning } from '@/api/character-sheet';
 import CharacterSheetRoute from '@/app/characters/[id]';
 import CharactersRoute from '@/app/index';
 import type { SheetTab } from '@/components/sheet-tabs';
@@ -922,6 +923,75 @@ describe('loaded sheet shell', () => {
             expect(focusedTestId()).toBe('sheet-tab-play');
 
             expect(page.focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+        });
+
+        describe("on a warning's button", () => {
+            const WARNINGS: SheetWarning[] = [
+                { code: 'unresolved_reference', lead: 'A.', detail: 'B.', target_id: 'spell-1' },
+                { code: 'resource_over_maximum', lead: 'C.', detail: 'D.', target_id: 'res-1' },
+                { code: 'resource_over_maximum', lead: 'E.', detail: 'F.', target_id: 'res-2' },
+            ];
+            const LAST_FIX = '[data-warning-control="resource_over_maximum:res-2:1"]';
+            const focusedWarning = () => page.focusedAttribute('data-warning-control');
+
+            beforeEach(() => {
+                api.sheets.brenna = { ...loadSheetFixture('brenna'), warnings: WARNINGS };
+            });
+
+            it.each([
+                [390, 820],
+                [390, 1440],
+                [820, 390],
+                [1440, 390],
+            ])('keeps it on the same one from %i points to %i', async (from, to) => {
+                await setWindow({ width: from });
+                await renderScreen('brenna');
+                page.focusOn(LAST_FIX);
+
+                await setWindow({ width: to });
+
+                expect(focusedWarning()).toBe('resource_over_maximum:res-2:1');
+
+                expect(page.focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+            });
+
+            it('leaves it there when a refresh takes away the warnings above', async () => {
+                const { client } = await renderScreen('brenna');
+                page.focusOn(LAST_FIX);
+
+                await refreshSheet(api, client, {
+                    ...api.sheets.brenna,
+                    warnings: WARNINGS.slice(2),
+                });
+
+                expect(focusedWarning()).toBe('resource_over_maximum:res-2:1');
+
+                expect(page.focus).not.toHaveBeenCalled();
+            });
+
+            it('moves it to the selected tab when a refresh takes that warning away', async () => {
+                const { client } = await renderScreen('brenna');
+                page.focusOn(LAST_FIX);
+
+                await refreshSheet(api, client, {
+                    ...api.sheets.brenna,
+                    warnings: WARNINGS.slice(0, 2),
+                });
+
+                expect(focusedTestId()).toBe('sheet-tab-play');
+
+                expect(page.focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+            });
+
+            it('tells apart two warnings with the same code and target', async () => {
+                api.sheets.brenna.warnings = [WARNINGS[1], WARNINGS[1]];
+                await renderScreen('brenna');
+                page.focusOn('[data-warning-control="resource_over_maximum:res-1:2"]');
+
+                await setWindow({ width: 820 });
+
+                expect(focusedWarning()).toBe('resource_over_maximum:res-1:2');
+            });
         });
 
         it("keeps focus on a casting card's uses as the cards pair up at 1024 and part again", async () => {

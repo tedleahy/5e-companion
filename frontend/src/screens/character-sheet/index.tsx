@@ -30,6 +30,7 @@ import {
     SheetTabs,
     type SheetTab,
 } from '@/components/sheet-tabs';
+import { findWarningTwin } from '@/components/warning-strip';
 import { useBreakpoint } from '@/hooks/use-breakpoint';
 import { useCharacterSheet } from '@/hooks/use-character-sheet';
 import { CardScaleProvider } from '@/screens/characters/card-scale';
@@ -143,8 +144,14 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
         focusWithoutScroll((plate && findPlateTwin(plate, removed)) ?? bodyRef.current);
     };
 
-    const focusSelectedTab = () => {
-        focusWithoutScroll(findWithin(headerRef.current, '[role="tab"][aria-selected="true"]'));
+    const followBodyControl = (removed: Element) => {
+        const body = bodyRef.current as unknown as Element | null;
+        // Warnings move between the top of the page and the top of Play at 720 points. Anything else
+        // that goes, such as with its section, leaves focus on the tab for what's showing now.
+        focusWithoutScroll(
+            (body && findWarningTwin(body, removed)) ??
+                findWithin(headerRef.current, '[role="tab"][aria-selected="true"]'),
+        );
     };
 
     const retry = () => {
@@ -285,7 +292,7 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
                         ]}
                     >
                         {data ? (
-                            <FocusKeeper within={bodyRef} onFocusRemoved={focusSelectedTab}>
+                            <FocusKeeper within={bodyRef} onFocusRemoved={followBodyControl}>
                                 {!wide && <Warnings warnings={data.warnings} />}
                                 <SheetColumns
                                     sheet={data}
