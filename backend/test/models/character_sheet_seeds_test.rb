@@ -230,17 +230,26 @@ class CharacterSheetSeedsTest < ActiveSupport::TestCase
 
   test "reseed upgrades old list rows in place and supplies all seven sets of scores" do
     @brenna.update!(overrides: { armor_class: 13 })
+    # As a database seeded before the conditions catalog has them.
+    CharacterEffect.update_all(condition_id: nil, expiry_triggers: [])
     # Rows the player added, which the ID comparison below expects to survive.
     @brenna.character_items.create!(name: "Lucky coin", container_item: @brenna.character_items.find_by!(name: "Backpack"))
     @brenna.character_spells.create!(name: "Bless", level: 1, access_key: SecureRandom.uuid)
     @brenna.character_features.create!(name: "Old scar")
     @brenna.character_resources.create!(key: SecureRandom.uuid, name: "Favor", current: 1, maximum_override: 1, reset_on: "manual")
-    models = [ Character, CharacterItem, CharacterResource, CharacterFeature, CharacterLanguage, CharacterProficiency, CharacterSpell, CharacterAction, Spell ]
+    models = [ Character, CharacterItem, CharacterResource, CharacterFeature, CharacterLanguage, CharacterProficiency, CharacterSpell, CharacterAction,
+      CharacterEffect, Condition, Spell, ]
     ids = models.map { |m| m.order(:id).ids }
     capture_io { load Rails.root.join("db/seeds.rb") }
     assert_empty @brenna.reload.overrides
 
     assert_equal ids, models.map { |m| m.order(:id).ids }
+
+    mudge = @demo.characters.find_by!(name: "Mudge Tealeaf")
+    assert_equal "poisoned", Srd.key(mudge.character_effects.sole.condition)
+
+    # A 3rd-level Hex lasts eight hours, so a short rest leaves it alone.
+    assert_equal [ "long_rest" ], @brenna.character_effects.sole.expiry_triggers
 
     scores = %w[strength dexterity constitution intelligence wisdom charisma]
     Character.where(user: [ @demo, User.find_by!(email: "other@example.test") ]).each do |character|

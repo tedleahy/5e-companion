@@ -59,7 +59,10 @@ module SheetExamples
     effects.where(is_concentration: true).destroy_all unless sheet["concentration"]
     effects.where(is_concentration: false).destroy_all
     level = sheet.fetch("exhaustion_level")
-    effects.create!(effect_key: SecureRandom.uuid, name: "Exhaustion", state: { level: level }) if level.positive?
+    if level.positive?
+      effects.create!(effect_key: SecureRandom.uuid, name: "Exhaustion", state: { level: level },
+        condition: Condition.find_by!(external_key: "exhaustion"))
+    end
     saved = sheet.fetch("conditions").flat_map do |condition|
       condition.fetch("effects").map do |effect|
         [ effect.fetch("id"), effects.create!(effect_attributes(character, condition, effect)).id.to_s ]
@@ -83,7 +86,9 @@ module SheetExamples
     ends = effect.fetch("ends")
     duration = ENDS[ends["kind"]] || { remaining_rounds: ends.fetch("rounds"), rounds_tick_on: "end_of_target_turn" }
     source = effect["source"] == "player" ? { source_kind: "manual" } : { source_kind: "character", source_character: character }
-    { effect_key: SecureRandom.uuid, name: condition.fetch("name"), **duration, **source }
+    # A custom condition's key isn't in the catalog, so it stays unlinked.
+    catalog = Condition.find_by(external_key: condition.fetch("key"))
+    { effect_key: SecureRandom.uuid, name: condition.fetch("name"), condition: catalog, **duration, **source }
   end
 
   # Row ids for every readable id in the four golden sheets, read before an example changes them.
