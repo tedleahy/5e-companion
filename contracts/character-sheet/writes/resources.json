@@ -1,0 +1,41 @@
+[
+  {
+    "name": "spending the last pact slot updates every count of it",
+    "sheet": "brenna",
+    "given": {},
+    "request": { "method": "PATCH", "path": "/api/v1/characters/brenna/resources/brenna-res-pact", "body": { "lock_version": 0, "current": 0 } },
+    "response": {
+      "status": 200,
+      "version_delta": 1,
+      "changes": { "resources": { "brenna-res-pact": { "current": 0 } }, "actions": { "brenna-act-cast": { "summary": "Eight known, zero slots left" } } }
+    }
+  },
+  {
+    "name": "correcting a hit dice count never heals",
+    "sheet": "brenna",
+    "given": {},
+    "request": { "method": "PATCH", "path": "/api/v1/characters/brenna/resources/brenna-res-hit-dice", "body": { "lock_version": 0, "current": 5 } },
+    "response": { "status": 200, "version_delta": 1, "changes": { "resources": { "brenna-res-hit-dice": { "current": 5 } } } }
+  },
+  {
+    "name": "the count it already has changes nothing",
+    "sheet": "brenna",
+    "given": {},
+    "request": { "method": "PATCH", "path": "/api/v1/characters/brenna/resources/brenna-res-ring", "body": { "lock_version": 0, "current": 3 } },
+    "response": { "status": 200, "version_delta": 0, "changes": {} }
+  },
+  {
+    "name": "refuses more uses than the maximum",
+    "sheet": "brenna",
+    "given": {},
+    "request": { "method": "PATCH", "path": "/api/v1/characters/brenna/resources/brenna-res-pact", "body": { "lock_version": 0, "current": 3 } },
+    "response": { "status": 422, "body": { "error": { "code": "invalid_input", "message": "Pact magic has 2 uses at most." } } }
+  },
+  {
+    "name": "another character's resource is not found",
+    "sheet": "brenna",
+    "given": {},
+    "request": { "method": "PATCH", "path": "/api/v1/characters/brenna/resources/alarra-res-channel", "body": { "lock_version": 0, "current": 0 } },
+    "response": { "status": 404, "body": { "error": { "code": "not_found" } } }
+  }
+]

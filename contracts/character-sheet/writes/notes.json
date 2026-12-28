@@ -1,0 +1,34 @@
+[
+  {
+    "name": "keeps spelling, spaces and line breaks",
+    "sheet": "thorn",
+    "given": {},
+    "request": {
+      "method": "PATCH",
+      "path": "/api/v1/characters/thorn/notes",
+      "body": { "lock_version": 0, "notes": "Session 13:  the bridge at Ravensford is out.\n\n  Ask Alarra about the bell\n" }
+    },
+    "response": { "status": 200, "version_delta": 1, "changes": { "notes": "Session 13:  the bridge at Ravensford is out.\n\n  Ask Alarra about the bell\n" } }
+  },
+  {
+    "name": "null clears the notes",
+    "sheet": "brenna",
+    "given": {},
+    "request": { "method": "PATCH", "path": "/api/v1/characters/brenna/notes", "body": { "lock_version": 0, "notes": null } },
+    "response": { "status": 200, "version_delta": 1, "changes": { "notes": null } }
+  },
+  {
+    "name": "an empty note is no note, so nothing changes",
+    "sheet": "thorn",
+    "given": {},
+    "request": { "method": "PATCH", "path": "/api/v1/characters/thorn/notes", "body": { "lock_version": 0, "notes": "" } },
+    "response": { "status": 200, "version_delta": 0, "changes": {} }
+  },
+  {
+    "name": "a stale save leaves the newer note alone",
+    "sheet": "thorn",
+    "given": { "lock_version": 1, "notes": "Written on the tablet." },
+    "request": { "method": "PATCH", "path": "/api/v1/characters/thorn/notes", "body": { "lock_version": 0, "notes": "Written on an old phone." } },
+    "response": { "status": 409, "body": { "error": { "code": "stale_version" } } }
+  }
+]

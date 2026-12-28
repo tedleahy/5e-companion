@@ -364,7 +364,8 @@ Unfinished creation and level-up flows live in CharacterDrafts.
 Every transaction that changes a Character or one of its owned rows increments
 `lock_version`. CharacterDrafts use it to detect character changes made after
 a level-up flow started. This includes in-play changes such as spending a
-resource, not only edits to the Characters row.
+resource, not only edits to the Characters row. A transaction adds exactly one,
+however many rows it changes. A request that changes nothing adds none.
 
 `death_save_successes` and `death_save_failures` each hold 0 to 3, checked in
 the database. The range is structural rather than a rules check: three
@@ -893,6 +894,20 @@ Until combat tracking exists, the player decrements the counter manually and
 the app deletes the row at zero. The boundary is still stored so later combat
 tracking will not have to reinterpret old rows. A duration may also have
 expiry triggers, as concentration can end before its round limit.
+
+A condition the player adds from Status has `source_kind` of `manual`. Its four
+end choices are stored as:
+
+- by hand: no triggers and no rounds
+- rounds: `remaining_rounds`, with `rounds_tick_on` of `end_of_target_turn`
+- any rest: `expiry_triggers` of `short_rest` and `long_rest`
+- long rest: `expiry_triggers` of `long_rest`
+
+The sheet calls such an effect's source `player`. The automatic Unconscious at 0
+hit points is `zero_hit_points`, recognised by its own character as the source
+and its `hit_points_regained` trigger. Every other source is `other`, which
+Status can't change. The [write contract](../contracts/character-sheet/README.md)
+has the requests.
 
 Add partial B-tree indexes on non-null `source_actor_key` and
 `source_instance_key`. Turn, concentration, and source-end events use them to

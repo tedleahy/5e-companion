@@ -1,0 +1,81 @@
+[
+  {
+    "name": "damage takes temporary hit points first",
+    "sheet": "brenna",
+    "given": {},
+    "request": { "method": "POST", "path": "/api/v1/characters/brenna/hit_points", "body": { "lock_version": 0, "kind": "damage", "amount": 7 } },
+    "response": { "status": 200, "version_delta": 1, "changes": { "hit_points": { "current": 29, "temporary": 0 } } }
+  },
+  {
+    "name": "damage to 0 ends concentration and adds Unconscious",
+    "sheet": "brenna",
+    "given": {},
+    "request": { "method": "POST", "path": "/api/v1/characters/brenna/hit_points", "body": { "lock_version": 0, "kind": "damage", "amount": 40 } },
+    "response": {
+      "status": 200,
+      "version_delta": 1,
+      "changes": {
+        "hit_points": { "current": 0, "temporary": 0 },
+        "actions": { "brenna-act-hex": null },
+        "spells": { "Hex": { "marks": [] } },
+        "concentration": null,
+        "conditions": [
+          {
+            "key": "unconscious",
+            "name": "Unconscious",
+            "instances": 1,
+            "effects": [{ "id": "brenna-effect-unconscious", "source": "zero_hit_points", "source_name": null, "ends": { "kind": "automatic", "rounds": null } }]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "healing stops at the maximum and leaves temporary hit points",
+    "sheet": "brenna",
+    "given": {},
+    "request": { "method": "POST", "path": "/api/v1/characters/brenna/hit_points", "body": { "lock_version": 0, "kind": "heal", "amount": 20 } },
+    "response": { "status": 200, "version_delta": 1, "changes": { "hit_points": { "current": 44 } } }
+  },
+  {
+    "name": "healing from 0 wakes the character without bringing Hex back",
+    "sheet": "brenna",
+    "given": {
+      "hit_points": { "current": 0, "temporary": 0 },
+      "actions": { "brenna-act-hex": null },
+      "spells": { "Hex": { "marks": [] } },
+      "concentration": null,
+      "conditions": [
+        {
+          "key": "unconscious",
+          "name": "Unconscious",
+          "instances": 1,
+          "effects": [{ "id": "brenna-effect-unconscious", "source": "zero_hit_points", "source_name": null, "ends": { "kind": "automatic", "rounds": null } }]
+        }
+      ]
+    },
+    "request": { "method": "POST", "path": "/api/v1/characters/brenna/hit_points", "body": { "lock_version": 0, "kind": "heal", "amount": 4 } },
+    "response": { "status": 200, "version_delta": 1, "changes": { "hit_points": { "current": 4 }, "conditions": [] } }
+  },
+  {
+    "name": "new temporary hit points replace the old",
+    "sheet": "brenna",
+    "given": {},
+    "request": { "method": "POST", "path": "/api/v1/characters/brenna/hit_points", "body": { "lock_version": 0, "kind": "set_temporary", "amount": 3 } },
+    "response": { "status": 200, "version_delta": 1, "changes": { "hit_points": { "temporary": 3 } } }
+  },
+  {
+    "name": "an amount of 0 clears temporary hit points",
+    "sheet": "brenna",
+    "given": {},
+    "request": { "method": "POST", "path": "/api/v1/characters/brenna/hit_points", "body": { "lock_version": 0, "kind": "set_temporary", "amount": 0 } },
+    "response": { "status": 200, "version_delta": 1, "changes": { "hit_points": { "temporary": 0 } } }
+  },
+  {
+    "name": "refuses to heal toward an unknown maximum",
+    "sheet": "brenna",
+    "given": { "hit_points": { "maximum": null } },
+    "request": { "method": "POST", "path": "/api/v1/characters/brenna/hit_points", "body": { "lock_version": 0, "kind": "heal", "amount": 4 } },
+    "response": { "status": 422, "body": { "error": { "code": "invalid_input", "message": "Healing needs a maximum, and this character's isn't recorded." } } }
+  }
+]

@@ -1,0 +1,16 @@
+[
+  { "key": "blinded", "name": "Blinded", "ends_concentration": false },
+  { "key": "charmed", "name": "Charmed", "ends_concentration": false },
+  { "key": "deafened", "name": "Deafened", "ends_concentration": false },
+  { "key": "frightened", "name": "Frightened", "ends_concentration": false },
+  { "key": "grappled", "name": "Grappled", "ends_concentration": false },
+  { "key": "incapacitated", "name": "Incapacitated", "ends_concentration": true },
+  { "key": "invisible", "name": "Invisible", "ends_concentration": false },
+  { "key": "paralyzed", "name": "Paralyzed", "ends_concentration": true },
+  { "key": "petrified", "name": "Petrified", "ends_concentration": true },
+  { "key": "poisoned", "name": "Poisoned", "ends_concentration": false },
+  { "key": "prone", "name": "Prone", "ends_concentration": false },
+  { "key": "restrained", "name": "Restrained", "ends_concentration": false },
+  { "key": "stunned", "name": "Stunned", "ends_concentration": true },
+  { "key": "unconscious", "name": "Unconscious", "ends_concentration": true }
+]

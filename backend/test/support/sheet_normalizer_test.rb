@@ -31,9 +31,17 @@ class SheetNormalizerTest < ActiveSupport::TestCase
       { "id" => "brenna-item-rope", "container_id" => "brenna-item-backpack" },
     ],
     "concentration" => { "effect_id" => "brenna-effect-hex", "spell_path_id" => "brenna-sp-hex" },
+    "conditions" => [
+      { "key" => "poisoned", "effects" => [ { "id" => "brenna-effect-poisoned" } ] },
+      { "key" => "brenna-condition-oath", "effects" => [ { "id" => "brenna-effect-oath" } ] },
+    ],
   }.freeze
 
   FROM_RAILS = {
+    "conditions" => [
+      { "effects" => [ { "id" => "2" } ], "key" => "poisoned" },
+      { "effects" => [ { "id" => "3" } ], "key" => "8a1f7c1e-5d55-4f0a-9f0e-0c2b8f1f3a77" },
+    ],
     "concentration" => { "spell_path_id" => "1", "effect_id" => "1" },
     "items" => [
       { "container_id" => nil, "id" => "1" },
@@ -63,6 +71,7 @@ class SheetNormalizerTest < ActiveSupport::TestCase
       "a casting card's resource" => ->(sheet) { sheet["spellcasting"][0]["resource_ids"] = [ "2" ] },
       "a path's resource" => ->(sheet) { sheet["spells"][1]["paths"][0]["uses_resource_id"] = "1" },
       "a path's casting card" => ->(sheet) { sheet["spells"][0]["paths"][0]["casting_source_id"] = "2" },
+      "a condition sharing the concentration effect" => ->(sheet) { sheet["conditions"][0]["effects"][0]["id"] = "1" },
       "the concentration spell" => ->(sheet) { sheet["concentration"]["spell_path_id"] = "2" },
     }.each do |reference, change|
       assert_differs reference, &change
@@ -71,6 +80,8 @@ class SheetNormalizerTest < ActiveSupport::TestCase
 
   test "everything but ids and the lock version has to match exactly" do
     assert_differs("a name") { |sheet| sheet["classes"][0]["name"] = "Wizard" }
+
+    assert_differs("a standard condition") { |sheet| sheet["conditions"][0]["key"] = "prone" }
 
     assert_differs("list order") { |sheet| sheet["spells"].reverse! }
 
