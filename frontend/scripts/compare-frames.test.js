@@ -101,25 +101,16 @@ function installStubs() {
     for (const [name, image] of Object.entries(images)) {
         write(`images/${name}.png`, Buffer.from(image, 'base64'));
     }
-    stub(
-        'mockups/shoot.sh',
-        `printf 'mockup\\t%s\\n' "$*" >> "$CALLS"
-if [[ -n "\${QUERY:-}" ]]; then echo "$QUERY $*" >> "$CALLS"; fi
-shots="$FIXTURE_ROOT/mockups/shots"
-mkdir -p "$shots"
-mockup=$1
-shift
-for frame in "$@"; do
-    cp "$FIXTURE_ROOT/images/mockup.png" "$shots/$mockup-$frame.png"
-done`,
-    );
-    // Takes every app shot the manifest asks for, in place of the real script and its browser.
+    // Takes every shot the manifest asks for, in place of the real script and its browser.
     stub(
         'stubs/node',
         `[[ "$1" == scripts/capture-frames.js ]]
-printf 'app\\t%s\\t%s\\t%s\\t%s\\n' "$PWD" "$EXPO_PUBLIC_API_URL" "$EXPO_PUBLIC_API_TOKEN" \\
+printf 'capture\\t%s\\t%s\\t%s\\t%s\\n' "$PWD" "$EXPO_PUBLIC_API_URL" "$EXPO_PUBLIC_API_TOKEN" \\
     "$EXPO_PUBLIC_FIXTURES" >> "$CALLS"
 [[ -z "\${CAPTURE_ERROR:-}" ]] || { echo "$CAPTURE_ERROR" >&2; exit 1; }
+for frame in $(jq -r --arg id "$3" '.[$id][].frame' "$4"); do
+    cp "$FIXTURE_ROOT/images/mockup.png" "$2/$frame-mockup.png"
+done
 for frame in $(jq -r --arg id "$3" '.[$id][] | select(.route).frame' "$4"); do
     cp "$FIXTURE_ROOT/images/app.png" "$2/$frame-app.png"
 done`,
@@ -257,7 +248,7 @@ it('reports that there are no frames for an unlisted step and writes nothing', (
     expect(result.calls).toEqual([]);
 });
 
-it('starts and cleans up the seeded API and groups the mockup screenshots', async () => {
+it('starts and cleans up the seeded API and takes every shot in one run', async () => {
     writeFrames([phone, desktop]);
     const result = compare({ EXPO_PUBLIC_FIXTURES: 'true' });
     expect(result.status).toBe(0);
@@ -285,17 +276,9 @@ it('starts and cleans up the seeded API and groups the mockup screenshots', asyn
     );
 
     const frontend = path.join(fixture.root, 'frontend');
-    expect(result.calls.filter((call) => call.startsWith('app\t'))).toEqual([
-        `app\t${frontend}\t${apiUrl}\t${apiToken}\tfalse`,
+    expect(result.calls.filter((call) => call.startsWith('capture\t'))).toEqual([
+        `capture\t${frontend}\t${apiUrl}\t${apiToken}\tfalse`,
     ]);
-
-    const mockupCalls = result.calls.filter((call) => call.startsWith('mockup\t'));
-    expect(mockupCalls).toHaveLength(1);
-
-    const [mockup, ...frames] = mockupCalls[0].split('\t')[1].split(' ');
-    expect(mockup).toBe('character-list');
-
-    expect(frames.sort()).toEqual(['1', 'd1']);
 
     await expectServerStopped(result.pidFile);
 });
@@ -364,12 +347,12 @@ it('writes the commit, paired images, and controls in frame order', () => {
     });
 });
 
-it('shows a mockup-only frame on its own, without starting the API or exporting the app', () => {
+it('shows a mockup-only frame on its own, without starting the API', () => {
     writeFrames([{ frame: '59', mockup: 'character-sheet' }]);
     const result = compare();
     expect(result.status).toBe(0);
 
-    expect(result.calls).toEqual(['mockup\tcharacter-sheet 59']);
+    expect(result.calls.map((call) => call.split('\t')[0])).toEqual(['mise', 'capture']);
 
     expect(existsSync(comparisonFile('commit'))).toBe(true);
 
@@ -393,12 +376,7 @@ it('captures fixture frames without starting the API', () => {
     const result = compare();
     expect(result.status).toBe(0);
 
-    expect(result.calls.map((call) => call.split('\t')[0])).toEqual([
-        'mockup',
-        'mockup',
-        'mise',
-        'app',
-    ]);
+    expect(result.calls.map((call) => call.split('\t')[0])).toEqual(['mise', 'capture']);
 
     expect(existsSync(comparisonFile('59-app.png'))).toBe(false);
 
@@ -441,22 +419,12 @@ it('fails when the API never answers, stops Rails and leaves Postgres running', 
         expect.stringMatching(/^curl\t.*http:\/\/127\.0\.0\.1:3933\/up/),
     );
 
-    expect(result.calls.some((call) => call.startsWith('app\t'))).toBe(false);
+    expect(result.calls.some((call) => call.startsWith('capture\t'))).toBe(false);
 
     expect(result.calls).not.toContain('docker\tcompose stop postgres');
 
     await expectServerStopped(result.pidFile);
 }, 75000);
-
-it('scrolls just the variants mockup to the two-class plate', () => {
-    const mockup = 'character-sheet';
-    writeFrames([
-        { frame: '1', mockup },
-        { frame: '6', mockup, mockupScroll: 690 },
-    ]);
-    const result = compare();
-    expect(result.calls).toContain('scroll=690 character-sheet 6');
-});
 
 it('keeps an original for changed frames in a step manifest across repeated captures', () => {
     write(
