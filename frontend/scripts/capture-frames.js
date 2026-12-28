@@ -5,7 +5,14 @@ const alarra = require('../../contracts/character-sheet/alarra.json');
 const brenna = require('../../contracts/character-sheet/brenna.json');
 const thorn = require('../../contracts/character-sheet/thorn.json');
 const vesper = require('../../contracts/character-sheet/vesper.json');
-const { withBrowser, waitForText } = require('./a11y/check-pages');
+const { waitForText } = require('./a11y/check-pages');
+const {
+    captureMockups,
+    findFrame,
+    namingFrame,
+    resize,
+    withCaptureBrowser,
+} = require('./mockup-frames');
 const {
     collapsePlate,
     openPage,
@@ -31,12 +38,6 @@ const TABS = ['play', 'stats', 'spells', 'gear', 'character'];
 /** Where an entry's API replies come from. One that leaves `data` out gets the fixtures. */
 const DATA_SOURCES = ['fixtures', 'seeded'];
 
-/**
- * Draws at 2x, as `mockups/shoot.sh` does. DevTools can emulate the scale instead, but rounds
- * layout differently, which moves text and edges by a pixel against the mockup.
- */
-const SCALE_FLAG = '--force-device-scale-factor=2';
-
 /** Answers the list and each sheet from the golden fixtures, as the app's fixture mode does. */
 function fixtureReply({ pathname }) {
     if (pathname === CHARACTERS) return { status: 200, body: { characters: SHEETS, drafts: [] } };
@@ -50,16 +51,21 @@ function error(status, code) {
 }
 
 /**
- * Screenshots the app for each entry, as `<frame>-app.png`. Every entry shares one release build,
- * apart from the component library's, which only a development build has.
+ * Screenshots each entry's mockup frame as `<frame>-mockup.png`, then the app as `<frame>-app.png` for
+ * those with a route, all in one Chromium. Every app shot shares one release build, apart from the
+ * component library's, which only a development build has.
  *
- * @param options.entries - The step's manifest entries that have a route, in capture order.
- *   `frontend/README.md` describes their fields.
+ * @param options.entries - The step's manifest entries, in capture order. `frontend/README.md`
+ *   describes their fields.
  * @param options.output - An existing folder for the screenshots.
  * @param options.api - The API origin the release build calls, which only seeded entries reach.
+ * @param options.mockups - The folder of mockups. Defaults to the repository's.
  */
-async function captureFrames({ entries, output, api }) {
-    for (const { frame, shows, tab, state, data } of entries) {
+async function captureFrames({ entries, output, api, mockups }) {
+    for (const entry of entries) findFrame(entry, mockups);
+
+    const appEntries = entries.filter(({ route }) => route);
+    for (const { frame, shows, tab, state, data } of appEntries) {
         if (!shows) throw new Error(`Frame ${frame}: add "shows", text that's on the loaded page`);
         if (state !== undefined && !STATES.includes(state)) {
             throw new Error(`Frame ${frame}: unknown state "${state}", not ${STATES.join(', ')}`);
@@ -77,33 +83,41 @@ async function captureFrames({ entries, output, api }) {
 
     const isLibrary = ({ route }) => route.split('?')[0] === '/component-library';
     // The smoke tests need the release build, even when that has no frames of its own.
-    const seeded = entries.some(({ data }) => data === 'seeded');
+    const seeded = appEntries.some(({ data }) => data === 'seeded');
     const builds = [
-        { dev: false, smoke: seeded, frames: entries.filter((entry) => !isLibrary(entry)) },
-        { dev: true, smoke: false, frames: entries.filter(isLibrary) },
+        { dev: false, smoke: seeded, frames: appEntries.filter((entry) => !isLibrary(entry)) },
+        { dev: true, smoke: false, frames: appEntries.filter(isLibrary) },
     ];
-    for (const { dev, smoke, frames } of builds) {
-        if (!smoke && frames.length === 0) continue;
+    await withCaptureBrowser(async (tab) => {
+        const shots = entries.map(({ mockup, frame, mockupScroll }) => ({
+            mockup,
+            frame,
+            query: mockupScroll && `scroll=${mockupScroll}`,
+        }));
+        await captureMockups(tab, shots, {
+            mockups,
+            save: ({ frame }, png) => writeFileSync(path.join(output, `${frame}-mockup.png`), png),
+        });
 
-        await withWebBuild({ dev }, (origin) =>
-            withBrowser(
-                async (tab) => {
-                    await tab.send('Emulation.setScrollbarsHidden', { hidden: true });
-                    if (smoke) {
-                        await resize(tab, '390x812');
-                        await smokeTest(tab, origin);
-                        await resizeTest(tab, origin);
-                        console.log('Seeded sheet smoke tests passed');
-                    }
-                    for (const entry of frames) {
-                        const image = await capture(tab, { origin, api, entry });
-                        writeFileSync(path.join(output, `${entry.frame}-app.png`), image, 'base64');
-                    }
-                },
-                [SCALE_FLAG],
-            ),
-        );
-    }
+        for (const { dev, smoke, frames } of builds) {
+            if (!smoke && frames.length === 0) continue;
+
+            await withWebBuild({ dev }, async (origin) => {
+                if (smoke) {
+                    await resize(tab, '390x812');
+                    await smokeTest(tab, origin);
+                    await resizeTest(tab, origin);
+                    console.log('Seeded sheet smoke tests passed');
+                }
+                for (const entry of frames) {
+                    const image = await namingFrame(entry.frame, () =>
+                        capture(tab, { origin, api, entry }),
+                    );
+                    writeFileSync(path.join(output, `${entry.frame}-app.png`), image, 'base64');
+                }
+            });
+        }
+    });
 }
 
 /** Loads an entry's route in its state, and resolves to the screenshot in base64. */
@@ -115,9 +129,7 @@ async function capture(tab, { origin, api, entry }) {
     if (reply) await tab.answerApi(api, reply);
     else await tab.send('Fetch.disable');
 
-    await showEntry(tab, origin, entry).catch((cause) => {
-        throw new Error(`Frame ${frame}: ${cause.message}`, { cause });
-    });
+    await showEntry(tab, origin, entry);
     await tab.evaluate(
         'document.fonts.ready.then(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))',
     );
@@ -139,22 +151,13 @@ async function showEntry(tab, origin, { route, shows, tab: section, state }) {
     if (state === 'skills') await scrollToSkills(tab);
 }
 
-/** Sizes the window in points, such as `390x812`, and undoes the scale `resizeTest` leaves. */
-function resize(tab, viewport) {
-    const [width, height] = viewport.split('x').map(Number);
-    return tab.send('Emulation.setDeviceMetricsOverride', {
-        width,
-        height,
-        // Keeps the browser's own scale.
-        deviceScaleFactor: 0,
-        mobile: false,
-    });
-}
-
 /** Captures one step for `bin/compare-frames`, given the output folder, step id and manifest. */
 async function main([output, step, manifest]) {
-    const entries = require(manifest)[step].filter(({ route }) => route);
-    await captureFrames({ entries, output, api: process.env.EXPO_PUBLIC_API_URL });
+    await captureFrames({
+        entries: require(manifest)[step],
+        output,
+        api: process.env.EXPO_PUBLIC_API_URL,
+    });
 }
 
 if (require.main === module) {

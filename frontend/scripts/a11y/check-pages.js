@@ -5,10 +5,15 @@ const { availableParallelism, homedir } = require('node:os');
 const path = require('node:path');
 const { setTimeout: sleep } = require('node:timers/promises');
 
-/** Runs inside each page. Read as text, because Jest would rewrite functions defined here. */
-const PAGE_SCRIPT = [require.resolve('axe-core/axe.min.js'), path.join(__dirname, 'page-checks.js')]
-    .map((file) => readFileSync(file, 'utf8'))
-    .join('\n');
+/**
+ * What runs inside each page. Read as text, because Jest would rewrite functions defined here. Only read
+ * for a check, so screenshots work without axe-core installed.
+ */
+function pageScript() {
+    return [require.resolve('axe-core/axe.min.js'), path.join(__dirname, 'page-checks.js')]
+        .map((file) => readFileSync(file, 'utf8'))
+        .join('\n');
+}
 
 /** How long a page has to show its text, in milliseconds. */
 const SHOWS_TIMEOUT = 10000;
@@ -425,11 +430,11 @@ async function checkPage(tab, origin, apiOrigin, page, width) {
         if (scroll.waitFor) await waitForSelector(tab, scroll.waitFor);
     }
 
-    await tab.evaluate(PAGE_SCRIPT);
+    await tab.evaluate(pageScript());
     return runChecks(tab, page, width);
 }
 
-/** Runs the checks on an open page that already has `PAGE_SCRIPT`. */
+/** Runs the checks on an open page that already has `pageScript`. */
 async function runChecks(tab, { fits, scroll, pinned }, width) {
     if (pinned) await waitForPinned(tab, pinned);
     // Whatever is scrolled out of a window that doesn't grow can't answer, so a pinned page only
@@ -476,26 +481,34 @@ function resize(tab, width, height) {
     });
 }
 
-async function waitForText(tab, text) {
+function waitForText(tab, text) {
+    return waitFor(
+        tab,
+        `document.body?.innerText.includes(${JSON.stringify(text)})`,
+        `"${text}" never appeared`,
+    );
+}
+
+function waitForSelector(tab, selector) {
+    return waitFor(
+        tab,
+        `Boolean(document.querySelector(${JSON.stringify(selector)}))`,
+        `"${selector}" never appeared`,
+    );
+}
+
+/** Polls the page until an expression is true, failing with `message` if it never is. */
+async function waitFor(tab, expression, message) {
     const deadline = Date.now() + SHOWS_TIMEOUT;
-    const probe = `document.body?.innerText.includes(${JSON.stringify(text)})`;
     for (;;) {
         try {
-            if (await tab.evaluate(probe)) return;
+            if (await tab.evaluate(expression)) return;
         } catch (error) {
             // Page.navigate can acknowledge the request while Chromium is replacing the document.
             if (error.message !== 'Runtime.evaluate: Inspected target navigated or closed')
                 throw error;
         }
-        if (Date.now() > deadline) throw new Error(`"${text}" never appeared`);
-        await sleep(50);
-    }
-}
-
-async function waitForSelector(tab, selector) {
-    const deadline = Date.now() + SHOWS_TIMEOUT;
-    while (!(await tab.evaluate(`Boolean(document.querySelector(${JSON.stringify(selector)}))`))) {
-        if (Date.now() > deadline) throw new Error(`"${selector}" never appeared`);
+        if (Date.now() > deadline) throw new Error(message);
         await sleep(50);
     }
 }
