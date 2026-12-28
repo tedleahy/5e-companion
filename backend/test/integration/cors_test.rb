@@ -33,8 +33,8 @@ class CorsTest < ActionDispatch::IntegrationTest
   end
 
   test "allows a read or a JSON write with the bearer token in a preflight" do
-    %w[GET PATCH POST].each do |method|
-      preflight(ALLOWED.third, method)
+    { "GET" => "1", "PATCH" => "1/notes", "POST" => "1/money" }.each do |method, path|
+      preflight(ALLOWED.third, method, path)
 
       assert_equal ALLOWED.third, response.headers["Access-Control-Allow-Origin"], method
 
@@ -47,7 +47,7 @@ class CorsTest < ActionDispatch::IntegrationTest
 
   test "refuses a preflight for a method the API doesn't use" do
     %w[PUT DELETE].each do |method|
-      preflight(ALLOWED.first, method)
+      preflight(ALLOWED.first, method, "1/notes")
 
       assert_nil response.headers["Access-Control-Allow-Origin"], method
     end
@@ -59,7 +59,7 @@ class CorsTest < ActionDispatch::IntegrationTest
 
       assert_nil response.headers["Access-Control-Allow-Origin"], origin
 
-      preflight(origin, "PATCH")
+      preflight(origin, "PATCH", "1/notes")
 
       assert_nil response.headers["Access-Control-Allow-Origin"], "#{origin} preflight"
     end
@@ -67,8 +67,8 @@ class CorsTest < ActionDispatch::IntegrationTest
 
   private
 
-  def preflight(origin, method)
-    options api_v1_characters_url, headers: {
+  def preflight(origin, method, path)
+    options "/api/v1/characters/#{path}", headers: {
       "Origin" => origin,
       "Access-Control-Request-Method" => method,
       "Access-Control-Request-Headers" => "authorization,content-type",

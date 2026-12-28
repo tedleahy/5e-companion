@@ -27,20 +27,22 @@ class CompetingWritesTest < ActionDispatch::IntegrationTest
         browser = open_session
         Thread.new do
           browser.patch "#{path}/notes", params: { lock_version: version, notes: notes }, headers: headers, as: :json
-          [ browser.response.status, browser.response.parsed_body ]
+          { status: browser.response.status, body: browser.response.parsed_body, sent: notes }
         end
       end
       wait_for_blocked_requests(2)
     end
-    replies = requests.map(&:value).sort_by(&:first)
+    replies = requests.map(&:value).sort_by { |reply| reply[:status] }
 
-    assert_equal [ 200, 409 ], replies.map(&:first)
+    assert_equal [ 200, 409 ], replies.pluck(:status)
 
-    assert_equal({ "error" => { "code" => "stale_version" } }, replies.last.last)
+    assert_equal({ "error" => { "code" => "stale_version" } }, replies.last[:body])
 
     get path, headers: headers
 
-    assert_equal replies.first.last, response.parsed_body
+    assert_equal replies.first[:body], response.parsed_body
+
+    assert_equal replies.first[:sent], response.parsed_body.fetch("notes")
 
     assert_equal version + 1, response.parsed_body.fetch("lock_version")
   end

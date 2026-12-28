@@ -61,7 +61,11 @@ module WriteAssertions
     assert_equal example["after"].fetch("lock_version"), reply.fetch("lock_version"), "#{name}: version"
 
     expected, actual = [ example["after"], reply ].map { |sheet| normalize_sheet(sheet.except(*UNREAD_KEYS)) }
-    changed = (expected.keys | actual.keys).reject { |key| expected[key] == actual[key] }
+
+    # On their own, because a missing field reads as null in the comparison below.
+    assert_equal expected.keys, actual.keys, "#{name}: fields"
+
+    changed = expected.keys.reject { |key| expected[key] == actual[key] }
 
     assert_equal expected.slice(*changed), actual.slice(*changed), name
   end
