@@ -36,9 +36,13 @@ Scorching Ray. The app also supplies short summaries and marks spells that
 keep attacking after casting. These changes leave the bundled JSON files
 untouched.
 
-## Space Grotesk
+## Fonts
 
 The app's typeface is [Space Grotesk](https://github.com/floriankarsten/space-grotesk)
 by the Space Grotesk Project Authors, bundled through `@expo-google-fonts/space-grotesk`.
 It is licensed under the SIL Open Font License 1.1, whose text ships with the package in
 `LICENSE_FONT`.
+
+The mockups use Space Grotesk and [Manrope](https://github.com/googlefonts/manrope) by the
+Manrope Project Authors, also under the SIL Open Font License 1.1. Google Fonts' files for both
+are in `mockups/fonts`, each beside its license.

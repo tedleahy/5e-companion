@@ -4,10 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Character sheet</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
+/* The files in fonts/ are Google's own, and hold every weight. Firefox can't read them when the page is
+   opened from a hidden folder, so Google's copy comes second. */
+@font-face{font-family:"Manrope";font-weight:400 700;font-display:swap;
+  src:url(fonts/manrope.woff2) format("woff2"),
+    url(https://fonts.gstatic.com/s/manrope/v23/xn7gYHE41ni1AdIRggexSg.woff2) format("woff2")}
+@font-face{font-family:"Space Grotesk";font-weight:400 700;font-display:swap;
+  src:url(fonts/space-grotesk.woff2) format("woff2"),
+    url(https://fonts.gstatic.com/s/spacegrotesk/v22/V8mDoQDjQSkFtoMM3T6r8E7mPbF4Cw.woff2) format("woff2")}
 /* =========================================================
    GALLERY CHROME. Not part of the product design system.
    Everything inside .riso is.

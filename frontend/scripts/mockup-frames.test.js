@@ -1,7 +1,15 @@
 /** @jest-environment node */
 
 const { spawnSync } = require('node:child_process');
-const { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
+const {
+    appendFileSync,
+    cpSync,
+    mkdirSync,
+    mkdtempSync,
+    readFileSync,
+    rmSync,
+    writeFileSync,
+} = require('node:fs');
 const { tmpdir } = require('node:os');
 const path = require('node:path');
 
@@ -132,6 +140,52 @@ it('paints nothing until the page is ready, so edges always round the same way',
 
     expect(last).toBe('visible');
 });
+
+/** Gives the test gallery a stored font, drawn from a real one. Returns the font's file. */
+function storeFont() {
+    const file = path.join(mockups, 'fonts/stored.woff2');
+    mkdirSync(path.dirname(file));
+    cpSync(path.join(repository, 'mockups/fonts/manrope.woff2'), file);
+    const style =
+        '<style>@font-face { font-family: Stored; src: url(fonts/stored.woff2); } body { font-family: Stored; }</style>';
+    appendFileSync(path.join(mockups, 'gallery.html'), style);
+    return file;
+}
+
+it('draws with the fonts stored beside the mockup', async () => {
+    const [plain] = await capture([{ frame: '1' }]);
+    storeFont();
+    const [first, second] = await capture([{ frame: '1' }, { frame: '1' }]);
+
+    expect(first.png.equals(plain.png)).toBe(false);
+
+    expect(second.png.equals(first.png)).toBe(true);
+});
+
+it('fails when a stored font is missing, instead of drawing another', async () => {
+    rmSync(storeFont());
+
+    await expect(capture([{ frame: '1' }])).rejects.toThrow(
+        'Frame 1: No file mockups/fonts/stored.woff2',
+    );
+});
+
+it.each(['character-sheet', 'character-list'])(
+    'takes %s with its own fonts and nothing from the network',
+    async (mockup) => {
+        const { origin, loaded } = await withCaptureBrowser(async (tab) => {
+            await captureMockups(tab, [{ mockup, frame: '1' }], { save() {} });
+            return tab.evaluate(`({
+                origin: location.origin,
+                loaded: performance.getEntriesByType('resource').map(({ name }) => name),
+            })`);
+        });
+
+        expect(loaded).toContain(`${origin}/fonts/space-grotesk.woff2`);
+
+        expect(loaded.filter((url) => !url.startsWith(origin))).toEqual([]);
+    },
+);
 
 it('puts motion back once the mockups are taken', async () => {
     const reduced = await withCaptureBrowser(async (tab) => {

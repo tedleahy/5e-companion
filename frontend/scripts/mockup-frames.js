@@ -107,10 +107,20 @@ async function namingFrame(frame, take) {
  */
 async function captureMockups(tab, shots, { mockups = MOCKUPS, save }) {
     let html;
+    let missing;
     // Served rather than opened as a file, because a snap Chromium can't read hidden folders or /tmp.
-    const server = createServer((_request, response) => {
-        response.setHeader('Content-Type', 'text/html; charset=utf-8');
-        response.end(html);
+    const server = createServer(({ url }, response) => {
+        const { pathname } = new URL(url, 'http://127.0.0.1');
+        if (!path.extname(pathname)) {
+            response.setHeader('Content-Type', 'text/html; charset=utf-8');
+            response.end(html);
+        } else if (existsSync(path.join(mockups, pathname))) {
+            response.end(readFileSync(path.join(mockups, pathname)));
+        } else {
+            // Chromium asks for an icon by itself.
+            if (pathname !== '/favicon.ico') missing = pathname;
+            response.writeHead(404).end();
+        }
     });
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
@@ -128,6 +138,8 @@ async function captureMockups(tab, shots, { mockups = MOCKUPS, save }) {
                 await resize(tab, size);
                 await tab.send('Page.navigate', { url });
                 await waitForSelector(tab, `[data-ready="${url}"]`);
+                // The mockups name Google's copy of a font as a second choice, which can change.
+                if (missing) throw new Error(`No file mockups${missing}`);
                 return tab.send('Page.captureScreenshot');
             });
             await save(shot, Buffer.from(image.data, 'base64'));
