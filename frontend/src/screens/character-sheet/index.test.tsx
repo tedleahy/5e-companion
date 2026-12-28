@@ -9,6 +9,7 @@ import CharactersRoute from '@/app/index';
 import type { SheetTab } from '@/components/sheet-tabs';
 import { SEARCH_DEBOUNCE_MS } from '@/hooks/use-character-list';
 import { CharacterSheetScreen } from '@/screens/character-sheet';
+import { activeCondition } from '@/test-utils/active-condition';
 import { createTestQueryClient, renderWithQuery } from '@/test-utils/render-with-query';
 import {
     refreshSheet,
@@ -1138,7 +1139,7 @@ describe('loaded sheet shell', () => {
             beforeEach(() => {
                 api.sheets.brenna = {
                     ...loadSheetFixture('brenna'),
-                    conditions: [{ key: 'poisoned', name: 'Poisoned', instances: 1 }],
+                    conditions: [activeCondition('poisoned', 'Poisoned')],
                     exhaustion_level: 2,
                 };
             });
@@ -1183,7 +1184,7 @@ describe('loaded sheet shell', () => {
                 ['exhaustion', 'Exhaustion 2'],
                 ['inspiration', 'Inspired'],
             ])('keeps focus on its mark beside a condition keyed %s', async (key, mark) => {
-                api.sheets.brenna.conditions = [{ key, name: 'Poisoned', instances: 1 }];
+                api.sheets.brenna.conditions = [activeCondition(key, 'Poisoned')];
                 await renderScreen('brenna');
                 page.focusOn(`[aria-label="${mark}, open status"]`);
 

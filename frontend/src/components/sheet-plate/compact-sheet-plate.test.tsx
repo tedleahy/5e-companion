@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Platform } from 'react-native';
 
+import { activeCondition } from '@/test-utils/active-condition';
 import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
 import { setFontScale } from '@/test-utils/window';
 import { colors, dropShadow } from '@/theme';
@@ -112,7 +113,7 @@ describe('CompactSheetPlate', () => {
 
         expect(longMark).toHaveStyle({ flexShrink: 1, maxWidth: 112, minWidth: 44 });
 
-        brenna.conditions = [{ key: 'x', name: 'X', instances: 1 }];
+        brenna.conditions = [activeCondition('x', 'X')];
         await rerender(<CompactSheetPlate sheet={{ ...brenna }} />);
 
         expect(screen.getByRole('button', { name: 'X, open status' })).toHaveStyle({
@@ -122,7 +123,7 @@ describe('CompactSheetPlate', () => {
 
     it('picks at most one status mark in priority order: bad, then conc, then ok', async () => {
         const brenna = loadSheetFixture('brenna');
-        brenna.conditions = [{ key: 'poisoned', name: 'Poisoned', instances: 1 }];
+        brenna.conditions = [activeCondition('poisoned', 'Poisoned')];
         brenna.exhaustion_level = 2;
 
         const { rerender } = await render(<CompactSheetPlate sheet={brenna} />);

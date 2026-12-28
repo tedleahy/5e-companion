@@ -85,7 +85,21 @@ function loadDemoSheets(): DemoSheets | null {
         };
         const vesperAfflicted: CharacterSheet = {
             ...loadSheetFixture('vesper'),
-            conditions: [{ key: 'poisoned', name: 'Poisoned', instances: 1 }],
+            conditions: [
+                {
+                    key: 'poisoned',
+                    name: 'Poisoned',
+                    instances: 1,
+                    effects: [
+                        {
+                            id: 'poisoned',
+                            source: 'player',
+                            source_name: null,
+                            ends: { kind: 'by_hand', rounds: null },
+                        },
+                    ],
+                },
+            ],
             exhaustion_level: 2,
         };
         // Frame 62 keeps the AC override and lacks a catalog race for speed.

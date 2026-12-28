@@ -417,11 +417,8 @@ export type ActiveCondition = {
     name: string;
     /** How many active effects apply it. Ending one keeps the condition while others remain. */
     instances: number;
-    /**
-     * Those effects, oldest first. `StatusWrite` changes one by its id. Optional only until step 3.1d,
-     * when the API starts sending it.
-     */
-    effects?: ConditionEffect[];
+    /** Those effects, oldest first. `StatusWrite` changes one by its id. */
+    effects: ConditionEffect[];
 };
 
 /** One application of a condition. */
