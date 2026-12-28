@@ -33,6 +33,7 @@ import {
 import { findWarningTwin } from '@/components/warning-strip';
 import { useBreakpoint } from '@/hooks/use-breakpoint';
 import { useCharacterSheet } from '@/hooks/use-character-sheet';
+import { useSidePadding } from '@/hooks/use-side-padding';
 import { CardScaleProvider } from '@/screens/characters/card-scale';
 import {
     FailedNotice,
@@ -103,6 +104,7 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
     const { data, error, refetch } = useCharacterSheet(id);
     const breakpoint = useBreakpoint();
     const wide = breakpoint !== 'phone';
+    const sidePadding = useSidePadding();
     // Every sheet that isn't asked for anything else asks for Play, which a wide one always shows. So
     // Play isn't a choice until the sheet opens, and what opens beside it is.
     const [requested, setRequested] = useState<SheetTab | undefined>(
@@ -256,7 +258,8 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
     return (
         <Paper>
             <SafeAreaView
-                edges={['top', 'left', 'right']}
+                // The plate and strip reach the sides of the window, so they and the body pad themselves.
+                edges={['top']}
                 mode={separateHeader ? 'margin' : 'padding'}
                 style={styles.safeArea}
             >
@@ -281,34 +284,36 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
                     onTouchStart={scroll.onTouchStart}
                 >
                     {!separateHeader && header}
-                    <View
-                        ref={bodyRef}
-                        testID="sheet-body"
-                        tabIndex={-1}
-                        style={[
-                            styles.body,
-                            columns ? styles.columns : [sheetBodyStyle, styles.grow],
-                            columns && breakpoint === 'desktop' && styles.desktopColumns,
-                            !data && wide && styles.wideMessage,
-                            !data && breakpoint === 'desktop' && styles.desktopMessage,
-                        ]}
-                    >
-                        {data ? (
-                            <FocusKeeper within={bodyRef} onFocusRemoved={followBodyControl}>
-                                {!wide && <Warnings warnings={data.warnings} />}
-                                <SheetColumns
-                                    sheet={data}
-                                    layout={breakpoint}
-                                    tab={tab}
-                                    panelId={panelId}
-                                    positionsRef={positionsRef}
-                                />
-                            </FocusKeeper>
-                        ) : (
-                            <CardScaleProvider wide={wide}>
-                                <MissingSheet error={error} onRetry={retry} />
-                            </CardScaleProvider>
-                        )}
+                    <View style={[columns ? styles.columnsArea : styles.grow, sidePadding]}>
+                        <View
+                            ref={bodyRef}
+                            testID="sheet-body"
+                            tabIndex={-1}
+                            style={[
+                                styles.body,
+                                columns ? styles.columns : [sheetBodyStyle, styles.grow],
+                                columns && breakpoint === 'desktop' && styles.desktopColumns,
+                                !data && wide && styles.wideMessage,
+                                !data && breakpoint === 'desktop' && styles.desktopMessage,
+                            ]}
+                        >
+                            {data ? (
+                                <FocusKeeper within={bodyRef} onFocusRemoved={followBodyControl}>
+                                    {!wide && <Warnings warnings={data.warnings} />}
+                                    <SheetColumns
+                                        sheet={data}
+                                        layout={breakpoint}
+                                        tab={tab}
+                                        panelId={panelId}
+                                        positionsRef={positionsRef}
+                                    />
+                                </FocusKeeper>
+                            ) : (
+                                <CardScaleProvider wide={wide}>
+                                    <MissingSheet error={error} onRetry={retry} />
+                                </CardScaleProvider>
+                            )}
+                        </View>
                     </View>
                     {/* Lets the end of the page scroll clear of the system navigation bar. */}
                     {!columns && <SafeAreaView testID="sheet-bottom-inset" edges={['bottom']} />}
@@ -460,8 +465,14 @@ const styles = StyleSheet.create({
         outlineStyle: 'solid',
         outlineWidth: 0,
     },
+    // The space under the header. It grows from no height, because Android only reads a view's
+    // flexBasis once.
+    columnsArea: {
+        flexGrow: 1,
+        height: 0,
+    },
     // Lines the blocks up with the strip's cells, which are 12 points further in on each side. It
-    // grows from no height, because Android only reads a view's flexBasis once.
+    // grows from no height too.
     columns: {
         flexDirection: 'row',
         flexGrow: 1,

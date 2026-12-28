@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import type { CharacterSheet } from '@/api/character-sheet';
 import { firstName } from '@/characters/display';
 import { Heading, type HeadingLevel } from '@/components/heading';
+import { useSidePadding } from '@/hooks/use-side-padding';
 import { colors, dropShadow, fonts } from '@/theme';
 
 import { ArmorRing } from './armor-ring';
@@ -50,10 +51,16 @@ export function CompactSheetPlate({
     onVitalsPress,
     onArmorPress,
 }: CompactSheetPlateProps) {
+    const sidePadding = useSidePadding(12);
+
     return (
         <View
             testID={testID}
-            style={[styles.compactPlate, !attached && { boxShadow: dropShadow(5, 'accent') }]}
+            style={[
+                styles.compactPlate,
+                sidePadding,
+                !attached && { boxShadow: dropShadow(5, 'accent') },
+            ]}
         >
             <BackLink compact />
             <Heading
@@ -86,7 +93,6 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         gap: 9,
         paddingVertical: 9,
-        paddingHorizontal: 12,
         backgroundColor: colors.structural,
     },
     compactName: {

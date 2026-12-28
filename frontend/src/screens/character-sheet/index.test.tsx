@@ -19,6 +19,7 @@ import {
 } from '@/test-utils/sheet-api';
 import { loadSheetFixture, withoutSpells } from '@/test-utils/sheet-fixtures';
 import { headings } from '@/test-utils/sheet-queries';
+import { SIDE_INSETS, spaceBeside, withSideInsets } from '@/test-utils/side-insets';
 import { mockWebPage, type WebPage } from '@/test-utils/web-page';
 import { setWindow } from '@/test-utils/window';
 import { dropShadow, typography } from '@/theme';
@@ -364,6 +365,77 @@ describe('a sheet that has not arrived', () => {
     });
 });
 
+describe('beside a camera cutout or a navigation bar at the side of the screen', () => {
+    /** Everything that has to stay clear of the sides, by name. Some layouts lack some of it. */
+    const contents = () => ({
+        back: screen.getByRole('link', { name: 'Back to characters' }),
+        hitPoints: screen.queryAllByRole('button', { name: /hit points/ }).at(0),
+        firstTab: screen.queryAllByRole('tab').at(0),
+        lastTab: screen.queryAllByRole('tab').at(-1),
+        firstBlock: screen.queryAllByTestId('block').at(0),
+        lastBlock: screen.queryAllByTestId('block').at(-1),
+        tryAgain: screen.queryByRole('button', { name: 'Try again' }),
+    });
+
+    /** The space beside each of `contents`. */
+    const spaces = () =>
+        Object.entries(contents()).flatMap(([name, element]) =>
+            element ? [{ name, ...spaceBeside(element) }] : [],
+        );
+
+    async function renderSheet(insets: boolean) {
+        const sheet = <CharacterSheetScreen id="brenna" />;
+        await renderWithQuery(insets ? withSideInsets(sheet) : sheet);
+        await settle();
+    }
+
+    it.each([
+        ['tall phone', 640, 200, 0, 'sheet-plate-tall'],
+        ['compact phone', 640, 200, 80, 'sheet-plate-compact'],
+        ['tablet', 820, 200, 0, 'sheet-plate-wide'],
+        ['desktop', 1440, 200, 0, 'sheet-plate-wide'],
+        ['failed phone', 640, 500, 0, 'sheet-plate-slot'],
+        ['failed desktop', 1440, 500, 0, 'sheet-plate-slot'],
+    ])(
+        'paints a %s plate to the edges, and keeps what is on the sheet clear of them',
+        async (_name, width, status, scrollY, plate) => {
+            await setWindow({ width });
+            api.sheetStatus = status;
+            const show = async (insets: boolean) => {
+                await renderSheet(insets);
+                if (scrollY > 0) {
+                    await fireEvent.scroll(screen.getByTestId('sheet-scroll'), {
+                        nativeEvent: { contentOffset: { x: 0, y: scrollY } },
+                    });
+                }
+            };
+            await show(false);
+            const before = spaces();
+            await screen.unmount();
+
+            await show(true);
+
+            expect(spaces()).toEqual(
+                before.map(({ name, left, right }) => ({
+                    name,
+                    left: left + SIDE_INSETS.left,
+                    right: right + SIDE_INSETS.right,
+                })),
+            );
+
+            const bands = [screen.getByTestId(plate)];
+            if (status === 200) {
+                bands.push(
+                    width < 720
+                        ? screen.getByLabelText('Sheet sections')
+                        : screen.getByTestId('sheet-strip'),
+                );
+            }
+            for (const band of bands) expect(spaceBeside(band)).toEqual({ left: 0, right: 0 });
+        },
+    );
+});
+
 it('keeps a loaded sheet on screen when refreshing it fails', async () => {
     await open('/');
     await follow(/^Brenna Duskhollow\./);
@@ -663,7 +735,7 @@ describe('loaded sheet shell', () => {
             scrollPaddingTop: 124,
         } as object);
 
-        const { children } = screen.getByTestId('sheet-body').parent!;
+        const { children } = screen.getByTestId('sheet-body').parent!.parent!;
         expect(children.at(-1)).toBe(screen.getByTestId('sheet-bottom-inset'));
 
         expect(screen.getByTestId('sheet-bottom-inset').props.edges).toMatchObject({
