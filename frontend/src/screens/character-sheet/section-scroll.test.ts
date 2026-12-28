@@ -62,6 +62,12 @@ describe('useSectionScroll on the web', () => {
         } as NativeSyntheticEvent<NativeScrollEvent>);
     }
 
+    /** Does something in the column, on a button or on nothing in particular. */
+    function playerDoes(type: string, { isButton = false } = {}) {
+        const target = { closest: () => (isButton ? {} : null) };
+        page.dispatchEvent(Object.defineProperty(new Event(type), 'target', { value: target }));
+    }
+
     /** Resizes the window, and the column with it. */
     async function resize(height: number) {
         scroller.clientHeight = height;
@@ -137,18 +143,59 @@ describe('useSectionScroll on the web', () => {
             expect(scroller.scrollTop).toBe(5);
         });
 
-        it.each(['click', 'input', 'keydown'])(
-            'stays where it is if that was the player, with a %s',
-            async (type) => {
-                page.dispatchEvent(new Event(type));
-                shortenTo(0);
-                hook.current.onContentSizeChange();
-                scroller.scrollHeight = 1200;
-                await resize(400);
+        it.each([
+            ['typing', 'input', {}],
+            ['clicking a button', 'click', { isButton: true }],
+        ])('stays where it is if that was the player %s', async (_action, type, options) => {
+            playerDoes(type, options);
+            shortenTo(0);
+            hook.current.onContentSizeChange();
+            scroller.scrollHeight = 1200;
+            await resize(400);
 
-                expect(scroller.scrollTop).toBe(0);
-            },
-        );
+            expect(scroller.scrollTop).toBe(0);
+        });
+
+        it('goes back to its place after a click on nothing', async () => {
+            playerDoes('click');
+            shortenTo(20);
+            reportScroll();
+            scroller.scrollHeight = 1200;
+            await resize(400);
+
+            expect(scroller.scrollTop).toBe(60);
+        });
+    });
+
+    it('goes back to its place if text makes room for it after a resize', async () => {
+        await resize(1180);
+
+        expect(scroller.scrollTop).toBe(20);
+
+        scroller.scrollHeight = 1300;
+        hook.current.onContentSizeChange();
+
+        expect(scroller.scrollTop).toBe(60);
+    });
+
+    it('stays put when there is more room after the player has scrolled', async () => {
+        await resize(1180);
+        scroller.scrollTop = 10;
+        scroller.scrollHeight = 1300;
+        hook.current.onContentSizeChange();
+
+        expect(scroller.scrollTop).toBe(10);
+    });
+
+    it.each([1, 0.25])('adds up scrolls of only %d points', async (step) => {
+        await resize(1180);
+        for (let moved = 0; moved < 16; moved += step) {
+            scroller.scrollTop -= step;
+            reportScroll();
+        }
+        await resize(400);
+
+        expect(scroller.scrollTop).toBe(4);
     });
 
     it('keeps a scroll made after a resize that cut it short', async () => {

@@ -287,6 +287,22 @@ describe('useFocusInView', () => {
         expect(scroller.scrollTop).toBe(expected);
     });
 
+    it('never goes back to a tall plate that has just hidden the control', async () => {
+        let minCompactScroll: number | null = null;
+        const { rerender } = await render(() => minCompactScroll);
+        focus(button);
+        // The heights say that a tall plate would leave the control showing. They can be out of date.
+        await resize({ windowHeight: 640 });
+
+        expect(scroller.scrollTop).toBe(16);
+
+        Object.assign(layout, { headerBottom: 40, buttonTop: 500 });
+        minCompactScroll = 17;
+        await rerender(undefined);
+
+        expect(scroller.scrollTop).toBe(17);
+    });
+
     it('follows a control that late text pushes down without the sheet rendering', async () => {
         await render();
         focus(button);

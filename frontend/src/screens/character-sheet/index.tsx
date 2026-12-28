@@ -1,5 +1,5 @@
 import { Link } from 'expo-router';
-import { useId, useRef, useState } from 'react';
+import { useEffectEvent, useId, useLayoutEffect, useRef, useState } from 'react';
 import {
     Platform,
     ScrollView,
@@ -133,6 +133,23 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
         section: tab,
         active: data !== undefined && !wide,
     });
+    /**
+     * Keeps the height of the plate on screen, tall or compact.
+     *
+     * @param reported - A height that a layout event gave, in points. The web measures it again, because
+     *   React Native Web sends the event a moment late, when another plate can have taken over.
+     */
+    const recordPlateHeight = (reported: number) => {
+        const plate = plateRef.current as unknown as Element | null;
+        const height =
+            (Platform.OS === 'web' && plate?.getBoundingClientRect?.().height) || reported;
+        if (height > 0) plateHeights.current[compact ? 'compact' : 'tall'] = height;
+    };
+    // `useFocusInView` needs the height before that event comes.
+    const recordNewPlate = useEffectEvent(() => recordPlateHeight(0));
+    useLayoutEffect(() => {
+        if (Platform.OS === 'web') recordNewPlate();
+    }, [compact, breakpoint, data]);
     useFocusInView({
         bodyRef,
         headerRef,
@@ -177,11 +194,8 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
         scrollRef.current?.scrollTo({ y: 0, animated: false });
     };
 
-    const handlePlateLayout = ({ nativeEvent: { layout } }: LayoutChangeEvent) => {
-        if (layout.height <= 0) return;
-        if (compact) plateHeights.current.compact = layout.height;
-        else plateHeights.current.tall = layout.height;
-    };
+    const handlePlateLayout = ({ nativeEvent: { layout } }: LayoutChangeEvent) =>
+        recordPlateHeight(layout.height);
 
     const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
         scroll.onScroll(event);

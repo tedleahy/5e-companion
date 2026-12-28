@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, type RefObject } fr
 import { Dimensions, Platform, type ViewInstance } from 'react-native';
 
 import { FOCUS_CLEARANCE } from './columns';
-import { hasPlayerScrolled, hasUnreportedSize, scrollForResize } from './section-scroll';
+import { hasUnreportedSize, lookAtScroller, scrollForResize } from './web-scroll';
 
 /**
  * How long after a resize to keep the control in view, in milliseconds. Going back to a section's
@@ -15,8 +15,8 @@ type LastSeen = {
     control: Element;
     /** What scrolls it. */
     scroller: Element;
-    /** How far down that was, in points. */
-    scrollTop: number;
+    /** `playerMoves` in the scroller's record at the time. */
+    playerMoves: number;
     inView: boolean;
 };
 
@@ -55,9 +55,14 @@ export function useFocusInView({
     // `resized` is from the browser telling of a new size until React has rendered it, and `settling`
     // is for a while after that.
     const phase = useRef<'steady' | 'resized' | 'settling'>('steady');
-    // Where the control's scroller was before any correction for this size, in points. Corrections are
-    // measured from here, so that one made under a tall plate shrinks when the plate does.
-    const start = useRef<{ scroller: Element; scrollTop: number } | null>(null);
+    // How things were before any correction for this size. Corrections are measured from here, so that
+    // one made under a tall plate shrinks when the plate does.
+    const start = useRef({
+        // How far down the control's scroller was, in points.
+        scrollTop: 0,
+        // Whether the control was out of view there, under a plate that wasn't compact.
+        isHiddenByTall: false,
+    });
     const settleFrame = useRef(0);
 
     const look = useEffectEvent(() => {
@@ -65,7 +70,7 @@ export function useFocusInView({
         lastSeen.current = focused && {
             control: focused.control,
             scroller: focused.scroller,
-            scrollTop: focused.scroller.scrollTop,
+            playerMoves: lookAtScroller(focused.scroller).playerMoves,
             inView: distanceToShow(focused.span, focused.view) === 0,
         };
     });
@@ -73,8 +78,8 @@ export function useFocusInView({
     /**
      * Scrolls to the control if it was in view before the resize.
      *
-     * @param isNewSize - Whether this is the first time at this size, when `useSectionScroll` has just
-     *   moved the scroller. After that, anything else that moves it is the player.
+     * @param isNewSize - Whether this is the first time at this size, when `useSectionScroll` has only
+     *   just moved the scroller, which can be a different one from before.
      */
     const keepShowing = useEffectEvent((isNewSize: boolean) => {
         const seen = lastSeen.current;
@@ -87,23 +92,30 @@ export function useFocusInView({
         const inView = seen?.inView ?? false;
         const focused = findFocused(bodyRef.current, headerRef.current);
         if (focused && inView) {
-            if (start.current?.scroller !== focused.scroller) {
-                start.current = {
-                    scroller: focused.scroller,
-                    scrollTop: focused.scroller.scrollTop,
-                };
-            }
+            const { scroller } = focused;
+            const { at, heldFor } = lookAtScroller(scroller);
+            if (isNewSize || heldFor === 'place') start.current.scrollTop = at;
             const { tall, compact } = plateHeights.current;
-            const target = scrollToShow(start.current.scrollTop, focused, {
-                minScroll: minCompactScroll ?? 0,
-                growth: minCompactScroll === null ? 0 : tall - compact,
-            });
-            if (target !== focused.scroller.scrollTop) scrollForResize(focused.scroller, target);
+            const isCompact = minCompactScroll !== null;
+            const { scrollTop } = start.current;
+            const distance = distanceFrom(scrollTop, focused);
+            if (!isCompact) start.current.isHiddenByTall = distance !== 0;
+            // Going back above that would swap the compact plate for a tall one, which would only hide
+            // the control and shrink again.
+            const staysCompact =
+                isCompact &&
+                scrollTop + distance < minCompactScroll &&
+                (start.current.isHiddenByTall ||
+                    distanceFrom(scrollTop, focused, tall - compact) !== 0);
+            const target = staysCompact ? minCompactScroll : scrollTop + distance;
+            if (Math.abs(target - scroller.scrollTop) >= 1) {
+                scrollForResize(scroller, target, 'control');
+            }
         }
         lastSeen.current = focused && {
             control: focused.control,
             scroller: focused.scroller,
-            scrollTop: focused.scroller.scrollTop,
+            playerMoves: lookAtScroller(focused.scroller).playerMoves,
             // Even if there wasn't enough room to show it, so that a later size with room does.
             inView,
         };
@@ -113,10 +125,7 @@ export function useFocusInView({
     const lookBeforeResize = useEffectEvent(() => {
         const seen = lastSeen.current;
         const focused = findFocused(bodyRef.current, headerRef.current);
-        const isStale =
-            focused?.control !== seen?.control || (seen !== null && hasScrolledSince(seen));
-        if (isStale) look();
-        else if (seen) seen.scrollTop = seen.scroller.scrollTop;
+        if (focused?.control !== seen?.control || (seen && hasScrolledSince(seen))) look();
     });
 
     useEffect(() => {
@@ -145,7 +154,7 @@ export function useFocusInView({
         page.addEventListener('scroll', handleScroll, true);
         const subscription = Dimensions.addEventListener('change', () => {
             phase.current = 'resized';
-            start.current = null;
+            start.current.isHiddenByTall = false;
             cancelAnimationFrame(settleFrame.current);
             lookBeforeResize();
         });
@@ -191,35 +200,25 @@ export function useFocusInView({
     });
 }
 
-/** Whether the player has scrolled away from where a control was last seen. */
-function hasScrolledSince({ scroller, scrollTop }: LastSeen) {
-    return hasPlayerScrolled(scroller, scrollTop);
+/** Whether the player has scrolled since a control was last seen. */
+function hasScrolledSince({ scroller, playerMoves }: LastSeen) {
+    return lookAtScroller(scroller).playerMoves !== playerMoves;
 }
 
 /**
- * Where to scroll to show a control, moving as little as possible from a starting point, in points.
+ * How far to scroll from a starting point to bring a control into view, in points, as `distanceToShow`
+ * has it.
  *
  * @param startsAt - The starting point. The scroller may be somewhere else by now.
  * @param focused - The control and its scroller, as they are now.
- * @param plate - A compact plate's effect. Above `minScroll` it grows by `growth`, which pushes the
- *   control down. If that would hide the control, the page stays at `minScroll` or below it.
+ * @param plateGrowth - How much taller to pretend the plate is, which pushes the control down.
  */
-function scrollToShow(
-    startsAt: number,
-    { scroller, span, view }: Focused,
-    plate: { minScroll: number; growth: number },
-) {
-    const moved = scroller.scrollTop - startsAt;
-    const atStart = { top: span.top + moved, bottom: span.bottom + moved };
-    const target = startsAt + distanceToShow(atStart, view);
-    if (target >= plate.minScroll) return target;
-
-    const grown = {
-        control: { top: atStart.top + plate.growth, bottom: atStart.bottom + plate.growth },
-        view: { top: view.top + plate.growth, bottom: view.bottom },
-    };
-    const showsWhenGrown = distanceToShow(grown.control, grown.view) === 0;
-    return showsWhenGrown ? target : plate.minScroll;
+function distanceFrom(startsAt: number, { scroller, span, view }: Focused, plateGrowth = 0) {
+    const down = scroller.scrollTop - startsAt + plateGrowth;
+    return distanceToShow(
+        { top: span.top + down, bottom: span.bottom + down },
+        { top: view.top + plateGrowth, bottom: view.bottom },
+    );
 }
 
 type Span = { top: number; bottom: number };
