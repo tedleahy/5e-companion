@@ -24,9 +24,6 @@ if [[ "${2:-}" == --before ]]; then out=$before; fi
 
 # Set before anything starts so a failure mid-run still stops Rails.
 server_pid=
-# Visible directory for screenshots. Snap Chromium cannot write into a
-# toplevel hidden directory, and this worktree lives under one.
-shot_dir=
 
 cleanup() {
     local status=$?
@@ -35,9 +32,6 @@ cleanup() {
     # This PID is Ruby: mise exec replaces itself.
     if [[ -n "$server_pid" ]]; then
         stop_server
-    fi
-    if [[ -n "$shot_dir" ]]; then
-        rm -rf -- "$shot_dir"
     fi
     exit "$status"
 }
@@ -119,75 +113,9 @@ start_api() {
     wait_for_api
 }
 
-# mockups/shoot.sh asks Chromium to write next to the repo. That path is inside
-# a hidden directory, so the snap accepts the flag and still creates no file.
-# Take the shot somewhere visible and copy it back before shoot.sh returns.
-redirect_chromium_shots() {
-    local real
-    real=$(command -v chromium || true)
-    [[ -n "$real" ]] || return 0
-    shot_dir=$(mktemp -d "${HOME}/compare-frames-shots.XXXXXX")
-    export shot_dir COMPARE_FRAMES_CHROMIUM="$real"
-    chromium() {
-        local dest="" arg capture=""
-        local -a args=()
-        for arg in "$@"; do
-            if [[ "$arg" == --screenshot=* ]]; then
-                dest=${arg#--screenshot=}
-                # New directory per capture, so a previous PNG can't stand in for
-                # one Chromium did not write.
-                if [[ -z "$capture" ]]; then
-                    capture=$(mktemp -d "${shot_dir}/capture.XXXXXX")
-                fi
-                rm -f -- "$dest"
-                arg="--screenshot=${capture}/${dest##*/}"
-            fi
-            args+=("$arg")
-        done
-        # shoot.sh stops at a failed Chromium, under set -e, and discards its
-        # output. Carry on, so shoot_mockups names every missing shot.
-        "$COMPARE_FRAMES_CHROMIUM" "${args[@]}" || true
-        if [[ -n "$dest" && -f "${capture}/${dest##*/}" ]]; then
-            cp -- "${capture}/${dest##*/}" "$dest"
-        fi
-    }
-    export -f chromium
-}
-
-shoot_mockups() {
-    local mockup scroll frame_list frame src shoot_status missing
-    local -a frames
-    # One gallery invocation per scroll position. Frame 6 puts the two-class plate below the fold.
-    while read -r mockup scroll frame_list; do
-        read -ra frames <<< "$frame_list"
-        [[ "$scroll" != 0 ]] || scroll=
-        # Drop the previous shots, so one shoot.sh leaves behind after
-        # stopping early cannot stand in for a frame it never took.
-        for frame in "${frames[@]}"; do
-            rm -f -- "mockups/shots/${mockup}-${frame}.png"
-        done
-        shoot_status=0
-        QUERY="${scroll:+scroll=$scroll}" mockups/shoot.sh "$mockup" "${frames[@]}" || shoot_status=$?
-        missing=0
-        for frame in "${frames[@]}"; do
-            src="mockups/shots/${mockup}-${frame}.png"
-            if [[ ! -f "$src" ]]; then
-                printf 'Missing screenshot %s\n' "${mockup}-${frame}.png" >&2
-                missing=1
-                continue
-            fi
-            cp "$src" "${out}/${frame}-mockup.png"
-        done
-        (( missing == 0 )) || exit 1
-        (( shoot_status == 0 )) || { echo "mockups/shoot.sh exited $shoot_status" >&2; exit 1; }
-    done < <("$jq" -r --arg id "$id" '.[$id] | group_by([.mockup, .mockupScroll])[] |
-        [.[0].mockup, (.[0].mockupScroll // 0), .[].frame] | @tsv' "$frames_file")
-}
-
-# One script takes every app shot, from one web build. The entries choose fixtures,
-# Rails or a request state at runtime, so the settings here suit them all.
-shoot_apps() (
-    "$jq" -e --arg id "$id" '.[$id] | any(.[]; .route)' "$frames_file" >/dev/null || exit 0
+# One script takes every mockup and app shot in one browser, and every app shot from one web build. The
+# entries choose fixtures, Rails or a request state at runtime, so the settings here suit them all.
+capture_frames() (
     export EXPO_PUBLIC_API_URL=http://127.0.0.1:3933
     export EXPO_PUBLIC_API_TOKEN=dev-character-list-token
     export EXPO_PUBLIC_FIXTURES=false
@@ -349,9 +277,7 @@ if [[ "$("$jq" --arg id "$id" '.[$id] | any(.[]; .data == "seeded")' "$frames_fi
     start_api
 fi
 
-redirect_chromium_shots
-shoot_mockups
-shoot_apps
+capture_frames
 if [[ "$out" == "$before" ]]; then
     git rev-parse HEAD > "$out/commit"
     echo "Saved original frames in $before"
