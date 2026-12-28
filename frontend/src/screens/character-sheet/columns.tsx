@@ -134,6 +134,8 @@ export const FOCUS_CLEARANCE = 12;
 
 // React Native's types don't know the styles in these two.
 const webColumn = {
+    // Text wraps differently at each width. Following it would move the column off its place.
+    overflowAnchor: 'none',
     scrollPaddingTop: FOCUS_CLEARANCE,
     scrollPaddingBottom: FOCUS_CLEARANCE,
 } as ViewStyle;

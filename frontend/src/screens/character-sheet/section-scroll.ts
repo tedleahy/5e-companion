@@ -1,6 +1,8 @@
-import { useEffectEvent, useLayoutEffect, useRef, type RefObject } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, type RefObject } from 'react';
 import {
+    Dimensions,
     Platform,
+    useWindowDimensions,
     type NativeScrollEvent,
     type NativeSyntheticEvent,
     type ScrollViewInstance,
@@ -23,6 +25,9 @@ type SectionScrollOptions = {
  * scrolls the whole sheet, and wider windows scroll each column. Call it for each scroller that can
  * show the section, and give the scroller the handlers it returns.
  *
+ * A new size can leave too little room to get to the section's place. The scroller then goes as far as
+ * it can, and back to the place at the next size with room, unless the player has scrolled since.
+ *
  * @param options.scrollRef - The scroller.
  * @param options.positionsRef - Every section's place, shared by everything that scrolls in one sheet.
  * @param options.section - The section inside this scroller.
@@ -38,19 +43,38 @@ export function useSectionScroll({
     const isActive = useRef(false);
     // Whether it's still on its way to the section's place.
     const isRestoring = useRef(false);
-    // This scroller's width when it last recorded a place. Null until it does so in this layout.
+    // This scroller's width when it last recorded a place. Null until it does so in this layout. Only
+    // for Android and iOS.
     const recordedWidth = useRef<number | null>(null);
+    const windowSize = useWindowDimensions();
+    // The next two are only for the web. This one is whether the window has a new size that React
+    // hasn't rendered yet.
+    const isResizing = useRef(false);
+    // Where the last resize left the scroller, until it moves again.
+    const resizedTo = useRef<number | null>(null);
 
     const restore = () => {
         const y = positionsRef.current[section];
         if (y) scrollRef.current?.scrollTo({ y, animated: false });
     };
-    const start = useEffectEvent(() => {
-        // A browser lays the page out when asked to scroll it. Android and iOS do it later, and can
-        // take a few layouts to have room: the header's new height and the navigation bar's come late.
-        if (Platform.OS === 'web') restore();
-        else isRestoring.current = true;
+
+    useEffect(() => {
+        if (Platform.OS !== 'web') return;
+        const subscription = Dimensions.addEventListener('change', () => {
+            isResizing.current = true;
+        });
+        return () => subscription.remove();
+    }, []);
+
+    // A browser lays the page out when asked to scroll it, so the new size's layout is ready here.
+    const restoreOnWeb = useEffectEvent(() => {
+        isResizing.current = false;
+        if (Platform.OS !== 'web' || !active) return;
+        restore();
+        const scroller = scrollRef.current as unknown as Element | null;
+        resizedTo.current = scroller?.scrollTop ?? null;
     });
+    useLayoutEffect(() => restoreOnWeb(), [active, windowSize]);
 
     const keepRestoring = () => {
         if (isRestoring.current) restore();
@@ -60,7 +84,9 @@ export function useSectionScroll({
         if (!active) return;
         isActive.current = true;
         recordedWidth.current = null;
-        start();
+        // Android and iOS lay out later, and can take a few layouts to have room: the header's new
+        // height and the navigation bar's come late.
+        if (Platform.OS !== 'web') isRestoring.current = true;
         return () => {
             isActive.current = false;
             isRestoring.current = false;
@@ -81,6 +107,15 @@ export function useSectionScroll({
 
             const { contentOffset, contentSize, layoutMeasurement } = nativeEvent;
             const { y } = contentOffset;
+            if (Platform.OS === 'web') {
+                // A browser fits the old layout to the new window first, which can cut the scroller
+                // short. Then it reports where `restoreOnWeb` put it. Neither is the player's doing.
+                if (isResizing.current || y === resizedTo.current) return;
+                resizedTo.current = null;
+                positionsRef.current[section] = y;
+                return;
+            }
+
             // Moving up from anywhere leaves the end behind, so this is a scroller cut short by a new
             // size. Android does it to the old layout as the window changes, before React can. At the
             // same width it's the content that got shorter, such as in a search, and the place moved.
