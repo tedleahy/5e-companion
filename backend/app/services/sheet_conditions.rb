@@ -19,7 +19,8 @@ class SheetConditions
     groups.values.map do |effects|
       first = effects.first
       {
-        key: Srd.key(first.condition) || first.effect_key,
+        # An effect_key can read like an SRD key, as Mudge's seeded "poisoned" does. A row id never can.
+        key: Srd.key(first.condition) || first.id.to_s,
         name: (first.condition || first).name,
         instances: effects.size,
         effects: effects.map { |effect| effect_row(effect) },

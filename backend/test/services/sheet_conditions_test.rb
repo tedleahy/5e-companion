@@ -8,12 +8,13 @@ class SheetConditionsTest < ActiveSupport::TestCase
   end
 
   test "a custom condition never joins a standard one by its name" do
-    custom = add("Poisoned")
-    add("Poisoned", condition: @poisoned)
+    # Mudge's seeded row has this key, and becomes custom if its condition is deleted.
+    custom = add("Poisoned", effect_key: "poisoned")
     add("Venom", condition: @poisoned)
+    add("Poisoned", condition: @poisoned)
     entries = conditions
 
-    assert_equal [ custom.effect_key, "poisoned" ], entries.pluck(:key)
+    assert_equal [ custom.id.to_s, "poisoned" ], entries.pluck(:key)
 
     assert_equal [ "Poisoned", "Poisoned" ], entries.pluck(:name)
 
@@ -25,7 +26,7 @@ class SheetConditionsTest < ActiveSupport::TestCase
     homebrew = Condition.create!(content_source: owner.homebrew_source, external_key: "poisoned", name: "Ash lung")
     effect = add("Ash lung", condition: homebrew)
 
-    assert_equal [ [ effect.effect_key, "Ash lung" ] ], conditions.map { |entry| entry.values_at(:key, :name) }
+    assert_equal [ [ effect.id.to_s, "Ash lung" ] ], conditions.map { |entry| entry.values_at(:key, :name) }
   end
 
   test "custom conditions with the same name share an entry and keep their own ids" do
@@ -34,13 +35,15 @@ class SheetConditionsTest < ActiveSupport::TestCase
     effects.first.update!(notes: "From the hag")
     entry = conditions.sole
 
-    assert_equal effects.first.effect_key, entry[:key]
+    assert_equal effects.first.id.to_s, entry[:key]
 
     assert_equal effects.map { |effect| effect.id.to_s }, entry[:effects].pluck(:id)
   end
 
   test "an effect that isn't a condition stays out of the list" do
     add("Blessed", source_kind: "external", source_name: "Tamsin")
+    bear = { content_type: "monster", source_key: SrdImporter::SOURCE_KEY, external_key: "brown-bear", name: "Brown bear" }
+    add("Wild shape", state: { form_monster: bear, current_form_hit_points: 21, maximum_form_hit_points: 34 })
 
     # The fixture character is concentrating on Hex, which was added by hand.
     assert_equal [ "Hex" ], @character.character_effects.where(is_concentration: true).pluck(:name)
