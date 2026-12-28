@@ -1,0 +1,11 @@
+{
+  "3.0a": [
+    {"frame": "6", "mockup": "character-sheet", "mockupScroll": 690, "change": "Taken over DevTools. No visible change expected"},
+    {"frame": "57", "mockup": "character-sheet", "change": "Taken over DevTools. The dice land on the same faces"},
+    {"frame": "59", "mockup": "character-sheet", "change": "Taken over DevTools. The spinner is held still, so its angle no longer varies"},
+    {"frame": "d53", "mockup": "character-sheet", "change": "Taken over DevTools. No visible change expected"},
+    {"frame": "t3", "mockup": "character-sheet", "change": "Taken over DevTools. No visible change expected"},
+    {"frame": "t44", "mockup": "character-sheet", "change": "Taken over DevTools. No visible change expected"},
+    {"frame": "1", "mockup": "character-sheet", "route": "/characters/brenna", "data": "fixtures", "viewport": "390x812", "shows": "Pact magic"}
+  ]
+}
