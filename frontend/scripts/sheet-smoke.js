@@ -457,8 +457,15 @@ async function scrollToSkills(tab) {
     // The browser animates the wheel, and Stats can end before Skills gets to the top.
     await waitUntil(
         tab,
-        `Math.abs(${stats}.scrollTop - ${end}) <= 1 &&
-            ${skills}.getBoundingClientRect().bottom < ${stats}.getBoundingClientRect().bottom`,
+        `(() => {
+            const heading = ${skills}.getBoundingClientRect();
+            const panel = ${stats}.getBoundingClientRect();
+            return (
+                Math.abs(${stats}.scrollTop - ${end}) <= 1 &&
+                heading.top >= panel.top &&
+                heading.bottom <= panel.bottom
+            );
+        })()`,
         'Stats never scrolled to Skills',
     );
     assert.equal(await tab.evaluate(`${column('play')}.scrollTop`), 0, 'Play must stay at the top');

@@ -50,8 +50,12 @@ const APP = (api) => `<!doctype html>
 
 /**
  * Stands in for a wide sheet with Spells open. Its tabs only answer a real press, as `click()` from a
- * script would pass even with something over them. `?stuck` ignores the wheel, and `?together` scrolls
- * Play along with Stats.
+ * script would pass even with something over them. Its query changes one thing:
+ * - `?dark` gives it another background, to tell it from the plain page.
+ * - `?unselected` shows a pressed tab's text without selecting the tab.
+ * - `?stuck` ignores the wheel.
+ * - `?together` scrolls Play along with Stats.
+ * - `?shrinks` shortens what's above Skills as Stats scrolls, which leaves Skills above the panel.
  */
 const WIDE_SHEET = `<!doctype html>
     <style>
@@ -69,11 +73,19 @@ const WIDE_SHEET = `<!doctype html>
         const [play, panel] = document.querySelectorAll('div');
         stats.addEventListener('click', ({ isTrusted }) => {
             if (!isTrusted) return;
-            stats.setAttribute('aria-selected', 'true');
-            spells.removeAttribute('aria-selected');
+            if (location.search !== '?unselected') {
+                stats.setAttribute('aria-selected', 'true');
+                spells.removeAttribute('aria-selected');
+            }
             panel.dataset.testid = 'sheet-column-stats';
             panel.innerHTML = '<p>Saving throws</p><h2>Skills</h2><p>Acrobatics</p>';
         });
+        if (location.search === '?dark') document.body.style.background = 'black';
+        if (location.search === '?shrinks') {
+            panel.style.overflowAnchor = 'none';
+            const shrink = () => { panel.firstElementChild.style.height = '700px'; };
+            panel.addEventListener('scroll', shrink, { once: true });
+        }
         if (location.search === '?stuck') {
             addEventListener('wheel', (event) => event.preventDefault(), { passive: false });
         }
@@ -213,6 +225,38 @@ it("looks for an entry's text in its tab's section, not in Play", async () => {
     ).rejects.toThrow('Frame t3: "Pact magic" never appeared in the stats tab');
 });
 
+it('waits for a pressed tab to be selected, not only for its text', async () => {
+    const entry = { ...wide, frame: 't3', tab: 'stats', shows: 'Saving throws' };
+
+    await expect(capture([{ ...entry, route: '/wide?unselected' }])).rejects.toThrow(
+        'Frame t3: "Saving throws" never appeared in the stats tab',
+    );
+});
+
+it('never takes the last page for the one it opened', async () => {
+    const dark = { ...wide, route: '/wide?dark', tab: 'spells', shows: 'Cantrips' };
+    await capture([{ ...dark, frame: 'expected' }]);
+
+    // Chromium can acknowledge a navigation before it replaces the page. This always does, by long
+    // enough for a check of the old page to pass.
+    smokeTest.mockImplementation(async (tab) => {
+        const { send } = tab;
+        tab.send = (method, params) => {
+            if (method !== 'Page.navigate') return send(method, params);
+            setTimeout(() => send(method, params), 500);
+            return Promise.resolve({});
+        };
+    });
+    await capture([
+        { ...dark, frame: 't1', route: '/wide', data: 'seeded' },
+        { ...dark, frame: 't2', data: 'seeded' },
+    ]);
+
+    expect(shot('t1').equals(shot('expected'))).toBe(false);
+
+    expect(shot('t2').equals(shot('expected'))).toBe(true);
+});
+
 it('scrolls Stats alone to Skills', async () => {
     const stats = { ...wide, tab: 'stats', shows: 'Saving throws' };
     await capture([
@@ -229,6 +273,10 @@ it('scrolls Stats alone to Skills', async () => {
     await expect(
         capture([{ ...stats, frame: 't5', route: '/wide?together', state: 'skills' }]),
     ).rejects.toThrow('Frame t5: Play must stay at the top');
+
+    await expect(
+        capture([{ ...stats, frame: 't6', route: '/wide?shrinks', state: 'skills' }]),
+    ).rejects.toThrow('Frame t6: Stats never scrolled to Skills');
 });
 
 it('names the frame whose text never appears', async () => {
