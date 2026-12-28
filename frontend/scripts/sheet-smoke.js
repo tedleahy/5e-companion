@@ -169,6 +169,7 @@ async function resizeTest(tab, origin) {
     await checkColumnsKept(tab, origin);
     await checkDesktopResize(tab, origin);
     await checkFocusInView(tab, origin);
+    await checkInputDuringResize(tab, origin);
     await checkFocusMoves(tab, origin);
     await checkFocusRingRoom(tab, origin);
 }
@@ -259,8 +260,12 @@ async function checkColumnsKept(tab, origin) {
     await openSheet(tab, `${origin}/characters/4?tab=gear`, 820, 400);
     await scrollTo(tab, column('gear'), 300);
     await resize(tab, 820, 1180);
-    const end = await tab.evaluate(`${column('gear')}.scrollTop`);
-    assert.ok(end > 0 && end < 300, `Gear must go as far as it can, not ${end}`);
+    const { scrollTop, end } = await tab.evaluate(`(() => {
+        const { scrollTop, scrollHeight, clientHeight } = ${column('gear')};
+        return { scrollTop, end: scrollHeight - clientHeight };
+    })()`);
+    assert.ok(end > 0 && end < 300, `Gear must have some room to scroll, but not ${end}`);
+    assert.equal(scrollTop, end, 'Gear must go as far as it can');
     await resize(tab, 820, 400);
     assert.equal(await tab.evaluate(`${column('gear')}.scrollTop`), 300);
 
@@ -271,8 +276,7 @@ async function checkColumnsKept(tab, origin) {
     await tab.send('Input.insertText', { text: 'prayer book' });
     await waitUntil(tab, `${column('gear')}.scrollTop < 300`, 'The search never moved Gear');
     await tab.evaluate(`document.querySelector('[aria-label="Clear search"]').click()`);
-    // Longer than React Native Web takes to report the end of the scroll.
-    await tab.evaluate('new Promise((resolve) => setTimeout(resolve, 200))');
+    await settle(tab);
     const place = await tab.evaluate(`${column('gear')}.scrollTop`);
     await resize(tab, 820, 600);
     assert.equal(await tab.evaluate(`${column('gear')}.scrollTop`), place);
@@ -291,31 +295,92 @@ const FIND_FIELD_RESIZES = [
     ],
 ];
 
+/** Whether Brenna's Find a spell has focus. */
+const IN_FIND_FIELD = `document.activeElement.matches('[aria-label="Find a spell"]')`;
+
 /** Resizes with keyboard focus on a control that shows, then on one that was scrolled away. */
 async function checkFocusInView(tab, origin) {
-    const inField = `document.activeElement.matches('[aria-label="Find a spell"]')`;
     for (const [from, to] of FIND_FIELD_RESIZES) {
         await openSheet(tab, `${origin}/characters/4?tab=spells`, ...from);
-        await tabTo(tab, inField);
+        await tabTo(tab, IN_FIND_FIELD);
         await assertFocusInView(tab, from);
         const before = await tab.evaluate(FOCUSED_TOP);
         // Tab goes through Play on a wide sheet, which scrolls it. A phone showing Spells has no Play.
         const playY = await tab.evaluate(`${column('play')}?.scrollTop ?? 0`);
 
         await resize(tab, ...to);
-        await assertFocus(tab, inField);
+        await assertFocus(tab, IN_FIND_FIELD);
         await assertFocusInView(tab, to);
         assert.equal(await tab.evaluate(`${column('play')}.scrollTop`), playY);
 
         await resize(tab, ...from);
-        await assertFocus(tab, inField);
+        await assertFocus(tab, IN_FIND_FIELD);
         assert.equal(await tab.evaluate(FOCUSED_TOP), before, 'The field must go back');
     }
 
+    // The plate collapses in reply, which leaves less to scroll than under the tall one.
+    await openSheet(tab, `${origin}/characters/4?tab=spells`, 390, 844);
+    await tabTo(tab, IN_FIND_FIELD);
+    await resize(tab, 390, 500);
+    await waitForSelector(tab, '[data-testid="sheet-plate-compact"]');
+    await assertFocusInView(tab, '390 × 500');
+    const below = await tab.evaluate(
+        'innerHeight - document.activeElement.getBoundingClientRect().bottom',
+    );
+    assert.ok(Math.abs(below - 12) <= 1, `The field must only just clear the end, not by ${below}`);
+
+    // Drags the corner of the window, at a pace where one size settles as the next arrives.
+    await setSize(tab, 1024, 700);
+    for (let step = 1; step <= 18; step += 1) {
+        await setSize(tab, 1024 - step * 14, 700 - step * 17);
+        await tab.evaluate('new Promise((resolve) => setTimeout(resolve, 100))');
+    }
+    await resize(tab, 772, 394);
+    await assertFocus(tab, IN_FIND_FIELD);
+    await assertFocusInView(tab, 'the end of a drag');
+
+    await resize(tab, 1024, 500);
     await scrollTo(tab, column('spells'), 500);
     await resize(tab, 1023, 500);
-    await assertFocus(tab, inField);
+    await assertFocus(tab, IN_FIND_FIELD);
     assert.equal(await tab.evaluate(`${column('spells')}.scrollTop`), 500);
+}
+
+/** Scrolls and presses Tab right beside a resize, which must not undo either. */
+async function checkInputDuringResize(tab, origin) {
+    // Once the page has the new size, but before the sheet has settled.
+    await openSheet(tab, `${origin}/characters/4?tab=spells`, 390, 844);
+    await tabTo(tab, IN_FIND_FIELD);
+    await setSize(tab, 390, 800);
+    await wheel(tab, SCROLLER, 560);
+    // The browser can animate the wheel.
+    await waitUntil(tab, `${SCROLLER}.scrollTop === 560`, 'The page never kept its scroll');
+    await settle(tab);
+    assert.equal(await tab.evaluate(`${SCROLLER}.scrollTop`), 560, 'The page must stay put');
+
+    // Just before the new size, which the browser tells of first.
+    await openSheet(tab, `${origin}/characters/4?tab=gear`, 820, 400);
+    await scrollTo(tab, column('play'), 100);
+    await scrollTo(tab, column('gear'), 60);
+    await wheel(tab, column('gear'), 150);
+    await setSize(tab, 821, 400);
+    await waitUntil(tab, `${column('gear')}.scrollTop === 210`, 'Gear never kept its scroll');
+    await settle(tab);
+    assert.deepEqual(
+        await tab.evaluate(`[${column('play')}.scrollTop, ${column('gear')}.scrollTop]`),
+        [100, 210],
+        'Gear must keep the scroll and Play must stay put',
+    );
+
+    // Between two sizes, onto a control that the second would push out of view.
+    await openSheet(tab, `${origin}/characters/4?tab=spells`, 1025, 500);
+    await tabTo(tab, IN_FIND_FIELD);
+    await pressKey(tab, 'Tab', SHIFT);
+    await setSize(tab, 1024, 500);
+    await pressKey(tab, 'Tab');
+    await resize(tab, 1023, 500);
+    await assertFocus(tab, IN_FIND_FIELD);
+    await assertFocusInView(tab, 'the size after pressing Tab');
 }
 
 /** Switches tabs on a tablet, then resizes a desktop window with all three columns scrolled. */
@@ -468,12 +533,38 @@ async function checkWarningFocusKept(tab, origin) {
         await assertFocusInView(tab, width);
     }
 
+    const inTab = `document.activeElement.matches('[data-testid="sheet-tab-gear"]')`;
+    const message = "Focus never left a warning that's gone for the selected tab";
     await changeSheet(tab, { warnings: [] });
+    await waitUntil(tab, inTab, message);
+
+    // Only their text tells these apart. The quote mark is one that a selector would trip over.
+    const [first, second] = ['"Hex" is gone.', 'Bane is gone.'].map((lead) => ({
+        code: 'unresolved_reference',
+        lead,
+        detail: 'The saved spell stays on the sheet.',
+        target_id: null,
+    }));
+    await changeSheet(tab, { warnings: [first, second] });
+    await waitForText(tab, 'Bane is gone.');
+    const inSecond = `document.activeElement.dataset.warningControl?.includes('Bane')`;
+    await tabTo(tab, inSecond);
+    await changeSheet(tab, { warnings: [second] });
     await waitUntil(
         tab,
-        `document.activeElement.matches('[data-testid="sheet-tab-gear"]')`,
-        "Focus never left a warning that's gone for the selected tab",
+        `!document.body.innerText.includes('"Hex" is gone.')`,
+        'The first warning never went',
     );
+    await assertFocus(tab, inSecond);
+
+    await changeSheet(tab, { warnings: [first, second] });
+    await waitForText(tab, '"Hex" is gone.');
+    await tab.evaluate(`document.querySelector('[data-testid="sheet-tab-gear"]').focus()`);
+    await tabTo(tab, `document.activeElement.dataset.warningControl?.includes('Hex')`);
+    await resize(tab, 820);
+    await assertFocus(tab, `document.activeElement.dataset.warningControl?.includes('Hex')`);
+    await changeSheet(tab, { warnings: [second] });
+    await waitUntil(tab, inTab, message);
 }
 
 /** Refreshes Brenna without her spells, with focus on her Spells tab. The tab that opens gets it. */
@@ -698,7 +789,11 @@ async function waitUntil(tab, expression, message) {
 /** Resizes the open page, and gives the sheet time to settle. */
 async function resize(tab, width, height) {
     await setSize(tab, width, height);
-    // React Native Web reports the end of a scroll 100 ms late, which mustn't undo anything.
+    await settle(tab);
+}
+
+/** Waits for longer than React Native Web takes to report the end of a scroll, which is 100 ms. */
+async function settle(tab) {
     await tab.evaluate('new Promise((resolve) => setTimeout(resolve, 200))');
 }
 
@@ -718,6 +813,15 @@ async function scrollTo(tab, element, y) {
         await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     })()`);
     assert.equal(await tab.evaluate(`${element}.scrollTop`), y);
+}
+
+/** Turns the mouse wheel over the middle of an element, without waiting for it to scroll. */
+async function wheel(tab, element, deltaY) {
+    const { x, y } = await tab.evaluate(`(() => {
+        const box = ${element}.getBoundingClientRect();
+        return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    })()`);
+    await tab.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 0, deltaY });
 }
 
 /** The key codes DevTools needs to act on each key the tests press. */
