@@ -1,12 +1,22 @@
 /** @jest-environment node */
 
 const { once } = require('node:events');
-const { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } = require('node:fs');
+const {
+    existsSync,
+    mkdtempSync,
+    readFileSync,
+    readdirSync,
+    rmSync,
+    writeFileSync,
+} = require('node:fs');
 const { createServer } = require('node:http');
 const { tmpdir } = require('node:os');
 const path = require('node:path');
+const { env } = require('node:process');
 
 const { captureFrames } = require('./capture-frames');
+const { writeGallery } = require('./mockup-fixture');
+const { captureMockups, findFrame } = require('./mockup-frames');
 const { resizeTest, smokeTest } = require('./sheet-smoke');
 const { withWebBuild } = require('./web-build');
 
@@ -15,6 +25,12 @@ jest.mock('./sheet-smoke', () => ({
     ...jest.requireActual('./sheet-smoke'),
     smokeTest: jest.fn(),
     resizeTest: jest.fn(),
+}));
+// Most tests name their frames for themselves, and look only at the app.
+jest.mock('./mockup-frames', () => ({
+    ...jest.requireActual('./mockup-frames'),
+    captureMockups: jest.fn(),
+    findFrame: jest.fn(),
 }));
 jest.setTimeout(30000);
 
@@ -115,6 +131,8 @@ beforeEach(async () => {
     servers = [rails.server, app.server];
     jest.spyOn(console, 'log').mockImplementation(() => {});
     withWebBuild.mockReset().mockImplementation((_options, check) => check(app.origin));
+    captureMockups.mockReset();
+    findFrame.mockReset();
     smokeTest.mockReset();
     resizeTest.mockReset();
 });
@@ -276,6 +294,18 @@ it('names the frame whose text never appears', async () => {
     );
 });
 
+it('names the frame when its screenshot fails', async () => {
+    smokeTest.mockImplementation(async (tab) => {
+        const { send } = tab;
+        tab.send = async (method, params) => {
+            if (method === 'Page.captureScreenshot') throw new Error('No screenshot');
+            return send(method, params);
+        };
+    });
+
+    await expect(capture([{ ...sheet, frame: 't3' }])).rejects.toThrow('Frame t3: No screenshot');
+});
+
 it.each([
     ['no text to wait for', { shows: undefined }, 'Frame 2: add "shows"'],
     ['an unknown state', { state: 'compacted' }, 'Frame 2: unknown state "compacted"'],
@@ -368,4 +398,91 @@ it('resizes the seeded sheet after the phone test, then goes back to 2x', async 
     expect(ran).toEqual(['phone', 'resize']);
 
     expect(size(shot('1'))).toEqual([780, 1624]);
+});
+
+describe('with mockups', () => {
+    let mockups;
+
+    beforeEach(() => {
+        const actual = jest.requireActual('./mockup-frames');
+        captureMockups.mockImplementation(actual.captureMockups);
+        findFrame.mockImplementation(actual.findFrame);
+        mockups = writeGallery(mkdtempSync(path.join(tmpdir(), 'capture-mockups-')));
+    });
+
+    afterEach(() => rmSync(mockups, { recursive: true, force: true }));
+
+    const fixtures = { mockup: 'gallery', route: '/characters/thorn', shows: 'Thorn Grimsby' };
+
+    it('takes every mockup and app shot in one Chromium', async () => {
+        // Counts each start, then hands over to the real browser.
+        const starts = path.join(mockups, 'starts');
+        const stub = `#!/usr/bin/env bash
+echo start >> '${starts}'
+PATH="\${PATH#*:}" exec chromium "$@"
+`;
+        writeFileSync(path.join(mockups, 'chromium'), stub, { mode: 0o755 });
+        const searchPath = env.PATH;
+        env.PATH = `${mockups}${path.delimiter}${searchPath}`;
+        try {
+            await captureFrames({
+                entries: [
+                    { frame: '1', mockup: 'gallery', mockupScroll: 690 },
+                    { ...fixtures, frame: '2', viewport: '390x812' },
+                    { ...fixtures, frame: 'd1', viewport: '1440x900' },
+                    {
+                        ...fixtures,
+                        frame: 't2',
+                        viewport: '820x1180',
+                        route: '/component-library',
+                        shows: '404',
+                    },
+                ],
+                output,
+                api,
+                mockups,
+            });
+        } finally {
+            env.PATH = searchPath;
+        }
+        const pictures = [
+            '1-mockup.png',
+            '2-app.png',
+            '2-mockup.png',
+            'd1-app.png',
+            'd1-mockup.png',
+            't2-app.png',
+            't2-mockup.png',
+        ];
+
+        expect(readdirSync(output).sort()).toEqual(pictures);
+
+        expect(size(readFileSync(path.join(output, 't2-mockup.png')))).toEqual([1640, 2360]);
+
+        expect(readFileSync(starts, 'utf8')).toBe('start\n');
+    });
+
+    it('scrolls a mockup down, and builds no app for mockups alone', async () => {
+        const entry = { frame: '1', mockup: 'gallery' };
+        await captureFrames({ entries: [entry], output, api, mockups });
+        const top = readFileSync(path.join(output, '1-mockup.png'));
+        await captureFrames({ entries: [{ ...entry, mockupScroll: 690 }], output, api, mockups });
+
+        expect(readFileSync(path.join(output, '1-mockup.png')).equals(top)).toBe(false);
+
+        expect(withWebBuild).not.toHaveBeenCalled();
+    });
+
+    it('refuses a mockup frame that does not exist before taking anything', async () => {
+        const entries = [
+            { ...fixtures, frame: '1', viewport: '390x812' },
+            { ...fixtures, frame: 'd9', viewport: '1440x900' },
+        ];
+
+        await expect(captureFrames({ entries, output, api, mockups })).rejects.toThrow(
+            'No frame d9 in gallery.html',
+        );
+
+        expect(readdirSync(output)).toEqual([]);
+    });
 });

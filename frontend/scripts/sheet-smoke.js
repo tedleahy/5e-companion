@@ -265,7 +265,8 @@ async function checkColumnsKept(tab, origin) {
         return { scrollTop, end: scrollHeight - clientHeight };
     })()`);
     assert.ok(end > 0 && end < 300, `Gear must have some room to scroll, but not ${end}`);
-    assert.equal(scrollTop, end, 'Gear must go as far as it can');
+    // At 2x a page can scroll to half a point, but its heights are only given in whole ones.
+    assert.ok(Math.abs(scrollTop - end) < 1, 'Gear must go as far as it can');
     await resize(tab, 820, 400);
     assert.equal(await tab.evaluate(`${column('gear')}.scrollTop`), 300);
 

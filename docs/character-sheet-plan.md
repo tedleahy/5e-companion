@@ -622,10 +622,10 @@ only showed up once it was rendered.
 ## Screenshots
 
 `./mockups/shoot.sh character-sheet` renders each frame to `mockups/shots/` at
-2x with headless Chromium. Pass frame numbers to render a subset. The script
-serves the page over localhost because the Chromium snap cannot read `/tmp`, and
-it injects the frame isolation into a throwaway copy so the mockup never carries
-screenshot code. Shots are generated and gitignored.
+2x in one headless Chromium. Pass frame numbers to render a subset. The script
+serves the page over localhost and adds the frame isolation as it does, so the
+mockup never carries screenshot code. Pictures use reduced motion, so dice show
+the faces they land on and spinners stay still. Shots are generated and gitignored.
 
 ## What drawing it changed
 
