@@ -23,6 +23,8 @@ class CreateConditions < ActiveRecord::Migration[8.1]
   def down
     replace_account_deletion(OWNED_TABLES)
     remove_foreign_key :character_effects, :conditions
+    # A later migration would create new rows, so these ids would point at the wrong condition or none.
+    execute "UPDATE character_effects SET condition_id = NULL"
     drop_table :conditions
   end
 

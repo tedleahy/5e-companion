@@ -60,6 +60,17 @@ class CatalogCharacterLinksTest < ActiveSupport::TestCase
     assert_equal "Original Frostbite", spell_row.origins.first.fetch("source").fetch("name")
   end
 
+  test "undoing the conditions migration drops the links, so it can run again" do
+    require Rails.root.join("db/migrate/20261228090000_create_conditions")
+    effect = @character.character_effects.create!(condition: add(Condition, "Poisoned"), effect_key: "venom", name: "Venom")
+    migration = CreateConditions.new
+    migration.suppress_messages { %i[down up].each { |direction| migration.migrate(direction) } }
+
+    assert_nil effect.reload.condition_id
+
+    assert_equal "Venom", effect.name
+  end
+
   test "deleting an account removes its homebrew hierarchy and keeps references on other sheets" do
     assert_homebrew_cleanup(&:delete)
   end
