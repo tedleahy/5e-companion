@@ -113,7 +113,8 @@ async function captureMockups(tab, shots, { mockups = MOCKUPS, save }) {
             const { id, size } = findFrame(shot, mockups);
             html = onlyFrame(path.join(mockups, `${mockup}.html`), id);
             await resize(tab, size);
-            // `all` builds the screen at once, instead of when it comes into view.
+            // `all` builds the screen at once, instead of when it comes into view. `frame` only makes the
+            // address different from the last page's.
             const url = `http://127.0.0.1:${server.address().port}/${mockup}?all&frame=${frame}${query ? `&${query}` : ''}`;
             await tab.send('Page.navigate', { url });
             await waitForSelector(tab, `[data-ready="${url}"]`).catch((cause) => {
