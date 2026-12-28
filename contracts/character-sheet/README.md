@@ -53,6 +53,9 @@ Checked in this order. The first that applies is the answer, as `{ "error": { "c
 An amount of 0 is malformed for money, damage and healing. For `set_temporary` it clears the temporary hit
 points.
 
+The one exception is text that isn't valid Unicode, such as half an emoji. Rails refuses it with its own 400 before any
+of these checks. The app shouldn't send it.
+
 A 422 also has a `message`, one sentence the app can show the player. A 401 has one for developers.
 
 ## Reading an example
@@ -74,4 +77,5 @@ changes the rows with those ids (or names, for spells, which have no id), and nu
 replaces what was there.
 
 `loadWriteExamples` in the app's tests and `SheetExamples` in Rails' tests do this work. The Rails one also puts
-a seeded character in the starting state and swaps the readable ids for real ones.
+a seeded character in the starting state and swaps the readable ids for real ones. `assert_write_examples` in
+`backend/test/support/write_assertions.rb` then sends each request and checks the reply and a fresh `GET`.
