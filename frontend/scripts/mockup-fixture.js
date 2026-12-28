@@ -27,7 +27,7 @@ const GALLERY = `<!doctype html>
 <div id="mixer">Inks</div>
 <script>
     const FRAMES = [
-        {id:'play'}, {id:'d-play'}, {id:'t-landscape'}, {id:'t-portrait'}, {id:'roll'}, {id:'undrawn'},
+        {id:'play'}, {id:'d-play'}, {id:'t-landscape'}, {id:'t-portrait'}, {id:'roll'}, {id:'unused'},
     ];
     for (const { id } of FRAMES) {
         const template = document.getElementById('tpl-' + id);
