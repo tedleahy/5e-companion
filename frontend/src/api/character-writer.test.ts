@@ -162,24 +162,64 @@ describe('taking turns', () => {
         ]);
     });
 
-    it('does not let a second tap carry the first past a change from another device', async () => {
-        void spendGold(15);
-        await flush();
-        void writer.submit(RING, { lock_version: 0, current: 2 });
-        // Another device uses the ring too, from 3 to 2. This one still shows its own waiting 2.
-        const elsewhere = { ...brenna, lock_version: 1 };
-        client.setQueryData(characterSheetQueryKey('brenna'), elsewhere);
+    describe('when another device changes the same count between two taps', () => {
+        /** Brenna once a tablet has spent a use of the ring too, from 3 to 2. */
+        function ringUsedElsewhere() {
+            const resources = brenna.resources.map((resource) =>
+                resource.id === 'brenna-res-ring' ? { ...resource, current: 2 } : resource,
+            );
+            return { ...brenna, lock_version: 1, resources };
+        }
 
-        expect(writer.getState().saving[RING]?.current).toBe(2);
+        it.each([
+            ['still waiting', () => void spendGold(15)],
+            ['already being sent', () => {}],
+        ])('does not send the second when the first is %s', async (_name, startEarlierSave) => {
+            startEarlierSave();
+            void writer.submit(RING, { lock_version: 0, current: 2 });
+            await flush();
+            client.setQueryData(characterSheetQueryKey('brenna'), ringUsedElsewhere());
 
-        void writer.submit(RING, { lock_version: 1, current: 1 });
-        await respond(409, STALE);
-        await respond(200, elsewhere);
+            // The screen still shows this device's own 2, so the next tap makes it 1.
+            expect(writer.getState().saving[RING]?.current).toBe(2);
 
-        // Saving 1 would count two of the three uses.
-        expect(sent().map(({ method }) => method)).toEqual(['POST', 'GET']);
+            void writer.submit(RING, { lock_version: 1, current: 1 });
+            await respond(409, STALE);
+            await respond(200, ringUsedElsewhere());
 
-        expect(writer.getState().failures[RING]).toMatchObject({ reason: 'stale' });
+            // Saving 1 would count two of the three uses.
+            expect(requests).toHaveLength(2);
+
+            expect(writer.getState().failures[RING]).toMatchObject({
+                reason: 'stale',
+                body: { current: 1 },
+            });
+        });
+
+        it('treats steps of exhaustion the same way', async () => {
+            void writer.submit('status', { lock_version: 0, kind: 'set_exhaustion', level: 1 });
+            await flush();
+            const tired = { ...brenna, lock_version: 1, exhaustion_level: 1 };
+            client.setQueryData(characterSheetQueryKey('brenna'), tired);
+            void writer.submit('status', { lock_version: 1, kind: 'set_exhaustion', level: 2 });
+            await respond(409, STALE);
+            await respond(200, tired);
+
+            expect(requests).toHaveLength(2);
+
+            expect(writer.getState().failures.status).toMatchObject({ reason: 'stale' });
+        });
+
+        it('still sends a separate change made on the newer sheet', async () => {
+            void spendGold(15);
+            await flush();
+            client.setQueryData(characterSheetQueryKey('brenna'), ringUsedElsewhere());
+            void spendGold(5, 1);
+            await respond(409, STALE);
+            await respond(200, ringUsedElsewhere());
+
+            expect(last().body).toMatchObject({ lock_version: 1, amount: 5 });
+        });
     });
 
     it('sends a repeated confirmation once, and tells both when it is saved', async () => {
@@ -630,6 +670,20 @@ describe('notes', () => {
         expect(writer.getState().notes.conflict).toEqual({ saved: 'Theirs' });
 
         expect(requests).toHaveLength(0);
+    });
+
+    it('does not call an earlier draft failed when the refresh finds the latest one saved', async () => {
+        saveNote('Mine');
+        await flush();
+        writer.editNotes('');
+        await drop();
+        await respond(200, withNote(null, 1));
+
+        expect(writer.getState()).toEqual({
+            saving: {},
+            failures: {},
+            notes: { draft: null, saved: true, conflict: null },
+        });
     });
 
     it('clears a failed save once any refresh finds the note there', async () => {

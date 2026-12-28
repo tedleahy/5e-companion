@@ -131,10 +131,13 @@ function createCharacterWriter(client: QueryClient, id: string) {
         const latest = queue.findLast((change) => change.path === path);
         if (latest && sameApartFromVersion(latest.body, body)) return latest.done;
 
+        // The screen counts on from the value being saved, so the new one depends on that one's
+        // version too. On a newer sheet it would undo what another device did in between.
+        if (latest && countsOn(path, latest.body, body)) {
+            body = { ...body, lock_version: latest.body.lock_version };
+        }
         if (latest && latest !== queue[0] && replacesValue(path)) {
-            // The first tap's version stays. The later value counts from the first, so sending it on
-            // a newer sheet would undo what another device did in between.
-            latest.body = { ...body, lock_version: latest.body.lock_version };
+            latest.body = body;
             update({});
             return latest.done;
         }
@@ -212,7 +215,8 @@ function createCharacterWriter(client: QueryClient, id: string) {
                 return null;
             }
 
-            if (state.notes.conflict) return null;
+            // The refresh may have settled it, by finding the latest draft saved or another note.
+            if (state.notes.draft === null || state.notes.conflict) return null;
             if (failure.reason !== 'stale' || newest === lock_version) return failure;
         }
     }
@@ -355,6 +359,11 @@ function createCharacterWriter(client: QueryClient, id: string) {
 /** Whether a change gives the new value itself, so that a later one makes it pointless. */
 function replacesValue(path: WritePath): boolean {
     return path === 'notes' || path.startsWith('resources/');
+}
+
+/** Whether the screen works out a new value from the last one: a count, a note or exhaustion. */
+function countsOn(path: WritePath, last: object, next: object): boolean {
+    return replacesValue(path) || ('level' in last && 'level' in next);
 }
 
 /** The failures without the one for `path`. */
