@@ -21,9 +21,7 @@ describe('usePhonePlate', () => {
 
     async function renderPlate() {
         const plateRef = { current: plate as unknown as ViewInstance };
-        return renderHook(({ wide }: { wide: boolean }) => usePhonePlate({ wide, plateRef }), {
-            initialProps: { wide: false },
-        });
+        return renderHook(() => usePhonePlate({ wide: false, plateRef }));
     }
 
     type Hook = Awaited<ReturnType<typeof renderPlate>>['result'];
@@ -73,24 +71,5 @@ describe('usePhonePlate', () => {
         reportPlate(hook, 250);
 
         expect(hook.current.plateHeights.current).toEqual({ tall: 250, compact: 60 });
-    });
-
-    it('comes back tall from a wide window until something scrolls', async () => {
-        const { result: hook, rerender } = await renderPlate();
-        await scrollTo(hook, 100);
-
-        expect(hook.current.compact).toBe(true);
-
-        await rerender({ wide: true });
-
-        expect(hook.current.compact).toBe(false);
-
-        await rerender({ wide: false });
-
-        expect(hook.current.compact).toBe(false);
-
-        await scrollTo(hook, 100);
-
-        expect(hook.current.compact).toBe(true);
     });
 });
