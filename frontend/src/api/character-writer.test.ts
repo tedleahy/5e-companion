@@ -233,6 +233,67 @@ describe('taking turns', () => {
         expect(requests).toHaveLength(1);
     });
 
+    it('ignores a repeat made on the version our own earlier save led to', async () => {
+        saveNote('The bridge is out.');
+        void spendGold(15, 0);
+        const noted = { ...brenna, lock_version: 1, notes: 'The bridge is out.' };
+        await respond(200, noted);
+        void spendGold(15, 1);
+        await respond(200, { ...noted, lock_version: 2 });
+
+        expect(sent().filter(({ path }) => path === 'brenna/money')).toHaveLength(1);
+    });
+
+    it('ignores a repeat made before the screen has drawn the saved sheet', async () => {
+        const saved = { ...brenna, lock_version: 1 };
+        void spendGold(15, 0);
+        await respond(200, saved);
+
+        await expect(spendGold(15, 0)).resolves.toEqual(saved);
+
+        expect(requests).toHaveLength(1);
+
+        // Once the new sheet is on screen, the same amount is another spend.
+        void spendGold(15, 1);
+        await flush();
+
+        expect(last().body).toMatchObject({ lock_version: 1, amount: 15 });
+    });
+
+    it('sends every waiting change that adds to the last, instead of only the latest', async () => {
+        const status = (inspiration: boolean) =>
+            writer.submit('status', { lock_version: 0, kind: 'set_inspiration', inspiration });
+        void spendGold(1);
+        void spendGold(2);
+        void spendGold(3);
+        void status(false);
+        void writer.submit('status', { lock_version: 0, kind: 'set_exhaustion', level: 1 });
+        void status(true);
+        for (let version = 1; version <= 6; version += 1) {
+            await respond(200, { ...brenna, lock_version: version });
+        }
+
+        expect(requests.map(({ body }) => body)).toEqual([
+            { lock_version: 0, kind: 'spend', coin: 'gold', amount: 1 },
+            { lock_version: 1, kind: 'spend', coin: 'gold', amount: 2 },
+            { lock_version: 2, kind: 'spend', coin: 'gold', amount: 3 },
+            { lock_version: 3, kind: 'set_inspiration', inspiration: false },
+            { lock_version: 4, kind: 'set_exhaustion', level: 1 },
+            { lock_version: 5, kind: 'set_inspiration', inspiration: true },
+        ]);
+    });
+
+    it("does not take another device's change in the reply for its own", async () => {
+        saveNote('Mine');
+        void setPactSlots(0);
+        // Rails reads its reply after saving, so a tablet's save in that instant is in it too.
+        await respond(200, { ...brenna, lock_version: 2, notes: 'Mine' });
+
+        expect(writer.getState().failures[PACT]).toMatchObject({ reason: 'stale' });
+
+        expect(requests).toHaveLength(1);
+    });
+
     it("keeps one character's changes, failures and draft from another's", async () => {
         client.setQueryData(characterSheetQueryKey('thorn'), loadSheetFixture('thorn'));
         const thorn = characterWriter(client, 'thorn');
@@ -421,6 +482,17 @@ describe('when a change fails', () => {
         expect(writer.getState().failures.money).toMatchObject({ reason: 'unconfirmed' });
 
         expect(requests).toHaveLength(2);
+    });
+
+    it('gives up on the fetch after a lost reply too, so later changes are not held up', async () => {
+        void spendGold(15);
+        await drop();
+        await jest.advanceTimersByTimeAsync(15_000);
+
+        expect(writer.getState()).toMatchObject({
+            saving: {},
+            failures: { money: { reason: 'unreachable' } },
+        });
     });
 
     it('fetches the sheet after a conflict, and sends nothing made on the old one', async () => {
@@ -804,17 +876,27 @@ describe('notes', () => {
         saveNote('Mine, with more');
         await respond(409, STALE);
         await respond(200, withNote('Theirs', 1));
+
+        // The counter is still being saved, but the note isn't.
+        expect(writer.getState().notes.conflict).toEqual({ saved: 'Theirs' });
+
+        expect(Object.keys(writer.getState().saving)).toEqual([PACT]);
+
         writer.keepSavedNote();
+        writer.editNotes('Half-typed');
         await flush();
 
         expect(last().path).toBe('brenna/resources/brenna-res-pact');
 
         await respond(200, withNote('Theirs', 2));
 
+        // The new text waits until it's asked to be saved.
         expect(requests).toHaveLength(3);
 
-        expect(writer.getState()).toMatchObject({
-            notes: { draft: null, saved: false, conflict: null },
+        expect(writer.getState().notes).toEqual({
+            draft: 'Half-typed',
+            saved: false,
+            conflict: null,
         });
     });
 });
