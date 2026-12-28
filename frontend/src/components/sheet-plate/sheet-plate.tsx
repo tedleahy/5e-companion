@@ -4,6 +4,7 @@ import type { CharacterSheet } from '@/api/character-sheet';
 import { sheetSubtitle } from '@/characters/display';
 import { CharacterToken } from '@/components/character-token';
 import { Heading, type HeadingLevel } from '@/components/heading';
+import { useSidePadding } from '@/hooks/use-side-padding';
 import { colors, dropShadow, fonts } from '@/theme';
 
 import { BackLink, MenuButton } from './icon-buttons';
@@ -64,11 +65,12 @@ export function SheetPlate({
     onRestPress,
 }: SheetPlateProps) {
     const sub = sheetSubtitle(sheet);
+    const sidePadding = useSidePadding(14);
 
     return (
         <View
             testID={testID}
-            style={[styles.plate, !attached && { boxShadow: dropShadow(5, 'accent') }]}
+            style={[styles.plate, sidePadding, !attached && { boxShadow: dropShadow(5, 'accent') }]}
         >
             <View style={styles.topRow}>
                 <BackLink compact={false} />
@@ -119,7 +121,6 @@ const styles = StyleSheet.create({
     plate: {
         backgroundColor: colors.structural,
         paddingVertical: 13,
-        paddingHorizontal: 14,
     },
     topRow: {
         flexDirection: 'row',

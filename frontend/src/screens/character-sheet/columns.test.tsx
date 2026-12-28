@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
-import { Platform, ScrollView, StyleSheet } from 'react-native';
+import { Dimensions, Platform, ScrollView, StyleSheet } from 'react-native';
 
 import type { CharacterSheet, SheetWarning } from '@/api/character-sheet';
 import type { SheetTab } from '@/components/sheet-tabs';
@@ -290,6 +290,7 @@ it('keeps the tab, its button and its keyboard focus across every breakpoint', a
 
 /** Reports that a scroller has moved, as a finger or `scrollTo` would. */
 async function scroll(testID: string, y: number) {
+    moveInBrowser(testID, y);
     await fireEvent.scroll(screen.getByTestId(testID), {
         nativeEvent: {
             contentOffset: { x: 0, y },
@@ -299,16 +300,65 @@ async function scroll(testID: string, y: number) {
     });
 }
 
-/** Each scroll view moved by the app from here on, as `[testID, y]`, oldest first. */
-function recordScrolls() {
-    const scrolls: [string | undefined, number][] = [];
+/** A scroll view as Jest renders it, with what a browser would add. */
+type WebScroller = { props: { testID?: string }; scrollTop: number };
+
+let scroller: {
+    /** Every move of a scroll view by the app, as `[testID, y]`. */
+    moves: [string | undefined, number][];
+    /** The furthest down any can go. As in a browser, less room moves them up for good. */
+    room: number;
+    /** How far down each is, on the web. */
+    tops: Map<WebScroller, number>;
+};
+
+/** Moves a scroll view without the app doing it, on the web, once the app has looked at it. */
+function moveInBrowser(testID: string, y: number) {
+    const element = [...scroller.tops.keys()].findLast(({ props }) => props.testID === testID);
+    if (element) scroller.tops.set(element, y);
+}
+
+// Native scrolls with `scrollTo` and the web by setting `scrollTop`, which Jest's scroll views lack.
+beforeEach(() => {
+    scroller = { moves: [], room: Infinity, tops: new Map() };
     jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(function (
-        this: { props: { testID?: string } },
+        this: WebScroller,
         options,
     ) {
-        scrolls.push([this.props.testID, (options as { y: number }).y]);
+        scroller.moves.push([this.props.testID, (options as { y: number }).y]);
     });
-    return scrolls;
+    Object.defineProperties(ScrollView.prototype, {
+        scrollTop: {
+            configurable: true,
+            get(this: WebScroller) {
+                const top = Math.min(scroller.tops.get(this) ?? 0, scroller.room);
+                scroller.tops.set(this, top);
+                return top;
+            },
+            set(this: WebScroller, y: number) {
+                const before = this.scrollTop;
+                scroller.tops.set(this, y);
+                if (this.scrollTop !== before) {
+                    scroller.moves.push([this.props.testID, this.scrollTop]);
+                }
+            },
+        },
+        clientHeight: { configurable: true, value: 0 },
+        scrollHeight: { configurable: true, get: () => scroller.room },
+    });
+});
+
+afterEach(() => {
+    const prototype = ScrollView.prototype as Partial<Element>;
+    for (const name of ['scrollTop', 'clientHeight', 'scrollHeight'] as const) {
+        Reflect.deleteProperty(prototype, name);
+    }
+});
+
+/** Each move from here on, oldest first. */
+function recordScrolls() {
+    scroller.moves = [];
+    return scroller.moves;
 }
 
 it('opens a compact phone out to the wide plate, and leaves scrolling to shrink it again', async () => {
@@ -411,18 +461,86 @@ describe('scroll positions as the window is resized', () => {
         expect(scrolls.slice(1)).toEqual([['sheet-scroll', 640]]);
     });
 
-    it('leaves columns that stay on screen to keep their own position', async () => {
+    it.each([{ width: 1180 }, { width: 1440 }, { height: 400 }])(
+        'puts columns that stay on screen back at their own positions, at %o',
+        async (size) => {
+            await open('brenna', 820, 'gear');
+            await scroll('sheet-column-play', 90);
+            await scroll('sheet-column-gear', 500);
+            const [play, gear] = [column('play'), column('gear')];
+            const scrolls = recordScrolls();
+
+            // A browser fits the old layout to the new window before React has rendered the new one.
+            await act(async () => {
+                scroller.room = 40;
+                Dimensions.set({ window: { ...Dimensions.get('window'), ...size } });
+                scroller.room = Infinity;
+            });
+
+            expect([column('play'), column('gear')]).toEqual([play, gear]);
+
+            expect(scrolls).toEqual([
+                ['sheet-column-play', 90],
+                ['sheet-column-gear', 500],
+            ]);
+        },
+    );
+
+    // The browser would move the column to follow whatever is at its top as text wraps.
+    it('stops the browser moving a column by itself', async () => {
+        await open('brenna', 820);
+
+        expect(column('spells')).toHaveStyle({ overflowAnchor: 'none' } as object);
+    });
+
+    it('ignores where a column is between a new window size and its layout', async () => {
         await open('brenna', 820, 'gear');
-        await scroll('sheet-column-play', 90);
-        await scroll('sheet-column-gear', 500);
-        const [play, gear] = [column('play'), column('gear')];
+        await scroll('sheet-column-gear', 60);
+        const { onScroll } = column('gear').props;
         const scrolls = recordScrolls();
 
-        for (const width of [1180, 1440, 820]) await setWindow({ width });
+        await act(async () => {
+            const window = Dimensions.get('window');
+            scroller.room = 0;
+            Dimensions.set({ window: { ...window, height: window.height + 780 } });
+            scroller.room = Infinity;
+            onScroll({ nativeEvent: { contentOffset: { x: 0, y: 0 } } });
+        });
 
-        expect([column('play'), column('gear')]).toEqual([play, gear]);
+        expect(scrolls).toEqual([['sheet-column-gear', 60]]);
+    });
 
-        expect(scrolls).toEqual([]);
+    describe('when a new size has less room to scroll', () => {
+        it('goes back to the place at the next size with room', async () => {
+            await open('brenna', 820, 'gear');
+            await scroll('sheet-column-gear', 500);
+            scroller.room = 80;
+            await setWindow({ width: 1180 });
+            await scroll('sheet-column-gear', 80);
+            const scrolls = recordScrolls();
+
+            scroller.room = Infinity;
+            await setWindow({ width: 820 });
+
+            expect(scrolls).toEqual([['sheet-column-gear', 500]]);
+        });
+
+        it.each([
+            ['scrolls', 30],
+            ['clears a search that left nothing to scroll', 0],
+        ])('stays where the player is once the player %s', async (_action, y) => {
+            await open('brenna', 820, 'gear');
+            await scroll('sheet-column-gear', 500);
+            scroller.room = 80;
+            await setWindow({ width: 1180 });
+            await scroll('sheet-column-gear', y);
+            const scrolls = recordScrolls();
+
+            scroller.room = Infinity;
+            await setWindow({ width: 820 });
+
+            expect(scrolls).toEqual([]);
+        });
     });
 
     it("puts a hidden section back where it was, unless it's chosen again", async () => {
@@ -438,7 +556,7 @@ describe('scroll positions as the window is resized', () => {
         await setWindow({ width: 1180 });
         await fireEvent.press(tab('stats'));
 
-        expect(scrolls.filter(([scroller]) => scroller === 'sheet-column-stats')).toHaveLength(1);
+        expect(scrolls.filter(([testID]) => testID === 'sheet-column-stats')).toHaveLength(1);
     });
 
     // React Native Web reports the end of a scroll 100 ms late, through the old handler.
@@ -447,6 +565,7 @@ describe('scroll positions as the window is resized', () => {
         await scroll('sheet-scroll', 500);
         const { onScroll } = screen.getByTestId('sheet-scroll').props;
         await setWindow({ width: 820 });
+        moveInBrowser('sheet-scroll', 0);
         const scrolls = recordScrolls();
 
         await act(async () => onScroll({ nativeEvent: { contentOffset: { x: 0, y: 0 } } }));
@@ -456,7 +575,8 @@ describe('scroll positions as the window is resized', () => {
     });
 
     // Android fits the old layout to the new window first, which can leave less room to scroll.
-    it("remembers the player's place, not one the scroller was cut short to", async () => {
+    it("remembers the player's place, not one Android cut the scroller short to", async () => {
+        jest.replaceProperty(Platform, 'OS', 'android');
         await open('brenna', 390, 'gear');
         await scroll('sheet-scroll', 500);
         await fireEvent.scroll(screen.getByTestId('sheet-scroll'), {
@@ -469,6 +589,7 @@ describe('scroll positions as the window is resized', () => {
         const scrolls = recordScrolls();
 
         await setWindow({ width: 820 });
+        await fireEvent(column('gear'), 'contentSizeChange', 390, 1700);
 
         expect(scrolls).toEqual([['sheet-column-gear', 500]]);
     });
@@ -477,6 +598,7 @@ describe('scroll positions as the window is resized', () => {
     it('goes to the top after a search that left nothing to scroll', async () => {
         await open('brenna', 390, 'gear');
         await scroll('sheet-scroll', 500);
+        moveInBrowser('sheet-scroll', 0);
         await fireEvent.scroll(screen.getByTestId('sheet-scroll'), {
             nativeEvent: {
                 contentOffset: { x: 0, y: 0 },
@@ -554,16 +676,16 @@ describe('scroll positions as the window is resized', () => {
     it.each([
         ['sheet-column-gear', 390, 820],
         ['sheet-scroll', 820, 390],
-    ])('stops moving %s once the player touches it', async (scroller, from, to) => {
+    ])('stops moving %s once the player touches it', async (testID, from, to) => {
         jest.replaceProperty(Platform, 'OS', 'android');
         await open('brenna', from, 'gear');
         await scroll(from === 390 ? 'sheet-scroll' : 'sheet-column-gear', 500);
         const scrolls = recordScrolls();
         await setWindow({ width: to });
 
-        await fireEvent(screen.getByTestId(scroller), 'touchStart');
+        await fireEvent(screen.getByTestId(testID), 'touchStart');
         // Such as when they press Show all on a note.
-        await fireEvent(screen.getByTestId(scroller), 'contentSizeChange', 390, 2000);
+        await fireEvent(screen.getByTestId(testID), 'contentSizeChange', 390, 2000);
 
         expect(scrolls).toEqual([]);
     });

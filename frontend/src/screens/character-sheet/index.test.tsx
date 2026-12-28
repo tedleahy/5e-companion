@@ -3,6 +3,7 @@ import { fireEvent, screen, within } from '@testing-library/react-native';
 import { router, Stack } from 'expo-router';
 import { AccessibilityInfo, Platform, ScrollView } from 'react-native';
 
+import type { SheetWarning } from '@/api/character-sheet';
 import CharacterSheetRoute from '@/app/characters/[id]';
 import CharactersRoute from '@/app/index';
 import type { SheetTab } from '@/components/sheet-tabs';
@@ -18,6 +19,7 @@ import {
 } from '@/test-utils/sheet-api';
 import { loadSheetFixture, withoutSpells } from '@/test-utils/sheet-fixtures';
 import { headings } from '@/test-utils/sheet-queries';
+import { SIDE_INSETS, spaceBeside, withSideInsets } from '@/test-utils/side-insets';
 import { mockWebPage, type WebPage } from '@/test-utils/web-page';
 import { setWindow } from '@/test-utils/window';
 import { dropShadow, typography } from '@/theme';
@@ -238,6 +240,60 @@ describe('a sheet that has not arrived', () => {
         }
     });
 
+    describe('with keyboard focus on Back as the sheet arrives, on the web', () => {
+        let page: WebPage;
+
+        beforeEach(() => {
+            page = mockWebPage();
+        });
+
+        afterEach(() => page.restore());
+
+        /** Answers the request that's waiting, and checks that the new plate's Back has focus. */
+        async function expectBackToKeepFocus(answer: () => void, plate: string) {
+            page.focusOn('[data-plate-control="back"]');
+            page.focus.mockClear();
+
+            answer();
+            await settle();
+
+            expect(screen.getByTestId(plate)).toBeOnTheScreen();
+
+            expect(page.focusedAttribute('data-plate-control')).toBe('back');
+
+            expect(page.focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+        }
+
+        it.each([
+            [390, 'sheet-plate-tall'],
+            [820, 'sheet-plate-wide'],
+        ])('keeps it on a first load, at %i points', async (width, plate) => {
+            await setWindow({ width });
+            const answer = api.holdSheet();
+            await renderWithQuery(<CharacterSheetScreen id="brenna" />);
+            await settle();
+
+            await expectBackToKeepFocus(answer, plate);
+        });
+
+        it.each([
+            [390, 'sheet-plate-tall'],
+            [820, 'sheet-plate-wide'],
+        ])('keeps it when Try again works, at %i points', async (width, plate) => {
+            await setWindow({ width });
+            api.sheetStatus = 500;
+            await renderWithQuery(<CharacterSheetScreen id="brenna" />);
+            await settle();
+            const answer = api.holdSheet();
+            await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+            await settle();
+
+            expect(screen.getByRole('status')).toHaveTextContent('Loading character…');
+
+            await expectBackToKeepFocus(answer, plate);
+        });
+    });
+
     it('says when there is no such character, with a way back instead of Try again', async () => {
         api.sheetStatus = 404;
         const { pathname } = await open('/characters/999');
@@ -307,6 +363,77 @@ describe('a sheet that has not arrived', () => {
             onlineManager.setOnline(true);
         }
     });
+});
+
+describe('beside a camera cutout or a navigation bar at the side of the screen', () => {
+    /** Everything that has to stay clear of the sides, by name. Some layouts lack some of it. */
+    const contents = () => ({
+        back: screen.getByRole('link', { name: 'Back to characters' }),
+        hitPoints: screen.queryAllByRole('button', { name: /hit points/ }).at(0),
+        firstTab: screen.queryAllByRole('tab').at(0),
+        lastTab: screen.queryAllByRole('tab').at(-1),
+        firstBlock: screen.queryAllByTestId('block').at(0),
+        lastBlock: screen.queryAllByTestId('block').at(-1),
+        tryAgain: screen.queryByRole('button', { name: 'Try again' }),
+    });
+
+    /** The space beside each of `contents`. */
+    const spaces = () =>
+        Object.entries(contents()).flatMap(([name, element]) =>
+            element ? [{ name, ...spaceBeside(element) }] : [],
+        );
+
+    async function renderSheet(insets: boolean) {
+        const sheet = <CharacterSheetScreen id="brenna" />;
+        await renderWithQuery(insets ? withSideInsets(sheet) : sheet);
+        await settle();
+    }
+
+    it.each([
+        ['tall phone', 640, 200, 0, 'sheet-plate-tall'],
+        ['compact phone', 640, 200, 80, 'sheet-plate-compact'],
+        ['tablet', 820, 200, 0, 'sheet-plate-wide'],
+        ['desktop', 1440, 200, 0, 'sheet-plate-wide'],
+        ['failed phone', 640, 500, 0, 'sheet-plate-slot'],
+        ['failed desktop', 1440, 500, 0, 'sheet-plate-slot'],
+    ])(
+        'paints a %s plate to the edges, and keeps what is on the sheet clear of them',
+        async (_name, width, status, scrollY, plate) => {
+            await setWindow({ width });
+            api.sheetStatus = status;
+            const show = async (insets: boolean) => {
+                await renderSheet(insets);
+                if (scrollY > 0) {
+                    await fireEvent.scroll(screen.getByTestId('sheet-scroll'), {
+                        nativeEvent: { contentOffset: { x: 0, y: scrollY } },
+                    });
+                }
+            };
+            await show(false);
+            const before = spaces();
+            await screen.unmount();
+
+            await show(true);
+
+            expect(spaces()).toEqual(
+                before.map(({ name, left, right }) => ({
+                    name,
+                    left: left + SIDE_INSETS.left,
+                    right: right + SIDE_INSETS.right,
+                })),
+            );
+
+            const bands = [screen.getByTestId(plate)];
+            if (status === 200) {
+                bands.push(
+                    width < 720
+                        ? screen.getByLabelText('Sheet sections')
+                        : screen.getByTestId('sheet-strip'),
+                );
+            }
+            for (const band of bands) expect(spaceBeside(band)).toEqual({ left: 0, right: 0 });
+        },
+    );
 });
 
 it('keeps a loaded sheet on screen when refreshing it fails', async () => {
@@ -608,7 +735,7 @@ describe('loaded sheet shell', () => {
             scrollPaddingTop: 124,
         } as object);
 
-        const { children } = screen.getByTestId('sheet-body').parent!;
+        const { children } = screen.getByTestId('sheet-body').parent!.parent!;
         expect(children.at(-1)).toBe(screen.getByTestId('sheet-bottom-inset'));
 
         expect(screen.getByTestId('sheet-bottom-inset').props.edges).toMatchObject({
@@ -868,6 +995,114 @@ describe('loaded sheet shell', () => {
             expect(focusedTestId()).toBe('sheet-tab-play');
 
             expect(page.focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+        });
+
+        describe("on a warning's button", () => {
+            const WARNINGS: SheetWarning[] = [
+                { code: 'unresolved_reference', lead: 'A.', detail: 'B.', target_id: 'spell-1' },
+                { code: 'resource_over_maximum', lead: 'C.', detail: 'D.', target_id: 'res-1' },
+                { code: 'resource_over_maximum', lead: 'E.', detail: 'F.', target_id: 'res-2' },
+            ];
+            const LAST_ID = 'resource_over_maximum:res-2:E.:1';
+            const LAST_FIX = `[data-warning-control="${LAST_ID}"]`;
+            const focusedWarning = () => page.focusedAttribute('data-warning-control');
+
+            beforeEach(() => {
+                api.sheets.brenna = { ...loadSheetFixture('brenna'), warnings: WARNINGS };
+            });
+
+            it.each([
+                [390, 820],
+                [390, 1440],
+                [820, 390],
+                [1440, 390],
+            ])('keeps it on the same one from %i points to %i', async (from, to) => {
+                await setWindow({ width: from });
+                await renderScreen('brenna');
+                page.focusOn(LAST_FIX);
+
+                await setWindow({ width: to });
+
+                expect(focusedWarning()).toBe(LAST_ID);
+
+                expect(page.focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+            });
+
+            it('leaves it there when a refresh takes away the warnings above', async () => {
+                const { client } = await renderScreen('brenna');
+                page.focusOn(LAST_FIX);
+
+                await refreshSheet(api, client, {
+                    ...api.sheets.brenna,
+                    warnings: WARNINGS.slice(2),
+                });
+
+                expect(focusedWarning()).toBe(LAST_ID);
+
+                expect(page.focus).not.toHaveBeenCalled();
+            });
+
+            it('moves it to the selected tab when a refresh takes that warning away', async () => {
+                const { client } = await renderScreen('brenna');
+                page.focusOn(LAST_FIX);
+
+                await refreshSheet(api, client, {
+                    ...api.sheets.brenna,
+                    warnings: WARNINGS.slice(0, 2),
+                });
+
+                expect(focusedTestId()).toBe('sheet-tab-play');
+
+                expect(page.focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+            });
+
+            it('tells apart two warnings with the same code and target', async () => {
+                api.sheets.brenna.warnings = [WARNINGS[1], WARNINGS[1]];
+                await renderScreen('brenna');
+                page.focusOn('[data-warning-control="resource_over_maximum:res-1:C.:2"]');
+
+                await setWindow({ width: 820 });
+
+                expect(focusedWarning()).toBe('resource_over_maximum:res-1:C.:2');
+            });
+
+            describe('when one of two with the same code and no target goes', () => {
+                const [FIRST, SECOND] = ['A.', 'B.'].map((lead) => ({
+                    code: 'unresolved_reference' as const,
+                    lead,
+                    detail: 'Gone.',
+                    target_id: null,
+                }));
+
+                it.each([
+                    ['stays on the one that is left', FIRST, SECOND, 'unresolved_reference::B.:1'],
+                    ['leaves the first when that goes', FIRST, FIRST, null],
+                    ['leaves the second when that goes', SECOND, SECOND, null],
+                ])('%s', async (_what, removed, focused, expected) => {
+                    api.sheets.brenna.warnings = [FIRST, SECOND];
+                    const { client } = await renderScreen('brenna');
+                    page.focusOn(
+                        `[data-warning-control="unresolved_reference::${focused.lead}:1"]`,
+                    );
+
+                    await refreshSheet(api, client, {
+                        ...api.sheets.brenna,
+                        warnings: [FIRST, SECOND].filter((warning) => warning !== removed),
+                    });
+
+                    expect(focusedWarning()).toBe(expected);
+                });
+            });
+
+            it('keeps it when the target has a character that means something in a selector', async () => {
+                api.sheets.brenna.warnings = [{ ...WARNINGS[0], target_id: 'spell"1' }];
+                await renderScreen('brenna');
+                page.focusOn('[data-warning-control]');
+
+                await setWindow({ width: 820 });
+
+                expect(focusedWarning()).toBe('unresolved_reference:spell"1:A.:1');
+            });
         });
 
         it("keeps focus on a casting card's uses as the cards pair up at 1024 and part again", async () => {

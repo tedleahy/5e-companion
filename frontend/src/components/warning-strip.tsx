@@ -9,6 +9,7 @@ type WarningStripProps = {
     lead: string;
     detail: string;
     action?: string;
+    warningId?: string;
 };
 
 /**
@@ -18,8 +19,10 @@ type WarningStripProps = {
  * @param props.detail - The sentence after it.
  * @param props.action - The label of the button that helps, such as `Fix`. Leave it out for a
  *   warning with nothing to press.
+ * @param props.warningId - What tells this warning from the others on the page. With it,
+ *   `findWarningTwin` can find the button again after the strip is drawn somewhere else.
  */
-export function WarningStrip({ lead, detail, action }: WarningStripProps) {
+export function WarningStrip({ lead, detail, action, warningId }: WarningStripProps) {
     return (
         <View role="note" testID="warning-strip" style={styles.strip}>
             <View style={styles.icon}>
@@ -29,11 +32,39 @@ export function WarningStrip({ lead, detail, action }: WarningStripProps) {
                 <Text style={styles.lead}>{lead}</Text> {detail}
             </Text>
             {action !== undefined && (
-                <InsetPressable ink="accentText" hitSlop={ACTION_HIT_SLOP}>
+                <InsetPressable
+                    ink="accentText"
+                    hitSlop={ACTION_HIT_SLOP}
+                    {...warningControlProps(warningId)}
+                >
                     <Text style={styles.action}>{action}</Text>
                 </InsetPressable>
             )}
         </View>
+    );
+}
+
+/** Props that name a warning's button, as `plateControlProps` does for a control on a plate. */
+function warningControlProps(warningId: string | undefined): object {
+    return { dataSet: { warningControl: warningId } };
+}
+
+/**
+ * Finds the button to move keyboard focus to when a warning's button goes, on the web.
+ *
+ * @param container - The part of the page that holds the warnings, once the button has gone.
+ * @param removed - The element that went, which may have nothing to do with warnings.
+ * @returns The same warning's button, or null when there isn't one.
+ */
+export function findWarningTwin(container: Element, removed: Element): Element | null {
+    const warningId = removed.getAttribute('data-warning-control');
+    if (!warningId) return null;
+
+    // An id can hold any character, so it can't go in a selector.
+    const controls = [...container.querySelectorAll('[data-warning-control]')];
+    return (
+        controls.find((control) => control.getAttribute('data-warning-control') === warningId) ??
+        null
     );
 }
 

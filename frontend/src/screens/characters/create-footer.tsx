@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { PrimaryButton } from '@/components/buttons';
+import { useSidePadding } from '@/hooks/use-side-padding';
 import { colors } from '@/theme';
 
 type CreateFooterProps = {
@@ -21,6 +22,7 @@ type CreateFooterProps = {
 export function CreateFooter({ onCreate, onLayout }: CreateFooterProps) {
     // Gradient ids are global to the web document, so each footer needs its own.
     const fadeId = `${useId()}-fade`;
+    const sidePadding = useSidePadding(12);
 
     return (
         <View testID="create-footer" style={styles.footer} onLayout={onLayout}>
@@ -40,7 +42,7 @@ export function CreateFooter({ onCreate, onLayout }: CreateFooterProps) {
                 <Rect width="100%" height="100%" fill={`url(#${fadeId})`} />
             </Svg>
             <SafeAreaView edges={['bottom']} style={styles.passThrough}>
-                <View style={styles.inner}>
+                <View style={[styles.inner, sidePadding]}>
                     <PrimaryButton label="Create character" onPress={onCreate} />
                 </View>
             </SafeAreaView>
@@ -61,7 +63,6 @@ const styles = StyleSheet.create({
     },
     inner: {
         paddingTop: 14,
-        paddingHorizontal: 12,
         paddingBottom: 24,
         pointerEvents: 'box-none',
     },

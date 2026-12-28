@@ -257,10 +257,11 @@ async function openTab(browser, { isolated = false } = {}) {
          *
          * @param origin - The API's origin, which can differ from the page's.
          * @param reply - Given the request's `URL`, returns `{ status, body }`, or
-         *   `{ networkError }` with a DevTools `Network.ErrorReason`, or null to never answer.
+         *   `{ networkError }` with a DevTools `Network.ErrorReason`, or null to never answer. It can
+         *   also return a promise of one of those, to answer later.
          */
         async answerApi(origin, reply) {
-            browser.setRequestHandler(sessionId, ({ requestId, request }) => {
+            browser.setRequestHandler(sessionId, async ({ requestId, request }) => {
                 try {
                     // A page on another origin asks permission first, and gives up unless that
                     // succeeds, even when the actual reply is an error or pending.
@@ -281,7 +282,7 @@ async function openTab(browser, { isolated = false } = {}) {
                         return;
                     }
 
-                    const answer = reply(new URL(request.url));
+                    const answer = await reply(new URL(request.url));
                     if (!answer) return;
 
                     const sent = answer.networkError

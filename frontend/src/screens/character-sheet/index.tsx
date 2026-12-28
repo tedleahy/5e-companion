@@ -1,6 +1,7 @@
 import { Link } from 'expo-router';
-import { useId, useRef, useState } from 'react';
+import { useEffectEvent, useId, useLayoutEffect, useRef, useState } from 'react';
 import {
+    Dimensions,
     Platform,
     ScrollView,
     StyleSheet,
@@ -30,8 +31,10 @@ import {
     SheetTabs,
     type SheetTab,
 } from '@/components/sheet-tabs';
+import { findWarningTwin } from '@/components/warning-strip';
 import { useBreakpoint } from '@/hooks/use-breakpoint';
 import { useCharacterSheet } from '@/hooks/use-character-sheet';
+import { useSidePadding } from '@/hooks/use-side-padding';
 import { CardScaleProvider } from '@/screens/characters/card-scale';
 import {
     FailedNotice,
@@ -43,6 +46,7 @@ import {
 } from '@/screens/characters/list-messages';
 
 import { FOCUS_CLEARANCE, SheetColumns, sheetBodyStyle } from './columns';
+import { useFocusInView } from './focus-in-view';
 import { Plate } from './plate';
 import { useSectionScroll, type ScrollPositions } from './section-scroll';
 import { Warnings } from './warnings';
@@ -101,6 +105,7 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
     const { data, error, refetch } = useCharacterSheet(id);
     const breakpoint = useBreakpoint();
     const wide = breakpoint !== 'phone';
+    const sidePadding = useSidePadding();
     // Every sheet that isn't asked for anything else asks for Play, which a wide one always shows. So
     // Play isn't a choice until the sheet opens, and what opens beside it is.
     const [requested, setRequested] = useState<SheetTab | undefined>(
@@ -118,6 +123,8 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
         tall: DEFAULT_TALL_PLATE_HEIGHT,
         compact: DEFAULT_COMPACT_PLATE_HEIGHT,
     });
+    // The tall plate's height at each window width it has been drawn at, since its text wraps.
+    const tallHeights = useRef(new Map<number, number>());
     const scrollMetrics = useRef({ layoutHeight: 0, contentHeight: 0 });
 
     const columns = data !== undefined && wide;
@@ -128,6 +135,32 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
         positionsRef,
         section: tab,
         active: data !== undefined && !wide,
+    });
+    /**
+     * Keeps the height of the plate on screen, tall or compact.
+     *
+     * @param reported - A height that a layout event gave, in points. The web measures it again, because
+     *   React Native Web sends the event a moment late, when another plate can have taken over.
+     */
+    const recordPlateHeight = (reported: number) => {
+        const plate = plateRef.current as unknown as Element | null;
+        const height =
+            (Platform.OS === 'web' && plate?.getBoundingClientRect?.().height) || reported;
+        const { width } = Dimensions.get('window');
+        if (height > 0 && !compact) tallHeights.current.set(width, height);
+        if (height > 0) plateHeights.current[compact ? 'compact' : 'tall'] = height;
+        plateHeights.current.tall = tallHeights.current.get(width) ?? plateHeights.current.tall;
+    };
+    // `useFocusInView` needs the height before that event comes.
+    const recordNewPlate = useEffectEvent(() => recordPlateHeight(0));
+    useLayoutEffect(() => {
+        if (Platform.OS === 'web') recordNewPlate();
+    });
+    useFocusInView({
+        bodyRef,
+        headerRef,
+        plateHeights,
+        minCompactScroll: compact ? EXPAND_SCROLL_Y + 1 : null,
     });
     // The tab a sheet opens on stays selected in other layouts. A refresh that drops the last spell
     // moves Spells to the layout's first choice, which stays selected if spells come back. So does a
@@ -143,8 +176,14 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
         focusWithoutScroll((plate && findPlateTwin(plate, removed)) ?? bodyRef.current);
     };
 
-    const focusSelectedTab = () => {
-        focusWithoutScroll(findWithin(headerRef.current, '[role="tab"][aria-selected="true"]'));
+    const followBodyControl = (removed: Element) => {
+        const body = bodyRef.current as unknown as Element | null;
+        // Warnings move between the top of the page and the top of Play at 720 points. Anything else
+        // that goes, such as with its section, leaves focus on the tab for what's showing now.
+        focusWithoutScroll(
+            (body && findWarningTwin(body, removed)) ??
+                findWithin(headerRef.current, '[role="tab"][aria-selected="true"]'),
+        );
     };
 
     const retry = () => {
@@ -161,11 +200,8 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
         scrollRef.current?.scrollTo({ y: 0, animated: false });
     };
 
-    const handlePlateLayout = ({ nativeEvent: { layout } }: LayoutChangeEvent) => {
-        if (layout.height <= 0) return;
-        if (compact) plateHeights.current.compact = layout.height;
-        else plateHeights.current.tall = layout.height;
-    };
+    const handlePlateLayout = ({ nativeEvent: { layout } }: LayoutChangeEvent) =>
+        recordPlateHeight(layout.height);
 
     const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
         scroll.onScroll(event);
@@ -218,29 +254,28 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
             onLayout={({ nativeEvent }) => setHeaderHeight(nativeEvent.layout.height)}
             style={[styles.header, separateHeader && styles.overlay]}
         >
-            {data ? (
-                <>
-                    <View ref={plateRef} testID="sheet-plate-slot" onLayout={handlePlateLayout}>
-                        <FocusKeeper within={plateRef} onFocusRemoved={followPlateControl}>
-                            {wide ? (
-                                <WideSheetPlate sheet={data} testID="sheet-plate-wide" />
-                            ) : compact ? (
-                                <CompactSheetPlate sheet={data} testID="sheet-plate-compact" />
-                            ) : (
-                                <SheetPlate sheet={data} testID="sheet-plate-tall" />
-                            )}
-                        </FocusKeeper>
-                    </View>
-                    <SheetTabs
-                        activeTab={tab}
-                        onSelect={selectTab}
-                        includeSpells={hasSpells}
-                        layout={breakpoint}
-                        panelId={panelId}
-                    />
-                </>
-            ) : (
-                <Plate title="Character" />
+            {/* The plate shown while loading has a Back link too, so it's kept in here with the rest. */}
+            <View ref={plateRef} testID="sheet-plate-slot" onLayout={handlePlateLayout}>
+                <FocusKeeper within={plateRef} onFocusRemoved={followPlateControl}>
+                    {!data ? (
+                        <Plate title="Character" />
+                    ) : wide ? (
+                        <WideSheetPlate sheet={data} testID="sheet-plate-wide" />
+                    ) : compact ? (
+                        <CompactSheetPlate sheet={data} testID="sheet-plate-compact" />
+                    ) : (
+                        <SheetPlate sheet={data} testID="sheet-plate-tall" />
+                    )}
+                </FocusKeeper>
+            </View>
+            {data && (
+                <SheetTabs
+                    activeTab={tab}
+                    onSelect={selectTab}
+                    includeSpells={hasSpells}
+                    layout={breakpoint}
+                    panelId={panelId}
+                />
             )}
         </View>
     );
@@ -248,7 +283,8 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
     return (
         <Paper>
             <SafeAreaView
-                edges={['top', 'left', 'right']}
+                // The plate and strip reach the sides of the window, so they and the body pad themselves.
+                edges={['top']}
                 mode={separateHeader ? 'margin' : 'padding'}
                 style={styles.safeArea}
             >
@@ -273,34 +309,36 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
                     onTouchStart={scroll.onTouchStart}
                 >
                     {!separateHeader && header}
-                    <View
-                        ref={bodyRef}
-                        testID="sheet-body"
-                        tabIndex={-1}
-                        style={[
-                            styles.body,
-                            columns ? styles.columns : [sheetBodyStyle, styles.grow],
-                            columns && breakpoint === 'desktop' && styles.desktopColumns,
-                            !data && wide && styles.wideMessage,
-                            !data && breakpoint === 'desktop' && styles.desktopMessage,
-                        ]}
-                    >
-                        {data ? (
-                            <FocusKeeper within={bodyRef} onFocusRemoved={focusSelectedTab}>
-                                {!wide && <Warnings warnings={data.warnings} />}
-                                <SheetColumns
-                                    sheet={data}
-                                    layout={breakpoint}
-                                    tab={tab}
-                                    panelId={panelId}
-                                    positionsRef={positionsRef}
-                                />
-                            </FocusKeeper>
-                        ) : (
-                            <CardScaleProvider wide={wide}>
-                                <MissingSheet error={error} onRetry={retry} />
-                            </CardScaleProvider>
-                        )}
+                    <View style={[columns ? styles.columnsArea : styles.grow, sidePadding]}>
+                        <View
+                            ref={bodyRef}
+                            testID="sheet-body"
+                            tabIndex={-1}
+                            style={[
+                                styles.body,
+                                columns ? styles.columns : [sheetBodyStyle, styles.grow],
+                                columns && breakpoint === 'desktop' && styles.desktopColumns,
+                                !data && wide && styles.wideMessage,
+                                !data && breakpoint === 'desktop' && styles.desktopMessage,
+                            ]}
+                        >
+                            {data ? (
+                                <FocusKeeper within={bodyRef} onFocusRemoved={followBodyControl}>
+                                    {!wide && <Warnings warnings={data.warnings} />}
+                                    <SheetColumns
+                                        sheet={data}
+                                        layout={breakpoint}
+                                        tab={tab}
+                                        panelId={panelId}
+                                        positionsRef={positionsRef}
+                                    />
+                                </FocusKeeper>
+                            ) : (
+                                <CardScaleProvider wide={wide}>
+                                    <MissingSheet error={error} onRetry={retry} />
+                                </CardScaleProvider>
+                            )}
+                        </View>
                     </View>
                     {/* Lets the end of the page scroll clear of the system navigation bar. */}
                     {!columns && <SafeAreaView testID="sheet-bottom-inset" edges={['bottom']} />}
@@ -452,8 +490,14 @@ const styles = StyleSheet.create({
         outlineStyle: 'solid',
         outlineWidth: 0,
     },
+    // The space under the header. It grows from no height, because Android only reads a view's
+    // flexBasis once.
+    columnsArea: {
+        flexGrow: 1,
+        height: 0,
+    },
     // Lines the blocks up with the strip's cells, which are 12 points further in on each side. It
-    // grows from no height, because Android only reads a view's flexBasis once.
+    // grows from no height too.
     columns: {
         flexDirection: 'row',
         flexGrow: 1,

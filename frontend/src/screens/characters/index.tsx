@@ -7,6 +7,7 @@ import { Paper } from '@/components/paper';
 import { SearchResultsStatus } from '@/components/search-results-status';
 import { useBreakpoint, type Breakpoint } from '@/hooks/use-breakpoint';
 import { useCharacterList } from '@/hooks/use-character-list';
+import { useSidePadding } from '@/hooks/use-side-padding';
 
 import { CardScaleProvider } from './card-scale';
 import { CharacterCard } from './character-card';
@@ -84,7 +85,8 @@ export function Characters() {
 
     return (
         <Paper>
-            <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
+            {/* The plate and toolbar reach the sides of the window, so everything pads itself. */}
+            <SafeAreaView edges={['top']} style={styles.safeArea}>
                 <CardScaleProvider wide={breakpoint !== 'phone'}>
                     {breakpoint === 'phone' ? (
                         <PhoneLayout searchState={searchState} state={state} onRetry={retry} />
@@ -125,6 +127,7 @@ function PhoneLayout({ searchState, state, onRetry }: LayoutProps) {
     // The footer floats over the list, so the list pads its end by the footer's height.
     const [footerHeight, setFooterHeight] = useState(0);
     const hasFooter = showsCreate(state);
+    const sidePadding = useSidePadding(12);
 
     return (
         <>
@@ -140,7 +143,7 @@ function PhoneLayout({ searchState, state, onRetry }: LayoutProps) {
                 <Header
                     searchState={showsSearch(state, searchState.search) ? searchState : undefined}
                 />
-                <View style={[styles.phoneList, styles.grow]}>
+                <View style={[styles.phoneList, sidePadding, styles.grow]}>
                     <ListContent state={state} onRetry={onRetry} breakpoint="phone" />
                 </View>
             </ScrollView>
@@ -315,7 +318,6 @@ const styles = StyleSheet.create({
     phoneList: {
         gap: 14,
         paddingTop: 12,
-        paddingHorizontal: 12,
     },
     wideList: {
         gap: 16,

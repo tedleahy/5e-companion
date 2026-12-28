@@ -5,6 +5,7 @@ import { AccessibilityInfo, StyleSheet } from 'react-native';
 import type { CharacterList, CharacterSummary, Draft } from '@/api/characters';
 import { SEARCH_DEBOUNCE_MS } from '@/hooks/use-character-list';
 import { renderWithQuery } from '@/test-utils/render-with-query';
+import { SIDE_INSETS, spaceBeside, withSideInsets } from '@/test-utils/side-insets';
 
 import { Characters } from '.';
 
@@ -138,6 +139,46 @@ afterEach(() => {
 });
 
 describe('Characters', () => {
+    it.each(Object.entries(WIDTHS))(
+        'reaches the sides of the screen on a %s, with its contents clear of a cutout or bar there',
+        async (layout, width) => {
+            setWindowWidth(width);
+            const spaces = () =>
+                [
+                    screen.getByRole('heading', { name: 'Characters' }),
+                    screen.getByLabelText('Find a character'),
+                    screen.getByRole('button', { name: 'Create character' }),
+                    screen.getByText('Thorn Grimsby'),
+                ].map(spaceBeside);
+            await renderScreen();
+            const before = spaces();
+            await screen.unmount();
+
+            await renderWithQuery(withSideInsets(<Characters />));
+            await advance(0);
+
+            expect(spaces()).toEqual(
+                before.map(({ left, right }) => ({
+                    left: left + SIDE_INSETS.left,
+                    right: right + SIDE_INSETS.right,
+                })),
+            );
+
+            for (const band of ['list-plate', layout === 'phone' ? 'create-footer' : 'toolbar']) {
+                expect(spaceBeside(screen.getByTestId(band))).toEqual({ left: 0, right: 0 });
+            }
+        },
+    );
+
+    it('keeps its contents up to 1020 points wide between the insets', async () => {
+        setWindowWidth(WIDTHS.desktop);
+        await renderWithQuery(withSideInsets(<Characters />));
+        await advance(0);
+
+        // The width includes the gutters and the insets, which are 24 and 48.
+        expect(screen.getByTestId('toolbar').children[0]).toHaveStyle({ maxWidth: 1020 + 48 + 72 });
+    });
+
     it('shows the screen title as a heading', async () => {
         await renderScreen();
 

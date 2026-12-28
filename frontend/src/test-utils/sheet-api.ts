@@ -14,6 +14,11 @@ export type SheetApi = {
     sheetStatus: number | null;
     /** The path of every request sent, oldest first. */
     paths: string[];
+    /**
+     * Makes requests for a sheet wait from now on, and returns what answers them. That answers later
+     * ones straight away too, all with the sheet itself.
+     */
+    holdSheet: () => () => void;
 };
 
 /** Puts back what `startSheetApi` replaced. */
@@ -42,7 +47,16 @@ export function startSheetApi(): SheetApi {
         sheets: Object.fromEntries(fixtures.map((sheet) => [sheet.id, sheet])),
         sheetStatus: 200,
         paths: [],
+        holdSheet: () => {
+            let release = () => {};
+            held = new Promise((resolve) => {
+                release = resolve;
+            });
+            api.sheetStatus = 200;
+            return release;
+        },
     };
+    let held = Promise.resolve();
     const list = { characters: [loadSheetFixture('brenna')], drafts: [] };
 
     globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
@@ -53,6 +67,7 @@ export function startSheetApi(): SheetApi {
         const sheet = api.sheets[pathname.replace('/api/v1/characters/', '')];
         if (api.sheetStatus === null) return new Promise<Response>(() => {});
 
+        await held;
         return respond(sheet ? api.sheetStatus : 404, sheet);
     });
 

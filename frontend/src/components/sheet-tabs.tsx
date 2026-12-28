@@ -14,6 +14,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import type { CharacterSheet } from '@/api/character-sheet';
 import type { Breakpoint } from '@/hooks/use-breakpoint';
 import { useFocusVisible, usePressFeedback } from '@/hooks/use-press-feedback';
+import { useSidePadding } from '@/hooks/use-side-padding';
 import { scaleText, useTextScale } from '@/hooks/use-text-scale';
 import { colors, dropShadow, fonts } from '@/theme';
 
@@ -150,6 +151,8 @@ export function SheetTabs({
 }: SheetTabsProps) {
     const { permanent, tabs: visibleTabs } = sheetSections(layout, includeSpells);
     const wide = layout !== 'phone';
+    // The strip's contents have their own padding inside this. The phone's bar is its own contents.
+    const sidePadding = useSidePadding(wide ? 0 : 12);
     const scale = useTextScale(MAX_LABEL_SCALE);
     const { width } = useWindowDimensions();
     // Equal tabs would split "Character" across two lines here, so each tab fits its own word.
@@ -187,7 +190,11 @@ export function SheetTabs({
     };
 
     return (
-        <View ref={rootRef} testID={wide ? 'sheet-strip' : undefined} style={wide && styles.strip}>
+        <View
+            ref={rootRef}
+            testID={wide ? 'sheet-strip' : undefined}
+            style={wide && [styles.strip, sidePadding]}
+        >
             <FocusKeeper within={rootRef} onFocusRemoved={replaceFocus}>
                 <View
                     testID={wide ? 'sheet-strip-columns' : undefined}
@@ -215,7 +222,7 @@ export function SheetTabs({
                         role="tablist"
                         aria-label="Sheet sections"
                         onLayout={({ nativeEvent }) => setStripTabsWidth(nativeEvent.layout.width)}
-                        style={wide ? styles.stripTabs : styles.bar}
+                        style={wide ? styles.stripTabs : [styles.bar, sidePadding]}
                     >
                         {visibleTabs.map((tab, index) => (
                             <TabButton
@@ -490,7 +497,6 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         gap: TAB_GAP,
         paddingTop: 2,
-        paddingHorizontal: 12,
         paddingBottom: 9,
         backgroundColor: colors.structural,
         boxShadow: dropShadow(5, 'accent'),
