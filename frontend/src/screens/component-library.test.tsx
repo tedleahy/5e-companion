@@ -1,11 +1,18 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { Dimensions } from 'react-native';
 
+import ComponentLibraryRoute from '@/app/component-library';
 import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
-import { setFontScale } from '@/test-utils/window';
+import { headings } from '@/test-utils/sheet-queries';
+import { setWindow } from '@/test-utils/window';
 
 import { ComponentLibrary } from './component-library';
 
-beforeEach(() => setFontScale(1));
+// After the screen, because it replaces Reanimated with a mock that has no useReducedMotion.
+import { renderRouter } from 'expo-router/testing-library';
+
+// Phones don't get the wide plates, whose names would repeat the phone plates'.
+beforeEach(() => setWindow({ width: 390, fontScale: 1 }));
 
 describe('ComponentLibrary', () => {
     it('has a section for each component', async () => {
@@ -35,8 +42,10 @@ describe('ComponentLibrary', () => {
             'RailTile',
             'Mark',
             'SheetTabs',
+            'SheetStrip',
             'SheetPlate',
             'CompactSheetPlate',
+            'WideSheetPlate',
             'Block',
             'PipRow',
             'ResourceRow',
@@ -123,6 +132,38 @@ describe('ComponentLibrary', () => {
 
         expect(fourTabGear).toHaveProp('accessibilityState', { selected: true });
     });
+
+    it.each([
+        [390, []],
+        [820, ['spells', 'stats', 'stats']],
+        [1440, ['spells', 'gear', 'spells']],
+    ])(
+        'shows the strips for a %s-wide window, each with its own tab selected',
+        async (width, selected) => {
+            const { width: usualWidth } = Dimensions.get('window');
+            await setWindow({ width });
+            await render(<ComponentLibrary section="SheetStrip" />);
+
+            // Across the whole window, as on the sheet. A phone has a note in the card instead.
+            expect(screen.queryAllByTestId('full-width-demo')).toHaveLength(width < 720 ? 0 : 1);
+
+            expect(screen.queryAllByText(/^Phones don't use this strip\./)).toHaveLength(
+                width < 720 ? 1 : 0,
+            );
+
+            const strips = screen.queryAllByTestId('sheet-strip');
+
+            expect(
+                strips.map((strip) =>
+                    within(strip)
+                        .getByRole('tab', { selected: true })
+                        .props.testID.replace('sheet-tab-', ''),
+                ),
+            ).toEqual(selected);
+
+            await setWindow({ width: usualWidth });
+        },
+    );
 
     it('renders the F3 blocks and rows in their states', async () => {
         await render(<ComponentLibrary />);
@@ -237,6 +278,102 @@ describe('ComponentLibrary', () => {
         expect(strips[0]).toHaveTextContent(/^Three slots marked spent/);
 
         expect(strips[1]).toHaveTextContent(/^Hunger of Hadar/);
+    });
+
+    it('shows one section alone when the route names it', async () => {
+        await renderRouter(
+            { 'component-library': ComponentLibraryRoute },
+            { initialUrl: '/component-library?section=Spinner' },
+        );
+
+        expect(headings()).toEqual([
+            ['Component library', 1],
+            ['Spinner', 2],
+        ]);
+    });
+
+    it('shows a comma-separated subset of sections when the route lists several', async () => {
+        await renderRouter(
+            { 'component-library': ComponentLibraryRoute },
+            { initialUrl: '/component-library?section=Spinner,Paper' },
+        );
+
+        expect(headings()).toEqual([
+            ['Component library', 1],
+            ['Paper', 2],
+            ['Spinner', 2],
+        ]);
+    });
+
+    it('covers every component library section in the accessibility pages', async () => {
+        await render(<ComponentLibrary />);
+        const sections = screen
+            .getAllByRole('heading')
+            .filter((heading) => heading.props['aria-level'] === 2)
+            .map((heading) => heading.props.children as string);
+
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const { PAGES } = require('../../scripts/a11y/pages') as {
+            PAGES: { route: string }[];
+        };
+        const libraryRoutes = PAGES.map(({ route }) => route).filter((route) =>
+            route.startsWith('/component-library'),
+        );
+        const covered = new Set<string>();
+        for (const route of libraryRoutes) {
+            const section = new URL(route, 'http://127.0.0.1').searchParams.get('section');
+            if (!section) {
+                for (const name of sections) covered.add(name);
+            } else {
+                for (const name of section.split(',')) covered.add(name);
+            }
+        }
+
+        expect([...covered].sort()).toEqual([...sections].sort());
+    });
+
+    it('sends a release build to the character list, even with a section named', async () => {
+        const globals = globalThis as unknown as { __DEV__: boolean };
+        const originalDev = globals.__DEV__;
+
+        globals.__DEV__ = false;
+        try {
+            await renderRouter(
+                { index: () => null, 'component-library': ComponentLibraryRoute },
+                { initialUrl: '/component-library?section=Spinner' },
+            );
+        } finally {
+            globals.__DEV__ = originalDev;
+        }
+
+        expect(screen).toHavePathname('/');
+
+        expect(screen.queryByRole('heading')).toBeNull();
+    });
+
+    it('shows the wide plates across the whole page, and a note in the card on a phone', async () => {
+        await setWindow({ width: 1440 });
+        await render(<ComponentLibrary section="WideSheetPlate" />);
+
+        // The tall plate, then the compact row, in a window of any height.
+        expect(screen.getAllByRole('heading', { name: 'Vesper Quill' })).toHaveLength(2);
+
+        expect(screen.getAllByText('Poisoned +1')).toHaveLength(1);
+
+        // Cancels the page's padding. Setting the window's width would run under a scrollbar.
+        expect(screen.getByTestId('full-width-demo')).toHaveStyle({ marginHorizontal: -24 });
+
+        expect(screen.getByTestId('full-width-demo')).not.toHaveStyle({
+            width: expect.anything(),
+        });
+
+        await setWindow({ width: 390 });
+
+        expect(screen.queryByTestId('full-width-demo')).toBeNull();
+
+        expect(screen.queryByRole('heading', { name: 'Vesper Quill' })).toBeNull();
+
+        expect(screen.getByText(/^Phones don't use this plate\./)).toBeOnTheScreen();
     });
 
     it('does not load sheet fixtures when __DEV__ is false', () => {

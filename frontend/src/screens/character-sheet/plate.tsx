@@ -1,35 +1,38 @@
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 import { Heading } from '@/components/heading';
 import { BackLink } from '@/components/sheet-plate/icon-buttons';
-import { colors, dropShadow, typography } from '@/theme';
+import { PlateFrame } from '@/components/sheet-plate/plate-frame';
+import { useBreakpoint } from '@/hooks/use-breakpoint';
+import { colors, typography } from '@/theme';
 
 /**
- * The structural plate across the top of a sheet that hasn't loaded, with the tall plate's Back
+ * The structural plate across the top of a sheet that hasn't loaded, with the tall plates' Back
  * link and a title.
  *
  * @param props.title - The heading beside Back, such as `Character` while the sheet loads.
  */
 export function Plate({ title }: { title: string }) {
+    const isPhone = useBreakpoint() === 'phone';
+
     return (
-        <View style={styles.plate}>
+        <PlateFrame attached={false}>
             <BackLink compact={false} />
-            <Heading level={1} numberOfLines={1} style={[typography.nameDesktop, styles.title]}>
+            <Heading
+                level={1}
+                numberOfLines={1}
+                style={[isPhone ? typography.nameDesktop : styles.wideTitle, styles.title]}
+            >
                 {title}
             </Heading>
-        </View>
+        </PlateFrame>
     );
 }
 
 const styles = StyleSheet.create({
-    plate: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 11,
-        paddingVertical: 13,
-        paddingHorizontal: 14,
-        backgroundColor: colors.structural,
-        boxShadow: dropShadow(5, 'accent'),
+    wideTitle: {
+        ...typography.titleDesktop,
+        lineHeight: 33,
     },
     title: {
         flex: 1,

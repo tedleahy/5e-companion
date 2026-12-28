@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import { Heading } from '@/components/heading';
+import { useSidePadding } from '@/hooks/use-side-padding';
 import { colors, dropShadow, offsetShadow, typography } from '@/theme';
 
 import { ContentColumn } from './content-column';
@@ -14,8 +15,10 @@ import { SearchControls, type SearchState } from './search-controls';
  *   search, such as before the first character exists.
  */
 export function Header({ searchState }: { searchState?: SearchState }) {
+    const sidePadding = useSidePadding(18);
+
     return (
-        <View style={styles.plate}>
+        <View testID="list-plate" style={[styles.plate, sidePadding]}>
             <Heading level={1} style={[typography.titlePhone, styles.title]}>
                 Characters
             </Heading>
@@ -29,7 +32,7 @@ export function Header({ searchState }: { searchState?: SearchState }) {
 /** The plate from tablet up, which holds only the title. Search and sort move to the toolbar. */
 export function WidePlate() {
     return (
-        <View style={styles.widePlate}>
+        <View testID="list-plate" style={styles.widePlate}>
             <ContentColumn>
                 <Heading level={1} style={[typography.titleDesktop, styles.title]}>
                     Characters
@@ -45,7 +48,6 @@ const WIDE_PLATE_SHADOW = 5;
 const styles = StyleSheet.create({
     plate: {
         paddingTop: 20,
-        paddingHorizontal: 18,
         paddingBottom: 16,
         backgroundColor: colors.structural,
         boxShadow: offsetShadow(5, 'accent'),

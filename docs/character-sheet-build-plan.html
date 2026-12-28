@@ -18,7 +18,7 @@
         <a href="sheet-build/milestone-2.html">wide layouts</a>.
       </p>
       <div class="status" aria-label="Plan status">
-        <span class="draft">Milestone 2 in planning</span>
+        <span class="done">Milestone 2 ready to merge</span>
         <span>Expo SDK 58</span>
         <span>Rails API</span>
         <span>TanStack Query</span>
@@ -249,14 +249,14 @@
                 component library only, and four new frames: three states and the sparse sheet</td>
             </tr>
             <tr>
-              <td><b><a href="sheet-build/milestone-2.html">2. Wide layouts</a></b><br><span class="small">Planning</span></td>
+              <td><b><a href="sheet-build/milestone-2.html">2. Wide layouts</a></b><br><span class="small">Ready to merge</span></td>
               <td>The same sheet on a tablet or desktop, in two or three columns.</td>
               <td>None expected.</td>
-              <td><a href="sheet-build/milestone-2.html#m2-steps">Ten steps</a> across two machines.
+              <td><a href="sheet-build/milestone-2.html#m2-steps">Eleven steps</a> across two machines.
                 Build the plates and tab strip in parallel, assemble the columns, then fit the
-                content and handle resizing. No detail panel yet.</td>
-              <td><a href="sheet-build/milestone-2.html#frames">Wide frames</a>, including the
-                request states and sparse sheet. Compact stays phone-only.</td>
+                content, add the short-window compact wide plate and handle resizing. No detail panel yet.</td>
+              <td><a href="sheet-build/milestone-2.html#frames">Wide frames</a>, including short wide
+                windows, request states and sparse sheet. Scroll collapse stays phone-only.</td>
             </tr>
             <tr>
               <td><b>3. Live play</b></td>
@@ -266,7 +266,9 @@
                 return the updated sheet.</td>
               <td>The static bottom sheet, the hit point pad, the status sheet, the rest screen, the money
                 pad, notes that save as you type, the roll sheet without its animation, and the
-                presentation that opens a pad as a sheet on phones and a side panel on wide screens.</td>
+                presentation that opens a pad as a sheet on phones and a side panel on wide screens.
+                Also carries the plate-collapse hook refactor and DevTools mockup capture deferred from
+                milestone 2.</td>
               <td>5, 12, 13, 27, 47, 48, 56, 57</td>
             </tr>
             <tr>
@@ -297,6 +299,14 @@
               <td>16, 28 to 30, 32, 33, 38 to 46</td>
             </tr>
           </table>
+          <p class="small"><b>Deferred from milestone 2 (do after <code>feature/sheet-m2</code> merges,
+            before or at the start of milestone 3):</b> (1) Take mockup screenshots through DevTools
+            reusing one Chromium instance across <code>mockups/shoot.sh</code>,
+            <code>bin/compare-frames</code> and <code>frontend/scripts/capture-frames.js</code> so
+            reference shots drop the snap Chromium workaround without shifting mid-milestone
+            comparisons; (2) Move the phone plate-collapse scroll and snap logic out of
+            <code>frontend/src/screens/character-sheet/index.tsx</code> into its own hook before
+            milestone 3's interactive pads grow the screen further.</p>
           <p class="small">Outside every milestone, as the sheet plan already defers them: the level-up wizard
             beyond its entry card, edit conflicts, hover, dark mode, and switching characters from inside
             the sheet.</p>

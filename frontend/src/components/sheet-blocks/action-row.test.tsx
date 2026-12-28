@@ -1,8 +1,11 @@
 import { render, screen, within } from '@testing-library/react-native';
 
+import { setFontScale } from '@/test-utils/window';
 import { colors } from '@/theme';
 
 import { ActionRow } from './action-row';
+
+beforeEach(() => setFontScale(1));
 
 describe('ActionRow', () => {
     it('is one button, at least 44 tall, with the name, summary, marks and a chevron', async () => {
@@ -35,6 +38,31 @@ describe('ActionRow', () => {
         expect(
             screen.getByTestId('chevron-right', { includeHiddenElements: true }),
         ).toBeOnTheScreen();
+    });
+
+    it('moves the marks under the text when it is too large to share the row', async () => {
+        await setFontScale(1.3);
+        await render(
+            <ActionRow
+                name="Quarterstaff"
+                summary="1d6 bludgeoning"
+                marks={[{ label: 'In hand', tone: 'ok' }]}
+            />,
+        );
+        const content = () => screen.getByTestId('action-row-content');
+
+        expect(content()).toHaveStyle({ flexDirection: 'row' });
+
+        await setFontScale(2);
+
+        expect(content()).toHaveStyle({ flexDirection: 'column', flex: 1 });
+
+        expect(content()).toHaveTextContent('Quarterstaff1d6 bludgeoningIn hand');
+
+        // The chevron stays at the right of both.
+        expect(screen.getByRole('button').children.at(-1)).toBe(
+            screen.getByTestId('chevron-right', { includeHiddenElements: true }),
+        );
     });
 
     it('leaves out a missing summary', async () => {

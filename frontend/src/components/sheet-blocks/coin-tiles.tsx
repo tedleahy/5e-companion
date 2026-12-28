@@ -13,24 +13,41 @@ const COINS: [keyof Money, string][] = [
 ];
 
 /**
+ * Room for each digit of a count, for the longest name, "Electrum", and beside either of them, in
+ * points at the default text size. A little over what the font needs.
+ */
+const DIGIT_WIDTH = 10;
+const NAME_WIDTH = 44;
+const PADDING = 2;
+
+/** The longest count that fits five tiles across a 720-point window's column with a scrollbar. */
+const DIGITS_FIVE_ACROSS = 4;
+
+/**
  * A tile for each kind of coin, zero included. Each one opens its own pad.
  *
  * @param props.money - How many of each coin the character has.
  */
 export function CoinTiles({ money }: { money: Money }) {
-    // Five enlarged names don't fit across, so the tiles wrap to rows of three.
-    const enlarged = useWindowDimensions().fontScale > 1;
+    const { fontScale } = useWindowDimensions();
+    const digits = Math.max(...COINS.map(([key]) => String(money[key]).length));
+    // Five enlarged names or five-digit counts don't fit across, so the tiles wrap to rows of three.
+    // The minimum width makes that two where a third of the block is still too narrow.
+    const wrapped = (fontScale > 1 || digits > DIGITS_FIVE_ACROSS) && [
+        styles.third,
+        { minWidth: Math.max(digits * DIGIT_WIDTH, NAME_WIDTH) * fontScale + PADDING * 2 },
+    ];
 
     return (
         <View style={styles.tiles}>
             {COINS.map(([key, label]) => (
-                <InsetPressable key={key} style={[styles.tile, enlarged && styles.third]}>
+                <InsetPressable key={key} style={[styles.tile, wrapped]}>
                     <Text style={styles.count}>{money[key]}</Text>
                     <Text style={styles.label}>{label}</Text>
                 </InsetPressable>
             ))}
-            {/* Takes the sixth place, so the last two tiles stay as wide as the first three. */}
-            {enlarged && <View aria-hidden testID="coin-spacer" style={styles.third} />}
+            {/* Takes the sixth place, so the last tiles stay as wide as the rest. */}
+            {wrapped && <View aria-hidden testID="coin-spacer" style={wrapped} />}
         </View>
     );
 }
@@ -49,7 +66,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
         paddingVertical: 6,
-        paddingHorizontal: 2,
+        paddingHorizontal: PADDING,
         backgroundColor: colors.wash,
         boxShadow: `inset 0 0 0 1.5px ${colors.rule}`,
     },

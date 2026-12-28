@@ -1,7 +1,7 @@
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { useStackedRows } from '@/hooks/use-text-scale';
-import { colors } from '@/theme';
+import { colors, typography } from '@/theme';
 
 import { ResourceUses } from './resource-uses';
 import { RowText } from './row-text';
@@ -14,10 +14,12 @@ type ResourceRowProps = {
     maximum: number | null;
     unlimited?: boolean;
     ruled?: boolean;
+    summaryBelow?: boolean;
 };
 
 /**
  * Something with uses to spend: its name, a line about it, and its uses, as `ResourceUses` draws them.
+ * The uses go under the text when the name would have to split a word to fit beside them.
  *
  * @param props.name - The visible name of the resource.
  * @param props.controlLabel - Accessible name for the uses control. Defaults to the visible name.
@@ -26,6 +28,8 @@ type ResourceRowProps = {
  * @param props.maximum - The uses there are after resting, or null when that's unknown or unlimited.
  * @param props.unlimited - Whether the uses never run out.
  * @param props.ruled - Whether to draw a rule above the row. Every row in a block but its first.
+ * @param props.summaryBelow - Whether the summary gets the full width under the name and uses, for a
+ *   narrow card. Past 1.3 text the uses go under both lines whatever this says.
  */
 export function ResourceRow({
     name,
@@ -35,30 +39,66 @@ export function ResourceRow({
     maximum,
     unlimited = false,
     ruled = false,
+    summaryBelow = false,
 }: ResourceRowProps) {
     const stacked = useStackedRows();
+    const { fontScale } = useWindowDimensions();
+    const below = summaryBelow && !stacked;
 
     return (
-        <View
-            testID="resource-row"
-            style={[styles.row, ruled && styles.ruled, stacked && styles.rowStacked]}
-        >
-            <RowText name={name} summary={summary} stacked={stacked} />
-            <ResourceUses
-                name={controlLabel}
-                current={current}
-                maximum={maximum}
-                unlimited={unlimited}
-            />
+        <View testID="resource-row" style={[styles.row, ruled && styles.ruled]}>
+            {/* The uses stay second in this line wherever the summary goes, so that they keep
+                keyboard focus when a resize moves it. */}
+            <View
+                testID="resource-line"
+                style={[styles.line, below && styles.lineAbove, stacked && styles.lineStacked]}
+            >
+                {/* Different elements, because Android would keep the reserved width of one that lost it. */}
+                {below ? (
+                    <Text style={[typography.rowName, styles.text, styles.name]}>{name}</Text>
+                ) : (
+                    <View
+                        testID="resource-text"
+                        style={
+                            !stacked && [
+                                styles.text,
+                                { flexBasis: longestWordWidth(name) * fontScale },
+                            ]
+                        }
+                    >
+                        <RowText name={name} summary={summary} stacked />
+                    </View>
+                )}
+                <ResourceUses
+                    name={controlLabel}
+                    current={current}
+                    maximum={maximum}
+                    unlimited={unlimited}
+                />
+            </View>
+            {below && <Text style={[typography.rowSummary, styles.summary]}>{summary}</Text>}
         </View>
     );
 }
 
+/**
+ * At least how wide a name's longest word is at normal text size, in points. Each kind of letter
+ * counts as its widest in the bold font, so a word never gets less room than it needs.
+ */
+function longestWordWidth(name: string): number {
+    const ems = name.split(/\s+/).map((word) =>
+        [...word].reduce((sum, letter) => {
+            if (/[ijl'’.,]/.test(letter)) return sum + 0.3;
+            if (/[frt]/.test(letter)) return sum + 0.46;
+            return sum + (/[mw]/i.test(letter) ? 0.9 : 0.68);
+        }, 0),
+    );
+    return Math.max(...ems) * typography.rowName.fontSize;
+}
+
 const styles = StyleSheet.create({
     row: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 10,
+        gap: 4,
         paddingBottom: 11,
     },
     ruled: {
@@ -66,8 +106,35 @@ const styles = StyleSheet.create({
         borderTopWidth: 1.5,
         borderTopColor: colors.rule,
     },
-    rowStacked: {
+    // Uses that don't fit beside the text wrap under it, so a long row of pips never splits a word.
+    line: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        columnGap: 10,
+        rowGap: 10,
+    },
+    lineAbove: {
+        rowGap: 4,
+        // Pips answer 11 points below themselves, which the summary would otherwise cover.
+        zIndex: 1,
+    },
+    lineStacked: {
         flexDirection: 'column',
+        flexWrap: 'nowrap',
         alignItems: 'flex-start',
+    },
+    // It can't shrink, because native layout ignores the basis of a row's only child that can both
+    // grow and shrink, and the uses would never wrap.
+    text: {
+        flexGrow: 1,
+        flexShrink: 0,
+        maxWidth: '100%',
+    },
+    name: {
+        color: colors.text,
+    },
+    summary: {
+        color: colors.dim,
     },
 });

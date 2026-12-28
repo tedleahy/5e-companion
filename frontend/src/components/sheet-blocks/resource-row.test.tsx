@@ -1,6 +1,7 @@
-import { render, screen } from '@testing-library/react-native';
-import { Platform } from 'react-native';
+import { render, screen, within } from '@testing-library/react-native';
+import { Platform, StyleSheet } from 'react-native';
 
+import { texts } from '@/test-utils/sheet-queries';
 import { setFontScale } from '@/test-utils/window';
 import { colors } from '@/theme';
 
@@ -121,10 +122,104 @@ describe('ResourceRow', () => {
         await setFontScale(1.3);
         await render(<ResourceRow name="Hit dice" summary="d10" current={8} maximum={8} />);
 
-        expect(screen.getByTestId('resource-row')).toHaveStyle({ flexDirection: 'row' });
+        expect(screen.getByTestId('resource-line')).toHaveStyle({ flexDirection: 'row' });
 
         await setFontScale(2);
 
-        expect(screen.getByTestId('resource-row')).toHaveStyle({ flexDirection: 'column' });
+        expect(screen.getByTestId('resource-line')).toHaveStyle({ flexDirection: 'column' });
     });
+
+    // How wide each name's longest word is in the bold font at 13.5 points, from its glyph widths.
+    it.each([
+        ['Staff of the woodlands', 71.1],
+        ['Divine intervention', 81],
+        ['Mummy warlock', 51.6],
+    ])('keeps room for the longest word of "%s", or wraps the pips', async (name, wordWidth) => {
+        await render(<ResourceRow name={name} summary="Long rest" current={5} maximum={8} />);
+        const reserved = () =>
+            StyleSheet.flatten(screen.getByTestId('resource-text').props.style).flexBasis;
+
+        expect(screen.getByTestId('resource-line')).toHaveStyle({ flexWrap: 'wrap' });
+
+        expect(reserved()).toBeGreaterThanOrEqual(wordWidth);
+
+        // Android ignores the reserved width of a child that can also shrink.
+        expect(screen.getByTestId('resource-text')).toHaveStyle({ flexGrow: 1, flexShrink: 0 });
+
+        // Any more would wrap the pips when there's plenty of room.
+        expect(reserved()).toBeLessThan(wordWidth * 1.25);
+
+        await setFontScale(1.3);
+
+        expect(reserved()).toBeGreaterThanOrEqual(wordWidth * 1.3);
+    });
+
+    it('puts the summary on its own line under the name and pips when asked', async () => {
+        await render(
+            <ResourceRow
+                name="Two slots"
+                summary="Short rest"
+                current={1}
+                maximum={2}
+                summaryBelow
+            />,
+        );
+        const line = screen.getByTestId('resource-line');
+
+        expect(texts(line)).toEqual(['Two slots']);
+
+        expect(within(line).getByRole('adjustable', { name: 'Two slots' })).toBeOnTheScreen();
+
+        // Pips that don't fit beside the name go under it instead of squeezing it.
+        expect(line).toHaveStyle({ flexDirection: 'row', flexWrap: 'wrap' });
+
+        // Android ignores the name's own width if it can also shrink, and squeezes it instead.
+        expect(within(line).getByText('Two slots')).toHaveStyle({ flexShrink: 0 });
+
+        // Above the summary, so presses just below a pip still reach it.
+        expect(line).toHaveStyle({ zIndex: 1 });
+
+        expect(texts(screen.getByTestId('resource-row'))).toEqual(['Two slots', 'Short rest']);
+
+        expect(screen.getByText('Short rest')).toHaveStyle({ color: colors.dim });
+
+        // Enlarged text needs the pips' width too, so they go last as in any other row.
+        await setFontScale(2);
+
+        expect(texts(line)).toEqual(['Two slots', 'Short rest']);
+
+        expect(line).toHaveStyle({ flexDirection: 'column' });
+    });
+
+    it.each([
+        ['pips', 2, 'adjustable', 'Two slots'],
+        ['minus and plus', 12, 'button', 'Spend 1 from Two slots'],
+    ] as const)(
+        'keeps the same %s as the summary moves and text grows, so they keep focus',
+        async (_uses, maximum, role, name) => {
+            const row = (summaryBelow: boolean) => (
+                <ResourceRow
+                    name="Two slots"
+                    summary="Short rest"
+                    current={1}
+                    maximum={maximum}
+                    summaryBelow={summaryBelow}
+                />
+            );
+            await render(row(false));
+            const control = screen.getByRole(role, { name });
+
+            for (const summaryBelow of [true, false]) {
+                await screen.rerender(row(summaryBelow));
+
+                expect(screen.getByRole(role, { name })).toBe(control);
+
+                for (const fontScale of [2, 1]) {
+                    await setFontScale(fontScale);
+
+                    expect(screen.getByRole(role, { name })).toBe(control);
+                }
+            }
+        },
+    );
 });

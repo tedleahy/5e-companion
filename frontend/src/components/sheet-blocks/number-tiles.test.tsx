@@ -105,6 +105,14 @@ describe('NumberTiles', () => {
         });
     });
 
+    it('leaves room for "Save DC" on one line in half of a 1280-point desktop column', async () => {
+        const [pactMagic] = loadSheetFixture('brenna').spellcasting;
+        await render(<NumberTiles tiles={castingTiles(pactMagic)} />);
+
+        // Beside a 15-point scrollbar the tile is 44 points wide, and the caption needs 39 of them.
+        expect(screen.getAllByTestId('number-tile')[1]).toHaveStyle({ paddingHorizontal: 2 });
+    });
+
     it('stacks the tiles when text is enlarged, so a long caption keeps its row', async () => {
         await setFontScale(1.15);
         await render(<NumberTiles tiles={passiveTiles(loadSheetFixture('alarra').passives)} />);

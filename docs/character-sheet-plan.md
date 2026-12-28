@@ -574,7 +574,7 @@ Rolling dice:
 57. Roll in the app: spending hit dice
 58. A death save rolled inside the pad, with Lucky
 
-Sheet states, phone only until milestone 2:
+Sheet states, with tablet and desktop frames added in milestone 2:
 
 59. Loading
 60. Couldn't load
@@ -994,9 +994,11 @@ All dated 14 September 2026.
   and Stats in the tabs; they swapped so a spell open in the side panel covers
   the list it came from instead of Stats, and so a character without spells
   needs no layout of its own.
-- **The plate stays tall.** It never shrinks on desktop, so there is no compact
-  header. It is one row: token, name with marks under it, vitals, rail, Rest
-  and the menu.
+- **The plate stays tall.** It never shrinks as a desktop sheet scrolls. It is
+  one row: token, name with marks under it, vitals, rail, Rest and the menu.
+  The exception is a short window. From 720 wide and under 480 points tall, a
+  loaded sheet starts with the one-row compact wide plate and keeps it until
+  the window is taller. Added 26 December 2026.
 - **A strip replaces the tab bar.** It hangs off the plate like the attached
   tabs and heads each column, with the tabs over the third.
 - **Details open in a side panel** over the third column, from the strip down.
@@ -1004,10 +1006,12 @@ All dated 14 September 2026.
   scrim: the control that opened it keeps its pressed ring, opening another
   detail replaces the content, and Close or Escape returns focus to the opener.
   Its rose shadow falls left, as the bottom sheet's falls up.
-- **One counter per screen.** With Play and Spells both visible, the casting
-  cards drop their slot rows and Magic initiate's use, which Resources already
-  shows, and sit side by side. On a phone Play and Spells are separate tabs, so
-  both keep their counters.
+- **Casting cards keep their counters.** With Play and Spells both visible, the
+  cards sit side by side and still show Pact Magic's slots and Magic initiate's
+  use, with the hint under each, so a character's casting reads in one place.
+  Only the shared spell slots block goes, because Resources and the spell level
+  headings already count those. This replaced "one counter per screen" on
+  27 December 2026. Phones keep both.
 - **The pad takes typing.** The amount is a field and Enter applies it. The
   stepper and quick amounts stay.
 - Hints say click where the phone says tap.
@@ -1039,6 +1043,9 @@ frame. The two-column layout was approved on 23 December 2026.
   Play stays beside it for hit points and slots, and Stats is one tap away.
 - In portrait the casting cards stack and the tabs put icons above labels.
 - Hints say tap. The pad drops its keyboard hint but keeps the amount field.
+- From 1280 to 1439 the desktop plate's gaps drop from 18 to 12 and its vitals
+  from 420 to 370. At 1280 that leaves 276 for the name, and Brenna Duskhollow
+  needs 261. The original spacing returns at 1440. Decided 23 December 2026.
 - The plate's row break holds whatever it carries, so the header variants
   wrap the same way: vitals with the rail or death saves on row two.
 - Use the app's window widths in points. Below 720 the sheet uses phone tabs.
@@ -1104,11 +1111,26 @@ differently is a second Add-a-spell panel on Brenna's sheet, not a
 nested replacement of Identify. Editing proficiencies stays in place in
 the Stats column, the same as abilities and carried items.
 
+### Request states and the sparse sheet, 23 December 2026
+
+Loading, couldn't load, not found and Kethra are drawn at 1440 by 900, 1180 by
+820 and 820 by 1180, each set after its phone frame.
+
+- Until the character is known the plate holds Back and the title "Character",
+  with no strip, because the tabs depend on the character.
+- The spinner and notices use the character list's wide sizes and line up with
+  the columns' cards.
+- Kethra's Character tab keeps the phone's draft card at every width. A column
+  is too narrow for the list's wide card.
+- Rules warnings sit at the top of the Play column and are as wide as it.
+- The two skill columns stay equal. At 720 "Animal handling" and "Sleight of
+  hand" wrap onto a second line inside their rows.
+
 ### Still open
 
 - Hover, still deferred in the design system.
-- The side panel waits for Milestone 3. Milestone 2 adds the wide plates,
-  strip and tablet layouts to the design system.
+- The side panel joins the design system in Milestone 3. The wide plates, strip
+  and column layouts are there now.
 
 ## Hit areas
 

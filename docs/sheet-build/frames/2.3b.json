@@ -1,0 +1,15 @@
+{
+  "2.3b": [
+    {"frame": "d1", "mockup": "character-sheet", "route": "/characters/brenna", "data": "fixtures", "viewport": "1440x900", "shows": "Pact magic", "change": "The loaded sheet has the wide plate, the strip and three independent columns. It was a 390-point phone column."},
+    {"frame": "t1", "mockup": "character-sheet", "route": "/characters/brenna", "data": "fixtures", "viewport": "1180x820", "shows": "Pact magic", "change": "The loaded sheet has the wide plate, the strip and two independent columns. It was a 390-point phone column."},
+    {"frame": "t2", "mockup": "character-sheet", "route": "/characters/brenna", "data": "fixtures", "viewport": "820x1180", "shows": "Pact magic", "change": "The loaded sheet has the wide plate, the strip and two independent columns. It was a 390-point phone column."},
+    {"frame": "d6", "mockup": "character-sheet", "route": "/characters/alarra", "data": "fixtures", "viewport": "1440x900", "shows": "Spell slots", "change": "The loaded sheet has the wide plate, the strip and three independent columns. It was a 390-point phone column."},
+    {"frame": "t7", "mockup": "character-sheet", "route": "/characters/alarra", "data": "fixtures", "viewport": "1180x820", "shows": "Spell slots", "change": "The loaded sheet has the wide plate, the strip and two independent columns. It was a 390-point phone column."},
+    {"frame": "t8", "mockup": "character-sheet", "route": "/characters/alarra", "data": "fixtures", "viewport": "820x1180", "shows": "Spell slots", "change": "The loaded sheet has the wide plate, the strip and two independent columns. It was a 390-point phone column."},
+    {"frame": "t14", "mockup": "character-sheet", "route": "/characters/brenna?tab=gear", "data": "fixtures", "viewport": "1180x820", "shows": "Prayer book", "change": "The loaded sheet has the wide plate, the strip and two independent columns. It was a 390-point phone column."},
+    {"frame": "d12", "mockup": "character-sheet", "route": "/characters/brenna?tab=character", "data": "fixtures", "viewport": "1440x900", "shows": "About Brenna", "change": "The loaded sheet has the wide plate, the strip and three independent columns. It was a 390-point phone column."},
+    {"frame": "t15", "mockup": "character-sheet", "route": "/characters/brenna?tab=character", "data": "fixtures", "viewport": "820x1180", "shows": "About Brenna", "change": "The loaded sheet has the wide plate, the strip and two independent columns. It was a 390-point phone column."},
+    {"frame": "d41", "mockup": "character-sheet", "route": "/characters/thorn", "data": "fixtures", "viewport": "1440x900", "shows": "Warhammer", "change": "The loaded sheet has the wide plate, the strip and three independent columns. It was a 390-point phone column."},
+    {"frame": "t44", "mockup": "character-sheet", "route": "/characters/thorn", "data": "fixtures", "viewport": "820x1180", "shows": "Warhammer", "change": "The loaded sheet has the wide plate, the strip and two independent columns. It was a 390-point phone column."}
+  ]
+}

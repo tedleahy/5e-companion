@@ -1,6 +1,7 @@
 const { spawnSync } = require('node:child_process');
 const {
     copyFileSync,
+    existsSync,
     mkdirSync,
     mkdtempSync,
     readFileSync,
@@ -325,6 +326,72 @@ describe('check execution', () => {
         expect(result.calls).not.toContain('frontend smoke');
 
         expect(result.status).toBe(0);
+    });
+
+    it('builds the web app once for check:a11y and check:smoke and removes the temp directory', () => {
+        write(
+            'frontend/scripts/web-build.js',
+            `
+const { appendFileSync, writeFileSync } = require('node:fs');
+const path = require('node:path');
+const dir = process.argv[2];
+appendFileSync(process.env.CALLS, 'web-build ' + dir + '\\n');
+writeFileSync(path.join(dir, 'index.html'), 'built');
+process.exit(Number(process.env.WEB_BUILD_STATUS || 0));
+`,
+        );
+        write(
+            'frontend/check.cjs',
+            `
+const { appendFileSync, existsSync } = require('node:fs');
+const path = require('node:path');
+const check = process.argv[2];
+const dir = process.env.WEB_BUILD_DIR || '';
+const ready = dir ? existsSync(path.join(dir, 'index.html')) : false;
+appendFileSync(process.env.CALLS, 'frontend ' + check + ' ' + dir + ' ' + ready + '\\n');
+process.exit(0);
+`,
+        );
+        commit('Add shared web build fixture');
+        write('frontend/src/existing.js', 'changed\n');
+
+        const result = check();
+        expect(result.status).toBe(0);
+
+        const buildLines = result.calls.split('\n').filter((line) => line.startsWith('web-build '));
+        expect(buildLines).toHaveLength(1);
+
+        const buildDir = buildLines[0].slice('web-build '.length);
+        expect(result.calls).toContain(`frontend accessibility ${buildDir} true`);
+
+        expect(result.calls).toContain(`frontend smoke ${buildDir} true`);
+
+        expect(existsSync(buildDir)).toBe(false);
+    });
+
+    it('fails both browser checks without running them when the shared web build fails', () => {
+        write(
+            'frontend/scripts/web-build.js',
+            `
+const { appendFileSync } = require('node:fs');
+appendFileSync(process.env.CALLS, 'web-build ' + process.argv[2] + '\\n');
+process.exit(1);
+`,
+        );
+        commit('Add failing web build fixture');
+        write('frontend/src/existing.js', 'changed\n');
+
+        const result = check();
+        expect(result.status).not.toBe(0);
+
+        expect(result.output).toMatch(/^Accessibility: failed\nSmoke test: failed$/m);
+
+        expect(result.calls).not.toContain('frontend accessibility');
+
+        expect(result.calls).not.toContain('frontend smoke');
+
+        const buildDir = result.calls.match(/^web-build (.+)$/m)[1];
+        expect(existsSync(buildDir)).toBe(false);
     });
 
     it.each([

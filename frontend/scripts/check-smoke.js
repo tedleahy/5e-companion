@@ -1,6 +1,6 @@
 const brenna = require('../../contracts/character-sheet/brenna.json');
 const { withBrowser } = require('./a11y/check-pages');
-const { smokeTest } = require('./sheet-smoke');
+const { arrivalTest, resizeTest, smokeTest } = require('./sheet-smoke');
 const { withWebBuild } = require('./web-build');
 
 // The smoke test opens the seeded id, so the fixture answers under it too.
@@ -19,7 +19,7 @@ const summary = {
     hit_points: brenna.hit_points,
 };
 
-/** Answers the list with Brenna alone and her sheet by id, so no Rails server is needed. */
+/** Answers the list with Brenna alone, and her sheet by id, so no Rails server is needed. */
 function reply(url) {
     if (url.pathname === '/api/v1/characters') {
         return { status: 200, body: { characters: [summary], drafts: [] } };
@@ -30,11 +30,11 @@ function reply(url) {
 }
 
 /**
- * Runs the whole-sheet smoke test on every frontend step, against fixture replies at phone size.
- * `bin/compare-frames 1.9` runs the same test against the seeded API.
+ * Runs the whole-sheet smoke test on every frontend step, against fixture replies at phone size,
+ * then holds a sheet's reply back, then resizes the sheet. `bin/compare-frames` runs the first and last against Rails for steps with seeded frames.
  */
 async function main() {
-    await withWebBuild({ dev: true }, (origin) =>
+    await withWebBuild({ dev: true }, (origin, apiOrigin) =>
         withBrowser(async (tab) => {
             await tab.send('Emulation.setDeviceMetricsOverride', {
                 width: 390,
@@ -42,8 +42,10 @@ async function main() {
                 deviceScaleFactor: 1,
                 mobile: false,
             });
-            await tab.answerApi(origin, reply);
+            await tab.answerApi(apiOrigin, reply);
             await smokeTest(tab, origin);
+            await arrivalTest(tab, origin, apiOrigin, reply);
+            await resizeTest(tab, origin);
             console.log('Sheet smoke test passed');
         }),
     );

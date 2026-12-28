@@ -1,10 +1,12 @@
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
 
 import { focusRings } from '@/components/focus-ring';
 import { OverrideBadge } from '@/components/override-badge';
 import { usePressFeedback } from '@/hooks/use-press-feedback';
 import { scaleText, useTextScale } from '@/hooks/use-text-scale';
 import { colors, fonts } from '@/theme';
+
+import { plateControlProps, type PlateControl } from './plate-control';
 
 /** The most the text grows with the system text size. Three tiles still fit a 320-wide phone. */
 const MAX_FONT_SCALE = 1.4;
@@ -14,7 +16,9 @@ type RailTileProps = {
     value: string | null;
     overridden?: boolean;
     onPlate?: boolean;
+    plateControl?: PlateControl;
     onPress?: () => void;
+    style?: StyleProp<ViewStyle>;
 };
 
 /**
@@ -25,14 +29,19 @@ type RailTileProps = {
  * @param props.value - Formatted stat value, or null to show a dim en dash.
  * @param props.overridden - Whether the player replaced the calculated value.
  * @param props.onPlate - Whether the tile sits on the structural plate and needs a light focus ring.
+ * @param props.plateControl - Which plate control the tile is, so that focus can follow it when the
+ *   plates swap. Leave unset off the plates.
  * @param props.onPress - Runs when pressed. Leave unset until detail screens exist.
+ * @param props.style - How wide the tile is. It shares its row equally by default.
  */
 export function RailTile({
     label,
     value,
     overridden = false,
     onPlate = true,
+    plateControl,
     onPress,
+    style,
 }: RailTileProps) {
     const scale = useTextScale(MAX_FONT_SCALE);
     const { pressed, focusVisible, handlers } = usePressFeedback();
@@ -49,6 +58,7 @@ export function RailTile({
             {...handlers}
             role="button"
             aria-label={accessibleName}
+            {...plateControlProps(plateControl)}
             onPress={onPress}
             style={[
                 styles.tile,
@@ -56,6 +66,7 @@ export function RailTile({
                 scale > 1 && styles.tileFitsText,
                 pressed && styles.pressed,
                 focusVisible && (onPlate ? focusRings.plate : focusRings.card),
+                style,
             ]}
         >
             {/* Nested Text with a newline keeps a space in DOM textContent so Label-in-Name matches "+2 Initiative". */}

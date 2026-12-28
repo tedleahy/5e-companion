@@ -75,7 +75,8 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         paddingTop: 5,
         paddingBottom: 6,
-        paddingHorizontal: 4,
+        // Little enough that "Save DC" keeps to one line in a half-width casting card.
+        paddingHorizontal: 2,
         backgroundColor: colors.wash,
         boxShadow: `inset 0 0 0 1.5px ${colors.rule}`,
     },

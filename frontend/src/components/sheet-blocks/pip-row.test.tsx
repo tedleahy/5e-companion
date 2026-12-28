@@ -41,6 +41,17 @@ describe('PipRow', () => {
         expect(pips()[0]).toHaveStyle({ width: 20, height: 22 });
     });
 
+    it('wraps a row too long for its card, with a full hit area between the lines', async () => {
+        await render(<PipRow label="Staff" current={3} maximum={8} />);
+
+        expect(screen.getByRole('adjustable', { name: 'Staff' })).toHaveStyle({
+            flexWrap: 'wrap',
+            maxWidth: '100%',
+            columnGap: 4,
+            rowGap: 22,
+        });
+    });
+
     it('is one adjustable element with its value on native', async () => {
         await render(<PipRow label="Pact magic" current={1} maximum={2} />);
         const row = screen.getByRole('adjustable', { name: 'Pact magic' });

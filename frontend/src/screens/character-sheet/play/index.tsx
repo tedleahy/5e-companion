@@ -12,6 +12,7 @@ import { AttackTable } from '@/components/sheet-blocks/attack-table';
 import { Block, GroupLabel } from '@/components/sheet-blocks/block';
 import { ResourceRow } from '@/components/sheet-blocks/resource-row';
 import { hasPips } from '@/components/sheet-blocks/resource-uses';
+import { usePressVerb } from '@/hooks/use-press-verb';
 
 import { SlotGrid } from './slot-grid';
 
@@ -35,9 +36,10 @@ export function PlayTab({ sheet }: { sheet: CharacterSheet }) {
 function Resources({ resources }: { resources: Resource[] }) {
     const slots = resources.filter(({ kind }) => kind === 'spell_slots');
     const hasBoxes = resources.some(hasPips);
+    const pressVerb = usePressVerb();
 
     return (
-        <Block title="Resources" note={hasBoxes ? 'Tap a box to spend' : undefined}>
+        <Block title="Resources" note={hasBoxes ? `${pressVerb} a box to spend` : undefined}>
             {resources.map((resource, index) => {
                 if (resource.kind === 'spell_slots' && slots.length > 1) {
                     // The grid has every level, so only the first of them draws it.

@@ -1,42 +1,33 @@
-import { onlineManager, QueryClientProvider, type QueryClient } from '@tanstack/react-query';
-import { act, fireEvent, screen, within } from '@testing-library/react-native';
+import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, screen, within } from '@testing-library/react-native';
 import { router, Stack } from 'expo-router';
-import { AccessibilityInfo, Platform, ScrollView, View } from 'react-native';
+import { AccessibilityInfo, Platform, ScrollView } from 'react-native';
 
-import type { CharacterSheet } from '@/api/character-sheet';
-import { characterSheetQueryKey } from '@/api/characters';
+import type { SheetWarning } from '@/api/character-sheet';
 import CharacterSheetRoute from '@/app/characters/[id]';
 import CharactersRoute from '@/app/index';
 import type { SheetTab } from '@/components/sheet-tabs';
 import { SEARCH_DEBOUNCE_MS } from '@/hooks/use-character-list';
 import { CharacterSheetScreen } from '@/screens/character-sheet';
 import { createTestQueryClient, renderWithQuery } from '@/test-utils/render-with-query';
-import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
+import {
+    refreshSheet,
+    settle,
+    startSheetApi,
+    stopSheetApi,
+    type SheetApi,
+} from '@/test-utils/sheet-api';
+import { loadSheetFixture, withoutSpells } from '@/test-utils/sheet-fixtures';
 import { headings } from '@/test-utils/sheet-queries';
-import { dropShadow } from '@/theme';
+import { SIDE_INSETS, spaceBeside, withSideInsets } from '@/test-utils/side-insets';
+import { mockWebPage, type WebPage } from '@/test-utils/web-page';
+import { setWindow } from '@/test-utils/window';
+import { dropShadow, typography } from '@/theme';
 
 // After the screens, because it replaces Reanimated with a mock that has no useReducedMotion.
 import { renderRouter } from 'expo-router/testing-library';
 
-/** How the mocked API answers for a character: a status, or null to never answer. */
-let sheetStatus: number | null;
-/** Sheets the mocked API serves by character id. */
-let sheetsById: Record<string, CharacterSheet>;
-/** The path of every request sent, oldest first. */
-let paths: string[];
-
-const mockWindow = { width: 390 };
-jest.mock('@/hooks/use-breakpoint', () => {
-    const actual = jest.requireActual('@/hooks/use-breakpoint');
-    return { ...actual, useBreakpoint: () => actual.breakpointForWidth(mockWindow.width) };
-});
-
-/** Moves the fake clock on, letting queries and navigation settle in between. */
-async function advance(ms: number) {
-    await act(async () => {
-        await jest.advanceTimersByTimeAsync(ms);
-    });
-}
+let api: SheetApi;
 
 /** Opens the app's real routes at `path` and waits for the first response. */
 async function open(path: string) {
@@ -53,51 +44,22 @@ async function open(path: string) {
         },
         { initialUrl: path },
     );
-    await advance(0);
+    await settle();
     return { pathname: () => app.getPathname() };
 }
 
 /** Presses the first link called `name`. */
 async function follow(name: string | RegExp) {
     await fireEvent.press(screen.getAllByRole('link', { name })[0]);
-    await advance(1000);
+    await settle(1000);
 }
 
-beforeEach(() => {
-    jest.useFakeTimers();
-    mockWindow.width = 390;
-    process.env.EXPO_PUBLIC_API_URL = 'http://api.test';
-    process.env.EXPO_PUBLIC_API_TOKEN = 'test-token';
-    paths = [];
-    sheetStatus = 200;
-    const brenna = loadSheetFixture('brenna');
-    const thorn = loadSheetFixture('thorn');
-    sheetsById = { brenna, thorn };
-
-    globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
-        const { pathname } = new URL(String(input));
-        paths.push(pathname);
-        const isList = pathname === '/api/v1/characters';
-        if (!isList && sheetStatus === null) return new Promise<Response>(() => {});
-
-        const id = pathname.replace('/api/v1/characters/', '');
-        const status = isList ? 200 : sheetStatus!;
-        const body = isList ? { characters: [brenna], drafts: [] } : (sheetsById[id] ?? brenna);
-        return {
-            ok: status === 200,
-            status,
-            json: async () => body,
-            text: async () => JSON.stringify({ error: { code: 'error', message: 'Failed' } }),
-        } as Response;
-    });
+beforeEach(async () => {
+    api = startSheetApi();
+    await setWindow({ width: 390, height: 844, fontScale: 1 });
 });
 
-afterEach(() => {
-    jest.restoreAllMocks();
-    jest.useRealTimers();
-    delete process.env.EXPO_PUBLIC_API_URL;
-    delete process.env.EXPO_PUBLIC_API_TOKEN;
-});
+afterEach(stopSheetApi);
 
 describe('opening a sheet from the list', () => {
     it.each([
@@ -105,7 +67,7 @@ describe('opening a sheet from the list', () => {
         ['a card on a tablet', 1180, /^Brenna Duskhollow\./],
         ['Open sheet on desktop', 1440, /^Open sheet for Brenna Duskhollow, Half-elf warlock/],
     ])('opens it from %s', async (_description, width, link) => {
-        mockWindow.width = width;
+        await setWindow({ width });
         const { pathname } = await open('/');
 
         // On the web, the href is what makes the link open with Enter or in a new tab.
@@ -115,7 +77,7 @@ describe('opening a sheet from the list', () => {
 
         expect(pathname()).toBe('/characters/brenna');
 
-        expect(paths.at(-1)).toBe('/api/v1/characters/brenna');
+        expect(api.paths.at(-1)).toBe('/api/v1/characters/brenna');
 
         expect(screen.getByRole('heading', { name: 'Brenna Duskhollow' })).toBeOnTheScreen();
     });
@@ -123,7 +85,7 @@ describe('opening a sheet from the list', () => {
     it('goes back to the list as it was, search included', async () => {
         const { pathname } = await open('/');
         await fireEvent.changeText(screen.getByLabelText('Find a character'), 'brenna');
-        await advance(SEARCH_DEBOUNCE_MS);
+        await settle(SEARCH_DEBOUNCE_MS);
         await follow(/^Brenna Duskhollow\./);
 
         await follow('Back to characters');
@@ -167,7 +129,7 @@ describe('a sheet that has not arrived', () => {
         ['not found', 404],
         ['signed out', 401],
     ])('has Back on the plate and no tabs while %s', async (_state, status) => {
-        sheetStatus = status;
+        api.sheetStatus = status;
         const { pathname } = await open('/characters/brenna');
 
         expect(screen.queryAllByRole('tab')).toEqual([]);
@@ -178,7 +140,7 @@ describe('a sheet that has not arrived', () => {
     });
 
     it('shows the loading status, with Back already there', async () => {
-        sheetStatus = null;
+        api.sheetStatus = null;
         await open('/characters/brenna');
 
         expect(headings()).toEqual([['Character', 1]]);
@@ -192,8 +154,53 @@ describe('a sheet that has not arrived', () => {
         expect(announce).toHaveBeenCalledWith('Loading character…');
     });
 
+    it.each([
+        ['phone', 719, typography.nameDesktop, typography.status],
+        ['wide', 720, typography.titleDesktop, typography.statusDesktop],
+    ])('uses the %s plate and message sizes at %i points', async (_size, width, title, status) => {
+        await setWindow({ width });
+        api.sheetStatus = null;
+        await open('/characters/brenna');
+
+        expect(screen.getByRole('heading', { name: 'Character' })).toHaveStyle(title);
+
+        expect(screen.getByRole('status')).toHaveStyle(status);
+    });
+
+    it('gives a wide message the width of the plate above it', async () => {
+        await setWindow({ width: 1440 });
+        api.sheetStatus = 500;
+        await open('/characters/brenna');
+
+        expect(screen.getByTestId('sheet-body')).toHaveStyle({
+            maxWidth: 1440,
+            paddingHorizontal: 34,
+        });
+    });
+
+    it.each([
+        ['link', 'Back to characters'],
+        ['button', 'Try again'],
+    ])(
+        'keeps keyboard focus on the %s %s as the window crosses 720 points, on the web',
+        async (role, name) => {
+            jest.replaceProperty(Platform, 'OS', 'web');
+            await setWindow({ width: 719 });
+            api.sheetStatus = 500;
+            await renderWithQuery(<CharacterSheetScreen id="brenna" />);
+            await settle();
+            await fireEvent(screen.getByRole(role, { name }), 'focus', {
+                currentTarget: { matches: () => true },
+            });
+
+            await setWindow({ width: 720 });
+
+            expect(screen.getByRole(role, { name })).toHaveStyle({ outlineWidth: 2 });
+        },
+    );
+
     it('offers Try again on an error, and shows the spinner while it runs', async () => {
-        sheetStatus = 500;
+        api.sheetStatus = 500;
         await open('/characters/brenna');
 
         expect(headings()).toEqual([
@@ -207,9 +214,9 @@ describe('a sheet that has not arrived', () => {
 
         expect(announce).toHaveBeenCalledWith("Couldn't load this character");
 
-        sheetStatus = null;
+        api.sheetStatus = null;
         await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
-        await advance(0);
+        await settle();
 
         expect(screen.getByRole('status')).toHaveTextContent('Loading character…');
 
@@ -217,24 +224,78 @@ describe('a sheet that has not arrived', () => {
     });
 
     it('keeps keyboard focus on the page when Try again goes, on the web', async () => {
-        // React Native's Jest setup gives every View this one mock.
-        const focus = jest.mocked(
-            (View as unknown as { prototype: { focus: () => void } }).prototype.focus,
-        );
-        focus.mockClear();
-        sheetStatus = 500;
-        await open('/characters/brenna');
-        jest.replaceProperty(Platform, 'OS', 'web');
+        const page = mockWebPage();
+        try {
+            api.sheetStatus = 500;
+            await renderWithQuery(<CharacterSheetScreen id="brenna" />);
+            await settle();
 
-        await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+            await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
 
-        expect(focus.mock.contexts).toEqual([
-            expect.objectContaining({ props: expect.objectContaining({ tabIndex: -1 }) }),
-        ]);
+            expect(page.focusedAttribute('data-testid')).toBe('sheet-body');
+
+            expect(page.focusedAttribute('tabIndex')).toBe('-1');
+        } finally {
+            page.restore();
+        }
+    });
+
+    describe('with keyboard focus on Back as the sheet arrives, on the web', () => {
+        let page: WebPage;
+
+        beforeEach(() => {
+            page = mockWebPage();
+        });
+
+        afterEach(() => page.restore());
+
+        /** Answers the request that's waiting, and checks that the new plate's Back has focus. */
+        async function expectBackToKeepFocus(answer: () => void, plate: string) {
+            page.focusOn('[data-plate-control="back"]');
+            page.focus.mockClear();
+
+            answer();
+            await settle();
+
+            expect(screen.getByTestId(plate)).toBeOnTheScreen();
+
+            expect(page.focusedAttribute('data-plate-control')).toBe('back');
+
+            expect(page.focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+        }
+
+        it.each([
+            [390, 'sheet-plate-tall'],
+            [820, 'sheet-plate-wide'],
+        ])('keeps it on a first load, at %i points', async (width, plate) => {
+            await setWindow({ width });
+            const answer = api.holdSheet();
+            await renderWithQuery(<CharacterSheetScreen id="brenna" />);
+            await settle();
+
+            await expectBackToKeepFocus(answer, plate);
+        });
+
+        it.each([
+            [390, 'sheet-plate-tall'],
+            [820, 'sheet-plate-wide'],
+        ])('keeps it when Try again works, at %i points', async (width, plate) => {
+            await setWindow({ width });
+            api.sheetStatus = 500;
+            await renderWithQuery(<CharacterSheetScreen id="brenna" />);
+            await settle();
+            const answer = api.holdSheet();
+            await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+            await settle();
+
+            expect(screen.getByRole('status')).toHaveTextContent('Loading character…');
+
+            await expectBackToKeepFocus(answer, plate);
+        });
     });
 
     it('says when there is no such character, with a way back instead of Try again', async () => {
-        sheetStatus = 404;
+        api.sheetStatus = 404;
         const { pathname } = await open('/characters/999');
 
         expect(headings()).toEqual([
@@ -258,13 +319,13 @@ describe('a sheet that has not arrived', () => {
         expect(links).toHaveLength(2);
 
         await fireEvent.press(links[1]);
-        await advance(1000);
+        await settle(1000);
 
         expect(pathname()).toBe('/');
     });
 
     it('shows the development notice on a 401', async () => {
-        sheetStatus = 401;
+        api.sheetStatus = 401;
         await open('/characters/brenna');
 
         expect(screen.getByRole('heading', { name: 'Not signed in' })).toBeOnTheScreen();
@@ -304,15 +365,86 @@ describe('a sheet that has not arrived', () => {
     });
 });
 
+describe('beside a camera cutout or a navigation bar at the side of the screen', () => {
+    /** Everything that has to stay clear of the sides, by name. Some layouts lack some of it. */
+    const contents = () => ({
+        back: screen.getByRole('link', { name: 'Back to characters' }),
+        hitPoints: screen.queryAllByRole('button', { name: /hit points/ }).at(0),
+        firstTab: screen.queryAllByRole('tab').at(0),
+        lastTab: screen.queryAllByRole('tab').at(-1),
+        firstBlock: screen.queryAllByTestId('block').at(0),
+        lastBlock: screen.queryAllByTestId('block').at(-1),
+        tryAgain: screen.queryByRole('button', { name: 'Try again' }),
+    });
+
+    /** The space beside each of `contents`. */
+    const spaces = () =>
+        Object.entries(contents()).flatMap(([name, element]) =>
+            element ? [{ name, ...spaceBeside(element) }] : [],
+        );
+
+    async function renderSheet(insets: boolean) {
+        const sheet = <CharacterSheetScreen id="brenna" />;
+        await renderWithQuery(insets ? withSideInsets(sheet) : sheet);
+        await settle();
+    }
+
+    it.each([
+        ['tall phone', 640, 200, 0, 'sheet-plate-tall'],
+        ['compact phone', 640, 200, 80, 'sheet-plate-compact'],
+        ['tablet', 820, 200, 0, 'sheet-plate-wide'],
+        ['desktop', 1440, 200, 0, 'sheet-plate-wide'],
+        ['failed phone', 640, 500, 0, 'sheet-plate-slot'],
+        ['failed desktop', 1440, 500, 0, 'sheet-plate-slot'],
+    ])(
+        'paints a %s plate to the edges, and keeps what is on the sheet clear of them',
+        async (_name, width, status, scrollY, plate) => {
+            await setWindow({ width });
+            api.sheetStatus = status;
+            const show = async (insets: boolean) => {
+                await renderSheet(insets);
+                if (scrollY > 0) {
+                    await fireEvent.scroll(screen.getByTestId('sheet-scroll'), {
+                        nativeEvent: { contentOffset: { x: 0, y: scrollY } },
+                    });
+                }
+            };
+            await show(false);
+            const before = spaces();
+            await screen.unmount();
+
+            await show(true);
+
+            expect(spaces()).toEqual(
+                before.map(({ name, left, right }) => ({
+                    name,
+                    left: left + SIDE_INSETS.left,
+                    right: right + SIDE_INSETS.right,
+                })),
+            );
+
+            const bands = [screen.getByTestId(plate)];
+            if (status === 200) {
+                bands.push(
+                    width < 720
+                        ? screen.getByLabelText('Sheet sections')
+                        : screen.getByTestId('sheet-strip'),
+                );
+            }
+            for (const band of bands) expect(spaceBeside(band)).toEqual({ left: 0, right: 0 });
+        },
+    );
+});
+
 it('keeps a loaded sheet on screen when refreshing it fails', async () => {
     await open('/');
     await follow(/^Brenna Duskhollow\./);
     await follow('Back to characters');
-    sheetStatus = 500;
+    api.sheetStatus = 500;
 
     await follow(/^Brenna Duskhollow\./);
 
-    expect(paths.filter((path) => path.endsWith('/brenna'))).toHaveLength(2);
+    expect(api.paths.filter((path) => path.endsWith('/brenna'))).toHaveLength(2);
 
     expect(screen.getByRole('heading', { name: 'Brenna Duskhollow' })).toBeOnTheScreen();
 
@@ -334,24 +466,14 @@ describe('loaded sheet shell', () => {
     /** Renders CharacterSheetScreen directly inside a QueryClientProvider so props can be tested. */
     async function renderScreen(id: string) {
         const utils = await renderWithQuery(<CharacterSheetScreen id={id} />);
-        await advance(0);
+        await settle();
         return {
             ...utils,
             rerenderWith: async (nextId: string, initialTab?: SheetTab) => {
                 await utils.rerender(<CharacterSheetScreen id={nextId} initialTab={initialTab} />);
-                await advance(0);
+                await settle();
             },
         };
-    }
-
-    /** Serves Brenna again with or without her spells, and refreshes her sheet on screen. */
-    async function refreshBrenna(client: QueryClient, withSpells: boolean) {
-        const brenna = loadSheetFixture('brenna');
-        sheetsById.brenna = withSpells ? brenna : { ...brenna, spellcasting: [], spells: [] };
-        await act(async () => {
-            await client.invalidateQueries({ queryKey: characterSheetQueryKey('brenna') });
-        });
-        await advance(0);
     }
 
     it('renders the tall SheetPlate attached directly above SheetTabs with body spacing', async () => {
@@ -400,7 +522,10 @@ describe('loaded sheet shell', () => {
             selected: true,
         });
 
-        expect(screen.getByLabelText('Spells')).toHaveProp('role', 'tabpanel');
+        const panel = screen.getByLabelText('Spells');
+        expect(panel).toHaveProp('role', 'tabpanel');
+
+        expect(panel.props.id).toBeTruthy();
 
         await fireEvent.press(screen.getByTestId('sheet-tab-gear'));
 
@@ -454,7 +579,7 @@ describe('loaded sheet shell', () => {
         expect(screen.getByRole('button', { name: '+3 Proficiency' })).toBeOnTheScreen();
 
         const brenna = loadSheetFixture('brenna');
-        sheetsById.itemCaster = {
+        api.sheets.itemCaster = {
             ...loadSheetFixture('thorn'),
             id: 'itemCaster',
             spells: [brenna.spells[0]],
@@ -463,7 +588,7 @@ describe('loaded sheet shell', () => {
 
         expect(screen.getByTestId('sheet-tab-spells')).toBeOnTheScreen();
 
-        sheetsById.castingOnly = {
+        api.sheets.castingOnly = {
             ...brenna,
             id: 'castingOnly',
             spells: [],
@@ -499,7 +624,7 @@ describe('loaded sheet shell', () => {
 
         // Reloading the same character without spells falls back from Spells to Play, and
         // restoring spells later does not jump back to Spells.
-        await refreshBrenna(client, false);
+        await refreshSheet(api, client, withoutSpells(loadSheetFixture('brenna')));
 
         expect(screen.getByTestId('sheet-tab-play')).toHaveProp('accessibilityState', {
             selected: true,
@@ -507,7 +632,7 @@ describe('loaded sheet shell', () => {
 
         expect(panel('Play').getByRole('heading', { name: 'Resources' })).toBeOnTheScreen();
 
-        await refreshBrenna(client, true);
+        await refreshSheet(api, client, loadSheetFixture('brenna'));
 
         expect(screen.getByTestId('sheet-tab-play')).toHaveProp('accessibilityState', {
             selected: true,
@@ -610,7 +735,7 @@ describe('loaded sheet shell', () => {
             scrollPaddingTop: 124,
         } as object);
 
-        const { children } = screen.getByTestId('sheet-body').parent!;
+        const { children } = screen.getByTestId('sheet-body').parent!.parent!;
         expect(children.at(-1)).toBe(screen.getByTestId('sheet-bottom-inset'));
 
         expect(screen.getByTestId('sheet-bottom-inset').props.edges).toMatchObject({
@@ -722,44 +847,8 @@ describe('loaded sheet shell', () => {
         expect(screen.getByTestId('sheet-plate-tall')).toBeOnTheScreen();
     });
 
-    it('resets scroll and restores the tall plate on tab switch without losing tab focus', async () => {
-        jest.replaceProperty(Platform, 'OS', 'web');
-        const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => {});
-        await renderScreen('brenna');
-        await scrollSheet(80);
-
-        expect(screen.getByTestId('sheet-plate-compact')).toBeOnTheScreen();
-
-        const tablistBefore = screen.getByLabelText('Sheet sections');
-        const focus = jest.mocked(
-            (View as unknown as { prototype: { focus: () => void } }).prototype.focus,
-        );
-        focus.mockClear();
-
-        await fireEvent(screen.getByTestId('sheet-tab-play'), 'keyDown', {
-            key: 'ArrowRight',
-            preventDefault: jest.fn(),
-        });
-
-        expect(screen.getByTestId('sheet-plate-tall')).toBeOnTheScreen();
-
-        expect(screen.getByTestId('sheet-tab-stats')).toHaveProp('accessibilityState', {
-            selected: true,
-        });
-
-        expect(scrollTo).toHaveBeenCalledWith({ y: 0, animated: false });
-
-        expect(screen.getByLabelText('Sheet sections')).toBe(tablistBefore);
-
-        expect(focus.mock.contexts).toEqual([
-            expect.objectContaining({
-                props: expect.objectContaining({ testID: 'sheet-tab-stats' }),
-            }),
-        ]);
-    });
-
     it('renders sheet warnings in order above the tabpanel with code-based action buttons', async () => {
-        sheetsById.warned = {
+        api.sheets.warned = {
             ...loadSheetFixture('thorn'),
             id: 'warned',
             warnings: [
@@ -807,162 +896,375 @@ describe('loaded sheet shell', () => {
         expect(panelIndex).toBeGreaterThan(firstStripIndex);
     });
 
-    it('centers loaded sheets and missing states in a 390-point column on wide screens without remounting', async () => {
-        const { rerenderWith } = await renderScreen('brenna');
-
-        expect(screen.getByTestId('sheet-header')).not.toHaveStyle({ maxWidth: 390 });
-
-        expect(screen.getByTestId('sheet-body')).not.toHaveStyle({ maxWidth: 390 });
-
-        await fireEvent.press(screen.getByTestId('sheet-tab-gear'));
-        const tablistBefore = screen.getByLabelText('Sheet sections');
-
-        for (const width of [820, 1180, 1440]) {
-            mockWindow.width = width;
-            await rerenderWith('brenna');
-
-            expect(screen.getByTestId('sheet-header')).toHaveStyle({
-                maxWidth: 390,
-                alignSelf: 'center',
-            });
-
-            expect(screen.getByTestId('sheet-body')).toHaveStyle({
-                maxWidth: 390,
-                alignSelf: 'center',
-            });
-
-            expect(screen.getByTestId('sheet-scroll')).not.toHaveStyle({ maxWidth: 390 });
-        }
-
-        // Active tab and tablist instance survived crossing the breakpoint.
-        expect(screen.getByTestId('sheet-tab-gear')).toHaveProp('accessibilityState', {
-            selected: true,
-        });
-
-        expect(screen.getByLabelText('Sheet sections')).toBe(tablistBefore);
-
-        sheetStatus = 404;
-        await open('/characters/999');
-
-        expect(screen.getByTestId('sheet-header')).toHaveStyle({
-            maxWidth: 390,
-            alignSelf: 'center',
-        });
-
-        expect(screen.getByTestId('sheet-body')).toHaveStyle({
-            maxWidth: 390,
-            alignSelf: 'center',
-        });
-    });
-
-    describe('on the web', () => {
-        /** A page whose focus follows the View focus mock, starting on the page itself. */
-        let fakeDocument: { body: object; activeElement: unknown };
-        /** The DOM methods the screen calls on its Views, which React Native's mocks lack. */
-        const viewPrototype = View.prototype as unknown as {
-            contains?: (node: { onPlate?: boolean }) => boolean;
-            querySelector?: unknown;
-        };
-        const focus = jest.mocked(
-            (View as unknown as { prototype: { focus: () => void } }).prototype.focus,
-        );
+    describe('keyboard focus on the web', () => {
+        let page: WebPage;
 
         beforeEach(() => {
-            jest.replaceProperty(Platform, 'OS', 'web');
-            const body = {};
-            fakeDocument = { body, activeElement: body };
-            (globalThis as { document?: unknown }).document = fakeDocument;
-            // Only the plate slot asks, and the fake elements say whether they are on the plate.
-            viewPrototype.contains = (node) => node.onPlate === true;
-            focus.mockReset();
-            focus.mockImplementation(function (this: unknown) {
-                fakeDocument.activeElement = this;
-            });
+            page = mockWebPage();
         });
 
-        afterEach(() => {
-            delete (globalThis as { document?: unknown }).document;
-            delete viewPrototype.contains;
-            delete viewPrototype.querySelector;
-            focus.mockReset();
-        });
+        afterEach(() => page.restore());
 
-        /** What the fake page has focused, by test ID. */
-        function focusedTestId() {
-            return (fakeDocument.activeElement as { props?: { testID?: string } }).props?.testID;
-        }
+        const focusedTestId = () => page.focusedAttribute('data-testid');
 
-        it('moves focus to the twin control without scrolling when the plates swap', async () => {
-            const compactBack = { focus: jest.fn() };
-            viewPrototype.querySelector = (selector: string) =>
-                selector === '[data-plate-control="back"]' ? compactBack : null;
-            await renderScreen('brenna');
-            // The tall plate's Back, which leaves the page when the plates swap.
-            fakeDocument.activeElement = {
-                onPlate: true,
-                getAttribute: (name: string) => (name === 'data-plate-control' ? 'back' : null),
-            };
+        const focusedPlateControl = () => page.focusedAttribute('data-plate-control');
 
-            await scrollSheet(80);
-
-            expect(compactBack.focus).toHaveBeenCalledWith({ preventScroll: true });
-        });
-
-        it('keeps focus in the sheet when a control only the tall plate has goes', async () => {
-            await renderScreen('brenna');
-            // Such as Rest.
-            fakeDocument.activeElement = { onPlate: true, getAttribute: () => null };
-
-            await scrollSheet(80);
-
-            expect(focusedTestId()).toBe('sheet-body');
-
-            expect(focus).toHaveBeenCalledWith({ preventScroll: true });
-        });
-
-        it('leaves focus alone when the plates swap with it elsewhere', async () => {
-            await renderScreen('brenna');
-            // Such as a Spells tab that a refresh removes as the plates swap. SheetTabs moves
-            // that focus, and the plate must not take it on to the sheet body.
-            fakeDocument.activeElement = { onPlate: false, getAttribute: () => null };
-
-            await scrollSheet(80);
-
-            expect(screen.getByTestId('sheet-plate-compact')).toBeOnTheScreen();
-
-            expect(focus).not.toHaveBeenCalled();
-        });
-
-        it('moves focus from a Spells tab that goes to the Play tab, without scrolling', async () => {
-            const { client } = await renderScreen('brenna');
+        /** Goes from the Stats tab to Spells with the keyboard, which must take focus along. */
+        async function moveToSpells() {
             await fireEvent(screen.getByTestId('sheet-tab-stats'), 'keyDown', {
                 key: 'ArrowRight',
                 preventDefault: jest.fn(),
             });
 
             expect(focusedTestId()).toBe('sheet-tab-spells');
+        }
 
-            await refreshBrenna(client, false);
+        it('resets scroll and restores the tall plate on tab switch without losing tab focus', async () => {
+            const scrollTo = jest
+                .spyOn(ScrollView.prototype, 'scrollTo')
+                .mockImplementation(() => {});
+            await renderScreen('brenna');
+            await scrollSheet(80);
+
+            expect(screen.getByTestId('sheet-plate-compact')).toBeOnTheScreen();
+
+            const tablistBefore = screen.getByLabelText('Sheet sections');
+            await fireEvent(screen.getByTestId('sheet-tab-play'), 'keyDown', {
+                key: 'ArrowRight',
+                preventDefault: jest.fn(),
+            });
+
+            expect(screen.getByTestId('sheet-plate-tall')).toBeOnTheScreen();
+
+            expect(screen.getByTestId('sheet-tab-stats')).toHaveProp('accessibilityState', {
+                selected: true,
+            });
+
+            expect(scrollTo).toHaveBeenCalledWith({ y: 0, animated: false });
+
+            expect(screen.getByLabelText('Sheet sections')).toBe(tablistBefore);
+
+            expect(focusedTestId()).toBe('sheet-tab-stats');
+
+            expect(page.focus).toHaveBeenCalledTimes(1);
+        });
+
+        it('moves focus to the twin control without scrolling when the plates swap', async () => {
+            await renderScreen('brenna');
+            page.focusOn('[data-plate-control="hit-points"]');
+
+            await scrollSheet(80);
+
+            expect(screen.getByTestId('sheet-plate-compact')).toBeOnTheScreen();
+
+            expect(focusedPlateControl()).toBe('hit-points');
+
+            expect(page.focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+        });
+
+        it('moves focus to the twin when only the height changes, which the plate handles itself', async () => {
+            await setWindow({ width: 820 });
+            await renderScreen('brenna');
+            page.focusOn('[data-plate-control="concentration"]');
+
+            await setWindow({ height: 400 });
+
+            expect(focusedPlateControl()).toBe('concentration');
+
+            expect(page.focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+        });
+
+        it('keeps focus in the sheet when a control only the tall plate has goes', async () => {
+            await renderScreen('brenna');
+            page.focusOn('[data-plate-control="rest"]');
+
+            await scrollSheet(80);
+
+            expect(focusedTestId()).toBe('sheet-body');
+
+            expect(page.focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+        });
+
+        it('moves focus to the selected tab when the section it was in goes', async () => {
+            const { client } = await renderScreen('brenna');
+            await fireEvent.press(screen.getByTestId('sheet-tab-spells'));
+            page.focusOn('[aria-label="Two slots"]');
+
+            await refreshSheet(api, client, withoutSpells(loadSheetFixture('brenna')));
 
             expect(focusedTestId()).toBe('sheet-tab-play');
 
-            expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
+            expect(page.focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+        });
+
+        describe("on a warning's button", () => {
+            const WARNINGS: SheetWarning[] = [
+                { code: 'unresolved_reference', lead: 'A.', detail: 'B.', target_id: 'spell-1' },
+                { code: 'resource_over_maximum', lead: 'C.', detail: 'D.', target_id: 'res-1' },
+                { code: 'resource_over_maximum', lead: 'E.', detail: 'F.', target_id: 'res-2' },
+            ];
+            const LAST_ID = 'resource_over_maximum:res-2:E.:1';
+            const LAST_FIX = `[data-warning-control="${LAST_ID}"]`;
+            const focusedWarning = () => page.focusedAttribute('data-warning-control');
+
+            beforeEach(() => {
+                api.sheets.brenna = { ...loadSheetFixture('brenna'), warnings: WARNINGS };
+            });
+
+            it.each([
+                [390, 820],
+                [390, 1440],
+                [820, 390],
+                [1440, 390],
+            ])('keeps it on the same one from %i points to %i', async (from, to) => {
+                await setWindow({ width: from });
+                await renderScreen('brenna');
+                page.focusOn(LAST_FIX);
+
+                await setWindow({ width: to });
+
+                expect(focusedWarning()).toBe(LAST_ID);
+
+                expect(page.focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+            });
+
+            it('leaves it there when a refresh takes away the warnings above', async () => {
+                const { client } = await renderScreen('brenna');
+                page.focusOn(LAST_FIX);
+
+                await refreshSheet(api, client, {
+                    ...api.sheets.brenna,
+                    warnings: WARNINGS.slice(2),
+                });
+
+                expect(focusedWarning()).toBe(LAST_ID);
+
+                expect(page.focus).not.toHaveBeenCalled();
+            });
+
+            it('moves it to the selected tab when a refresh takes that warning away', async () => {
+                const { client } = await renderScreen('brenna');
+                page.focusOn(LAST_FIX);
+
+                await refreshSheet(api, client, {
+                    ...api.sheets.brenna,
+                    warnings: WARNINGS.slice(0, 2),
+                });
+
+                expect(focusedTestId()).toBe('sheet-tab-play');
+
+                expect(page.focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+            });
+
+            it('tells apart two warnings with the same code and target', async () => {
+                api.sheets.brenna.warnings = [WARNINGS[1], WARNINGS[1]];
+                await renderScreen('brenna');
+                page.focusOn('[data-warning-control="resource_over_maximum:res-1:C.:2"]');
+
+                await setWindow({ width: 820 });
+
+                expect(focusedWarning()).toBe('resource_over_maximum:res-1:C.:2');
+            });
+
+            describe('when one of two with the same code and no target goes', () => {
+                const [FIRST, SECOND] = ['A.', 'B.'].map((lead) => ({
+                    code: 'unresolved_reference' as const,
+                    lead,
+                    detail: 'Gone.',
+                    target_id: null,
+                }));
+
+                it.each([
+                    ['stays on the one that is left', FIRST, SECOND, 'unresolved_reference::B.:1'],
+                    ['leaves the first when that goes', FIRST, FIRST, null],
+                    ['leaves the second when that goes', SECOND, SECOND, null],
+                ])('%s', async (_what, removed, focused, expected) => {
+                    api.sheets.brenna.warnings = [FIRST, SECOND];
+                    const { client } = await renderScreen('brenna');
+                    page.focusOn(
+                        `[data-warning-control="unresolved_reference::${focused.lead}:1"]`,
+                    );
+
+                    await refreshSheet(api, client, {
+                        ...api.sheets.brenna,
+                        warnings: [FIRST, SECOND].filter((warning) => warning !== removed),
+                    });
+
+                    expect(focusedWarning()).toBe(expected);
+                });
+            });
+
+            it('keeps it when the target has a character that means something in a selector', async () => {
+                api.sheets.brenna.warnings = [{ ...WARNINGS[0], target_id: 'spell"1' }];
+                await renderScreen('brenna');
+                page.focusOn('[data-warning-control]');
+
+                await setWindow({ width: 820 });
+
+                expect(focusedWarning()).toBe('unresolved_reference:spell"1:A.:1');
+            });
+        });
+
+        it("keeps focus on a casting card's uses as the cards pair up at 1024 and part again", async () => {
+            await setWindow({ width: 1023 });
+            await renderScreen('brenna');
+            page.focusOn('[aria-label="Two slots"]');
+
+            for (const width of [1024, 1023]) {
+                await setWindow({ width });
+
+                expect(page.focusedAttribute('aria-label')).toBe('Two slots');
+            }
+
+            expect(page.focus).not.toHaveBeenCalled();
+        });
+
+        it('moves focus to the Spells tab when the slot block only a phone has goes', async () => {
+            await setWindow({ width: 719 });
+            await renderScreen('alarra');
+            await fireEvent.press(screen.getByTestId('sheet-tab-spells'));
+            page.focusOn('[aria-label="1st-level slots"]');
+
+            await setWindow({ width: 720 });
+
+            expect(focusedTestId()).toBe('sheet-tab-spells');
+
+            expect(page.focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+        });
+
+        describe('on one of several status marks', () => {
+            const focusedMark = () => page.focusedAttribute('aria-label');
+
+            beforeEach(() => {
+                api.sheets.brenna = {
+                    ...loadSheetFixture('brenna'),
+                    conditions: [{ key: 'poisoned', name: 'Poisoned', instances: 1 }],
+                    exhaustion_level: 2,
+                };
+            });
+
+            it.each(['Poisoned', 'Exhaustion 2', 'Inspired'])(
+                'keeps focus on %s as the phone and wide plates swap',
+                async (mark) => {
+                    await renderScreen('brenna');
+                    page.focusOn(`[aria-label="${mark}, open status"]`);
+
+                    for (const width of [820, 390]) {
+                        await setWindow({ width });
+
+                        expect(focusedMark()).toBe(`${mark}, open status`);
+                    }
+
+                    expect(page.focus.mock.calls).toEqual([
+                        [{ preventScroll: true }],
+                        [{ preventScroll: true }],
+                    ]);
+                },
+            );
+
+            it.each(['Poisoned', 'Exhaustion 2', 'Inspired'])(
+                'moves focus from %s to the mark that stands for them all on a compact plate',
+                async (mark) => {
+                    await renderScreen('brenna');
+                    page.focusOn(`[aria-label="${mark}, open status"]`);
+
+                    await scrollSheet(80);
+
+                    expect(focusedMark()).toBe('Poisoned +1. Poisoned, Exhaustion 2, open status');
+
+                    await scrollSheet(0);
+
+                    expect(focusedMark()).toBe('Poisoned, open status');
+                },
+            );
+
+            // The server lets a condition have any key.
+            it.each([
+                ['exhaustion', 'Exhaustion 2'],
+                ['inspiration', 'Inspired'],
+            ])('keeps focus on its mark beside a condition keyed %s', async (key, mark) => {
+                api.sheets.brenna.conditions = [{ key, name: 'Poisoned', instances: 1 }];
+                await renderScreen('brenna');
+                page.focusOn(`[aria-label="${mark}, open status"]`);
+
+                for (const width of [820, 390]) {
+                    await setWindow({ width });
+
+                    expect(focusedMark()).toBe(`${mark}, open status`);
+                }
+            });
+
+            it('keeps focus on a mark that a compact plate shows alone', async () => {
+                api.sheets.brenna.conditions = [];
+                await renderScreen('brenna');
+                page.focusOn('[aria-label="Exhaustion 2, open status"]');
+
+                for (const y of [80, 0]) {
+                    await scrollSheet(y);
+
+                    expect(focusedMark()).toBe('Exhaustion 2, open status');
+                }
+            });
+
+            it('moves focus to a mark that is left when a refresh ends the focused one', async () => {
+                const { client } = await renderScreen('brenna');
+                page.focusOn('[aria-label="Poisoned, open status"]');
+
+                await refreshSheet(api, client, { ...api.sheets.brenna, conditions: [] });
+
+                expect(focusedMark()).toBe('Exhaustion 2, open status');
+            });
+
+            it('keeps focus in the sheet when no status mark is left', async () => {
+                await renderScreen('brenna');
+                page.focusOn('[aria-label="Exhaustion 2, open status"]');
+                // Enlarged text leaves a compact plate no room for one.
+                await setWindow({ fontScale: 1.5 });
+
+                await scrollSheet(80);
+
+                expect(focusedTestId()).toBe('sheet-body');
+
+                expect(page.focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+            });
+        });
+
+        it('leaves focus alone when it is still there', async () => {
+            await renderScreen('brenna');
+            page.focusOn('[data-testid="sheet-tab-play"]');
+
+            await scrollSheet(80);
+
+            expect(screen.getByTestId('sheet-plate-compact')).toBeOnTheScreen();
+
+            expect(focusedTestId()).toBe('sheet-tab-play');
+
+            expect(page.focus).not.toHaveBeenCalled();
+        });
+
+        it('moves focus from a Spells tab that goes to the Play tab, once and without scrolling', async () => {
+            const { client } = await renderScreen('brenna');
+            await moveToSpells();
+            page.focus.mockClear();
+
+            await refreshSheet(api, client, withoutSpells(loadSheetFixture('brenna')));
+
+            expect(focusedTestId()).toBe('sheet-tab-play');
+
+            expect(page.focus.mock.calls).toEqual([[{ preventScroll: true }]]);
         });
 
         it('leaves focus alone when Spells goes without it, such as after a click on the page', async () => {
             const { client } = await renderScreen('brenna');
-            await fireEvent(screen.getByTestId('sheet-tab-stats'), 'keyDown', {
-                key: 'ArrowRight',
-                preventDefault: jest.fn(),
-            });
-            fakeDocument.activeElement = fakeDocument.body;
-            focus.mockClear();
+            await moveToSpells();
+            page.blur();
+            page.focus.mockClear();
 
-            await refreshBrenna(client, false);
+            await refreshSheet(api, client, withoutSpells(loadSheetFixture('brenna')));
 
             expect(screen.queryByTestId('sheet-tab-spells')).toBeNull();
 
-            expect(focus).not.toHaveBeenCalled();
+            expect(page.focus).not.toHaveBeenCalled();
         });
     });
 

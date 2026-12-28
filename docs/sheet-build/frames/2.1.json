@@ -1,0 +1,25 @@
+{
+  "2.1": [
+    {"frame": "d55", "mockup": "character-sheet"},
+    {"frame": "t58", "mockup": "character-sheet"},
+    {"frame": "t59", "mockup": "character-sheet"},
+    {"frame": "d56", "mockup": "character-sheet"},
+    {"frame": "t60", "mockup": "character-sheet"},
+    {"frame": "t61", "mockup": "character-sheet"},
+    {"frame": "d57", "mockup": "character-sheet"},
+    {"frame": "t62", "mockup": "character-sheet"},
+    {"frame": "t63", "mockup": "character-sheet"},
+    {"frame": "d58", "mockup": "character-sheet"},
+    {"frame": "t64", "mockup": "character-sheet"},
+    {"frame": "t65", "mockup": "character-sheet"},
+    {"frame": "d1", "mockup": "character-sheet", "change": "Eldritch blast's damage reads \"force\", without \"each beam\"."},
+    {"frame": "t2", "mockup": "character-sheet", "change": "Eldritch blast's damage reads \"force\", without \"each beam\"."},
+    {"frame": "t10", "mockup": "character-sheet", "change": "Armor proficiencies use the API's names: \"Light armor, medium armor, heavy armor, shields\"."},
+    {"frame": "d5", "mockup": "character-sheet", "change": "Vesper's 12 and Mudge's 0 are rose, because hit points below half are. Warnings are the width of the Play column they now sit in."},
+    {"frame": "t6", "mockup": "character-sheet", "change": "Vesper's 12 and Mudge's 0 are rose, because hit points below half are. Warnings are the width of the Play column they now sit in."},
+    {"frame": "6", "mockup": "character-sheet", "mockupScroll": 690, "change": "Vesper's 12 is rose, because hit points below half are."},
+    {"frame": "47", "mockup": "character-sheet", "change": "Mudge's hit points are rose, because they are below half."},
+    {"frame": "d44", "mockup": "character-sheet", "change": "Mudge's hit points are rose, because they are below half."},
+    {"frame": "t47", "mockup": "character-sheet", "change": "Mudge's hit points are rose, because they are below half."}
+  ]
+}

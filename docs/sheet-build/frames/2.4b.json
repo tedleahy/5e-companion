@@ -1,0 +1,9 @@
+{
+  "2.4b": [
+    {"frame": "d2", "mockup": "character-sheet", "route": "/characters/brenna?tab=gear", "data": "fixtures", "viewport": "1440x900", "shows": "Prayer book", "change": "The Money hint says \"Click to change\" on desktop. It said \"Tap to change\"."},
+    {"frame": "t10", "mockup": "character-sheet", "route": "/characters/alarra?tab=stats", "data": "fixtures", "viewport": "820x1180", "shows": "Set by you"},
+    {"frame": "t14", "mockup": "character-sheet", "route": "/characters/brenna?tab=gear", "data": "fixtures", "viewport": "1180x820", "shows": "Prayer book"},
+    {"frame": "d12", "mockup": "character-sheet", "route": "/characters/brenna?tab=character", "data": "fixtures", "viewport": "1440x900", "shows": "About Brenna"},
+    {"frame": "t15", "mockup": "character-sheet", "route": "/characters/brenna?tab=character", "data": "fixtures", "viewport": "820x1180", "shows": "About Brenna"}
+  ]
+}

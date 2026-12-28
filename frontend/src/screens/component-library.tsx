@@ -41,12 +41,18 @@ import { ConditionButton } from '@/components/sheet-plate/condition-button';
 import { RailTile } from '@/components/sheet-plate/rail-tile';
 import { SheetPlate } from '@/components/sheet-plate/sheet-plate';
 import { VitalsCutout } from '@/components/sheet-plate/vitals-cutout';
-import { SheetTabs, type SheetTab } from '@/components/sheet-tabs';
+import { WideSheetPlate } from '@/components/sheet-plate/wide-sheet-plate';
+import {
+    hasSpellAccess,
+    selectedSheetTab,
+    SheetTabs,
+    type SheetTab,
+} from '@/components/sheet-tabs';
 import { Spinner } from '@/components/spinner';
 import { VisuallyHidden } from '@/components/visually-hidden';
 import { WarningIcon } from '@/components/warning-icon';
 import { WarningStrip } from '@/components/warning-strip';
-import { useBreakpoint } from '@/hooks/use-breakpoint';
+import { useBreakpoint, type Breakpoint } from '@/hooks/use-breakpoint';
 import { colors, offsetShadow, typography } from '@/theme';
 
 type DemoSheets = {
@@ -151,6 +157,8 @@ type Entry = {
     name: string;
     path: string;
     description?: string;
+    /** Draws the demo under the card at the window's full width, for a layout wider than the card. */
+    fullWidth?: boolean;
     /** A function so that it can use `styles`, which is defined below the list. */
     demo: () => ReactNode;
 };
@@ -591,7 +599,7 @@ const ENTRIES: Entry[] = [
         name: 'SheetTabs',
         path: 'src/components/sheet-tabs.tsx',
         description:
-            'The attached tab bar under the sheet plate. Tap a tab or use arrow keys on web.',
+            'The attached tab bar under the sheet plate on a phone. Tap a tab or use arrow keys on web.',
         demo: () => (
             <View style={styles.stack}>
                 <PlateStory label="Five tabs (spellcaster)">
@@ -602,6 +610,14 @@ const ENTRIES: Entry[] = [
                 </PlateStory>
             </View>
         ),
+    },
+    {
+        name: 'SheetStrip',
+        path: 'src/components/sheet-tabs.tsx',
+        description:
+            'SheetTabs from 720 wide: a heading above each column that never changes, then the tabs for the last one.',
+        fullWidth: true,
+        demo: () => <StripStories />,
     },
     {
         name: 'SheetPlate',
@@ -686,6 +702,14 @@ const ENTRIES: Entry[] = [
                     </PlateStory>
                 </View>
             ) : null,
+    },
+    {
+        name: 'WideSheetPlate',
+        path: 'src/components/sheet-plate/wide-sheet-plate.tsx',
+        description:
+            'The sheet header from 720 points wide: two rows on a tablet, one from 1280. Resize the window to see each. A window under 480 tall gets the compact row, drawn last here.',
+        fullWidth: true,
+        demo: () => DEMO_SHEETS && <WidePlateDemos sheets={DEMO_SHEETS} />,
     },
     {
         name: 'Block',
@@ -1082,19 +1106,61 @@ function daggerTiles(attacks: Attack[]) {
  * Sheet tabs that switch when tapped, as they do under a sheet's header.
  *
  * @param props.includeSpells - Whether to show the Spells tab.
- * @param props.initialTab - The tab selected at first. Defaults to Play.
+ * @param props.initialTab - The tab asked for at first. Defaults to the layout's own first choice.
+ * @param props.layout - The layout to draw. Defaults to the phone's.
  */
 function InteractiveSheetTabs({
     includeSpells,
-    initialTab = 'play',
+    initialTab,
+    layout = 'phone',
 }: {
     includeSpells: boolean;
     initialTab?: SheetTab;
+    layout?: Breakpoint;
 }) {
-    const [activeTab, setActiveTab] = useState<SheetTab>(initialTab);
+    const [requested, setRequested] = useState(initialTab);
 
     return (
-        <SheetTabs activeTab={activeTab} includeSpells={includeSpells} onSelect={setActiveTab} />
+        <SheetTabs
+            activeTab={selectedSheetTab({ layout, hasSpells: includeSpells, requested })}
+            includeSpells={includeSpells}
+            layout={layout}
+            headingLevel={3}
+            onSelect={setRequested}
+        />
+    );
+}
+
+/** The strips for the window's own layout, with the tabs each character has. */
+function StripStories() {
+    const layout = useBreakpoint();
+    if (layout === 'phone') return <WideOnlyNote part="strip" />;
+    if (!DEMO_SHEETS) return null;
+
+    const { brenna, thorn } = DEMO_SHEETS;
+    return (
+        <View style={styles.wideDemos}>
+            {[
+                { label: 'Strip, Brenna (spellcaster)', sheet: brenna },
+                { label: 'Strip, Thorn (no spellcasting)', sheet: thorn },
+                {
+                    label: 'Strip, Brenna opened from a Stats link',
+                    sheet: brenna,
+                    initialTab: 'stats' as const,
+                },
+            ].map(({ label, sheet, initialTab }) => (
+                <View key={label} style={styles.plateStory}>
+                    <Text style={[typography.smallLabel, styles.label, styles.stripLabel]}>
+                        {label}
+                    </Text>
+                    <InteractiveSheetTabs
+                        includeSpells={hasSpellAccess(sheet)}
+                        initialTab={initialTab}
+                        layout={layout}
+                    />
+                </View>
+            ))}
+        </View>
     );
 }
 
@@ -1128,6 +1194,46 @@ function AttachedPlateDemo({
     );
 }
 
+/**
+ * The wide plate for each character, across the whole window, then the compact row a short window gets.
+ *
+ * @param props.sheets - The fixture characters to show.
+ */
+function WidePlateDemos({ sheets }: { sheets: DemoSheets }) {
+    if (useBreakpoint() === 'phone') return <WideOnlyNote part="plate" />;
+
+    return (
+        <View style={styles.wideDemos}>
+            {[false, true].flatMap((compact) =>
+                [
+                    sheets.brenna,
+                    sheets.alarra,
+                    sheets.vesperAfflicted,
+                    sheets.thorn,
+                    sheets.kethraSparse,
+                ].map((sheet) => (
+                    <WideSheetPlate
+                        key={`${sheet.id}-${compact}`}
+                        sheet={sheet}
+                        headingLevel={3}
+                        attached={false}
+                        compact={compact}
+                    />
+                )),
+            )}
+        </View>
+    );
+}
+
+/** What a phone shows instead of a demo that only wide windows use. */
+function WideOnlyNote({ part }: { part: 'plate' | 'strip' }) {
+    return (
+        <Text style={[typography.subtitle, styles.label]}>
+            {`Phones don't use this ${part}. Open the library in a window at least 720 points wide.`}
+        </Text>
+    );
+}
+
 function PlateStory({ label, children }: { label: string; children: ReactNode }) {
     const isPhone = useBreakpoint() === 'phone';
 
@@ -1142,9 +1248,14 @@ function PlateStory({ label, children }: { label: string; children: ReactNode })
 /**
  * Every shared component, rendered live with its variants, so they can be checked in the app
  * before a screen uses them.
+ *
+ * @param props.section - One component name from `ENTRIES`, or a comma-separated list of names, to
+ *   render only those sections. Shows all when unset.
  */
-export function ComponentLibrary() {
+export function ComponentLibrary({ section }: { section?: string }) {
     const isPhone = useBreakpoint() === 'phone';
+    const selected = section ? new Set(section.split(',')) : null;
+    const entries = selected ? ENTRIES.filter(({ name }) => selected.has(name)) : ENTRIES;
 
     return (
         <Paper>
@@ -1152,7 +1263,7 @@ export function ComponentLibrary() {
                 <ScrollView
                     contentContainerStyle={[styles.content, isPhone && styles.contentPhone]}
                 >
-                    <View style={styles.header}>
+                    <View style={[styles.column, styles.header]}>
                         <Heading
                             level={1}
                             style={[
@@ -1163,7 +1274,7 @@ export function ComponentLibrary() {
                             Component library
                         </Heading>
                     </View>
-                    {ENTRIES.map((entry) => (
+                    {entries.map((entry) => (
                         <Section key={entry.name} entry={entry} isPhone={isPhone} />
                     ))}
                 </ScrollView>
@@ -1176,11 +1287,13 @@ export function ComponentLibrary() {
  * A card for one component: its name, path, description and demo.
  *
  * @param props.entry - The component name, source path, description, and examples to show.
- * @param props.isPhone - Whether to use the smaller phone heading and body text.
+ * @param props.isPhone - Whether to use the smaller phone heading and body text, and keep every demo
+ *   inside its card.
  */
 function Section({ entry, isPhone }: { entry: Entry; isPhone: boolean }) {
-    return (
-        <View style={styles.section}>
+    const fullWidth = entry.fullWidth && !isPhone;
+    const card = (
+        <View style={[styles.column, styles.section]}>
             <Heading
                 level={2}
                 style={[isPhone ? typography.namePhone : typography.nameDesktop, styles.name]}
@@ -1191,7 +1304,17 @@ function Section({ entry, isPhone }: { entry: Entry; isPhone: boolean }) {
             {entry.description && (
                 <Text style={[typography.subtitle, styles.body]}>{entry.description}</Text>
             )}
-            <View style={styles.demo}>{entry.demo()}</View>
+            {!fullWidth && <View style={styles.demo}>{entry.demo()}</View>}
+        </View>
+    );
+    if (!fullWidth) return card;
+
+    return (
+        <View>
+            {card}
+            <View testID="full-width-demo" style={[styles.demo, styles.fullWidth]}>
+                {entry.demo()}
+            </View>
         </View>
     );
 }
@@ -1230,21 +1353,26 @@ function Variant({
     );
 }
 
+/** Space around the page's contents from 720 points wide. */
+const PAGE_PADDING = 24;
+
 const styles = StyleSheet.create({
     safeArea: {
         flex: 1,
     },
     content: {
-        width: '100%',
-        maxWidth: 1020,
-        alignSelf: 'center',
         gap: 24,
-        padding: 24,
+        padding: PAGE_PADDING,
         paddingBottom: 48,
     },
     contentPhone: {
         gap: 18,
         padding: 12,
+    },
+    column: {
+        width: '100%',
+        maxWidth: 972,
+        alignSelf: 'center',
     },
     header: {
         padding: 20,
@@ -1274,6 +1402,10 @@ const styles = StyleSheet.create({
     },
     demo: {
         marginTop: 18,
+    },
+    // Reaches past the page's padding to its edges.
+    fullWidth: {
+        marginHorizontal: -PAGE_PADDING,
     },
     stack: {
         gap: 18,
@@ -1341,6 +1473,12 @@ const styles = StyleSheet.create({
     railDemo: {
         flexDirection: 'row',
         gap: 8,
+    },
+    wideDemos: {
+        gap: 24,
+    },
+    stripLabel: {
+        paddingHorizontal: PAGE_PADDING,
     },
     plateStory: {
         gap: 10,

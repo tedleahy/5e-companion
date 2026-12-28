@@ -1,4 +1,5 @@
 /* global axe, document, getComputedStyle, IntersectionObserver, requestAnimationFrame, window */
+// cspell:words scrollers
 
 // check-pages.js runs this file inside the page, so it can't import or export anything.
 {
@@ -19,35 +20,123 @@
      */
     async function verticalOverflow() {
         // The first frame lets React respond to the resize, and the second draws its response.
-        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-        const scrolling = [...document.querySelectorAll(':not(textarea, select)')].filter(
-            (element) => ['auto', 'scroll'].includes(getComputedStyle(element).overflowY),
-        );
+        await twoFrames();
         return Math.max(
-            ...[document.documentElement, ...scrolling].map(
-                (element) => element.scrollHeight - element.clientHeight,
-            ),
+            ...verticalScrollers().map((element) => element.scrollHeight - element.clientHeight),
         );
     }
 
-    /** Every violation on the page, as `{ rule, name, detail }`. */
-    async function violations() {
+    function twoFrames() {
+        return new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        );
+    }
+
+    /**
+     * The page or the element being checked, and everything in it that scrolls up and down or would
+     * with more content.
+     */
+    function verticalScrollers(root = document) {
+        const scrollers = [...root.querySelectorAll(':not(textarea, select)')].filter((element) =>
+            ['auto', 'scroll'].includes(getComputedStyle(element).overflowY),
+        );
+        return [root === document ? document.documentElement : root, ...scrollers];
+    }
+
+    /**
+     * Everything too wide or tall for its place, as `{ rule, name, detail }`: a page or column with
+     * content past its side, and a control with content outside it. Run it before the window grows,
+     * because a scrollbar takes width that growing gives back.
+     *
+     * @param within - A CSS selector for the one element to check, or null for the whole page.
+     */
+    async function misfits(within) {
+        const root = rootOf(within);
+        await document.fonts.ready;
+        // Lets a component that measures itself respond to its new width.
+        await twoFrames();
+        const sideways = verticalScrollers(root)
+            .map((element) => ({ element, extra: element.scrollWidth - element.clientWidth }))
+            .filter(({ extra }) => extra > 0)
+            .map(({ element, extra }) => ({
+                rule: 'sideways-scroll',
+                name: element === document.documentElement ? 'page' : nameOf(element).slice(0, 40),
+                detail: `content is ${extra} wider than its ${element.clientWidth}`,
+            }));
+        return [...sideways, ...visibleControls(root).flatMap(contentOutside)];
+    }
+
+    /** The part of a control's content that's furthest outside it, or nothing when it all fits. */
+    function contentOutside(control) {
+        const all = [...control.querySelectorAll('*')];
+        // Hit areas, corner badges and text for screen readers are meant to leave the layout.
+        const lifted = all.filter((part) => getComputedStyle(part).position === 'absolute');
+        const box = control.getBoundingClientRect();
+        const [furthest] = all
+            .filter((part) => !lifted.some((parent) => parent.contains(part)))
+            .map((part) => ({ part, partBox: part.getBoundingClientRect() }))
+            // An element that isn't drawn has an empty box at the window's corner.
+            .filter(({ partBox }) => partBox.width > 0 && partBox.height > 0)
+            .map(({ part, partBox }) => ({
+                part,
+                distance: Math.max(
+                    box.left - partBox.left,
+                    partBox.right - box.right,
+                    box.top - partBox.top,
+                    partBox.bottom - box.bottom,
+                ),
+            }))
+            .sort((first, second) => second.distance - first.distance);
+        if (!furthest || furthest.distance <= ROUNDING) return [];
+
+        const partName = nameOf(furthest.part) || furthest.part.dataset.testid || 'something';
+        return {
+            rule: 'outside',
+            name: nameOf(control),
+            detail: `"${partName}" is ${furthest.distance.toFixed(1)} outside it`,
+        };
+    }
+
+    /**
+     * Every violation on the page, as `{ rule, name, detail }`.
+     *
+     * @param within - A CSS selector for the one element to check, or null for the whole page.
+     */
+    async function violations(within) {
+        const root = rootOf(within);
         // Tapping a disabled control does nothing. React Native Web also lets taps through its box but
         // not its children, so it would measure as small as its text.
-        const controls = [...document.querySelectorAll(CONTROLS)].filter(
-            (control) =>
-                control.checkVisibility({ visibilityProperty: true }) &&
-                !control.matches(':disabled, [aria-disabled=true]'),
+        const controls = visibleControls(root).filter(
+            (control) => !control.matches(':disabled, [aria-disabled=true]'),
         );
         return [
-            ...(await axeViolations()),
+            ...(await axeViolations(root)),
             ...smallHitAreas(controls),
             ...(await overlaps(controls)),
         ];
     }
 
-    async function axeViolations() {
-        const results = await axe.run({ runOnly: WCAG_TAGS, elementRef: true });
+    function rootOf(within = null) {
+        return within === null ? document : document.querySelector(within);
+    }
+
+    function visibleControls(root) {
+        return [...root.querySelectorAll(CONTROLS)].filter((control) =>
+            control.checkVisibility({ visibilityProperty: true }),
+        );
+    }
+
+    /** Whether something matching `selector` shows inside the element that `within` finds. */
+    function isVisible(within, selector) {
+        const matches = document.querySelector(within)?.querySelectorAll(selector) ?? [];
+        // A transparent control still answers taps, so only this check counts opacity.
+        return [...matches].some((element) =>
+            element.checkVisibility({ visibilityProperty: true, opacityProperty: true }),
+        );
+    }
+
+    async function axeViolations(root) {
+        const results = await axe.run(root, { runOnly: WCAG_TAGS, elementRef: true });
         return results.violations.flatMap(({ id, nodes }) =>
             nodes.map(({ element, failureSummary, html }) => ({
                 rule: id,
@@ -78,20 +167,49 @@
      * How far `control` answers along one line through its center, in points. Stops counting at
      * `MIN_SIZE`, because each point takes a while to look up and a row is hundreds wide.
      *
+     * Probes outward in 1-point coarse steps (`4 * 0.25`) so any obstruction at least 1 point wide
+     * lands on a sample regardless of CSS clipping or transforms, then refines by binary search at
+     * `0.25` points before the first miss.
+     *
      * @param control - The element that has to be hit, directly or through something inside it.
      * @param pointAt - Returns the `[x, y]` that is a signed distance from the center.
      */
     function answeringLength(control, pointAt) {
-        const step = 0.25;
-        const answers = (offset) => control.contains(elementAt(...pointAt(offset)));
+        const STEP = 0.25;
+        // 1 point: guarantees every >= 1px obstruction hits a coarse sample without CSS heuristics.
+        const COARSE_STEPS = 4;
+        const MAX_STEPS = MIN_SIZE / STEP;
+        const answers = (steps) => control.contains(elementAt(...pointAt(steps * STEP)));
         if (!answers(0)) return 0;
 
-        // Each point that answers stands for one step of length.
-        let points = 1;
-        const isEnough = () => points * step >= MIN_SIZE;
-        for (let offset = step; !isEnough() && answers(offset); offset += step) points += 1;
-        for (let offset = -step; !isEnough() && answers(offset); offset -= step) points += 1;
-        return points * step;
+        // Largest step count in [0, limit] before the first miss in `direction` (+1 or -1).
+        const reach = (direction, limit) => {
+            let low = 0;
+            let high = 0;
+            while (low < limit) {
+                const next = Math.min(low + COARSE_STEPS, limit);
+                if (answers(direction * next)) {
+                    low = next;
+                } else {
+                    high = next;
+                    break;
+                }
+            }
+            if (high === 0) return limit;
+
+            while (high - low > 1) {
+                const mid = (low + high) >> 1;
+                if (answers(direction * mid)) low = mid;
+                else high = mid;
+            }
+            return low;
+        };
+
+        // Center counts as one step, so positive + negative need at most MAX_STEPS - 1 more.
+        const positive = reach(1, MAX_STEPS - 1);
+        const remaining = MAX_STEPS - 1 - positive;
+        const negative = remaining > 0 ? reach(-1, remaining) : 0;
+        return (1 + positive + negative) * STEP;
     }
 
     /**
@@ -184,5 +302,5 @@
         return text.replace(/\s+/g, ' ').trim();
     }
 
-    window.pageChecks = { verticalOverflow, violations };
+    window.pageChecks = { isVisible, misfits, verticalOverflow, violations };
 }

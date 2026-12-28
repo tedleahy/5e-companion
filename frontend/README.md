@@ -22,7 +22,7 @@ The app can run on the golden fixtures in `contracts/character-sheet` instead of
 EXPO_PUBLIC_FIXTURES=true npx expo start
 ```
 
-The list shows the four fixture characters and ignores search and sort. Each fixture's sheet is at its name, such as `/characters/brenna`. `/characters/loading` never finishes loading, and any other id is not found. Don't set it in `.env`, or `check:a11y` and the comparison screenshots would run on the fixtures too.
+The list shows the four fixture characters and ignores search and sort. Each fixture's sheet is at its name, such as `/characters/brenna`. `/characters/loading` never finishes loading, and any other id is not found. Don't set it in `.env`, or `check:a11y` would run on the fixtures too.
 
 ## Running on your phone over Tailscale
 
@@ -50,6 +50,44 @@ The phone can be on a different network from this computer, as long as both are 
 
 Use plain `http`. Tailscale already encrypts the connection. If you open the web build over `https`, for example through `tailscale serve`, serve the API over `https` too, or the browser blocks its requests as mixed content.
 
+## Web screenshots
+
+`scripts/shoot.sh` screenshots one route at phone, tablet and desktop sizes, using the API settings in `.env`, and saves to `frontend/shots/`. Any `EXPO_PUBLIC_` variable set on the command line wins. Start Rails first, or use the fixtures:
+
+```bash
+./scripts/shoot.sh /characters/4
+EXPO_PUBLIC_FIXTURES=true ./scripts/shoot.sh '/characters/brenna?tab=spells'
+```
+
+`bin/compare-frames <id>`, at the repository root, pairs a build step's screenshots with their mockup frames in `docs/sheet-build/comparison/<id>/index.html`. It reads the step's entries from `docs/sheet-build/frames/<id>.json`, or from `docs/sheet-build/frames.json` for older steps:
+
+```json
+{
+  "2.2": [
+    {
+      "frame": "t1",
+      "mockup": "character-sheet",
+      "route": "/characters/brenna",
+      "data": "fixtures",
+      "viewport": "820x1180",
+      "shows": "Loading character…",
+      "state": "loading"
+    }
+  ]
+}
+```
+
+- `frame` and `mockup` are what `mockups/shoot.sh` takes. `mockupScroll` scrolls a phone frame down by that many points first. An entry with only these is a mockup frame the app doesn't have yet.
+- `route` is the app page to pair with it. `/component-library` works too, from a development build, and `/component-library?section=SheetPlate` shows that section alone.
+- `data` is `fixtures`, where a sheet is at its name, such as `/characters/brenna`, or `seeded`, which starts Rails on freshly seeded data, where Brenna is `/characters/4`. Leave it out for the component library, which calls no API. Any other value stops the run.
+- `viewport` is the window size in points.
+- `shows` is text on the finished page, which the script waits for. Every entry with a `route` needs it. If it never appears, the run fails.
+- `tab` is optional: `play`, `stats`, `spells`, `gear` or `character`. The script presses that tab with the mouse unless the sheet opened on it, then waits for `shows` in that tab's section alone.
+- `state` is optional: `compact` scrolls until the phone plate collapses, `skills` scrolls a wide sheet's Stats to Skills with the mouse wheel, `loading` never answers the request, `failed` drops the connection, and `unauthorized` answers 401.
+- `change` is what the step changes about an existing frame. Run `bin/compare-frames <id> --before` on the original code to keep the picture it's compared with.
+
+A step with any `seeded` entry first runs the tests from `check:smoke` against Rails, and takes no pictures if they fail.
+
 ## Android screenshots
 
 `bin/android-shot`, at the repository root, screenshots a route in Expo Go on an Android emulator shaped like a Pixel 9, at any system text size:
@@ -60,6 +98,7 @@ bin/android-shot /component-library --font-scale 1 --font-scale 2 --to ArmorRing
 
 - `--font-scale` is the system text size. 1 is the default and 2 is Android's largest.
 - `--to` scrolls down to that exact text first. Give several to get a screenshot of each, listed from top to bottom.
+- `--window 720x1100` makes the screen that size in points, for tablet and desktop layouts. The size is added to the file name. The emulator goes back to the phone's size afterwards.
 - `--port` uses a dev server that's already running, instead of starting one. Make sure it's this worktree's.
 
 It runs on the fixtures, takes about two minutes, and saves to `frontend/shots/android/`. It stops the emulator and its own dev server when it finishes. Only one run happens at a time, and it refuses to start without about 4.5 GB of free memory.
@@ -99,9 +138,12 @@ npm run check:smoke
 `check:smoke` builds the app and runs the whole-sheet smoke test in Chromium. It opens Brenna
 from the list. After scrolling Play, it presses Right Arrow and checks the Stats tab's focus, the
 tall header and the scroll position. Then it scrolls Stats, clicks Gear and checks the header and
-scroll again before going back to the list. Like `check:a11y`, it answers the API itself, so Rails
-can be off. `bin/check-step` runs both.
+scroll again before going back to the list. Next it holds a sheet's reply back, to check that Back
+keeps keyboard focus when the sheet arrives. Then it resizes the sheet across every breakpoint and
+checks that scroll positions, keyboard focus and typed text survive, that a focused control stays in
+view, and that a tablet's tabs answer a real mouse press. Like `check:a11y`, it answers the API itself,
+so Rails can be off. `bin/check-step` runs both.
 
-From the repository root, `bin/compare-frames 1.9` runs the same smoke test against the seeded
-API. It resets the comparison database, starts Rails and opens Brenna from the seeded list. The phone comparisons are in
-`docs/sheet-build/comparison/1.9/index.html`. Only loading and network failure interrupt requests.
+From the repository root, `bin/compare-frames` runs the same smoke test against the seeded API before
+it captures a step that has `seeded` entries, such as 1.9. It resets the comparison database, starts
+Rails and opens Brenna from the seeded list.

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Screenshot each frames.json pair and write one dark comparison page. An
-# entry with no route is a mockup frame the app doesn't have yet, and gets
-# only its mockup shot.
+# Screenshot the app and mockup for each of a step's manifest entries, and write
+# one dark comparison page. An entry with no route is a mockup frame the app
+# doesn't have yet, and gets only its mockup shot. frontend/README.md describes
+# the entries.
 # Starts the shared Postgres service and a private Rails process for seeded frames.
 # Stops Rails even on failure. Other worktrees can still be using Postgres.
 set -euo pipefail
@@ -65,18 +66,6 @@ html_escape() {
     printf '%s' "$text"
 }
 
-# Route plus its env, so two builds of the same route stay different shots.
-group_key() {
-    "$jq" -c '[.route, (.env // {} | to_entries | sort_by(.key))]' <<< "$1"
-}
-
-# shoot.sh names files from the route. "/" is empty after the trim, so it uses characters.
-shot_basename() {
-    local name
-    name=$(printf '%s' "$1" | tr -c 'a-z0-9-\n' '-' | sed 's/^-*//; s/-*$//')
-    printf '%s' "${name:-characters}"
-}
-
 # PNG IHDR width, four big-endian bytes at offset 16. The page won't draw a
 # pair wider than the narrower file.
 png_width() {
@@ -130,8 +119,8 @@ start_api() {
     wait_for_api
 }
 
-# shoot.sh asks Chromium to write next to the repo. That path is inside a
-# hidden directory, so the snap accepts the flag and still creates no file.
+# mockups/shoot.sh asks Chromium to write next to the repo. That path is inside
+# a hidden directory, so the snap accepts the flag and still creates no file.
 # Take the shot somewhere visible and copy it back before shoot.sh returns.
 redirect_chromium_shots() {
     local real
@@ -145,8 +134,8 @@ redirect_chromium_shots() {
         for arg in "$@"; do
             if [[ "$arg" == --screenshot=* ]]; then
                 dest=${arg#--screenshot=}
-                # New directory per capture. The app builds share basenames, so
-                # a previous PNG must not stand in for one Chromium did not write.
+                # New directory per capture, so a previous PNG can't stand in for
+                # one Chromium did not write.
                 if [[ -z "$capture" ]]; then
                     capture=$(mktemp -d "${shot_dir}/capture.XXXXXX")
                 fi
@@ -155,28 +144,14 @@ redirect_chromium_shots() {
             fi
             args+=("$arg")
         done
-        # Both shoot scripts stop at a failed Chromium, under set -e, and
-        # discard its output. Carry on, so the caller's check names every
-        # missing shot.
+        # shoot.sh stops at a failed Chromium, under set -e, and discards its
+        # output. Carry on, so shoot_mockups names every missing shot.
         "$COMPARE_FRAMES_CHROMIUM" "${args[@]}" || true
         if [[ -n "$dest" && -f "${capture}/${dest##*/}" ]]; then
             cp -- "${capture}/${dest##*/}" "$dest"
         fi
     }
     export -f chromium
-}
-
-# Fail after naming the missing shots, or when shoot.sh failed without
-# losing one.
-check_shoot() {
-    local status=$1 missing=$2 script=$3
-    if (( missing )); then
-        exit 1
-    fi
-    if (( status != 0 )); then
-        printf '%s exited %s\n' "$script" "$status" >&2
-        exit "$status"
-    fi
 }
 
 shoot_mockups() {
@@ -203,72 +178,22 @@ shoot_mockups() {
             fi
             cp "$src" "${out}/${frame}-mockup.png"
         done
-        check_shoot "$shoot_status" "$missing" mockups/shoot.sh
+        (( missing == 0 )) || exit 1
+        (( shoot_status == 0 )) || { echo "mockups/shoot.sh exited $shoot_status" >&2; exit 1; }
     done < <("$jq" -r --arg id "$id" '.[$id] | group_by([.mockup, .mockupScroll])[] |
         [.[0].mockup, (.[0].mockupScroll // 0), .[].frame] | @tsv' "$frames_file")
 }
 
-# One app export per route and env. Copy before the next export overwrites frontend/shots.
-shoot_one_group() {
-    local entry=$1 key route env_json name frame viewport src assignment
-    local shoot_status=0 missing=0
-    key=$(group_key "$entry")
-    route=$("$jq" -r '.route' <<< "$entry")
-    env_json=$("$jq" -c '.env // {}' <<< "$entry")
-    name=$(shot_basename "$route")
-
-    # Same route, same filenames. Drop this group's shots so a capture that
-    # writes nothing cannot keep the previous PNG.
-    while IFS= read -r entry; do
-        [[ "$(group_key "$entry")" == "$key" ]] || continue
-        viewport=$("$jq" -r '.viewport' <<< "$entry")
-        rm -f -- "frontend/shots/${name}-${viewport}.png"
-    done < <("$jq" -c --arg id "$id" '.[$id][]' "$frames_file")
-
-    # The subshell's status is shoot.sh's, the last command in it.
-    if ! (
-        cd frontend
-        while IFS= read -r assignment; do
-            [[ -n "$assignment" ]] || continue
-            export "$assignment"
-        done < <("$jq" -r 'to_entries[] | "\(.key)=\(.value)"' <<< "$env_json")
-        # shoot.sh calls npx. From frontend/, mise exec puts the pinned Node on PATH.
-        env mise exec -- ./scripts/shoot.sh "$route"
-    ); then
-        shoot_status=1
-    fi
-
-    while IFS= read -r entry; do
-        [[ "$(group_key "$entry")" == "$key" ]] || continue
-        frame=$("$jq" -r '.frame' <<< "$entry")
-        viewport=$("$jq" -r '.viewport' <<< "$entry")
-        src="frontend/shots/${name}-${viewport}.png"
-        if [[ ! -f "$src" ]]; then
-            printf 'Missing screenshot %s\n' "${name}-${viewport}.png" >&2
-            missing=1
-            continue
-        fi
-        cp "$src" "${out}/${frame}-app.png"
-    done < <("$jq" -c --arg id "$id" '.[$id][]' "$frames_file")
-    check_shoot "$shoot_status" "$missing" frontend/scripts/shoot.sh
-}
-
+# One script takes every app shot, from one web build. The entries choose fixtures,
+# Rails or a request state at runtime, so the settings here suit them all.
 shoot_apps() (
-    local entry key seen=$'\n'
+    "$jq" -e --arg id "$id" '.[$id] | any(.[]; .route)' "$frames_file" >/dev/null || exit 0
     export EXPO_PUBLIC_API_URL=http://127.0.0.1:3933
     export EXPO_PUBLIC_API_TOKEN=dev-character-list-token
-    # The integration comparison drives all phone states and the keyboard check in one browser.
-    if [[ "$id" == 1.9 ]]; then
-        cd frontend
-        export EXPO_PUBLIC_FIXTURES=false
-        exec env mise exec -- node scripts/compare-sheets.js "$repo_root/$out" "$id" "$repo_root/$frames_file"
-    fi
-    while IFS= read -r entry; do
-        key=$(group_key "$entry")
-        [[ "$seen" == *$'\n'"$key"$'\n'* ]] && continue
-        seen+="${key}"$'\n'
-        shoot_one_group "$entry"
-    done < <("$jq" -c --arg id "$id" '.[$id][] | select(.route)' "$frames_file")
+    export EXPO_PUBLIC_FIXTURES=false
+    # From frontend/, mise exec puts the pinned Node on PATH.
+    cd frontend
+    env mise exec -- node scripts/capture-frames.js "$repo_root/$out" "$id" "$repo_root/$frames_file"
 )
 
 mockup_shot() {
@@ -285,7 +210,7 @@ before_picture() {
 }
 
 write_page() {
-    local commit entry frame viewport env_text heading app_px mock_px shot_px change side
+    local commit entry frame viewport state heading app_px mock_px shot_px change side
     commit=$(git rev-parse HEAD)
 
     cat > "${out}/index.html" <<EOF
@@ -341,7 +266,7 @@ EOF
             continue
         fi
         viewport=$("$jq" -r '.viewport' <<< "$entry")
-        env_text=$("$jq" -r '(.env // {}) | to_entries | map("\(.key)=\(.value)") | join(", ")' <<< "$entry")
+        state=$("$jq" -r '.state // empty' <<< "$entry")
         app_px=$(png_width "${out}/${frame}-app.png")
         mock_px=$(png_width "${out}/${frame}-mockup.png")
         shot_px=$app_px
@@ -349,8 +274,8 @@ EOF
             shot_px=$mock_px
         fi
         heading="Frame $(html_escape "$frame"), $(html_escape "$viewport")"
-        if [[ -n "$env_text" ]]; then
-            heading+=", $(html_escape "$env_text")"
+        if [[ -n "$state" ]]; then
+            heading+=", $(html_escape "$state")"
         fi
         # The images are embedded because a snap browser opening this file from a
         # file manager is given index.html alone, without the PNGs beside it.

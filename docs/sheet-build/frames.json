@@ -5,28 +5,32 @@
       "mockup": "character-list",
       "route": "/",
       "data": "seeded",
-      "viewport": "390x812"
+      "viewport": "390x812",
+      "shows": "Brenna Duskhollow"
     },
     {
       "frame": "d1",
       "mockup": "character-list",
       "route": "/",
       "data": "seeded",
-      "viewport": "1440x900"
+      "viewport": "1440x900",
+      "shows": "Brenna Duskhollow"
     },
     {
       "frame": "t1",
       "mockup": "character-list",
       "route": "/",
       "data": "seeded",
-      "viewport": "820x1180"
+      "viewport": "820x1180",
+      "shows": "Brenna Duskhollow"
     },
     {
       "frame": "t2",
       "mockup": "character-list",
       "route": "/",
       "data": "seeded",
-      "viewport": "1180x820"
+      "viewport": "1180x820",
+      "shows": "Brenna Duskhollow"
     },
     {
       "frame": "8",
@@ -34,7 +38,8 @@
       "route": "/",
       "data": "seeded",
       "viewport": "390x812",
-      "env": { "EXPO_PUBLIC_API_TOKEN": "wrong-token" }
+      "shows": "Not signed in",
+      "state": "unauthorized"
     },
     {
       "frame": "d8",
@@ -42,7 +47,8 @@
       "route": "/",
       "data": "seeded",
       "viewport": "1440x900",
-      "env": { "EXPO_PUBLIC_API_TOKEN": "wrong-token" }
+      "shows": "Not signed in",
+      "state": "unauthorized"
     },
     {
       "frame": "9",
@@ -50,7 +56,8 @@
       "route": "/",
       "data": "seeded",
       "viewport": "390x812",
-      "env": { "EXPO_PUBLIC_API_URL": "http://127.0.0.1:9" }
+      "shows": "Couldn't load your characters",
+      "state": "failed"
     },
     {
       "frame": "d9",
@@ -58,7 +65,8 @@
       "route": "/",
       "data": "seeded",
       "viewport": "1440x900",
-      "env": { "EXPO_PUBLIC_API_URL": "http://127.0.0.1:9" }
+      "shows": "Couldn't load your characters",
+      "state": "failed"
     }
   ],
   "1.0": [
@@ -99,23 +107,28 @@
     {
       "frame": "59",
       "mockup": "character-sheet",
-      "route": "/characters/loading",
+      "route": "/characters/brenna",
+      "data": "fixtures",
       "viewport": "390x812",
-      "env": { "EXPO_PUBLIC_FIXTURES": "true" }
+      "shows": "Loading character…",
+      "state": "loading"
     },
     {
       "frame": "60",
       "mockup": "character-sheet",
       "route": "/characters/brenna",
+      "data": "fixtures",
       "viewport": "390x812",
-      "env": { "EXPO_PUBLIC_API_URL": "http://127.0.0.1:9" }
+      "shows": "Couldn't load this character",
+      "state": "failed"
     },
     {
       "frame": "61",
       "mockup": "character-sheet",
       "route": "/characters/missing",
+      "data": "fixtures",
       "viewport": "390x812",
-      "env": { "EXPO_PUBLIC_FIXTURES": "true" }
+      "shows": "Character not found"
     }
   ],
   "F4": [
@@ -123,8 +136,9 @@
       "frame": "1",
       "mockup": "character-sheet",
       "route": "/characters/brenna",
+      "data": "fixtures",
       "viewport": "390x812",
-      "env": { "EXPO_PUBLIC_FIXTURES": "true" }
+      "shows": "Pact magic"
     },
     { "frame": "2", "mockup": "character-sheet" },
     { "frame": "6", "mockup": "character-sheet" },
@@ -132,15 +146,17 @@
       "frame": "7",
       "mockup": "character-sheet",
       "route": "/characters/alarra",
+      "data": "fixtures",
       "viewport": "390x812",
-      "env": { "EXPO_PUBLIC_FIXTURES": "true" }
+      "shows": "Spell slots"
     },
     {
       "frame": "44",
       "mockup": "character-sheet",
       "route": "/characters/thorn",
+      "data": "fixtures",
       "viewport": "390x812",
-      "env": { "EXPO_PUBLIC_FIXTURES": "true" }
+      "shows": "Warhammer"
     },
     { "frame": "62", "mockup": "character-sheet" }
   ],
@@ -149,16 +165,18 @@
       "frame": "1",
       "mockup": "character-sheet",
       "route": "/characters/brenna",
+      "data": "fixtures",
       "viewport": "390x812",
-      "env": { "EXPO_PUBLIC_FIXTURES": "true" }
+      "shows": "Pact magic"
     },
     { "frame": "2", "mockup": "character-sheet" },
     {
       "frame": "7",
       "mockup": "character-sheet",
       "route": "/characters/alarra",
+      "data": "fixtures",
       "viewport": "390x812",
-      "env": { "EXPO_PUBLIC_FIXTURES": "true" }
+      "shows": "Spell slots"
     },
     { "frame": "62", "mockup": "character-sheet" },
     { "frame": "d41", "mockup": "character-sheet" }
@@ -168,8 +186,9 @@
       "frame": "10",
       "mockup": "character-sheet",
       "route": "/characters/alarra?tab=stats",
+      "data": "fixtures",
       "viewport": "390x812",
-      "env": { "EXPO_PUBLIC_FIXTURES": "true" }
+      "shows": "Set by you"
     },
     { "frame": "d1", "mockup": "character-sheet" },
     { "frame": "d8", "mockup": "character-sheet" },
@@ -181,15 +200,17 @@
       "frame": "3",
       "mockup": "character-sheet",
       "route": "/characters/brenna?tab=spells",
+      "data": "fixtures",
       "viewport": "390x812",
-      "env": { "EXPO_PUBLIC_FIXTURES": "true" }
+      "shows": "Cantrips"
     },
     {
       "frame": "8",
       "mockup": "character-sheet",
       "route": "/characters/alarra?tab=spells",
+      "data": "fixtures",
       "viewport": "390x812",
-      "env": { "EXPO_PUBLIC_FIXTURES": "true" }
+      "shows": "11 of 11 prepared"
     }
   ],
   "F9": [
@@ -197,8 +218,9 @@
       "frame": "15",
       "mockup": "character-sheet",
       "route": "/characters/brenna?tab=character",
+      "data": "fixtures",
       "viewport": "390x812",
-      "env": { "EXPO_PUBLIC_FIXTURES": "true" }
+      "shows": "Show all"
     },
     { "frame": "d12", "mockup": "character-sheet" }
   ],
@@ -207,8 +229,9 @@
       "frame": "14",
       "mockup": "character-sheet",
       "route": "/characters/brenna?tab=gear",
+      "data": "fixtures",
       "viewport": "390x812",
-      "env": { "EXPO_PUBLIC_FIXTURES": "true" }
+      "shows": "Prayer book"
     },
     { "frame": "d16", "mockup": "character-sheet" },
     { "frame": "d41", "mockup": "character-sheet" }

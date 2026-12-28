@@ -4,11 +4,12 @@ import { AccessibilityInfo, Platform } from 'react-native';
 import type { CharacterSheet } from '@/api/character-sheet';
 import { blocks, headings, texts } from '@/test-utils/sheet-queries';
 import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
-import { setFontScale } from '@/test-utils/window';
+import { setFontScale, setWindow } from '@/test-utils/window';
 
 import { SpellsTab } from './index';
 
-beforeEach(() => setFontScale(1));
+// A phone, unless a test widens the window.
+beforeEach(() => setWindow({ width: 390, fontScale: 1 }));
 
 afterEach(() => jest.restoreAllMocks());
 
@@ -28,6 +29,20 @@ function spellNames(title: string): string[] {
     ];
 }
 
+/** Everything each of Brenna's casting cards says, at any width. */
+const BRENNA_CARDS = [
+    [
+        ...['Pact magic', 'Warlock 6'],
+        ...['Cha', 'Ability', '15', 'Save DC', '+7', 'Attack'],
+        ...['Two slots', 'Always cast at 3rd level, short rest'],
+    ],
+    [
+        ...['Magic initiate', 'Feat'],
+        ...['Wis', 'Ability', '12', 'Save DC', '+4', 'Attack'],
+        ...['One casting', 'Cure wounds, once per long rest'],
+    ],
+];
+
 describe('SpellsTab', () => {
     it("shows Brenna's casting cards, find field and spell blocks as frame 3 does", async () => {
         await render(<SpellsTab sheet={loadSheetFixture('brenna')} />);
@@ -42,11 +57,7 @@ describe('SpellsTab', () => {
         ]);
 
         const [pactCard, featCard] = screen.getAllByTestId('casting-card');
-        expect(texts(pactCard)).toEqual([
-            ...['Pact magic', 'Warlock 6'],
-            ...['Cha', 'Ability', '15', 'Save DC', '+7', 'Attack'],
-            ...['Two slots', 'Always cast at 3rd level, short rest'],
-        ]);
+        expect([pactCard, featCard].map(texts)).toEqual(BRENNA_CARDS);
 
         expect(within(pactCard).getByTestId('resource-row')).not.toHaveStyle({
             borderTopWidth: 1.5,
@@ -56,12 +67,6 @@ describe('SpellsTab', () => {
             'aria-valuetext',
             '1 of 2 left',
         );
-
-        expect(texts(featCard)).toEqual([
-            ...['Magic initiate', 'Feat'],
-            ...['Wis', 'Ability', '12', 'Save DC', '+4', 'Attack'],
-            ...['One casting', 'Cure wounds, once per long rest'],
-        ]);
 
         expect(within(featCard).getByTestId('resource-row')).not.toHaveStyle({
             borderTopWidth: 1.5,
@@ -446,13 +451,13 @@ describe('SpellsTab', () => {
         expect(blocks()['3rd level'][0]).toBe('0 slots left');
 
         const slots = within(screen.getAllByTestId('block')[0]);
-        expect(slots.getAllByTestId('resource-row')[0]).toHaveStyle({ flexDirection: 'row' });
+        expect(slots.getAllByTestId('resource-line')[0]).toHaveStyle({ flexDirection: 'row' });
 
         expect(screen.getByTestId('preparation-row')).toHaveStyle({ flexDirection: 'row' });
 
         await setFontScale(1.5);
 
-        expect(slots.getAllByTestId('resource-row')[0]).toHaveStyle({ flexDirection: 'column' });
+        expect(slots.getAllByTestId('resource-line')[0]).toHaveStyle({ flexDirection: 'column' });
 
         expect(screen.getByTestId('preparation-row')).toHaveStyle({ flexDirection: 'column' });
     });
@@ -653,5 +658,169 @@ describe('SpellsTab', () => {
         expect(screen.getByLabelText('Find a spell')).toHaveProp('value', '');
 
         expect(Object.keys(blocks())).toEqual(['Cantrips', '1st level', '2nd level', '3rd level']);
+    });
+});
+
+/** Every column, from the narrowest window of each wide layout. */
+const WIDE = [720, 1024, 1280];
+
+/** A Cleric who also took Magic initiate, so only the first of two casting cards prepares spells. */
+function preparingWithFeat(): CharacterSheet {
+    const sheet = loadSheetFixture('alarra');
+    const [, featCard] = loadSheetFixture('brenna').spellcasting;
+    return { ...sheet, spellcasting: [...sheet.spellcasting, { ...featCard, resource_ids: [] }] };
+}
+
+/** Brenna with a third casting card, which has uses of its own. */
+function threeCastingCards(): CharacterSheet {
+    const sheet = loadSheetFixture('brenna');
+    const [, featCard] = sheet.spellcasting;
+    const ringCard = { ...featCard, id: 'ring', resource_ids: ['brenna-res-ring'] };
+    return { ...sheet, spellcasting: [...sheet.spellcasting, ringCard] };
+}
+
+describe('SpellsTab beside Play', () => {
+    it.each(WIDE)('keeps card counters but no slot block in a %i-point window', async (width) => {
+        await setWindow({ width });
+        await render(<SpellsTab sheet={loadSheetFixture('brenna')} />);
+
+        expect(screen.getAllByTestId('casting-card').map(texts)).toEqual(BRENNA_CARDS);
+
+        expect(screen.getAllByRole('adjustable').map(({ props }) => props['aria-label'])).toEqual([
+            'Two slots',
+            'One casting',
+        ]);
+
+        expect(blocks()['1st level']).toContain('2 paths');
+
+        await screen.rerender(<SpellsTab sheet={loadSheetFixture('alarra')} />);
+
+        expect(Object.keys(blocks())).toEqual([
+            'Cantrips',
+            '1st level',
+            '2nd level',
+            '3rd level',
+            '4th level',
+        ]);
+
+        expect(screen.queryByRole('adjustable')).toBeNull();
+
+        expect(texts(screen.getByTestId('casting-card')).slice(-3)).toEqual([
+            '11 of 11 prepared',
+            "Plus 7 Life domain spells, which don't count",
+            'Change',
+        ]);
+
+        // A note, not a counter to spend from.
+        expect(blocks()['1st level'][0]).toBe('3 slots left');
+    });
+
+    it('drops and restores the slot block as the window crosses 720, keeping the search', async () => {
+        await render(<SpellsTab sheet={loadSheetFixture('alarra')} />);
+        await fireEvent.changeText(screen.getByLabelText('Find a prepared spell'), 'bless');
+
+        expect(Object.keys(blocks())).toEqual(['Spell slots', '1st level']);
+
+        await setWindow({ width: 720 });
+
+        expect(Object.keys(blocks())).toEqual(['1st level']);
+
+        await setWindow({ width: 719 });
+
+        expect(Object.keys(blocks())).toEqual(['Spell slots', '1st level']);
+
+        expect(screen.getByLabelText('Find a prepared spell')).toHaveProp('value', 'bless');
+    });
+
+    it('puts casting cards side by side from 1024, and stacks them below it', async () => {
+        await render(<SpellsTab sheet={loadSheetFixture('brenna')} />);
+        const cards = () => screen.getByTestId('casting-cards');
+
+        // The phone the test starts on.
+        expect(cards()).toHaveStyle({ flexDirection: 'column' });
+
+        await setWindow({ width: 1023 });
+
+        expect(cards()).toHaveStyle({ flexDirection: 'column' });
+
+        await setWindow({ width: 1024 });
+
+        expect(cards()).toHaveStyle({ flexDirection: 'row', flexWrap: 'wrap', gap: 12 });
+
+        // Two to a row.
+        for (const card of screen.getAllByTestId('casting-card')) {
+            expect(card).toHaveStyle({ flexBasis: '40%', flexGrow: 1 });
+        }
+    });
+
+    it('gives an odd last card its whole row and the layout of a card on its own', async () => {
+        await setWindow({ width: 1280 });
+        await render(<SpellsTab sheet={threeCastingCards()} />);
+        const cards = screen.getAllByTestId('casting-card');
+        const lines = cards.map((card) => texts(within(card).getByTestId('resource-line')));
+
+        expect(lines).toEqual([
+            ['Two slots'],
+            ['One casting'],
+            ['Ring of spell storing', 'Stored levels, refilled by hand'],
+        ]);
+
+        for (const card of cards.slice(0, 2)) expect(card).toHaveStyle({ flexBasis: '40%' });
+
+        expect(cards[2]).toHaveStyle({ width: '100%' });
+
+        expect(cards[2]).not.toHaveStyle({ flexBasis: '40%' });
+    });
+
+    it('stacks casting cards again when enlarged text needs the width', async () => {
+        await setWindow({ width: 1440, fontScale: 1.3 });
+        await render(<SpellsTab sheet={loadSheetFixture('brenna')} />);
+
+        expect(screen.getByTestId('casting-cards')).toHaveStyle({ flexDirection: 'row' });
+
+        await setFontScale(1.5);
+
+        expect(screen.getByTestId('casting-cards')).toHaveStyle({ flexDirection: 'column' });
+    });
+
+    it('gives a hint its own line only in a card that shares its row', async () => {
+        const brenna = loadSheetFixture('brenna');
+        await render(<SpellsTab sheet={brenna} />);
+        const lines = () => screen.getAllByTestId('resource-line').map(texts);
+        const besideUses = [
+            ['Two slots', 'Always cast at 3rd level, short rest'],
+            ['One casting', 'Cure wounds, once per long rest'],
+        ];
+
+        expect(lines()).toEqual(besideUses);
+
+        await setWindow({ width: 1023 });
+
+        expect(lines()).toEqual(besideUses);
+
+        await setWindow({ width: 1024 });
+
+        expect(lines()).toEqual([['Two slots'], ['One casting']]);
+
+        const pactOnly = { ...brenna, spellcasting: brenna.spellcasting.slice(0, 1) };
+        await screen.rerender(<SpellsTab sheet={pactOnly} />);
+
+        expect(lines()).toEqual(besideUses.slice(0, 1));
+    });
+
+    it('puts Change under the prepared total only in a card that shares its row', async () => {
+        await setWindow({ width: 1280 });
+        await render(<SpellsTab sheet={loadSheetFixture('alarra')} />);
+        const preparation = () => screen.getByTestId('preparation-row');
+
+        expect(preparation()).toHaveStyle({ flexDirection: 'row' });
+
+        await screen.rerender(<SpellsTab sheet={preparingWithFeat()} />);
+
+        expect(preparation()).toHaveStyle({ flexDirection: 'column' });
+
+        await setWindow({ width: 820 });
+
+        expect(preparation()).toHaveStyle({ flexDirection: 'row' });
     });
 });
