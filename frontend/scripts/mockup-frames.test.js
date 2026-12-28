@@ -1,7 +1,15 @@
 /** @jest-environment node */
 
 const { spawnSync } = require('node:child_process');
-const { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
+const {
+    appendFileSync,
+    cpSync,
+    mkdirSync,
+    mkdtempSync,
+    readFileSync,
+    rmSync,
+    writeFileSync,
+} = require('node:fs');
 const { tmpdir } = require('node:os');
 const path = require('node:path');
 
@@ -132,6 +140,84 @@ it('paints nothing until the page is ready, so edges always round the same way',
 
     expect(last).toBe('visible');
 });
+
+/**
+ * Gives the test gallery a stored font, drawn from a real one. Returns the font's file.
+ *
+ * @param quote - The quote mark around the font's address in the page's styles, or none.
+ */
+function storeFont(quote = '') {
+    const file = path.join(mockups, 'fonts/stored.woff2');
+    mkdirSync(path.dirname(file));
+    cpSync(path.join(repository, 'mockups/fonts/manrope.woff2'), file);
+    const style = `<style>@font-face { font-family: Stored; src: url(${quote}fonts/stored.woff2${quote}); } body { font-family: Stored; }</style>`;
+    appendFileSync(path.join(mockups, 'gallery.html'), style);
+    return file;
+}
+
+it('draws with the fonts stored beside the mockup', async () => {
+    const [plain] = await capture([{ frame: '1' }]);
+    storeFont();
+    const [first, second] = await capture([{ frame: '1' }, { frame: '1' }]);
+
+    expect(first.png.equals(plain.png)).toBe(false);
+
+    expect(second.png.equals(first.png)).toBe(true);
+});
+
+it.each([
+    ['no quotes', ''],
+    ['single quotes', "'"],
+    ['double quotes', '"'],
+])(
+    'fails when a stored font is missing, instead of drawing another, with %s around its address',
+    async (_name, quote) => {
+        rmSync(storeFont(quote));
+
+        await expect(capture([{ frame: '1' }])).rejects.toThrow(
+            'Frame 1: No file mockups/fonts/stored.woff2',
+        );
+    },
+);
+
+it.each(['character-sheet', 'character-list'])(
+    'refuses to take %s without either of its fonts, whatever the frame draws',
+    async (mockup) => {
+        cpSync(
+            path.join(repository, `mockups/${mockup}.html`),
+            path.join(mockups, `${mockup}.html`),
+        );
+        cpSync(path.join(repository, 'mockups/fonts'), path.join(mockups, 'fonts'), {
+            recursive: true,
+        });
+
+        for (const font of ['manrope', 'space-grotesk']) {
+            const file = path.join(mockups, `fonts/${font}.woff2`);
+            rmSync(file);
+            await expect(capture([{ mockup, frame: '1' }])).rejects.toThrow(
+                `Frame 1: No file mockups/fonts/${font}.woff2`,
+            );
+            cpSync(path.join(repository, `mockups/fonts/${font}.woff2`), file);
+        }
+    },
+);
+
+it.each(['character-sheet', 'character-list'])(
+    'takes %s with its own fonts and nothing from the network',
+    async (mockup) => {
+        const { origin, loaded } = await withCaptureBrowser(async (tab) => {
+            await captureMockups(tab, [{ mockup, frame: '1' }], { save() {} });
+            return tab.evaluate(`({
+                origin: location.origin,
+                loaded: performance.getEntriesByType('resource').map(({ name }) => name),
+            })`);
+        });
+
+        expect(loaded).toContain(`${origin}/fonts/space-grotesk.woff2`);
+
+        expect(loaded.filter((url) => !url.startsWith(origin))).toEqual([]);
+    },
+);
 
 it('puts motion back once the mockups are taken', async () => {
     const reduced = await withCaptureBrowser(async (tab) => {
