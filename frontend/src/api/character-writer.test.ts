@@ -395,6 +395,15 @@ describe('when a change fails', () => {
         expect(sent().filter(({ method }) => method === 'POST')).toHaveLength(1);
     });
 
+    it('fetches a sheet that the cache has dropped before saving over it', async () => {
+        writer.editNotes('Typed before leaving');
+        client.removeQueries({ queryKey: characterSheetQueryKey('brenna') });
+        writer.saveNotes();
+        await respond(200, { ...brenna, lock_version: 4 });
+
+        expect(last().body).toEqual({ lock_version: 4, notes: 'Typed before leaving' });
+    });
+
     it('never moves a rest to a version its preview did not show', async () => {
         void setPactSlots(0);
         void writer.submit('rest', { lock_version: 0, length: 'short', hit_dice: [] });

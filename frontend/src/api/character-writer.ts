@@ -126,15 +126,8 @@ function createCharacterWriter(client: QueryClient, id: string) {
         listeners.forEach((listener) => listener());
     }
 
-    /**
-     * Saves a change once those before it are done. Repeating the latest one changes nothing. A
-     * counter's new value replaces one that's still waiting.
-     *
-     * @param path - Which request to send, such as `money` or `resources/12`.
-     * @param body - The change, with the version of the sheet on screen, or of the rest's preview.
-     * @returns The sheet once it's saved, or null if it wasn't, which `failures` then explains.
-     */
-    function submit<Path extends WritePath>(path: Path, body: SheetWrites[Path]) {
+    /** Adds a change to the queue, unless one that's already there covers it. */
+    function enqueue<Path extends WritePath>(path: Path, body: SheetWrites[Path]) {
         const latest = queue.findLast((change) => change.path === path);
         if (latest && sameApartFromVersion(latest.body, body)) return latest.done;
 
@@ -168,12 +161,11 @@ function createCharacterWriter(client: QueryClient, id: string) {
 
             queue.shift();
             const { path, body } = change;
-            if (failure) update({ failures: { ...state.failures, [path]: { ...failure, body } } });
+            let { failures } = state;
+            if (failure) failures = { ...failures, [path]: { ...failure, body } };
             // A count that was refused no longer matters once a later one is saved.
-            else
-                update({
-                    failures: replacesValue(path) ? without(state.failures, path) : state.failures,
-                });
+            else if (replacesValue(path)) failures = without(failures, path);
+            update({ failures });
             change.finish(failure ? null : (currentSheet() ?? null));
         }
     }
@@ -247,13 +239,16 @@ function createCharacterWriter(client: QueryClient, id: string) {
             return null;
         } catch (caught) {
             const error = caught as Error;
-            const status = error instanceof ApiError ? error.status : null;
-            if (error instanceof MissingConfigError) return { reason: 'refused', error };
-            if (status && status < 500 && status !== 409) return { reason: 'refused', error };
+            const stale = error instanceof ApiError && error.status === 409;
+            // Without its settings the app sends nothing. A 5xx says nothing about what was saved.
+            const refused =
+                error instanceof MissingConfigError ||
+                (error instanceof ApiError && error.status < 500 && !stale);
+            if (refused) return { reason: 'refused', error };
 
             refreshDue = true;
             if (await refreshIfDue()) return { reason: 'unreachable', error };
-            return { reason: status === 409 ? 'stale' : 'unconfirmed', error };
+            return { reason: stale ? 'stale' : 'unconfirmed', error };
         }
     }
 
@@ -272,6 +267,16 @@ function createCharacterWriter(client: QueryClient, id: string) {
         }
     }
 
+    /** Saves the draft, if there is one and no choice is waiting. */
+    function saveNotes() {
+        const { draft, conflict } = state.notes;
+        if (draft === null || conflict) return;
+
+        // `saveNote` looks up the version and the latest text when its turn comes.
+        const lock_version = currentSheet()?.lock_version ?? 0;
+        void enqueue('notes', { lock_version, notes: draft || null });
+    }
+
     return {
         /** The same object until something changes, as `useSyncExternalStore` needs. */
         getState: () => state,
@@ -284,7 +289,17 @@ function createCharacterWriter(client: QueryClient, id: string) {
             };
         },
 
-        submit,
+        /**
+         * Saves a change once those before it are done. Repeating the latest one changes nothing. A
+         * counter's new value replaces one that's still waiting.
+         *
+         * @param path - Which request to send, such as `money` or `resources/12`.
+         * @param body - The change, with the version of the sheet on screen, or of the rest's preview.
+         * @returns The sheet once it's saved, or null if it wasn't, which `failures` then explains.
+         */
+        submit<Path extends Exclude<WritePath, 'notes'>>(path: Path, body: SheetWrites[Path]) {
+            return enqueue(path, body);
+        },
 
         /** Forgets the failure of one kind of change, such as when the player closes its pad. */
         dismissFailure(path: WritePath) {
@@ -299,14 +314,7 @@ function createCharacterWriter(client: QueryClient, id: string) {
             update({ notes: { ...state.notes, draft: text, saved: false } });
         },
 
-        /** Saves the draft, if there is one and no choice is waiting. */
-        saveNotes() {
-            const { draft, conflict } = state.notes;
-            if (draft === null || conflict) return;
-
-            const lock_version = currentSheet()?.lock_version ?? 0;
-            void submit('notes', { lock_version, notes: draft || null });
-        },
+        saveNotes,
 
         /** Settles a conflict by dropping the draft. */
         keepSavedNote() {
@@ -319,7 +327,7 @@ function createCharacterWriter(client: QueryClient, id: string) {
 
             ownNotes = new Set([state.notes.conflict.saved]);
             update({ notes: { ...state.notes, conflict: null } });
-            this.saveNotes();
+            saveNotes();
         },
     };
 }
