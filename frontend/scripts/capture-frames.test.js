@@ -51,7 +51,6 @@ const APP = (api) => `<!doctype html>
 /**
  * Stands in for a wide sheet with Spells open. Its tabs only answer a real press, as `click()` from a
  * script would pass even with something over them. Its query changes one thing:
- * - `?dark` gives it another background, to tell it from the plain page.
  * - `?unselected` shows a pressed tab's text without selecting the tab.
  * - `?stuck` ignores the wheel.
  * - `?together` scrolls Play along with Stats.
@@ -80,7 +79,6 @@ const WIDE_SHEET = `<!doctype html>
             panel.dataset.testid = 'sheet-column-stats';
             panel.innerHTML = '<p>Saving throws</p><h2>Skills</h2><p>Acrobatics</p>';
         });
-        if (location.search === '?dark') document.body.style.background = 'black';
         if (location.search === '?shrinks') {
             panel.style.overflowAnchor = 'none';
             const shrink = () => { panel.firstElementChild.style.height = '700px'; };
@@ -234,27 +232,20 @@ it('waits for a pressed tab to be selected, not only for its text', async () => 
 });
 
 it('never takes the last page for the one it opened', async () => {
-    const dark = { ...wide, route: '/wide?dark', tab: 'spells', shows: 'Cantrips' };
-    await capture([{ ...dark, frame: 'expected' }]);
-
-    // Chromium can acknowledge a navigation before it replaces the page. This always does, by long
-    // enough for a check of the old page to pass.
+    // Chromium can acknowledge a navigation before it replaces the page. This one never replaces it.
     smokeTest.mockImplementation(async (tab) => {
         const { send } = tab;
-        tab.send = (method, params) => {
-            if (method !== 'Page.navigate') return send(method, params);
-            setTimeout(() => send(method, params), 500);
-            return Promise.resolve({});
-        };
+        tab.send = async (method, params) =>
+            method === 'Page.navigate' && params.url.endsWith('?held') ? {} : send(method, params);
     });
-    await capture([
-        { ...dark, frame: 't1', route: '/wide', data: 'seeded' },
-        { ...dark, frame: 't2', data: 'seeded' },
-    ]);
+    const entry = { ...wide, data: 'seeded', tab: 'spells', shows: 'Cantrips' };
 
-    expect(shot('t1').equals(shot('expected'))).toBe(false);
-
-    expect(shot('t2').equals(shot('expected'))).toBe(true);
+    await expect(
+        capture([
+            { ...entry, frame: 't1' },
+            { ...entry, frame: 't2', route: '/wide?held' },
+        ]),
+    ).rejects.toThrow('Frame t2: The spells tab never appeared');
 });
 
 it('scrolls Stats alone to Skills', async () => {
