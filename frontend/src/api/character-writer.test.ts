@@ -567,6 +567,9 @@ describe('notes', () => {
             });
 
             saveNote('Mine, with more');
+
+            expect(writer.getState().saving).toEqual({});
+
             await flush();
 
             expect(requests).toHaveLength(2);
@@ -637,6 +640,8 @@ describe('notes', () => {
 
         expect(requests).toHaveLength(3);
 
-        expect(writer.getState().saving).toEqual({});
+        expect(writer.getState()).toMatchObject({
+            notes: { draft: null, saved: false, conflict: null },
+        });
     });
 });
