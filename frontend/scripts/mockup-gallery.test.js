@@ -1,5 +1,6 @@
 /** @jest-environment node */
-// cspell:words addmark bsheet castbtn dplate footbar notefoot riso shead spanel
+// cspell:words addmark bsheet castbtn concend dclose dcol dplate dvar facegrid footbar notearea notefoot notestatus
+// cspell:words notewrap riso rollconfirm rollnote shead spanel
 
 const { readFileSync } = require('node:fs');
 const path = require('node:path');
@@ -26,7 +27,7 @@ const LIVE_PLAY = {
     'status-zero': ['68', 'd64', 't73'],
     'status-several': ['69', 'd65', 't74'],
     'add-condition': ['70', 'd66', 't75'],
-    'compact-status': ['71', 't76', 't77', 't78'],
+    'compact-status': ['71', 't76', 't77', 't78', 't84'],
     'rest-pools': ['72', 'd67', 't79'],
     'rest-split': ['73', 'd68', 't80'],
     'rest-exhausted': ['74', 'd69', 't81'],
@@ -36,8 +37,26 @@ const LIVE_PLAY = {
 
 /** Reads the page. It's text because Jest would rewrite a function defined here. */
 const INSPECT = `(async () => {
+    /**
+     * How far a control's area can go before a scrolling parent cuts it off. That's the parent's sides, and
+     * the ends of what it holds, because a player can scroll to anything between them.
+     */
+    function limitsOf(control) {
+        const scroller = control.closest('.bsheet > .body, .spanel > .body, .dcol');
+        if (!scroller) return { left: -Infinity, right: Infinity, top: -Infinity, bottom: Infinity };
+        const { left, right, top, bottom } = scroller.getBoundingClientRect();
+        const end = Math.max(...[...scroller.children].map((child) => child.getBoundingClientRect().bottom));
+        return {
+            left,
+            right,
+            top: top - scroller.scrollTop,
+            bottom: Math.max(bottom, end + parseFloat(getComputedStyle(scroller).paddingBottom)),
+        };
+    }
+
     /** Where a control answers: its box, extended by its ::after, which is placed from inside its border. */
     function areaOf(control) {
+        const limits = limitsOf(control);
         const box = control.getBoundingClientRect();
         const after = getComputedStyle(control, '::after');
         const border = getComputedStyle(control);
@@ -47,10 +66,10 @@ const INSPECT = `(async () => {
                 : 0;
         return {
             name: control.getAttribute('aria-label') ?? control.innerText.split('\\n')[0],
-            left: box.left - reach('left'),
-            right: box.right + reach('right'),
-            top: box.top - reach('top'),
-            bottom: box.bottom + reach('bottom'),
+            left: Math.max(limits.left, box.left - reach('left')),
+            right: Math.min(limits.right, box.right + reach('right')),
+            top: Math.max(limits.top, box.top - reach('top')),
+            bottom: Math.min(limits.bottom, box.bottom + reach('bottom')),
         };
     }
 
@@ -76,7 +95,7 @@ const INSPECT = `(async () => {
     }
 
     // What's open over the sheet, what this milestone adds to it, or a pushed screen.
-    const surface = ['.bsheet, .spanel', '.block:has(.notefoot.roomy)', '.res:has(> .warn)', '.short .dplate', '.riso']
+    const surface = ['.bsheet, .spanel', '.block:has(.notefoot.roomy)', '.res:has(> .warn)', '.dvar', '.short .dplate', '.riso']
         .map((selector) => document.querySelector(selector))
         .find(Boolean);
     surface.id = 'surface';
@@ -107,6 +126,7 @@ const INSPECT = `(async () => {
 const CHANGED = {
     'rest-short': ['12', 'd10', 't12'],
     'status-brenna': ['48', 'd45', 't48'],
+    'roll-table': ['56', 'd52', 't55'],
     'roll-app': ['57', 'd53', 't56'],
 };
 
@@ -114,20 +134,35 @@ const CHANGED = {
 let drawn;
 
 beforeAll(async () => {
-    drawn = {};
-    const frames = [...Object.values(LIVE_PLAY).flat(), ...Object.values(CHANGED).flat()];
+    const frames = [
+        ...Object.values(LIVE_PLAY).flat(),
+        ...CHANGED['rest-short'],
+        ...CHANGED['roll-app'],
+    ];
+    drawn = await useFrames(frames, `${PAGE_CHECKS}\n${INSPECT}`);
+});
+
+/** Opens frames one at a time, runs a script in each, and returns what it gave by frame number. */
+async function useFrames(frames, script) {
+    const results = {};
     await withCaptureBrowser((tab) =>
         captureMockups(
             tab,
             frames.map((frame) => ({ mockup: 'character-sheet', frame })),
             {
                 save: async ({ frame }) => {
-                    drawn[frame] = await tab.evaluate(`${PAGE_CHECKS}\n${INSPECT}`);
+                    results[frame] = await tab.evaluate(script);
                 },
             },
         ),
     );
-});
+    return results;
+}
+
+/** The same result for each frame, to compare with what `useFrames` returns. */
+function eachOf(frames, result) {
+    return Object.fromEntries(frames.map((frame) => [frame, result]));
+}
 
 /** The contract's example with this name. */
 function example(file, name) {
@@ -208,9 +243,9 @@ it('moves a recovered die only where one can go', () => {
 });
 
 it('opens Status from every compact plate', () => {
-    // Four phone plates, and one plate in each short window.
+    // Four phone plates, one plate in each short window, and two at double text size.
     expect(LIVE_PLAY['compact-status'].map((frame) => drawn[frame].waysToStatus)).toEqual([
-        4, 1, 1, 1,
+        4, 1, 1, 1, 2,
     ]);
 });
 
@@ -280,13 +315,101 @@ it('says the roll only takes effect with the rest', () => {
     }
 });
 
-it('offers End concentration in Status and in the reminder', () => {
-    for (const frame of [...LIVE_PLAY['save-reminder'], ...CHANGED['status-brenna']]) {
-        expect([frame, drawn[frame].text]).toEqual([
-            frame,
-            expect.stringContaining('End concentration'),
-        ]);
-    }
+it('reads a manual roll the same way once its last die is entered', async () => {
+    const frames = CHANGED['roll-table'];
+    const rolls = await useFrames(
+        frames,
+        `(() => {
+            const roll = document.querySelector('.roll');
+            const button = roll.querySelector('.rollconfirm');
+            const before = [button.innerText, button.disabled];
+            [...roll.querySelectorAll('.facegrid button')].find((face) => face.innerText === '6').click();
+            return { before, after: [button.innerText, button.disabled], note: roll.querySelector('.rollnote').innerText };
+        })()`,
+    );
+
+    expect(rolls).toEqual(
+        eachOf(frames, {
+            before: ['Enter both dice', true],
+            after: ['Use this roll', false],
+            note: expect.stringContaining('when you take the short rest.'),
+        }),
+    );
+});
+
+it('puts End concentration with the spell it ends in Status', async () => {
+    const frames = CHANGED['status-brenna'];
+    const blocks = await useFrames(frames, `document.querySelector('.concend').innerText`);
+
+    expect(blocks).toEqual(
+        eachOf(frames, expect.stringMatching(/^Concentrating on Hex\.[^]*End concentration$/)),
+    );
+});
+
+it('takes a phone sheet away when it closes, and brings it back', async () => {
+    const frames = ['save-reminder', 'hp-zero', 'status-zero', 'status-several', 'roll-total'].map(
+        (state) => LIVE_PLAY[state][0],
+    );
+    const shown = await useFrames(
+        frames,
+        `(() => {
+            const sheet = document.querySelector('.bsheet');
+            const isShown = () => sheet.getClientRects().length > 0;
+            const open = isShown();
+            sheet.querySelector('.menuitem.close').click();
+            const closed = isShown();
+            document.activeElement.click();
+            return [open, closed, isShown()];
+        })()`,
+    );
+
+    expect(shown).toEqual(eachOf(frames, [true, false, true]));
+});
+
+it('never calls a failed or clashing note saved, however much is typed', async () => {
+    const frames = [...LIVE_PLAY['note-failed'], ...LIVE_PLAY['note-conflict']];
+    // The gallery's other notes read Saved 900 milliseconds after the last key.
+    const statuses = await useFrames(
+        frames,
+        `(async () => {
+            const note = document.querySelector('[data-part=brenna-notes] .notearea');
+            const status = note.closest('.notewrap').querySelector('.notestatus');
+            const before = status.innerText;
+            note.focus();
+            note.value += ' More.';
+            note.dispatchEvent(new Event('input', { bubbles: true }));
+            await new Promise((resolve) => setTimeout(resolve, 1000));
+            note.blur();
+            return [before, status.innerText];
+        })()`,
+    );
+    const failed = 'Not saved. Your text is kept here.';
+    const paused = 'Kept on this device until you choose.';
+
+    expect(statuses).toEqual({
+        ...eachOf(LIVE_PLAY['note-failed'], [failed, failed]),
+        ...eachOf(LIVE_PLAY['note-conflict'], [paused, paused]),
+    });
+});
+
+it('keeps focus out of the column under a side panel until it closes', async () => {
+    const frames = ['t77', 't78', 'd62', 't71', 'd69', 't81'];
+    const reached = await useFrames(
+        frames,
+        `(() => {
+            const canFocus = (column) => {
+                const control = [...document.querySelectorAll(column + ' :is(button, [tabindex="0"])')]
+                    .find((candidate) => candidate.getClientRects().length > 0);
+                control.focus();
+                return document.activeElement === control;
+            };
+            const open = [canFocus('.dcol:first-child'), canFocus('.dcol:last-child')];
+            document.querySelector('.spanel .dclose').click();
+            return [...open, canFocus('.dcol:last-child')];
+        })()`,
+    );
+
+    expect(reached).toEqual(eachOf(frames, [true, false, true]));
 });
 
 it('keeps every new frame usable: inside its width, easy to tap and its main action on screen', () => {

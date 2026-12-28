@@ -1035,10 +1035,11 @@ button.mark:has(+ .addmark.icon)::after{right:-1px}
 .riso .notelbl{color:var(--dim)}
 
 /* ---- a long bottom sheet ----
-   It leaves 96 of the window showing above it. Its title and Close stay put while its body scrolls. */
-.bsheet.tall{display:flex;flex-direction:column;max-height:716px}
-.bsheet.tall > .menuitem.close{flex:none;margin-top:14px}
-.bsheet > .body{position:relative;display:block;flex:0 1 auto;min-height:0;padding:0;overflow-y:auto;scrollbar-width:none}
+   It leaves 96 of the window showing above it. Its title and Close stay put while its body scrolls.
+   The body ends 4 below its last control, because it clips the part of a touch area that reaches past it. */
+.bsheet.tall:not([hidden]){display:flex;flex-direction:column;max-height:716px}
+.bsheet.tall > .menuitem.close{flex:none;margin-top:10px}
+.bsheet > .body{position:relative;display:block;flex:0 1 auto;min-height:0;padding:0 0 4px;overflow-y:auto;scrollbar-width:none}
 .bsheet > .body::-webkit-scrollbar{display:none}
 .bsheet > .body > .prep{padding:3px 8px;min-height:48px}
 .bsheet > .body > .padnote{margin:10px 8px 0}
@@ -1072,6 +1073,16 @@ button.mark:has(+ .addmark.icon)::after{right:-1px}
    Only its plus. An icon doesn't grow with the text, so it stays when the mark has to go. */
 .addmark.icon{width:28px;height:28px;padding:0;justify-content:center;flex:none}
 .addmark.icon svg{width:13px;height:13px}
+
+/* The app's own sizes at double text: hit points and Rest follow it, the rest stop at 1.4, and the ring at 1.3. */
+.desk.short .dplate.large{margin:0 -16px;padding-left:16px}
+.desk.short .dplate.large .sname{font-size:23.1px}
+.dplate.large .minihp{font-size:25px}
+.dplate.large .restbtn{font-size:24px}
+.dplate.large .tile b{font-size:23.8px}
+.dplate.large .tile em{font-size:14px}
+.dplate.large .ac{width:60px;height:60px;font-size:22px}
+.dplate.large .ac em{font-size:10.5px}
 
 /* ---- rest: pools, and a recovery the player can split ---- */
 .rankseg button small{font-size:11px;font-weight:500}
@@ -10443,7 +10454,7 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
   <button class="icnbtn" aria-label="Back to characters"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 3 5 8l5 5"/></svg></button>
   <h2 class="sname">Brenna Duskhollow</h2>
   <slot data-part="brenna-short-marks"></slot>
-  <button class="minihp" aria-label="Hit points 31 of 44, 5 temporary, open the pad" aria-haspopup="dialog" aria-expanded="false"><b>31</b>/44<em>+5 temp</em></button>
+  <button class="minihp" aria-label="Hit points 31 of 44, 5 temporary, open the pad" aria-haspopup="dialog" aria-expanded="false"><b>31</b>/44<em data-part="brenna-short-temp"></em></button>
   <div class="rail">
     <div class="ac" role="button" tabindex="0" aria-label="Armor class 13"><span>13<em>AC</em></span></div>
     <button class="tile"><b>+2</b><em>Initiative</em></button>
@@ -10683,6 +10694,13 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
   <button class="mark" data-t="bad" aria-label="Slowed, open status" aria-haspopup="dialog" aria-expanded="false">Slowed</button>
 </template>
 
+<template id="tpl-part-brenna-short-temp">+5 temp</template>
+<template id="tpl-part-brenna-short-temp-large">+5</template>
+
+<template id="tpl-part-brenna-short-marks-large">
+  <button class="addmark icon" aria-label="Open status: inspiration, conditions and exhaustion" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg></button>
+</template>
+
 <template id="tpl-part-brenna-short-marks-add">
   <button class="mark" data-t="conc" aria-label="Concentrating on Hex, open Hex">Hex</button>
   <button class="addmark icon" aria-label="Open status: inspiration, conditions and exhaustion" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg></button>
@@ -10705,7 +10723,7 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
 
 <template id="tpl-part-brenna-notes-failed">
   <h3 class="bhead">Notes <span>Saves as you type</span></h3>
-  <div class="notewrap expanded"><textarea class="notearea" aria-label="Notes about Brenna">Owes the Fiend one favor, unspecified.
+  <div class="notewrap expanded" data-unsaved><textarea class="notearea" aria-label="Notes about Brenna">Owes the Fiend one favor, unspecified.
 Sunless Crown: the third door on the left is a mimic.
 Session 11: the ferryman takes silver, not gold.
 Brother Tamsin keeps a ledger of everyone who visits the shrine.
@@ -10721,7 +10739,7 @@ Session 14: the ferry leaves at dawn, with or without us.</textarea><div class="
   <p class="notelbl">The newer note, from where it differs</p>
   <p class="notetext">Session 14: the ferry takes gold after all. Two each way.</p>
   <p class="notelbl">Your draft</p>
-  <div class="notewrap expanded"><textarea class="notearea" aria-label="Your draft of the notes about Brenna">Owes the Fiend one favor, unspecified.
+  <div class="notewrap expanded" data-unsaved><textarea class="notearea" aria-label="Your draft of the notes about Brenna">Owes the Fiend one favor, unspecified.
 Sunless Crown: the third door on the left is a mimic.
 Session 11: the ferryman takes silver, not gold.
 Brother Tamsin keeps a ledger of everyone who visits the shrine.
@@ -11313,6 +11331,17 @@ Session 14: the ferry leaves at dawn, with or without us.</textarea><div class="
   <div class="shead attached dplate" data-part="*-plate"></div>
   <div class="dmain" data-part="cols-tablet" data-tab="1">
     <div class="spanel riso" role="dialog" aria-label="Rest" data-part="brenna-rest-short"></div>
+  </div>
+</div>
+</template>
+
+<template id="tpl-t-short-large" data-size="844x390">
+<div class="desk tablet portrait short" data-who="brenna" data-swap="brenna-plate:brenna-short-plate brenna-short-marks:brenna-short-marks-large brenna-short-temp:brenna-short-temp-large">
+  <div class="body dvar">
+    <p class="anno">At double text size, on a phone 844 wide. The mark goes and the plus stays.</p>
+    <div class="shead attached dplate large" data-part="*-plate"></div>
+    <p class="anno">At 720, the narrowest wide window.</p>
+    <div class="shead attached dplate large" style="width:720px" data-part="*-plate"></div>
   </div>
 </div>
 </template>
@@ -11924,7 +11953,9 @@ Session 14: the ferry leaves at dawn, with or without us.</textarea><div class="
     {id:'d-roll-total', desktop:true, label:'One total for five dice or more',
      note:'The number pad stays, and the total takes typing too.'},
     {id:'t-roll-total', tablet:true, label:'One total for five dice or more',
-     note:'The same pad in the right column.'}
+     note:'The same pad in the right column.'},
+    {id:'t-short-large', tablet:true, label:'Status at double text size, phone held sideways',
+     note:'The short wide plate with the text at double size, last so that no number moves. The mark goes and the plus stays. The name takes what is left.'}
   ];
 
   /**
@@ -12765,7 +12796,10 @@ Session 14: the ferry leaves at dawn, with or without us.</textarea><div class="
   onEach('.notearea', function(ta){
     var wrap = ta.closest('.notewrap'), status = wrap.querySelector('.notestatus'), show = wrap.querySelector('.noteshow');
     ta.addEventListener('input', function(){
-      sizeNote(ta); status.textContent = 'Saving';
+      sizeNote(ta);
+      // A note that failed or clashed stays unsaved however much is typed.
+      if(wrap.hasAttribute('data-unsaved')) return;
+      status.textContent = 'Saving';
       clearTimeout(ta._save); ta._save = setTimeout(function(){ status.textContent = 'Saved'; }, 900);
     });
     ta.addEventListener('focus', function(){ sizeNote(ta); });
@@ -12820,6 +12854,22 @@ Session 14: the ferry leaves at dawn, with or without us.</textarea><div class="
     });
   });
 
+  /**
+   * Shows or hides a side panel, rings or unrings its opener, and keeps focus and taps out of what it covers:
+   * the last column, and on desktop the tabs above that column too.
+   *
+   * @param desk - The screen that holds the panel.
+   * @param open - Whether the panel shows.
+   */
+  function setPanel(desk, open){
+    var opener = desk.dataset.opener && desk.querySelector(desk.dataset.opener);
+    desk.querySelector('.spanel').hidden = !open;
+    if(opener) opener.setAttribute('aria-expanded', open ? 'true' : 'false');
+    desk.querySelectorAll(desk.classList.contains('tablet') ? '.dcol:last-child' : '.dcol:last-child, .dtabs')
+      .forEach(function(covered){ covered.inert = open; });
+    return opener;
+  }
+
   // The third column's tabs switch its panels.
   onEach('.dtabs', function(list){
     var panels = list.closest('.dmain').querySelectorAll('.dcol [role=tabpanel]');
@@ -12830,11 +12880,7 @@ Session 14: the ferry leaves at dawn, with or without us.</textarea><div class="
       sync();
       // Where the tabs sit above an open side panel, choosing one closes it.
       var desk = list.closest('.desk'), panel = desk.querySelector('.spanel');
-      if(e.target.closest('[role=tab]') && panel && !panel.hidden){
-        panel.hidden = true;
-        var opener = desk.querySelector(desk.dataset.opener);
-        if(opener) opener.setAttribute('aria-expanded', 'false');
-      }
+      if(e.target.closest('[role=tab]') && panel && !panel.hidden) setPanel(desk, false);
     });
     list.addEventListener('keydown', sync);
     sync();
@@ -12843,17 +12889,13 @@ Session 14: the ferry leaves at dawn, with or without us.</textarea><div class="
   // Side panels are not modal. The opener keeps its pressed ring while one is
   // open, Close or Escape hides it and returns focus, and the opener reopens it.
   onEach('.spanel', function(panel){
-    var desk = panel.closest('.desk'), opener = desk.dataset.opener && desk.querySelector(desk.dataset.opener);
-    function setOpen(open){
-      panel.hidden = !open;
-      if(opener) opener.setAttribute('aria-expanded', open ? 'true' : 'false');
-    }
-    function close(){ setOpen(false); if(opener) opener.focus(); }
+    var desk = panel.closest('.desk'), opener = setPanel(desk, !panel.hidden);
+    function close(){ setPanel(desk, false); if(opener) opener.focus(); }
     panel.addEventListener('keydown', function(e){ if(e.key === 'Escape'){ e.preventDefault(); close(); } });
     panel.querySelector('.dclose').addEventListener('click', close);
     if(opener) opener.addEventListener('click', function(){
       if(!panel.hidden) return;
-      setOpen(true);
+      setPanel(desk, true);
       var list = focusablesIn(panel); if(list.length) list[0].focus();
     });
   });

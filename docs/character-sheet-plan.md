@@ -1166,10 +1166,17 @@ Loading, couldn't load, not found and Kethra are drawn at 1440 by 900, 1180 by
 
 ### Live play, 28 December 2026
 
-Phone frames 63 to 76, desktop d59 to d71 and tablet t68 to t83. Rest and the
-roll are drawn on a landscape tablet and the rest in portrait. The numbers and
+Phone frames 63 to 76, desktop d59 to d71 and tablet t68 to t84. The numbers and
 messages come from the examples in `contracts/character-sheet/writes`. They sit
 at the end of the gallery, so no older frame changed its number.
+
+- Tablet frames t68 to t75, for notes, counters, hit points and Status, are
+  portrait, 820 by 1180.
+- t76 to t78 and t84 are short wide windows, a phone held sideways at 844 by
+  390. t84 has the text at double size.
+- t79 to t83, for Rest and the roll, are landscape, 1180 by 820.
+
+What they settle:
 
 - A failed save shows beside the change that caused it. A counter goes back to
   the number the server holds and offers Try again. A note keeps its text.

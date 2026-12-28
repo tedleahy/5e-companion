@@ -1047,10 +1047,11 @@ button.mark{font-family:inherit;cursor:pointer}
 .riso .notelbl{color:var(--dim)}
 
 /* ---- a long bottom sheet ----
-   It leaves 96 of the window showing above it. Its title and Close stay put while its body scrolls. */
-.bsheet.tall{display:flex;flex-direction:column;max-height:716px}
-.bsheet.tall > .menuitem.close{flex:none;margin-top:14px}
-.bsheet > .body{position:relative;display:block;flex:0 1 auto;min-height:0;padding:0;overflow-y:auto;scrollbar-width:none}
+   It leaves 96 of the window showing above it. Its title and Close stay put while its body scrolls.
+   The body ends 4 below its last control, because it clips the part of a touch area that reaches past it. */
+.bsheet.tall:not([hidden]){display:flex;flex-direction:column;max-height:716px}
+.bsheet.tall > .menuitem.close{flex:none;margin-top:10px}
+.bsheet > .body{position:relative;display:block;flex:0 1 auto;min-height:0;padding:0 0 4px;overflow-y:auto;scrollbar-width:none}
 .bsheet > .body::-webkit-scrollbar{display:none}
 .bsheet > .body > .prep{padding:3px 8px;min-height:48px}
 .bsheet > .body > .padnote{margin:10px 8px 0}
@@ -2447,7 +2448,7 @@ button.mark:has(+ .addmark.icon)::after{right:-1px}
       <tr><td>Mark</td><td>The compact header's single mark, with the same <a href="#marks">priority order</a> and 112px limit. With no mark to show, the dashed Condition control takes the slot. Beside a mark it is the <a href="#marks">plus alone</a>.</td></tr>
       <tr><td>Hit points</td><td>The compact header's button, with "+5 temp" spelled out.</td></tr>
       <tr><td>Rail</td><td>The 46px ring and the tiles. Each tile is as wide as its text, and at least 44.</td></tr>
-      <tr><td>Enlarged text</td><td>The name and tiles grow to 1.4 times, the ring to 1.3 and the hit points to 2. Above 1.3 the mark is left out and the Condition control is its plus alone, as in the compact header.</td></tr>
+      <tr><td>Enlarged text</td><td>The name and tiles grow to 1.4 times, the ring to 1.3 and the hit points to 2. Above 1.3 the mark is left out and the Condition control is its plus alone, as in the compact header. Everything still fits at 720 and double size, but Brenna Duskhollow is down to &ldquo;Br&hellip;&rdquo;.</td></tr>
       <tr><td>Loading, failed, not found</td><td>The same plate as in a taller window. It is already one row.</td></tr>
     </tbody>
   </table>
@@ -2709,7 +2710,7 @@ button.mark:has(+ .addmark.icon)::after{right:-1px}
       <tr><td>Close</td><td>An outlined row, centred, 48 tall. Escape and the scrim do the same. Closing returns focus to the opener.</td></tr>
       <tr><td>Modality</td><td><code>role="dialog"</code> with <code>aria-modal="true"</code> and an <code>aria-label</code>. The page behind is <code>inert</code> and focus is trapped. The opener carries <code>aria-haspopup="dialog"</code> and <code>aria-expanded</code>, and shows the pressed ring while its sheet is open.</td></tr>
       <tr><td>Layering</td><td>The sheet is its own layer: the page's primary under the scrim does not count against the sheet's. See the Layers rule under <a href="#buttons">buttons</a>. A roll that starts inside a pad replaces the pad's content in place, so no sheet opens over a sheet.</td></tr>
-      <tr><td>Long sheets</td><td><code>.bsheet.tall</code> stops 96 below the top of the window, so the page still shows above it. Its <code>.body</code> scrolls, and the title and Close don't.</td></tr>
+      <tr><td>Long sheets</td><td><code>.bsheet.tall</code> stops 96 below the top of the window, so the page still shows above it. Its <code>.body</code> scrolls, and the title and Close don't. The body ends 4 below its last control, because a scrolling box cuts off any touch area that reaches past it.</td></tr>
       <tr><td>From 720 wide</td><td>The same content opens in the <a href="#side-panel">side panel</a> instead, with no scrim and no Close row.</td></tr>
       <tr><td>What uses it</td><td>The sheet menu, the <a href="#marks">status picker</a>, and the <a href="#pads">hit point pad</a>. Detail screens stay full-screen pushes, and anything that commits from a footer stays a pushed screen.</td></tr>
     </tbody>
@@ -3085,7 +3086,7 @@ Session 14: the ferry leaves at dawn, with or without us.</textarea><div class="
     <thead><tr><th>Part</th><th>Spec</th></tr></thead>
     <tbody>
       <tr><td>Counter</td><td>A <a href="#displays">warning strip</a> on the wash, the full width of the row under it. It says what didn't happen and what is left, with Try again. <code>role="alert"</code>.</td></tr>
-      <tr><td>Note</td><td>The status line turns to <code>--accent-text</code> at 700 and reads &ldquo;Not saved. Your text is kept here.&rdquo;, with Try again beside it. The foot sits 8 below the field, so the button's touch area stays clear of the text.</td></tr>
+      <tr><td>Note</td><td>The status line turns to <code>--accent-text</code> at 700 and reads &ldquo;Not saved. Your text is kept here.&rdquo;, with Try again beside it. Typing more doesn't clear it; only a save does. The foot sits 8 below the field, so the button's touch area stays clear of the text.</td></tr>
       <tr><td>Note changed elsewhere</td><td>Saving pauses. The strip says so, then the newer note from where the two differ, then the draft, still editable. Two equal secondary buttons choose. Neither is the primary, because each deletes the other's text.</td></tr>
       <tr><td>A control that can't act</td><td>A disabled stepper or secondary button takes a <code>--rule</code> border and dim text, and loses its shadow.</td></tr>
     </tbody>
