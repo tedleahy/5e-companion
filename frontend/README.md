@@ -22,7 +22,7 @@ The app can run on the golden fixtures in `contracts/character-sheet` instead of
 EXPO_PUBLIC_FIXTURES=true npx expo start
 ```
 
-The list shows the four fixture characters and ignores search and sort. Each fixture's sheet is at its name, such as `/characters/brenna`. `/characters/loading` never finishes loading, and any other id is not found. Don't set it in `.env`, or `check:a11y` would run on the fixtures too.
+The list shows the four fixture characters and ignores search and sort. Each fixture's sheet is at its name, such as `/characters/brenna`. `/characters/loading` never finishes loading, and any other id is not found. Saving works for the changes in `contracts/character-sheet/writes`, made on the sheet each example starts from, and lasts until the app reloads. Any other change is refused. Don't set it in `.env`, or `check:a11y` would run on the fixtures too.
 
 ## Running on your phone over Tailscale
 

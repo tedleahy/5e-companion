@@ -1,4 +1,6 @@
-import { fetchCharacterList, fetchCharacterSheet } from './characters';
+import { loadWriteExamples } from '@/test-utils/sheet-fixtures';
+
+import { fetchCharacterList, fetchCharacterSheet, sendSheetWrite } from './characters';
 
 beforeEach(() => {
     process.env.EXPO_PUBLIC_FIXTURES = 'true';
@@ -52,5 +54,53 @@ describe('fixture mode', () => {
         await new Promise((resolve) => setTimeout(resolve, 20));
 
         expect(settled).not.toHaveBeenCalled();
+    });
+
+    // Every change here starts from the golden Brenna, so the order of these matters: the module
+    // keeps what was saved, as Rails would.
+    it('saves a change the shared examples show, on the sheet and in the list', async () => {
+        const [spend, , overspend] = loadWriteExamples('money');
+
+        const saved = await sendSheetWrite('brenna', 'money', {
+            lock_version: 0,
+            kind: 'spend',
+            coin: 'gold',
+            amount: 15,
+        });
+
+        expect(saved).toEqual(spend.after);
+
+        await expect(fetchCharacterSheet('brenna')).resolves.toEqual(saved);
+
+        const { characters } = await fetchCharacterList({ sort: 'level' });
+
+        expect(characters.find(({ id }) => id === 'brenna')).toEqual(saved);
+
+        // The refusal's example starts from the 97 gold that are left.
+        await expect(
+            sendSheetWrite('brenna', 'money', {
+                lock_version: 1,
+                kind: 'spend',
+                coin: 'gold',
+                amount: 98,
+            }),
+        ).rejects.toMatchObject({
+            status: 422,
+            ...overspend.response.body!.error,
+        });
+    });
+
+    it('refuses a change that no example shows, and saves nothing', async () => {
+        const before = await fetchCharacterSheet('thorn');
+
+        await expect(
+            sendSheetWrite('thorn', 'notes', { lock_version: 0, notes: 'Not in the examples' }),
+        ).rejects.toMatchObject({
+            status: 422,
+            code: 'invalid_input',
+            message: 'Fixture mode has no example of this change.',
+        });
+
+        await expect(fetchCharacterSheet('thorn')).resolves.toEqual(before);
     });
 });
