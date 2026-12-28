@@ -1,0 +1,55 @@
+module Api
+  module V1
+    module Characters
+      # What every change to a sheet shares. contracts/character-sheet/README.md has the requests, and the
+      # order in which refusals are checked.
+      #
+      # An action checks the shape of its own body_params first, calling refuse_malformed when it's wrong, and
+      # then makes the change in write_sheet. A change this sheet doesn't allow raises CharacterWrite::Invalid
+      # there.
+      class WritesController < ApplicationController
+        include CharacterSheets
+
+        # The app can't send most malformed bodies, so one sentence covers them.
+        MALFORMED = "That change couldn't be read. Reload the sheet and try again.".freeze
+
+        before_action :set_character, :require_lock_version
+
+        rescue_from(CharacterWrite::Invalid) { |error| render_invalid(error.message) }
+        rescue_from(ActionDispatch::Http::Parameters::ParseError) { render_invalid(MALFORMED) }
+        rescue_from ActiveRecord::StaleObjectError do
+          render json: { error: { code: "stale_version" } }, status: :conflict
+        end
+
+        private
+
+        # From the path alone. `params` would parse the body too, and a missing character is refused before that.
+        def set_character
+          @character = find_exact(Current.user.characters, request.path_parameters[:character_id])
+        end
+
+        def require_lock_version
+          refuse_malformed unless body_params[:lock_version].is_a?(Integer)
+        end
+
+        # The change as sent. Not `params`, where the query string can fill in a field the body left out.
+        def body_params = request.request_parameters
+
+        def refuse_malformed
+          raise CharacterWrite::Invalid, MALFORMED
+        end
+
+        # @param message [String] - One sentence to show the player.
+        def render_invalid(message)
+          render json: { error: { code: "invalid_input", message: message } }, status: :unprocessable_content
+        end
+
+        # Makes the change and answers with the whole saved sheet. The block gets what CharacterWrite.call yields.
+        def write_sheet(&change)
+          CharacterWrite.call(@character, body_params[:lock_version], &change)
+          render_sheet(@character.id.to_s)
+        end
+      end
+    end
+  end
+end

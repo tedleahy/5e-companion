@@ -7,7 +7,13 @@ Rails.application.routes.draw do
 
   namespace :api do
     namespace :v1 do
-      resources :characters, only: %i[index show]
+      resources :characters, only: %i[index show] do
+        # Changes to a sheet, with the paths in contracts/character-sheet/README.md. Each names its verb,
+        # because `resources` would accept PUT as well as PATCH.
+        scope module: :characters do
+          patch "notes", to: "notes#update"
+        end
+      end
     end
   end
 
