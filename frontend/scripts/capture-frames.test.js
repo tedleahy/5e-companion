@@ -7,13 +7,14 @@ const { tmpdir } = require('node:os');
 const path = require('node:path');
 
 const { captureFrames } = require('./capture-frames');
-const { smokeTest } = require('./sheet-smoke');
+const { resizeTest, smokeTest } = require('./sheet-smoke');
 const { withWebBuild } = require('./web-build');
 
 jest.mock('./web-build', () => ({ withWebBuild: jest.fn() }));
 jest.mock('./sheet-smoke', () => ({
     ...jest.requireActual('./sheet-smoke'),
     smokeTest: jest.fn(),
+    resizeTest: jest.fn(),
 }));
 jest.setTimeout(30000);
 
@@ -47,6 +48,50 @@ const APP = (api) => `<!doctype html>
             .catch(() => write('Offline'));
     </script>`;
 
+/**
+ * Stands in for a wide sheet with Spells open. Its tabs only answer a real press, as `click()` from a
+ * script would pass even with something over them. Its query changes one thing:
+ * - `?unselected` shows a pressed tab's text without selecting the tab.
+ * - `?stuck` ignores the wheel.
+ * - `?together` scrolls Play along with Stats.
+ * - `?shrinks` shortens what's above Skills as Stats scrolls, which leaves Skills above the panel.
+ */
+const WIDE_SHEET = `<!doctype html>
+    <style>
+        [role="group"], [role="tabpanel"] { float: left; width: 45%; height: 300px; overflow-y: auto; }
+        p { height: 900px; }
+    </style>
+    <button role="tab" data-testid="sheet-tab-stats" aria-controls="panel">Stats</button>
+    <button role="tab" data-testid="sheet-tab-spells" aria-controls="panel" aria-selected="true">
+        Spells
+    </button>
+    <div role="group" data-testid="sheet-column-play"><p>Pact magic</p></div>
+    <div role="tabpanel" id="panel" data-testid="sheet-column-spells"><p>Cantrips</p></div>
+    <script>
+        const [stats, spells] = document.querySelectorAll('[role="tab"]');
+        const [play, panel] = document.querySelectorAll('div');
+        stats.addEventListener('click', ({ isTrusted }) => {
+            if (!isTrusted) return;
+            if (location.search !== '?unselected') {
+                stats.setAttribute('aria-selected', 'true');
+                spells.removeAttribute('aria-selected');
+            }
+            panel.dataset.testid = 'sheet-column-stats';
+            panel.innerHTML = '<p>Saving throws</p><h2>Skills</h2><p>Acrobatics</p>';
+        });
+        if (location.search === '?shrinks') {
+            panel.style.overflowAnchor = 'none';
+            const shrink = () => { panel.firstElementChild.style.height = '700px'; };
+            panel.addEventListener('scroll', shrink, { once: true });
+        }
+        if (location.search === '?stuck') {
+            addEventListener('wheel', (event) => event.preventDefault(), { passive: false });
+        }
+        if (location.search === '?together') {
+            panel.addEventListener('scroll', () => { play.scrollTop = panel.scrollTop; });
+        }
+    </script>`;
+
 const sheet = { viewport: '390x812', route: '/characters/4', data: 'seeded', shows: 'Seeded' };
 let output;
 let railsRequests;
@@ -63,14 +108,15 @@ beforeEach(async () => {
         response.end(JSON.stringify({ name: 'Seeded' }));
     });
     api = rails.origin;
-    const app = await listen((_request, response) => {
+    const app = await listen((request, response) => {
         response.setHeader('Content-Type', 'text/html');
-        response.end(APP(api));
+        response.end(request.url.startsWith('/wide') ? WIDE_SHEET : APP(api));
     });
     servers = [rails.server, app.server];
     jest.spyOn(console, 'log').mockImplementation(() => {});
     withWebBuild.mockReset().mockImplementation((_options, check) => check(app.origin));
     smokeTest.mockReset();
+    resizeTest.mockReset();
 });
 
 afterEach(() => {
@@ -97,6 +143,11 @@ function shot(frame) {
     return readFileSync(path.join(output, `${frame}-app.png`));
 }
 
+/** A PNG's width and height, which are four big-endian bytes each, from offset 16. */
+function size(png) {
+    return [png.readUInt32BE(16), png.readUInt32BE(20)];
+}
+
 it('captures each entry at its own viewport, at 2x and without scrollbars', async () => {
     await capture([
         { ...sheet, frame: '1', shows: 'Seeded at 390x812, scrollbar 0' },
@@ -107,8 +158,6 @@ it('captures each entry at its own viewport, at 2x and without scrollbars', asyn
             shows: 'Seeded at 1440x900, scrollbar 0',
         },
     ]);
-    // A PNG's width and height are four big-endian bytes each, from offset 16.
-    const size = (png) => [png.readUInt32BE(16), png.readUInt32BE(20)];
 
     expect(size(shot('1'))).toEqual([780, 1624]);
 
@@ -154,6 +203,73 @@ it('collapses the plate for a compact entry alone', async () => {
     expect(shot('3').equals(shot('1'))).toBe(true);
 });
 
+const wide = { viewport: '820x600', route: '/wide', data: 'fixtures' };
+
+it("shows an entry's tab, pressing it unless the sheet opened on it", async () => {
+    await capture([
+        { ...wide, frame: 't1', shows: 'Cantrips' },
+        { ...wide, frame: 't2', tab: 'spells', shows: 'Cantrips' },
+        { ...wide, frame: 't3', tab: 'stats', shows: 'Saving throws' },
+    ]);
+
+    expect(shot('t2').equals(shot('t1'))).toBe(true);
+
+    expect(shot('t3').equals(shot('t1'))).toBe(false);
+});
+
+it("looks for an entry's text in its tab's section, not in Play", async () => {
+    await expect(
+        capture([{ ...wide, frame: 't3', tab: 'stats', shows: 'Pact magic' }]),
+    ).rejects.toThrow('Frame t3: "Pact magic" never appeared in the stats tab');
+});
+
+it('waits for a pressed tab to be selected, not only for its text', async () => {
+    const entry = { ...wide, frame: 't3', tab: 'stats', shows: 'Saving throws' };
+
+    await expect(capture([{ ...entry, route: '/wide?unselected' }])).rejects.toThrow(
+        'Frame t3: "Saving throws" never appeared in the stats tab',
+    );
+});
+
+it('never takes the last page for the one it opened', async () => {
+    // Chromium can acknowledge a navigation before it replaces the page. This one never replaces it.
+    smokeTest.mockImplementation(async (tab) => {
+        const { send } = tab;
+        tab.send = async (method, params) =>
+            method === 'Page.navigate' && params.url.endsWith('?held') ? {} : send(method, params);
+    });
+    const entry = { ...wide, data: 'seeded', tab: 'spells', shows: 'Cantrips' };
+
+    await expect(
+        capture([
+            { ...entry, frame: 't1' },
+            { ...entry, frame: 't2', route: '/wide?held' },
+        ]),
+    ).rejects.toThrow('Frame t2: The spells tab never appeared');
+});
+
+it('scrolls Stats alone to Skills', async () => {
+    const stats = { ...wide, tab: 'stats', shows: 'Saving throws' };
+    await capture([
+        { ...stats, frame: 't2' },
+        { ...stats, frame: 't3', state: 'skills' },
+    ]);
+
+    expect(shot('t3').equals(shot('t2'))).toBe(false);
+
+    await expect(
+        capture([{ ...stats, frame: 't4', route: '/wide?stuck', state: 'skills' }]),
+    ).rejects.toThrow('Frame t4: Stats never scrolled to Skills');
+
+    await expect(
+        capture([{ ...stats, frame: 't5', route: '/wide?together', state: 'skills' }]),
+    ).rejects.toThrow('Frame t5: Play must stay at the top');
+
+    await expect(
+        capture([{ ...stats, frame: 't6', route: '/wide?shrinks', state: 'skills' }]),
+    ).rejects.toThrow('Frame t6: Stats never scrolled to Skills');
+});
+
 it('names the frame whose text never appears', async () => {
     await expect(capture([{ ...sheet, frame: 't3', shows: 'Prayer book' }])).rejects.toThrow(
         'Frame t3: "Prayer book" never appeared',
@@ -165,6 +281,7 @@ it.each([
     ['an unknown state', { state: 'compacted' }, 'Frame 2: unknown state "compacted"'],
     ['an empty state', { state: '' }, 'Frame 2: unknown state ""'],
     ['a misspelled data source', { data: 'seed' }, 'Frame 2: unknown data "seed", not fixtures'],
+    ['an unknown tab', { tab: 'skills' }, 'Frame 2: unknown tab "skills", not play, stats'],
     ['an empty data source', { data: '' }, 'Frame 2: unknown data ""'],
 ])('refuses an entry with %s before building anything', async (_case, mistake, message) => {
     await expect(capture([{ ...sheet, frame: '2', ...mistake }])).rejects.toThrow(message);
@@ -181,6 +298,8 @@ it('answers from the fixtures when an entry leaves its data out', async () => {
     expect(railsRequests).toEqual([]);
 
     expect(smokeTest).not.toHaveBeenCalled();
+
+    expect(resizeTest).not.toHaveBeenCalled();
 });
 
 it.each(['/component-library', '/component-library?section=Spinner'])(
@@ -231,3 +350,22 @@ it.each([
         expect(existsSync(path.join(output, 'd1-app.png'))).toBe(false);
     },
 );
+
+it('resizes the seeded sheet after the phone test, then goes back to 2x', async () => {
+    const ran = [];
+    smokeTest.mockImplementation(async () => ran.push('phone'));
+    resizeTest.mockImplementation(async (tab) => {
+        ran.push('resize');
+        await tab.send('Emulation.setDeviceMetricsOverride', {
+            width: 820,
+            height: 600,
+            deviceScaleFactor: 1,
+            mobile: false,
+        });
+    });
+    await capture([{ ...sheet, frame: '1' }]);
+
+    expect(ran).toEqual(['phone', 'resize']);
+
+    expect(size(shot('1'))).toEqual([780, 1624]);
+});

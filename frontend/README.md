@@ -82,8 +82,11 @@ EXPO_PUBLIC_FIXTURES=true ./scripts/shoot.sh '/characters/brenna?tab=spells'
 - `data` is `fixtures`, where a sheet is at its name, such as `/characters/brenna`, or `seeded`, which starts Rails on freshly seeded data, where Brenna is `/characters/4`. Leave it out for the component library, which calls no API. Any other value stops the run.
 - `viewport` is the window size in points.
 - `shows` is text on the finished page, which the script waits for. Every entry with a `route` needs it. If it never appears, the run fails.
-- `state` is optional: `compact` scrolls until the phone plate collapses, `loading` never answers the request, `failed` drops the connection, and `unauthorized` answers 401.
+- `tab` is optional: `play`, `stats`, `spells`, `gear` or `character`. The script presses that tab with the mouse unless the sheet opened on it, then waits for `shows` in that tab's section alone.
+- `state` is optional: `compact` scrolls until the phone plate collapses, `skills` scrolls a wide sheet's Stats to Skills with the mouse wheel, `loading` never answers the request, `failed` drops the connection, and `unauthorized` answers 401.
 - `change` is what the step changes about an existing frame. Run `bin/compare-frames <id> --before` on the original code to keep the picture it's compared with.
+
+A step with any `seeded` entry first runs the tests from `check:smoke` against Rails, and takes no pictures if they fail.
 
 ## Android screenshots
 
@@ -136,7 +139,8 @@ npm run check:smoke
 from the list. After scrolling Play, it presses Right Arrow and checks the Stats tab's focus, the
 tall header and the scroll position. Then it scrolls Stats, clicks Gear and checks the header and
 scroll again before going back to the list. Then it resizes the sheet across every breakpoint and
-checks that scroll positions, keyboard focus and typed text survive. Like `check:a11y`, it answers the API itself, so Rails
+checks that scroll positions, keyboard focus and typed text survive, and that a tablet's tabs answer a
+real mouse press. Like `check:a11y`, it answers the API itself, so Rails
 can be off. `bin/check-step` runs both.
 
 From the repository root, `bin/compare-frames` runs the same smoke test against the seeded API before

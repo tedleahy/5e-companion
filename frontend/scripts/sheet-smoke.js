@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const { setTimeout: sleep } = require('node:timers/promises');
 
 const { waitForSelector, waitForText } = require('./a11y/check-pages');
 
@@ -11,7 +12,7 @@ const SCROLLER = `document.querySelector('[data-testid="sheet-scroll"]')`;
  * @param origin - The web app serving the build.
  */
 async function smokeTest(tab, origin) {
-    await tab.send('Page.navigate', { url: origin });
+    await openPage(tab, origin);
     await waitForText(tab, 'Brenna Duskhollow');
     await tab.evaluate(`document.querySelector('a[href="/characters/4"]').click()`);
     await waitForText(tab, 'Pact magic');
@@ -41,8 +42,14 @@ async function smokeTest(tab, origin) {
     await assertAtTop(tab);
 
     await tab.evaluate(`document.querySelector('[aria-label="Back to characters"]').click()`);
-    await waitForSelector(tab, 'a[href="/characters/4"]');
-    assert.equal(await tab.evaluate('location.pathname'), '/');
+    // The list is still in the page under the sheet, so its links don't show that Back worked.
+    await waitUntil(tab, `location.pathname === '/'`, 'Back never returned to the list');
+}
+
+/** Opens a page. Empties the last one first, so its text can't pass for the new page's. */
+async function openPage(tab, url) {
+    await tab.evaluate('document.body?.replaceChildren()');
+    await tab.send('Page.navigate', { url });
 }
 
 /** Every control on Brenna's compact phone plate, all of which her tall one has too. */
@@ -108,11 +115,13 @@ const column = (section) => `document.querySelector('[data-testid="sheet-column-
 /**
  * Resizes Brenna's sheet across every breakpoint in Chromium. Jest has no layout, scrolling or real
  * focus, so this is what shows that the player keeps their place.
- * @param tab - A browser tab, answering the API from fixtures.
+ * @param tab - A browser tab, answering the API from fixtures or leaving it to Rails. It's left at the
+ *   last size and a scale of 1.
  * @param origin - The web app serving the build.
  */
 async function resizeTest(tab, origin) {
     await checkPlaceKept(tab, origin);
+    await checkDesktopResize(tab, origin);
     await checkFocusMoves(tab, origin);
     await checkFocusRingRoom(tab, origin);
 }
@@ -157,6 +166,41 @@ async function checkPlaceKept(tab, origin) {
     assert.equal(await tab.evaluate(`${column('play')}.scrollTop`), 200);
 }
 
+/** Switches tabs on a tablet, then resizes a desktop window with all three columns scrolled. */
+async function checkDesktopResize(tab, origin) {
+    await openSheet(tab, `${origin}/characters/4`, 820);
+    await scrollTo(tab, column('play'), 200);
+    await scrollTo(tab, column('spells'), 100);
+    await showTab(tab, 'gear', 'Prayer book');
+    assert.equal(await tab.evaluate(`${column('gear')}.scrollTop`), 0);
+    assert.equal(await tab.evaluate(`${column('play')}.scrollTop`), 200);
+
+    await resize(tab, 1440);
+    await scrollTo(tab, column('stats'), 300);
+    await scrollTo(tab, column('gear'), 100);
+    await tab.evaluate(`(() => {
+        window.focusedSkill = ${column('stats')}.querySelector('[aria-label^="Stealth"]');
+        window.focusedSkill.focus({ preventScroll: true });
+    })()`);
+
+    for (const width of [1280, 1920]) {
+        await resize(tab, width);
+        for (const [section, y] of [
+            ['play', 200],
+            ['stats', 300],
+            ['gear', 100],
+        ]) {
+            assert.equal(
+                await tab.evaluate(`${column(section)}.scrollTop`),
+                y,
+                `${section} must stay put at ${width}`,
+            );
+        }
+        await assertFocus(tab, 'document.activeElement === window.focusedSkill');
+        await assertSelected(tab, 'gear');
+    }
+}
+
 /** Resizes with focus on something each new layout doesn't have, which must hand it on. */
 async function checkFocusMoves(tab, origin) {
     await openSheet(tab, `${origin}/characters/4?tab=stats`, 820);
@@ -187,9 +231,6 @@ async function checkFocusMoves(tab, origin) {
     await checkStatusFocusKept(tab, origin);
     await checkCastingFocusKept(tab, origin);
 }
-
-/** The id that must answer with Brenna, poisoned and at exhaustion level 2, for `resizeTest`. */
-const STATUSES_ID = '5';
 
 /** Every control on Brenna's wide plate, all of which the tall phone plate has too. */
 const PLATE_CONTROLS = [
@@ -236,7 +277,7 @@ async function checkSpellsFocusHandedOn(tab, origin) {
         await openSheet(tab, `${origin}/characters/4?tab=spells`, width);
         await tab.evaluate(`document.querySelector('[data-testid="sheet-tab-spells"]').focus()`);
         await scrollTo(tab, scroller, 40);
-        await tab.evaluate(REMOVE_SPELLS);
+        await changeSheet(tab, { spellcasting: [], spells: [] });
         await waitForSelector(tab, `[data-testid="sheet-tab-${section}"][aria-selected="true"]`);
         await assertFocus(
             tab,
@@ -247,29 +288,36 @@ async function checkSpellsFocusHandedOn(tab, origin) {
 }
 
 /**
- * Takes the spells off the sheet on screen. The app only fetches a sheet again when it's opened, so
+ * Changes fields of Brenna's sheet on screen. The app only fetches a sheet again when it's opened, so
  * this puts the answer in its query client, which React's tree leads to.
  */
-const REMOVE_SPELLS = `(() => {
-    const root = document.getElementById('root');
-    const pending = [root[Object.keys(root).find((key) => key.startsWith('__reactContainer'))]];
-    let client;
-    while (!client) {
-        const fiber = pending.pop();
-        if (!fiber) throw new Error('No query client in the page');
-        const candidate = fiber.memoizedProps?.client;
-        if (candidate?.setQueryData) client = candidate;
-        pending.push(...[fiber.sibling, fiber.child].filter(Boolean));
-    }
-    const key = ['characters', 'sheet', '4'];
-    if (!client.getQueryData(key)) throw new Error('No sheet for Brenna in the query client');
-    client.setQueryData(key, (sheet) => ({ ...sheet, spellcasting: [], spells: [] }));
-})()`;
+async function changeSheet(tab, changes) {
+    await tab.evaluate(`(() => {
+        const root = document.getElementById('root');
+        const pending = [root[Object.keys(root).find((key) => key.startsWith('__reactContainer'))]];
+        let client;
+        while (!client) {
+            const fiber = pending.pop();
+            if (!fiber) throw new Error('No query client in the page');
+            const candidate = fiber.memoizedProps?.client;
+            if (candidate?.setQueryData) client = candidate;
+            pending.push(...[fiber.sibling, fiber.child].filter(Boolean));
+        }
+        const key = ['characters', 'sheet', '4'];
+        if (!client.getQueryData(key)) throw new Error('No sheet for Brenna in the query client');
+        client.setQueryData(key, (sheet) => ({ ...sheet, ...${JSON.stringify(changes)} }));
+    })()`);
+}
 
 /** Changes the plate with focus on the second of two bad marks, which a compact plate draws as one. */
 async function checkStatusFocusKept(tab, origin) {
     const exhaustion = `document.activeElement.matches('[aria-label="Exhaustion 2, open status"]')`;
-    await openSheet(tab, `${origin}/characters/${STATUSES_ID}`, 820);
+    await openSheet(tab, `${origin}/characters/4`, 820);
+    await changeSheet(tab, {
+        conditions: [{ key: 'poisoned', name: 'Poisoned', instances: 1 }],
+        exhaustion_level: 2,
+    });
+    await waitForSelector(tab, '[aria-label="Exhaustion 2, open status"]');
     await tab.evaluate(
         `document.querySelector('[aria-label="Exhaustion 2, open status"]').focus()`,
     );
@@ -344,8 +392,98 @@ const SHIFT = 8;
 /** Opens a sheet in a window short enough for every section to scroll. */
 async function openSheet(tab, url, width) {
     await setSize(tab, width);
-    await tab.send('Page.navigate', { url });
+    await openPage(tab, url);
     await waitForText(tab, 'Brenna Duskhollow');
+}
+
+/**
+ * Shows one of an open sheet's tabs, pressing it with the mouse unless it's already selected.
+ *
+ * @param tab - The browser tab.
+ * @param section - The sheet tab's key, such as `gear`.
+ * @param shows - Text to wait for in that tab's own section, since Play can show the same text.
+ */
+async function showTab(tab, section, shows) {
+    const selector = `[data-testid="sheet-tab-${section}"]`;
+    await waitUntil(
+        tab,
+        `Boolean(document.querySelector('${selector}'))`,
+        `The ${section} tab never appeared`,
+    );
+    const selected = `document.querySelector('${selector}[aria-selected="true"]')`;
+    if (!(await tab.evaluate(`Boolean(${selected})`))) {
+        const { x, y } = await tab.evaluate(`(() => {
+            const box = document.querySelector('${selector}').getBoundingClientRect();
+            return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+        })()`);
+        for (const type of ['mousePressed', 'mouseReleased']) {
+            await tab.send('Input.dispatchMouseEvent', {
+                type,
+                x,
+                y,
+                button: 'left',
+                clickCount: 1,
+            });
+        }
+    }
+
+    await waitUntil(
+        tab,
+        `(() => {
+            const panel = document.getElementById(${selected}?.getAttribute('aria-controls'));
+            return panel?.innerText.includes(${JSON.stringify(shows)});
+        })()`,
+        `"${shows}" never appeared in the ${section} tab`,
+    );
+}
+
+/** Scrolls Stats to Skills with the mouse wheel, failing if Play moves too. */
+async function scrollToSkills(tab) {
+    const stats = column('stats');
+    const skills = `[...${stats}.querySelectorAll('h2')].find((one) => one.textContent === 'Skills')`;
+    const { x, y, deltaY, end } = await tab.evaluate(`(() => {
+        const box = ${stats}.getBoundingClientRect();
+        // Leaves the top of the Skills block and a little of the gap above it in view.
+        const deltaY = ${skills}.getBoundingClientRect().top - box.top - 32;
+        return {
+            x: box.x + box.width / 2,
+            y: box.y + box.height / 2,
+            deltaY,
+            end: Math.min(deltaY, ${stats}.scrollHeight - ${stats}.clientHeight),
+        };
+    })()`);
+    await tab.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 0, deltaY });
+
+    // The browser animates the wheel, and Stats can end before Skills gets to the top.
+    await waitUntil(
+        tab,
+        `(() => {
+            const heading = ${skills}.getBoundingClientRect();
+            const panel = ${stats}.getBoundingClientRect();
+            return (
+                Math.abs(${stats}.scrollTop - ${end}) <= 1 &&
+                heading.top >= panel.top &&
+                heading.bottom <= panel.bottom
+            );
+        })()`,
+        'Stats never scrolled to Skills',
+    );
+    assert.equal(await tab.evaluate(`${column('play')}.scrollTop`), 0, 'Play must stay at the top');
+}
+
+/** Waits up to 10 seconds for `expression` to be true in the page, then throws `message`. */
+async function waitUntil(tab, expression, message) {
+    const deadline = Date.now() + 10000;
+    const check = () =>
+        tab.evaluate(expression).catch((error) => {
+            // Chromium can still be replacing the document just after `openPage`.
+            if (error.message !== 'Runtime.evaluate: Inspected target navigated or closed')
+                throw error;
+        });
+    while (!(await check())) {
+        if (Date.now() > deadline) throw new Error(message);
+        await sleep(50);
+    }
 }
 
 /** Resizes the open page, and gives the sheet time to settle. */
@@ -405,4 +543,4 @@ async function assertSelected(tab, section) {
     );
 }
 
-module.exports = { smokeTest, resizeTest, collapsePlate, STATUSES_ID };
+module.exports = { smokeTest, resizeTest, openPage, showTab, scrollToSkills, collapsePlate };
