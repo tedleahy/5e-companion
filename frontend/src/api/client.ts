@@ -39,31 +39,38 @@ export type QueryParams = Record<string, string | number | undefined>;
 export type ApiFetchOptions = {
     query?: QueryParams;
     signal?: AbortSignal;
+    method?: 'GET' | 'PATCH' | 'POST';
+    body?: object;
 };
 
 /**
- * Sends an authenticated GET to the API and parses the JSON body.
+ * Sends an authenticated request to the API and parses the JSON it answers with.
  *
  * @param path - The endpoint to call. Starts with `/` and is appended to `EXPO_PUBLIC_API_URL`.
  * @param options.query - Parameters to send as the query string, such as a search. Undefined
  *   values are left out, so a caller can pass an optional parameter without checking it first.
  * @param options.signal - Cancels the request, such as when a newer search makes this one stale.
+ * @param options.method - How to send it. Defaults to `GET`.
+ * @param options.body - What a write sends, as JSON.
  * @throws `MissingConfigError` before sending when the API URL or token isn't set, and `ApiError`
  *   for a non-2xx response. Network failures and aborts propagate unchanged.
  */
 export async function apiFetch<T>(
     path: string,
-    { query, signal }: ApiFetchOptions = {},
+    { query, signal, method, body }: ApiFetchOptions = {},
 ): Promise<T> {
     // Expo only inlines EXPO_PUBLIC_ variables read with this exact dotted syntax.
     const baseUrl = requireEnv('EXPO_PUBLIC_API_URL', process.env.EXPO_PUBLIC_API_URL);
     const token = requireEnv('EXPO_PUBLIC_API_TOKEN', process.env.EXPO_PUBLIC_API_TOKEN);
 
     const response = await fetch(buildUrl(baseUrl, path, query), {
+        method,
         headers: {
             Accept: 'application/json',
             Authorization: `Bearer ${token}`,
+            ...(body && { 'Content-Type': 'application/json' }),
         },
+        body: body && JSON.stringify(body),
         signal,
     });
 

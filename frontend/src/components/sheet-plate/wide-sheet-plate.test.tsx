@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Platform } from 'react-native';
 
 import type { CharacterSheet } from '@/api/character-sheet';
+import { activeCondition } from '@/test-utils/active-condition';
 import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
 import type { Element } from '@/test-utils/sheet-queries';
 import { setWindow } from '@/test-utils/window';
@@ -141,7 +142,7 @@ describe('WideSheetPlate', () => {
         const name = 'Cursed by the hag of Ashgrove until the next new moon';
         const sheet: CharacterSheet = {
             ...BRENNA,
-            conditions: [{ key: 'custom', name, instances: 1 }],
+            conditions: [activeCondition('custom', name)],
         };
         await render(<WideSheetPlate sheet={sheet} />);
 
@@ -227,7 +228,7 @@ describe('WideSheetPlate in a short window', () => {
         const onStatusPress = jest.fn();
         const sheet: CharacterSheet = {
             ...BRENNA,
-            conditions: [{ key: 'poisoned', name: 'Poisoned', instances: 1 }],
+            conditions: [activeCondition('poisoned', 'Poisoned')],
             exhaustion_level: 2,
         };
         await render(<WideSheetPlate sheet={sheet} onStatusPress={onStatusPress} />);

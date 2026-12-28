@@ -92,8 +92,8 @@ test('every write example has a typed request, reply and complete sheets', () =>
         const constants = loadWriteExamples(name).flatMap((example, index) => {
             const { before, after, response, preview } = example;
             return [
-                [`before${index}: WholeSheet`, before],
-                after && [`after${index}: WholeSheet`, after],
+                [`before${index}: CharacterSheet`, before],
+                after && [`after${index}: CharacterSheet`, after],
                 [`request${index}: ${request}`, example.request.body],
                 response.body && [`refusal${index}: WriteRefusal`, response.body],
                 preview && [`preview${index}: RestPreview`, preview],
@@ -104,9 +104,8 @@ test('every write example has a typed request, reply and complete sheets', () =>
         );
         return [
             name,
-            `import type { ActiveCondition, CharacterSheet } from '${types}';
+            `import type { CharacterSheet } from '${types}';
 import type { ${request}, RestPreview, WriteRefusal } from '${writeTypes}';
-type WholeSheet = CharacterSheet & { conditions: Required<ActiveCondition>[] };
 ${lines.join('')}`,
         ];
     });

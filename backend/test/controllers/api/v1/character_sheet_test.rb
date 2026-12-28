@@ -113,11 +113,20 @@ class Api::V1::CharacterSheetTest < ActionDispatch::IntegrationTest
 
   test "Mudge has one mark per condition and a separate exhaustion level" do
     mudge = Character.find_by!(name: "Mudge Tealeaf")
-    mudge.character_effects.create!(effect_key: "second", name: "poisoned")
-    mudge.character_effects.create!(effect_key: "tired", name: "Exhaustion", state: { level: 2 })
+    seeded = mudge.character_effects.sole
+    venom = mudge.character_effects.create!(effect_key: "venom", name: "Venom", condition: seeded.condition)
+    exhaustion = Condition.find_by!(external_key: "exhaustion")
+    mudge.character_effects.create!(effect_key: "tired", name: "Exhaustion", condition: exhaustion, state: { level: 2 })
     sheet = get_sheet(mudge)
+    by_hand = { "source" => "player", "source_name" => nil, "ends" => { "kind" => "by_hand", "rounds" => nil } }
+    expected = {
+      "key" => "poisoned",
+      "name" => "Poisoned",
+      "instances" => 2,
+      "effects" => [ { "id" => seeded.id.to_s, **by_hand }, { "id" => venom.id.to_s, **by_hand } ],
+    }
 
-    assert_equal [ { "key" => "poisoned", "name" => "Poisoned", "instances" => 2 } ], sheet.fetch("conditions")
+    assert_equal [ expected ], sheet.fetch("conditions")
 
     assert_equal 2, sheet.fetch("exhaustion_level")
   end

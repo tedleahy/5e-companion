@@ -849,9 +849,14 @@ CHECK (
 `effect_key` is a generated UUID encoded as text. Each row is one application
 of an effect, so two sources can both poison a character. The sheet groups
 active rows by `condition_id` for an effective condition badge; removing one
-instance does not remove the badge while another remains. Manual and non-
-condition effects can be grouped for display by normalized name, but names do
-not establish database identity.
+instance does not remove the badge while another remains. The badge has the
+condition's SRD key and catalog name, because an effect's own name can be the
+spell that caused it. Manual and non-condition effects can be grouped for
+display by normalized name, but names do not establish database identity.
+
+A standard condition is linked by looking up its SRD key, never its name. A
+custom condition the player names "Stunned" has no `condition_id`, so no
+catalog rule applies to it.
 
 `source_kind` describes the source. `source_character_id` identifies the actor
 when it is a saved character, which may differ from the affected character.
@@ -870,7 +875,8 @@ specific external actor too. Every source-turn boundary requires this key, so
 deleting a source character cannot make its stored boundary invalid.
 `source_character_id` supplies current relational details when available;
 `source_actor_key` supplies event correlation and survives that relationship.
-`source_name` is only a display fallback and never establishes identity.
+`source_name` is only a display fallback and never establishes identity. Whoever
+creates an effect saves it, because the sheet shows this column alone.
 
 `source_instance_key` is a generated activation key shared by effects produced
 by one cast or feature activation. It is required when `expiry_triggers`
@@ -906,7 +912,8 @@ end choices are stored as:
 The sheet calls such an effect's source `player`. The automatic Unconscious at 0
 hit points is `zero_hit_points`, recognised by its own character as the source
 and its `hit_points_regained` trigger. Every other source is `other`, which
-Status can't change. The [write contract](../contracts/character-sheet/README.md)
+Status can't change. Any trigger outside the four choices reads as `automatic`,
+unless the effect also has a round count. The [write contract](../contracts/character-sheet/README.md)
 has the requests.
 
 Add partial B-tree indexes on non-null `source_actor_key` and
@@ -922,8 +929,8 @@ The Wild Shape feature holds permanent rules and known forms;
 CharacterResources tracks remaining uses. Rage rules remain on its feature and
 CharacterResources tracks remaining Rages. Effect state only records temporary
 values such as form hit points or house-rule overrides. An Exhaustion effect
-stores its current level in `state.level`; the catalog still has one Exhaustion
-condition rather than six.
+links to the catalog's one Exhaustion condition and stores its current level in
+`state.level`.
 
 ### Concentration
 

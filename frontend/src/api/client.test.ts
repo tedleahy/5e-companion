@@ -58,6 +58,24 @@ describe('apiFetch', () => {
         await expect(apiFetch('/api/v1/characters')).resolves.toEqual({ ok: true });
     });
 
+    it.each(['PATCH', 'POST'] as const)('sends a %s with a JSON body', async (method) => {
+        const body = { lock_version: 3, notes: 'A line\n' };
+
+        await expect(apiFetch('/api/v1/characters/7/notes', { method, body })).resolves.toEqual({
+            ok: true,
+        });
+
+        expect(fetchMock.mock.calls[0][1]).toEqual({
+            method,
+            headers: {
+                Accept: 'application/json',
+                Authorization: 'Bearer test-token',
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(body),
+        });
+    });
+
     it('throws an ApiError carrying the status, code and message from the error body', async () => {
         fetchMock.mockResolvedValue(
             fakeResponse(

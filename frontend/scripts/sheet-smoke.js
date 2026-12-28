@@ -725,7 +725,21 @@ async function checkStatusFocusKept(tab, origin) {
     const exhaustion = `document.activeElement.matches('[aria-label="Exhaustion 2, open status"]')`;
     await openSheet(tab, `${origin}/characters/4`, 820);
     await changeSheet(tab, {
-        conditions: [{ key: 'poisoned', name: 'Poisoned', instances: 1 }],
+        conditions: [
+            {
+                key: 'poisoned',
+                name: 'Poisoned',
+                instances: 1,
+                effects: [
+                    {
+                        id: 'poisoned',
+                        source: 'player',
+                        source_name: null,
+                        ends: { kind: 'by_hand', rounds: null },
+                    },
+                ],
+            },
+        ],
         exhaustion_level: 2,
     });
     await waitForSelector(tab, '[aria-label="Exhaustion 2, open status"]');

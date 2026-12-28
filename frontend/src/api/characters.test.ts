@@ -1,7 +1,11 @@
+import { loadWriteExamples } from '@/test-utils/sheet-fixtures';
+
+import type { SheetWrites } from './character-sheet-writes';
 import {
     CHARACTER_SEARCH_MAX_LENGTH,
     clampCharacterSearch,
     fetchCharacterSheet,
+    sendSheetWrite,
 } from './characters';
 
 /** How the API counts a search's length. */
@@ -56,7 +60,7 @@ describe('clampCharacterSearch', () => {
     });
 });
 
-describe('fetchCharacterSheet', () => {
+describe('one character', () => {
     beforeEach(() => {
         process.env.EXPO_PUBLIC_API_URL = 'http://api.test';
         process.env.EXPO_PUBLIC_API_TOKEN = 'test-token';
@@ -69,6 +73,24 @@ describe('fetchCharacterSheet', () => {
         delete process.env.EXPO_PUBLIC_API_URL;
         delete process.env.EXPO_PUBLIC_API_TOKEN;
     });
+
+    it.each(['notes', 'resources', 'money', 'hit-points', 'status', 'rest'] as const)(
+        'sends every change in the %s examples as the contract has it',
+        async (file) => {
+            const examples = loadWriteExamples(file);
+            for (const { before, request } of examples) {
+                const path = request.path.split('/').slice(5).join('/') as keyof SheetWrites;
+                await sendSheetWrite(before.id, path, request.body as SheetWrites[typeof path]);
+            }
+
+            const sent = jest.mocked(globalThis.fetch).mock.calls.map(([url, init]) => ({
+                method: init!.method,
+                path: String(url).replace('http://api.test', ''),
+                body: JSON.parse(String(init!.body)),
+            }));
+            expect(sent).toEqual(examples.map(({ request }) => request));
+        },
+    );
 
     it('requests one character with the token and the signal', async () => {
         const { signal } = new AbortController();
@@ -88,6 +110,7 @@ describe('fetchCharacterSheet', () => {
             'http://api.test/api/v1/characters/..%2Fsessions%3Fall%3D1',
         );
     });
+
     it.each(['.', '..'])('answers not found for %s, which would climb the path', async (id) => {
         await expect(fetchCharacterSheet(id)).rejects.toMatchObject({ status: 404 });
 
