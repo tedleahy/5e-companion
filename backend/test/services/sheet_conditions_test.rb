@@ -91,6 +91,13 @@ class SheetConditionsTest < ActiveSupport::TestCase
     assert_equal ends.values, conditions.sole[:effects].map { |effect| effect[:ends].values_at(:kind, :rounds) }
   end
 
+  test "a character loaded for the sheet needs no more queries to read conditions" do
+    add("Venom", condition: @poisoned)
+    character = Character.with_sheet_rows.find(@character.id)
+
+    assert_no_queries { assert_equal "poisoned", SheetConditions.new(character).conditions.sole[:key] }
+  end
+
   private
 
   def add(name, **attributes)

@@ -43,6 +43,7 @@ class Character < ApplicationRecord
       character_features: { feature: [ :content_source, :subclass ], trait: :content_source },
       character_items: { equipment: :content_source },
       character_spells: { spell: :content_source, character_class: class_rules },
+      character_effects: { condition: :content_source },
     )
   }
 
