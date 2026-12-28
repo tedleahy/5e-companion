@@ -1,0 +1,6 @@
+{
+  "3.0b": [
+    {"frame": "1", "mockup": "character-sheet", "route": "/characters/brenna", "data": "fixtures", "viewport": "390x812", "shows": "Pact magic", "change": "None intended. The plate's scroll logic moved into its own hook."},
+    {"frame": "2", "mockup": "character-sheet", "route": "/characters/brenna", "data": "fixtures", "viewport": "390x812", "shows": "Pact magic", "state": "compact", "change": "None intended. The plate's scroll logic moved into its own hook."}
+  ]
+}
