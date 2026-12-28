@@ -141,13 +141,16 @@ it('paints nothing until the page is ready, so edges always round the same way',
     expect(last).toBe('visible');
 });
 
-/** Gives the test gallery a stored font, drawn from a real one. Returns the font's file. */
-function storeFont() {
+/**
+ * Gives the test gallery a stored font, drawn from a real one. Returns the font's file.
+ *
+ * @param quote - The quote mark around the font's address in the page's styles, or none.
+ */
+function storeFont(quote = '') {
     const file = path.join(mockups, 'fonts/stored.woff2');
     mkdirSync(path.dirname(file));
     cpSync(path.join(repository, 'mockups/fonts/manrope.woff2'), file);
-    const style =
-        '<style>@font-face { font-family: Stored; src: url(fonts/stored.woff2); } body { font-family: Stored; }</style>';
+    const style = `<style>@font-face { font-family: Stored; src: url(${quote}fonts/stored.woff2${quote}); } body { font-family: Stored; }</style>`;
     appendFileSync(path.join(mockups, 'gallery.html'), style);
     return file;
 }
@@ -162,13 +165,20 @@ it('draws with the fonts stored beside the mockup', async () => {
     expect(second.png.equals(first.png)).toBe(true);
 });
 
-it('fails when a stored font is missing, instead of drawing another', async () => {
-    rmSync(storeFont());
+it.each([
+    ['no quotes', ''],
+    ['single quotes', "'"],
+    ['double quotes', '"'],
+])(
+    'fails when a stored font is missing, instead of drawing another, with %s around its address',
+    async (_name, quote) => {
+        rmSync(storeFont(quote));
 
-    await expect(capture([{ frame: '1' }])).rejects.toThrow(
-        'Frame 1: No file mockups/fonts/stored.woff2',
-    );
-});
+        await expect(capture([{ frame: '1' }])).rejects.toThrow(
+            'Frame 1: No file mockups/fonts/stored.woff2',
+        );
+    },
+);
 
 it.each(['character-sheet', 'character-list'])(
     'refuses to take %s without either of its fonts, whatever the frame draws',
