@@ -23,7 +23,8 @@ export type WebPage = {
  * Jest lacks, and sets the platform to the web. As in a browser, an element that goes while it has
  * focus drops it to the page. Call it before rendering.
  *
- * Selectors can only be made of `[name="value"]` parts, with the attribute names the web uses.
+ * Selectors can only be made of `[name="value"]` and `[name]` parts, with the attribute names the web
+ * uses.
  */
 export function mockWebPage(): WebPage {
     const platform = jest.replaceProperty(Platform, 'OS', 'web');
@@ -145,11 +146,14 @@ function camelCase(name: string) {
 }
 
 function matches(element: WebElement, selector: string) {
-    const parts = [...selector.matchAll(/\[([\w-]+)="([^"]*)"\]/g)];
+    const parts = [...selector.matchAll(/\[([\w-]+)(?:="([^"]*)")?\]/g)];
     if (parts.map(([part]) => part).join('') !== selector) {
         throw new Error(`The fake page can't read the selector ${selector}`);
     }
-    return parts.every(([, name, value]) => attribute(element, name) === value);
+    return parts.every(([, name, value]) => {
+        const actual = attribute(element, name);
+        return value === undefined ? actual !== null : actual === value;
+    });
 }
 
 type Fiber = { return: Fiber | null; stateNode: unknown };

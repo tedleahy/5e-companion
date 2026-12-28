@@ -16,13 +16,14 @@ export function Warnings({ warnings }: { warnings: SheetWarning[] }) {
 }
 
 /**
- * An id for each warning, in order, which it keeps when a refresh takes away the others. Warnings
- * that share a code and target are numbered.
+ * An id for each warning, in order, which it keeps when a refresh takes away the others. The lead
+ * tells apart those without a target. The detail stays out, because its numbers can change. Any that
+ * are still the same are numbered.
  */
 function warningIds(warnings: SheetWarning[]): string[] {
     const counts: Record<string, number> = {};
-    return warnings.map(({ code, target_id }) => {
-        const id = `${code}:${target_id ?? ''}`;
+    return warnings.map(({ code, target_id, lead }) => {
+        const id = `${code}:${target_id ?? ''}:${lead}`;
         counts[id] = (counts[id] ?? 0) + 1;
         return `${id}:${counts[id]}`;
     });

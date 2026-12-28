@@ -1003,7 +1003,8 @@ describe('loaded sheet shell', () => {
                 { code: 'resource_over_maximum', lead: 'C.', detail: 'D.', target_id: 'res-1' },
                 { code: 'resource_over_maximum', lead: 'E.', detail: 'F.', target_id: 'res-2' },
             ];
-            const LAST_FIX = '[data-warning-control="resource_over_maximum:res-2:1"]';
+            const LAST_ID = 'resource_over_maximum:res-2:E.:1';
+            const LAST_FIX = `[data-warning-control="${LAST_ID}"]`;
             const focusedWarning = () => page.focusedAttribute('data-warning-control');
 
             beforeEach(() => {
@@ -1022,7 +1023,7 @@ describe('loaded sheet shell', () => {
 
                 await setWindow({ width: to });
 
-                expect(focusedWarning()).toBe('resource_over_maximum:res-2:1');
+                expect(focusedWarning()).toBe(LAST_ID);
 
                 expect(page.focus.mock.calls).toEqual([[{ preventScroll: true }]]);
             });
@@ -1036,7 +1037,7 @@ describe('loaded sheet shell', () => {
                     warnings: WARNINGS.slice(2),
                 });
 
-                expect(focusedWarning()).toBe('resource_over_maximum:res-2:1');
+                expect(focusedWarning()).toBe(LAST_ID);
 
                 expect(page.focus).not.toHaveBeenCalled();
             });
@@ -1058,11 +1059,49 @@ describe('loaded sheet shell', () => {
             it('tells apart two warnings with the same code and target', async () => {
                 api.sheets.brenna.warnings = [WARNINGS[1], WARNINGS[1]];
                 await renderScreen('brenna');
-                page.focusOn('[data-warning-control="resource_over_maximum:res-1:2"]');
+                page.focusOn('[data-warning-control="resource_over_maximum:res-1:C.:2"]');
 
                 await setWindow({ width: 820 });
 
-                expect(focusedWarning()).toBe('resource_over_maximum:res-1:2');
+                expect(focusedWarning()).toBe('resource_over_maximum:res-1:C.:2');
+            });
+
+            describe('when one of two with the same code and no target goes', () => {
+                const [FIRST, SECOND] = ['A.', 'B.'].map((lead) => ({
+                    code: 'unresolved_reference' as const,
+                    lead,
+                    detail: 'Gone.',
+                    target_id: null,
+                }));
+
+                it.each([
+                    ['stays on the one that is left', FIRST, SECOND, 'unresolved_reference::B.:1'],
+                    ['leaves the first when that goes', FIRST, FIRST, null],
+                    ['leaves the second when that goes', SECOND, SECOND, null],
+                ])('%s', async (_what, removed, focused, expected) => {
+                    api.sheets.brenna.warnings = [FIRST, SECOND];
+                    const { client } = await renderScreen('brenna');
+                    page.focusOn(
+                        `[data-warning-control="unresolved_reference::${focused.lead}:1"]`,
+                    );
+
+                    await refreshSheet(api, client, {
+                        ...api.sheets.brenna,
+                        warnings: [FIRST, SECOND].filter((warning) => warning !== removed),
+                    });
+
+                    expect(focusedWarning()).toBe(expected);
+                });
+            });
+
+            it('keeps it when the target has a character that means something in a selector', async () => {
+                api.sheets.brenna.warnings = [{ ...WARNINGS[0], target_id: 'spell"1' }];
+                await renderScreen('brenna');
+                page.focusOn('[data-warning-control]');
+
+                await setWindow({ width: 820 });
+
+                expect(focusedWarning()).toBe('unresolved_reference:spell"1:A.:1');
             });
         });
 

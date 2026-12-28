@@ -60,7 +60,12 @@ export function findWarningTwin(container: Element, removed: Element): Element |
     const warningId = removed.getAttribute('data-warning-control');
     if (!warningId) return null;
 
-    return container.querySelector(`[data-warning-control="${warningId}"]`);
+    // An id can hold any character, so it can't go in a selector.
+    const controls = [...container.querySelectorAll('[data-warning-control]')];
+    return (
+        controls.find((control) => control.getAttribute('data-warning-control') === warningId) ??
+        null
+    );
 }
 
 // The button is only its text, 14 points tall and 15 wide for "Fix", so it reaches into the space
