@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, type RefObject } fr
 import { Dimensions, Platform, type ViewInstance } from 'react-native';
 
 import { FOCUS_CLEARANCE } from './columns';
-import { scrollForResize } from './section-scroll';
+import { hasPlayerScrolled, hasUnreportedSize, scrollForResize } from './section-scroll';
 
 /**
  * How long after a resize to keep the control in view, in milliseconds. Going back to a section's
@@ -10,52 +10,103 @@ import { scrollForResize } from './section-scroll';
  */
 const SETTLE_TIME = 100;
 
+/** The control with keyboard focus, when last looked at. */
+type LastSeen = {
+    control: Element;
+    /** What scrolls it. */
+    scroller: Element;
+    /** How far down that was, in points. */
+    scrollTop: number;
+    inView: boolean;
+};
+
 type FocusInViewOptions = {
     bodyRef: RefObject<ViewInstance | null>;
     headerRef: RefObject<ViewInstance | null>;
+    minCorrection: number;
 };
 
 /**
  * Keeps the control with keyboard focus in view as the window is resized, on the web. A new size can
  * push it past the end of its scroller, which then scrolls just far enough to show it. A control that
- * the player had already scrolled out of view stays there.
+ * the player had already scrolled out of view stays there, and scrolling or moving focus during a
+ * resize puts them back in charge.
  *
  * Call it after `useSectionScroll`, in a component that renders on every resize. That way it has the
  * last word on where a scroller goes.
  *
  * @param options.bodyRef - What holds the controls to look after.
  * @param options.headerRef - The plate and tabs, which cover the top of a phone's scroller.
+ * @param options.minCorrection - The least to scroll to when it has to scroll at all, in points. A
+ *   compact plate would grow back above this, and could hide the control again.
  */
-export function useFocusInView({ bodyRef, headerRef }: FocusInViewOptions) {
-    // Whether the focused control was in view when last checked. It isn't checked during a resize, so
-    // that it still says how things were before.
-    const wasInView = useRef(false);
-    const isResizing = useRef(false);
+export function useFocusInView({ bodyRef, headerRef, minCorrection }: FocusInViewOptions) {
+    const lastSeen = useRef<LastSeen | null>(null);
+    // `resized` is from the browser telling of a new size until React has rendered it, and `settling`
+    // is for a while after that.
+    const phase = useRef<'steady' | 'resized' | 'settling'>('steady');
+    // Where the control's scroller was before any correction for this size, in points. Corrections are
+    // measured from here, so that one made under a tall plate shrinks when the plate does.
+    const start = useRef<{ scroller: Element; scrollTop: number } | null>(null);
     const settleTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-    const check = useEffectEvent(() => {
+    const look = useEffectEvent(() => {
         const focused = findFocused(bodyRef.current, headerRef.current);
-        wasInView.current = focused !== null && distanceToShow(focused.control, focused.view) === 0;
+        lastSeen.current = focused && {
+            control: focused.control,
+            scroller: focused.scroller,
+            scrollTop: focused.scroller.scrollTop,
+            inView: distanceToShow(focused.span, focused.view) === 0,
+        };
+    });
+
+    // Focus or scrolling that React Native Web hasn't had time to report before a new size.
+    const lookBeforeResize = useEffectEvent(() => {
+        const seen = lastSeen.current;
+        const focused = findFocused(bodyRef.current, headerRef.current);
+        const isStale =
+            focused?.control !== seen?.control ||
+            (seen !== null && hasPlayerScrolled(seen.scroller, seen.scrollTop));
+        if (isStale) look();
+        else if (seen) seen.scrollTop = seen.scroller.scrollTop;
     });
 
     useEffect(() => {
         const page = Platform.OS === 'web' ? globalThis.document : undefined;
         if (!page) return;
 
-        const checkUnlessResizing = () => {
-            if (!isResizing.current) check();
+        const isBetweenSizes = () => phase.current === 'resized' || hasUnreportedSize();
+
+        const handleFocus = () => {
+            // React moves focus itself while it renders a new size, and that carries on from before.
+            if (isBetweenSizes()) return;
+            phase.current = 'steady';
+            look();
         };
-        page.addEventListener('focusin', checkUnlessResizing);
+        const handleScroll = ({ target }: Event) => {
+            if (isBetweenSizes()) return;
+            if (phase.current === 'settling') {
+                const seen = lastSeen.current;
+                const isPlayer =
+                    target === seen?.scroller && hasPlayerScrolled(seen.scroller, seen.scrollTop);
+                if (!isPlayer) return;
+                phase.current = 'steady';
+            }
+            look();
+        };
+        page.addEventListener('focusin', handleFocus);
         // Scroll events don't bubble, but the page still sees them on their way down.
-        page.addEventListener('scroll', checkUnlessResizing, true);
-        // React Native Web sends this before the browser reports any scrolling the resize caused.
+        page.addEventListener('scroll', handleScroll, true);
         const subscription = Dimensions.addEventListener('change', () => {
-            isResizing.current = true;
+            phase.current = 'resized';
+            start.current = null;
+            clearTimeout(settleTimer.current);
+            lookBeforeResize();
         });
 
         return () => {
-            page.removeEventListener('focusin', checkUnlessResizing);
-            page.removeEventListener('scroll', checkUnlessResizing, true);
+            page.removeEventListener('focusin', handleFocus);
+            page.removeEventListener('scroll', handleScroll, true);
             subscription.remove();
             clearTimeout(settleTimer.current);
         };
@@ -63,24 +114,70 @@ export function useFocusInView({ bodyRef, headerRef }: FocusInViewOptions) {
 
     // After every render, because a resize and the plate's reply to it are separate ones.
     useLayoutEffect(() => {
-        if (!isResizing.current) return;
-
-        const focused = findFocused(bodyRef.current, headerRef.current);
-        if (focused && wasInView.current) {
-            const distance = distanceToShow(focused.control, focused.view);
-            const { scroller } = focused;
-            if (distance !== 0) scrollForResize(scroller, scroller.scrollTop + distance);
+        if (Platform.OS !== 'web') return;
+        if (phase.current === 'steady') {
+            // The plate can have changed size over the control.
+            if (!hasUnreportedSize()) look();
+            return;
         }
+        phase.current = 'settling';
+
+        const wasInView = lastSeen.current?.inView ?? false;
+        const focused = findFocused(bodyRef.current, headerRef.current);
+        if (focused && wasInView) {
+            if (start.current?.scroller !== focused.scroller) {
+                start.current = {
+                    scroller: focused.scroller,
+                    scrollTop: focused.scroller.scrollTop,
+                };
+            }
+            showFrom(start.current.scrollTop, focused, minCorrection);
+        }
+        lastSeen.current = focused && {
+            control: focused.control,
+            scroller: focused.scroller,
+            scrollTop: focused.scroller.scrollTop,
+            // Even if there wasn't enough room to show it, so that a later size with room does.
+            inView: wasInView,
+        };
 
         clearTimeout(settleTimer.current);
         settleTimer.current = setTimeout(() => {
-            isResizing.current = false;
-            check();
+            if (hasUnreportedSize()) return;
+            phase.current = 'steady';
+            // The new size can also have brought it into view.
+            if (!lastSeen.current?.inView) look();
         }, SETTLE_TIME);
     });
 }
 
+/**
+ * Scrolls just far enough from a starting point to show a control, or back there if it shows from it.
+ *
+ * @param startsAt - The starting point, in points. The scroller may be somewhere else by now.
+ * @param focused - The control and its scroller, as they are now.
+ * @param minCorrection - The least to scroll to, unless it can stay at the starting point.
+ */
+function showFrom(startsAt: number, focused: Focused, minCorrection: number) {
+    const { scroller, span, view } = focused;
+    const moved = scroller.scrollTop - startsAt;
+    const distance = distanceToShow({ top: span.top + moved, bottom: span.bottom + moved }, view);
+    if (moved === 0 && distance === 0) return;
+
+    const target = Math.max(startsAt + distance, minCorrection);
+    if (target !== scroller.scrollTop) scrollForResize(scroller, target);
+}
+
 type Span = { top: number; bottom: number };
+
+type Focused = {
+    control: Element;
+    /** The control's edges. */
+    span: Span;
+    scroller: Element;
+    /** The edges of the part of the scroller that shows. */
+    view: Span;
+};
 
 /**
  * How far to scroll down to bring a control into view, in points. Negative is up, and 0 means all of
@@ -107,7 +204,10 @@ export function distanceToShow(control: Span, view: Span): number {
  * @param bodyView - What the control has to be inside.
  * @param headerView - What covers the top of the scroller, if it's in front of it.
  */
-function findFocused(bodyView: ViewInstance | null, headerView: ViewInstance | null) {
+function findFocused(
+    bodyView: ViewInstance | null,
+    headerView: ViewInstance | null,
+): Focused | null {
     const body = bodyView as unknown as Element | null;
     const header = headerView as unknown as Element | null;
     const focused = globalThis.document?.activeElement;
@@ -121,7 +221,8 @@ function findFocused(bodyView: ViewInstance | null, headerView: ViewInstance | n
 
     const { top } = scroller.getBoundingClientRect();
     return {
-        control: focused.getBoundingClientRect(),
+        control: focused,
+        span: focused.getBoundingClientRect(),
         scroller,
         view: {
             top: Math.max(top, header.getBoundingClientRect().bottom),

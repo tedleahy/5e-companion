@@ -40,6 +40,7 @@ describe('useFocusInView', () => {
         overflowY: 'auto',
         parentElement: null,
         scrollTop: 0,
+        scrollHeight: 2000,
         get clientHeight() {
             return layout.windowHeight - layout.headerBottom;
         },
@@ -83,13 +84,18 @@ describe('useFocusInView', () => {
         page.dispatchEvent(new Event('focusin'));
     }
 
-    /** Renders the hook in something that renders on every resize, as the sheet does. */
-    function render() {
+    /**
+     * Renders the hook in something that renders on every resize, as the sheet does.
+     *
+     * @param minCorrection - The least to scroll to in each render, as it comes to it.
+     */
+    function render(minCorrection = () => 0) {
         return renderHook(() => {
             useWindowDimensions();
             useFocusInView({
                 bodyRef: { current: body as unknown as ViewInstance },
                 headerRef: { current: header as unknown as ViewInstance },
+                minCorrection: minCorrection(),
             });
         });
     }
@@ -97,7 +103,14 @@ describe('useFocusInView', () => {
     /** Scrolls as the player does. */
     function scrollTo(y: number) {
         scroller.scrollTop = y;
-        page.dispatchEvent(new Event('scroll'));
+        reportScroll();
+    }
+
+    /** Reports a scroll, which the page sees on its way down to the scroller. */
+    function reportScroll() {
+        page.dispatchEvent(
+            Object.defineProperty(new Event('scroll'), 'target', { value: scroller }),
+        );
     }
 
     /** Changes the window's height, along with where the page draws things. */
@@ -179,6 +192,74 @@ describe('useFocusInView', () => {
         expect(scroller.scrollTop).toBe(256);
     });
 
+    it('lets the player scroll away while a resize settles', async () => {
+        const { rerender } = await render();
+        focus(button);
+        await resize({ windowHeight: 400 });
+
+        scrollTo(700);
+        await rerender(undefined);
+
+        expect(scroller.scrollTop).toBe(700);
+
+        await resize({ windowHeight: 300 });
+
+        expect(scroller.scrollTop).toBe(700);
+    });
+
+    it('lets the player scroll away just before a resize that is reported first', async () => {
+        await render();
+        focus(button);
+
+        scroller.scrollTop = 700;
+        await resize({ windowHeight: 400 });
+
+        expect(scroller.scrollTop).toBe(700);
+    });
+
+    it('looks after a control that takes focus while a resize settles', async () => {
+        await render();
+        focus(back);
+        await resize({ windowHeight: 700 });
+        focus(button);
+
+        await resize({ windowHeight: 400 });
+
+        expect(scroller.scrollTop).toBe(256);
+    });
+
+    it('keeps showing the control after a size with no room for it', async () => {
+        await render();
+        focus(button);
+        await resize({ windowHeight: 120 });
+        await act(async () => jest.advanceTimersByTime(100));
+
+        await resize({ windowHeight: 400 });
+
+        expect(button.getBoundingClientRect().top).toBeGreaterThanOrEqual(100);
+
+        expect(button.getBoundingClientRect().bottom).toBeLessThanOrEqual(400);
+    });
+
+    it.each([
+        ['only as far as a smaller plate needs', 70, 186],
+        ['no higher than where the plate would grow back', 250, 17],
+    ])('scrolls %s once it shrinks', async (_where, shrinksBy, expected) => {
+        let minCorrection = 0;
+        const { rerender } = await render(() => minCorrection);
+        focus(button);
+        await resize({ windowHeight: 400 });
+
+        expect(scroller.scrollTop).toBe(256);
+
+        layout.buttonTop -= shrinksBy;
+        layout.headerBottom -= 60;
+        minCorrection = 17;
+        await rerender(undefined);
+
+        expect(scroller.scrollTop).toBe(expected);
+    });
+
     it('shows the control again when the plate changes in reply, but not later on', async () => {
         const { rerender } = await render();
         focus(button);
@@ -194,6 +275,47 @@ describe('useFocusInView', () => {
         await rerender(undefined);
 
         expect(scroller.scrollTop).toBe(306);
+    });
+
+    describe('when the last resize settles during the next one, as while dragging the window', () => {
+        beforeEach(async () => {
+            const { width } = Dimensions.get('window');
+            setViewport(width, 800);
+            await render();
+            focus(button);
+            setViewport(width, 400);
+            await resize({ windowHeight: 400 });
+        });
+
+        afterEach(() => {
+            delete (globalThis as { visualViewport?: unknown }).visualViewport;
+        });
+
+        /** Sets the page's size, which a browser does before it tells of it. */
+        function setViewport(width: number, height: number) {
+            Object.assign(globalThis, { visualViewport: { width, height, scale: 1 } });
+        }
+
+        it('keeps the control in view if the new size has been reported', async () => {
+            await act(async () => {
+                setViewport(Dimensions.get('window').width, 300);
+                layout.windowHeight = 300;
+                Dimensions.set({ window: { ...Dimensions.get('window'), height: 300 } });
+                jest.advanceTimersByTime(100);
+            });
+
+            expect(button.getBoundingClientRect().bottom).toBe(288);
+        });
+
+        it('keeps the control in view if only the layout has the new size', async () => {
+            setViewport(Dimensions.get('window').width, 300);
+            layout.windowHeight = 300;
+            await act(async () => jest.advanceTimersByTime(100));
+
+            await resize({ windowHeight: 300 });
+
+            expect(button.getBoundingClientRect().bottom).toBe(288);
+        });
     });
 
     it('keeps the control in view through several resizes', async () => {

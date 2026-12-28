@@ -133,7 +133,7 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
         section: tab,
         active: data !== undefined && !wide,
     });
-    useFocusInView({ bodyRef, headerRef });
+    useFocusInView({ bodyRef, headerRef, minCorrection: compact ? EXPAND_SCROLL_Y + 1 : 0 });
     // The tab a sheet opens on stays selected in other layouts. A refresh that drops the last spell
     // moves Spells to the layout's first choice, which stays selected if spells come back. So does a
     // Spells link for a character without spells.
