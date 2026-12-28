@@ -6,7 +6,13 @@ import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
 
 import type { CharacterSheet } from './character-sheet';
 import { characterWriter, type CharacterWriter } from './character-writer';
-import { characterListQueryKey, characterSheetQueryKey, fetchCharacterSheet } from './characters';
+import {
+    characterListQueryKey,
+    characterSheetQueryKey,
+    fetchCharacterList,
+    fetchCharacterSheet,
+    type CharacterList,
+} from './characters';
 
 const PACT = 'resources/brenna-res-pact';
 const RING = 'resources/brenna-res-ring';
@@ -156,6 +162,26 @@ describe('taking turns', () => {
         ]);
     });
 
+    it('does not let a second tap carry the first past a change from another device', async () => {
+        void spendGold(15);
+        await flush();
+        void writer.submit(RING, { lock_version: 0, current: 2 });
+        // Another device uses the ring too, from 3 to 2. This one still shows its own waiting 2.
+        const elsewhere = { ...brenna, lock_version: 1 };
+        client.setQueryData(characterSheetQueryKey('brenna'), elsewhere);
+
+        expect(writer.getState().saving[RING]?.current).toBe(2);
+
+        void writer.submit(RING, { lock_version: 1, current: 1 });
+        await respond(409, STALE);
+        await respond(200, elsewhere);
+
+        // Saving 1 would count two of the three uses.
+        expect(sent().map(({ method }) => method)).toEqual(['POST', 'GET']);
+
+        expect(writer.getState().failures[RING]).toMatchObject({ reason: 'stale' });
+    });
+
     it('sends a repeated confirmation once, and tells both when it is saved', async () => {
         const first = spendGold(15);
         const repeat = spendGold(15);
@@ -196,57 +222,70 @@ describe('taking turns', () => {
 });
 
 describe('the character list', () => {
-    const lists = [
-        characterListQueryKey({ sort: 'level' }),
-        characterListQueryKey({ q: 'brenna', sort: 'name' }),
-    ];
+    const searches = [{ sort: 'level' }, { q: 'brenna', sort: 'name' }] as const;
+    const hurt = { current: 29, maximum: 44, temporary: 0 };
 
-    /** Whether each cached list is waiting to be fetched again. */
-    function outdated() {
-        return lists.map((queryKey) => client.getQueryState(queryKey)?.isInvalidated);
+    /** Answers every list request that is waiting, with Brenna as she is now. */
+    async function answerLists(hit_points: CharacterSheet['hit_points']) {
+        await flush();
+        const lists = requests.filter(({ path }) => path.startsWith('?'));
+        for (const list of lists) {
+            await list.respond(200, { characters: [{ ...brenna, hit_points }], drafts: [] });
+        }
+        return lists.map(({ path }) => path);
     }
 
-    beforeEach(() => {
-        lists.forEach((queryKey) =>
-            client.setQueryData(queryKey, { characters: [brenna], drafts: [] }),
+    /** Brenna's hit points in each cached list. */
+    function listed() {
+        return searches.map(
+            (search) =>
+                client.getQueryData<CharacterList>(characterListQueryKey(search))?.characters[0]
+                    .hit_points,
         );
+    }
+
+    // No screen shows either list, as when the player has moved on to another search.
+    beforeEach(async () => {
+        searches.forEach((search) => {
+            void client.prefetchQuery({
+                queryKey: characterListQueryKey(search),
+                queryFn: ({ signal }) => fetchCharacterList(search, signal),
+            });
+        });
+        await answerLists(brenna.hit_points);
+        requests.length = 0;
     });
 
-    it('is refreshed under every search when hit points change, and not otherwise', async () => {
+    it('is fetched again under every search when hit points change, and not otherwise', async () => {
         void spendGold(15);
         await respond(200, { ...brenna, lock_version: 1 });
 
-        expect(outdated()).toEqual([false, false]);
+        expect(requests).toHaveLength(1);
 
         void writer.submit('hit_points', { lock_version: 1, kind: 'damage', amount: 7 });
-        await respond(200, {
-            ...brenna,
-            lock_version: 2,
-            hit_points: { ...brenna.hit_points, current: 29, temporary: 0 },
-        });
+        await respond(200, { ...brenna, lock_version: 2, hit_points: hurt });
 
-        expect(outdated()).toEqual([true, true]);
+        expect(await answerLists(hurt)).toEqual(['?sort=level', '?q=brenna&sort=name']);
+
+        expect(listed()).toEqual([hurt, hurt]);
     });
 
-    it('is refreshed for damage whose reply was lost, once the sheet can be fetched', async () => {
+    it('is fetched again for damage whose reply was lost, once the sheet can be', async () => {
         void writer.submit('hit_points', { lock_version: 0, kind: 'damage', amount: 7 });
         await drop();
         await drop();
 
-        expect(outdated()).toEqual([false, false]);
+        expect(await answerLists(hurt)).toEqual([]);
 
-        const hurt = {
-            ...brenna,
-            lock_version: 1,
-            hit_points: { ...brenna.hit_points, current: 29, temporary: 0 },
-        };
         // An ordinary refresh finds out first.
-        client.setQueryData(characterSheetQueryKey('brenna'), hurt);
+        const damaged = { ...brenna, lock_version: 1, hit_points: hurt };
+        client.setQueryData(characterSheetQueryKey('brenna'), damaged);
         void setPactSlots(0, 1);
-        await respond(200, hurt);
-        await respond(200, { ...hurt, lock_version: 2 });
+        await respond(200, damaged);
+        await respond(200, { ...damaged, lock_version: 2 });
+        await answerLists(hurt);
 
-        expect(outdated()).toEqual([true, true]);
+        expect(listed()).toEqual([hurt, hurt]);
     });
 });
 
@@ -529,6 +568,86 @@ describe('notes', () => {
             failures: {},
             notes: { draft: 'First, then more', saved: false, conflict: null },
         });
+    });
+
+    it.each([
+        ['409', () => respond(409, STALE)],
+        [
+            '409, with no connection straight after',
+            async () => {
+                await respond(409, STALE);
+                await drop();
+                writer.saveNotes();
+            },
+        ],
+    ])('does not take a clear on another device for its own after a %s', async (_name, refuse) => {
+        saveNote('');
+        await flush();
+        writer.editNotes('A replacement');
+        await refuse();
+        await respond(200, withNote(null, 1));
+
+        expect(writer.getState().notes).toEqual({
+            draft: 'A replacement',
+            saved: false,
+            conflict: { saved: null },
+        });
+
+        expect(sent().filter(({ method }) => method === 'PATCH')).toHaveLength(1);
+    });
+
+    it.each([
+        ['its own lost reply', () => saveNote('Mine')],
+        [
+            "a counter's lost reply",
+            () => {
+                void setPactSlots(0);
+                writer.editNotes('Mine');
+            },
+        ],
+    ])('asks as soon as the refresh after %s finds another note', async (_name, change) => {
+        change();
+        await drop();
+        await respond(200, withNote('Theirs', 1));
+
+        expect(writer.getState().notes).toEqual({
+            draft: 'Mine',
+            saved: false,
+            conflict: { saved: 'Theirs' },
+        });
+
+        expect(writer.getState().failures.notes).toBeUndefined();
+
+        expect(requests).toHaveLength(2);
+    });
+
+    it('asks before saving over a note that an ordinary refresh brought', async () => {
+        writer.editNotes('Mine');
+        client.setQueryData(characterSheetQueryKey('brenna'), withNote('Theirs', 1));
+        writer.saveNotes();
+        await flush();
+
+        expect(writer.getState().notes.conflict).toEqual({ saved: 'Theirs' });
+
+        expect(requests).toHaveLength(0);
+    });
+
+    it('clears a failed save once any refresh finds the note there', async () => {
+        saveNote('Mine');
+        await drop();
+        await drop();
+
+        expect(writer.getState().failures.notes).toMatchObject({ reason: 'unreachable' });
+
+        void setPactSlots(0, 1);
+        await respond(200, withNote('Mine', 1));
+
+        expect(writer.getState()).toMatchObject({
+            failures: {},
+            notes: { draft: null, saved: true },
+        });
+
+        expect(writer.getState().failures.notes).toBeUndefined();
     });
 
     it('does not mistake its own lost save for another device, even once offline', async () => {

@@ -31,6 +31,11 @@ export async function fixtureSheet(id: string): Promise<CharacterSheet> {
     return sheet;
 }
 
+/** Every shared example, with its sheets worked out. */
+const examples = (['hit-points', 'money', 'notes', 'resources', 'rest', 'status'] as const).flatMap(
+    loadWriteExamples,
+);
+
 /** The reply to a change that the examples don't show. */
 const NO_EXAMPLE = {
     status: 422,
@@ -54,14 +59,12 @@ export async function fixtureWrite(
     body: object,
 ): Promise<CharacterSheet> {
     const sheet = await fixtureSheet(id);
-    const example = (['hit-points', 'money', 'notes', 'resources', 'rest', 'status'] as const)
-        .flatMap(loadWriteExamples)
-        .find(
-            ({ before, request }) =>
-                request.path === `/api/v1/characters/${id}/${path}` &&
-                sameApartFromVersion(request.body, body) &&
-                sameApartFromVersion(before, sheet),
-        );
+    const example = examples.find(
+        ({ before, request }) =>
+            request.path === `/api/v1/characters/${id}/${path}` &&
+            sameApartFromVersion(request.body, body) &&
+            sameApartFromVersion(before, sheet),
+    );
 
     if (!example?.after) {
         const { status, body: refusal } = example?.response ?? NO_EXAMPLE;
@@ -71,7 +74,7 @@ export async function fixtureWrite(
 
     const { before, after } = example;
     const lock_version = sheet.lock_version + after.lock_version - before.lock_version;
-    const saved = { ...after, lock_version };
+    const saved = { ...structuredClone(after), lock_version };
     sheets[sheets.indexOf(sheet)] = saved;
     return saved;
 }

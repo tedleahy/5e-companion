@@ -1,7 +1,7 @@
 /** A request the app has sent, which waits until the test answers it. */
 export type HeldRequest = {
     method: string;
-    /** The path after `/api/v1/characters/`, with any query. */
+    /** What follows `/api/v1/characters/`. Only the query for a list, such as `?sort=level`. */
     path: string;
     /** The parsed JSON body, or undefined for a GET. */
     body: unknown;
@@ -38,7 +38,7 @@ export function holdRequests(): HeldRequest[] {
                 );
                 requests.push({
                     method: init?.method ?? 'GET',
-                    path: String(url).replace('http://api.test/api/v1/characters/', ''),
+                    path: String(url).replace(/^.*\/api\/v1\/characters\/?/, ''),
                     body: init?.body ? JSON.parse(String(init.body)) : undefined,
                     respond: async (status, body) => {
                         resolve({

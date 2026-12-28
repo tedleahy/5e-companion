@@ -106,7 +106,7 @@ function createCharacterWriter(client: QueryClient, id: string) {
     let listedHitPoints: string;
     /**
      * What the saved note can be without a conflict: the one the draft grew from, or was chosen to
-     * overwrite, and any text sent since. One whose reply was lost can still turn up.
+     * overwrite, and any text sent since whose reply was lost, because that can still turn up.
      */
     let ownNotes = new Set<string | null>();
 
@@ -132,7 +132,8 @@ function createCharacterWriter(client: QueryClient, id: string) {
         if (latest && sameApartFromVersion(latest.body, body)) return latest.done;
 
         if (latest && latest !== queue[0] && replacesValue(path)) {
-            // The first tap's version stays, so a sheet that changed between two taps is noticed.
+            // The first tap's version stays. The later value counts from the first, so sending it on
+            // a newer sheet would undo what another device did in between.
             latest.body = { ...body, lock_version: latest.body.lock_version };
             update({});
             return latest.done;
@@ -154,9 +155,13 @@ function createCharacterWriter(client: QueryClient, id: string) {
             if (!refreshDue) listedHitPoints = currentHitPoints();
 
             const failure = change.path === 'notes' ? await saveNote() : await saveChange(change);
-            // Hit points are the only part of the lists that play changes.
+            // Hit points are the only part of the lists that play changes. Lists off screen are
+            // fetched too, or going back to a search would show the old ones first.
             if (!refreshDue && listedHitPoints !== currentHitPoints()) {
-                void client.invalidateQueries({ queryKey: CHARACTER_LISTS_KEY });
+                void client.invalidateQueries({
+                    queryKey: CHARACTER_LISTS_KEY,
+                    refetchType: 'all',
+                });
             }
 
             queue.shift();
@@ -191,38 +196,51 @@ function createCharacterWriter(client: QueryClient, id: string) {
             const unreachable = await refreshIfDue();
             if (unreachable) return unreachable;
 
+            // An ordinary refresh may have brought another note since the last look.
+            compareNotes();
             const { draft, conflict } = state.notes;
-            // The player may have dropped the draft while this waited.
+            // The player may also have dropped the draft while this waited.
             if (draft === null || conflict) return null;
 
             const text = draft || null;
-            const { notes: saved, lock_version } = currentSheet()!;
-            if (saved === text) return acknowledge(text);
-
-            if (!ownNotes.has(saved)) {
-                update({ notes: { ...state.notes, conflict: { saved } } });
+            const { lock_version } = currentSheet()!;
+            queue[0].body = { lock_version, notes: text };
+            const failure = await send('notes', queue[0].body);
+            const { notes: saved, lock_version: newest } = currentSheet()!;
+            if (!failure || (failure.reason === 'unconfirmed' && saved === text)) {
+                acknowledge(text);
                 return null;
             }
 
-            ownNotes.add(text);
-            queue[0].body = { lock_version, notes: text };
-            const failure = await send('notes', queue[0].body);
-            if (!failure) return acknowledge(text);
+            if (state.notes.conflict) return null;
+            if (failure.reason !== 'stale' || newest === lock_version) return failure;
+        }
+    }
 
-            const sheet = currentSheet()!;
-            const newer = failure.reason === 'stale' && sheet.lock_version > lock_version;
-            if (failure.reason === 'unconfirmed' && sheet.notes === text) return acknowledge(text);
-            if (!newer) return failure;
+    /** Drops a draft that the sheet already has, or asks the player about someone else's note. */
+    function compareNotes() {
+        const { draft, conflict } = state.notes;
+        if (draft === null || conflict) return;
+
+        const { notes: saved } = currentSheet()!;
+        if (saved === (draft || null)) acknowledge(saved);
+        else if (!ownNotes.has(saved)) {
+            update({
+                notes: { ...state.notes, conflict: { saved } },
+                failures: without(state.failures, 'notes'),
+            });
         }
     }
 
     /** Records that Rails has this text, and drops the draft unless the player has typed since. */
     function acknowledge(text: string | null) {
         ownNotes = new Set([text]);
-        if ((state.notes.draft || null) === text) {
-            update({ notes: { draft: null, saved: true, conflict: null } });
-        }
-        return null;
+        if ((state.notes.draft || null) !== text) return;
+
+        update({
+            notes: { draft: null, saved: true, conflict: null },
+            failures: without(state.failures, 'notes'),
+        });
     }
 
     /** Sends one change. Unless Rails refused it, a failure also fetches the sheet. */
@@ -245,6 +263,7 @@ function createCharacterWriter(client: QueryClient, id: string) {
                 error instanceof MissingConfigError ||
                 (error instanceof ApiError && error.status < 500 && !stale);
             if (refused) return { reason: 'refused', error };
+            if ('notes' in body && !stale) ownNotes.add(body.notes);
 
             refreshDue = true;
             if (await refreshIfDue()) return { reason: 'unreachable', error };
@@ -261,6 +280,7 @@ function createCharacterWriter(client: QueryClient, id: string) {
             const sheet = await withTimeLimit((signal) => fetchCharacterSheet(id, signal));
             client.setQueryData(queryKey, sheet);
             refreshDue = false;
+            compareNotes();
             return null;
         } catch (error) {
             return { reason: 'unreachable', error: error as Error };
