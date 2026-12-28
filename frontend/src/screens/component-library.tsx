@@ -76,6 +76,9 @@ function loadDemoSheets(): DemoSheets | null {
         const { loadSheetFixture } =
             // eslint-disable-next-line @typescript-eslint/no-require-imports
             require('@/test-utils/sheet-fixtures') as typeof import('@/test-utils/sheet-fixtures');
+        const { activeCondition } =
+            // eslint-disable-next-line @typescript-eslint/no-require-imports
+            require('@/test-utils/active-condition') as typeof import('@/test-utils/active-condition');
         const brenna = loadSheetFixture('brenna');
         const thorn = loadSheetFixture('thorn');
         const alarra = loadSheetFixture('alarra');
@@ -85,21 +88,7 @@ function loadDemoSheets(): DemoSheets | null {
         };
         const vesperAfflicted: CharacterSheet = {
             ...loadSheetFixture('vesper'),
-            conditions: [
-                {
-                    key: 'poisoned',
-                    name: 'Poisoned',
-                    instances: 1,
-                    effects: [
-                        {
-                            id: 'poisoned',
-                            source: 'player',
-                            source_name: null,
-                            ends: { kind: 'by_hand', rounds: null },
-                        },
-                    ],
-                },
-            ],
+            conditions: [activeCondition('poisoned', 'Poisoned')],
             exhaustion_level: 2,
         };
         // Frame 62 keeps the AC override and lacks a catalog race for speed.

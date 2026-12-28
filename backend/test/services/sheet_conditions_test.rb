@@ -53,8 +53,9 @@ class SheetConditionsTest < ActiveSupport::TestCase
 
   test "each effect says what applied it" do
     own = { source_kind: "character", source_character: @character }
-    add("Player", condition: @poisoned)
-    add("Zero", condition: @poisoned, expiry_triggers: [ "hit_points_regained" ], **own)
+    # Only the last three say what applied them, even when a name was saved for the others.
+    add("Player", condition: @poisoned, source_name: "Brenna")
+    add("Zero", condition: @poisoned, expiry_triggers: [ "hit_points_regained" ], source_name: "Brenna", **own)
     # Only the automatic Unconscious ends on healing. Another effect of the character's own is not it.
     add("Own potion", condition: @poisoned, source_name: "Bad potion", **own)
     add("Ally", condition: @poisoned, expiry_triggers: [ "hit_points_regained" ],

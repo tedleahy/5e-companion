@@ -40,7 +40,8 @@ class CharacterWriteTest < ActiveSupport::TestCase
   end
 
   test "a stale write is refused before its change runs" do
-    @character.touch
+    # Another request changes the row, so the character here still has the old version in memory.
+    Character.find(@character.id).touch
 
     assert_versions_added(0) do
       assert_raises(ActiveRecord::StaleObjectError) do
