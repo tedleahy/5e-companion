@@ -107,7 +107,6 @@ async function namingFrame(frame, take) {
  */
 async function captureMockups(tab, shots, { mockups = MOCKUPS, save }) {
     let html;
-    let missing;
     // Served rather than opened as a file, because a snap Chromium can't read hidden folders or /tmp.
     const server = createServer(({ url }, response) => {
         const { pathname } = new URL(url, 'http://127.0.0.1');
@@ -117,8 +116,6 @@ async function captureMockups(tab, shots, { mockups = MOCKUPS, save }) {
         } else if (existsSync(path.join(mockups, pathname))) {
             response.end(readFileSync(path.join(mockups, pathname)));
         } else {
-            // Chromium asks for an icon by itself.
-            if (pathname !== '/favicon.ico') missing = pathname;
             response.writeHead(404).end();
         }
     });
@@ -131,15 +128,17 @@ async function captureMockups(tab, shots, { mockups = MOCKUPS, save }) {
             const { mockup, frame, query } = shot;
             const { id, size } = findFrame(shot, mockups);
             html = onlyFrame(path.join(mockups, `${mockup}.html`), id);
+            const missing = missingFiles(html, mockups);
             // `all` builds the screen at once, instead of when it comes into view. `frame` only makes the
             // address different from the last page's.
             const url = `http://127.0.0.1:${server.address().port}/${mockup}?all&frame=${frame}${query ? `&${query}` : ''}`;
             const image = await namingFrame(frame, async () => {
+                // The mockups name Google's copy of a font as a second choice, which can change.
+                if (missing.length > 0)
+                    throw new Error(`No file mockups/${missing.join(', mockups/')}`);
                 await resize(tab, size);
                 await tab.send('Page.navigate', { url });
                 await waitForSelector(tab, `[data-ready="${url}"]`);
-                // The mockups name Google's copy of a font as a second choice, which can change.
-                if (missing) throw new Error(`No file mockups${missing}`);
                 return tab.send('Page.captureScreenshot');
             });
             await save(shot, Buffer.from(image.data, 'base64'));
@@ -149,6 +148,16 @@ async function captureMockups(tab, shots, { mockups = MOCKUPS, save }) {
         server.close();
         server.closeAllConnections();
     }
+}
+
+/**
+ * The stored files a page's styles name that aren't in the folder. Checked before drawing, because Chromium
+ * only asks for a font when the frame has text in it, so the gallery's other fonts could go missing unseen.
+ */
+function missingFiles(html, mockups) {
+    return [...html.matchAll(/url\((fonts\/[^)]+)\)/g)]
+        .map(([, file]) => file)
+        .filter((file) => !existsSync(path.join(mockups, file)));
 }
 
 /**

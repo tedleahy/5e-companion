@@ -171,6 +171,28 @@ it('fails when a stored font is missing, instead of drawing another', async () =
 });
 
 it.each(['character-sheet', 'character-list'])(
+    'refuses to take %s without either of its fonts, whatever the frame draws',
+    async (mockup) => {
+        cpSync(
+            path.join(repository, `mockups/${mockup}.html`),
+            path.join(mockups, `${mockup}.html`),
+        );
+        cpSync(path.join(repository, 'mockups/fonts'), path.join(mockups, 'fonts'), {
+            recursive: true,
+        });
+
+        for (const font of ['manrope', 'space-grotesk']) {
+            const file = path.join(mockups, `fonts/${font}.woff2`);
+            rmSync(file);
+            await expect(capture([{ mockup, frame: '1' }])).rejects.toThrow(
+                `Frame 1: No file mockups/fonts/${font}.woff2`,
+            );
+            cpSync(path.join(repository, `mockups/fonts/${font}.woff2`), file);
+        }
+    },
+);
+
+it.each(['character-sheet', 'character-list'])(
     'takes %s with its own fonts and nothing from the network',
     async (mockup) => {
         const { origin, loaded } = await withCaptureBrowser(async (tab) => {
