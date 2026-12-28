@@ -7,11 +7,10 @@ class SheetContractTest < ActiveSupport::TestCase
 
   setup { capture_io { load Rails.root.join("db/seeds.rb") } }
 
-  test "the fixed conditions match the SRD in order, without Exhaustion" do
-    srd = JSON.parse(Rails.root.join("../srd-json-files/5e-SRD-Conditions.json").read)
-    expected = srd.reject { |row| row["index"] == "exhaustion" }.map { |row| row.values_at("index", "name") }
+  test "the app's fixed conditions match the imported catalog in order, without Exhaustion" do
+    imported = Condition.where.not(external_key: "exhaustion").order(:id).pluck(:external_key, :name)
 
-    assert_equal expected, CONDITIONS.map { |row| row.values_at("key", "name") }
+    assert_equal CONDITIONS.map { |row| row.values_at("key", "name") }, imported
 
     ending = CONDITIONS.select { |row| row["ends_concentration"] }.pluck("key")
     assert_equal %w[incapacitated paralyzed petrified stunned unconscious], ending
@@ -61,8 +60,7 @@ class SheetContractTest < ActiveSupport::TestCase
   # Compares only the parts that differ, so a failure shows nothing else.
   def assert_sheet(expected, character, message)
     actual = JSON.parse(CharacterSheet.new(Character.find(character.id)).to_h.to_json)
-    # Until 3.1d reads conditions in the contract's shape, the reader can't answer with them.
-    expected, actual = [ expected, actual ].map { |sheet| normalize_sheet(sheet.except("conditions")) }
+    expected, actual = [ expected, actual ].map { |sheet| normalize_sheet(sheet) }
     changed = expected.keys.reject { |key| expected[key] == actual[key] }
 
     assert_equal expected.slice(*changed), actual.slice(*changed), message

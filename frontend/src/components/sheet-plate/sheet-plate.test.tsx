@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { Platform } from 'react-native';
 
+import { activeCondition } from '@/test-utils/active-condition';
 import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
 import { setFontScale } from '@/test-utils/window';
 import { colors, dropShadow } from '@/theme';
@@ -152,8 +153,8 @@ describe('SheetPlate', () => {
     it('shows active conditions and exhaustion as bad marks before concentration and inspiration', async () => {
         const brenna = loadSheetFixture('brenna');
         brenna.conditions = [
-            { key: 'poisoned', name: 'Poisoned', instances: 1 },
-            { key: 'custom-x', name: 'X', instances: 1 },
+            activeCondition('poisoned', 'Poisoned'),
+            activeCondition('custom-x', 'X'),
         ];
         brenna.exhaustion_level = 2;
 

@@ -4,6 +4,7 @@ class CharacterEffect < ApplicationRecord
   include CharacterPayloads
 
   belongs_to :character
+  belongs_to :condition, optional: true
   belongs_to :source_character, class_name: "Character", optional: true
   belongs_to :source_character_feature, class_name: "CharacterFeature", optional: true
   belongs_to :source_character_spell, class_name: "CharacterSpell", optional: true

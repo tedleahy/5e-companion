@@ -18,7 +18,7 @@ list:
   resources:
     - {key: "pact_magic", name: "Pact magic", current: 1, maximum_override: null, reset_on: "short_rest", class_name: "Warlock"}
   effects:
-    - {effect_key: "hex", name: "Hex", is_concentration: true}
+    - {effect_key: "hex", name: "Hex", is_concentration: true, expiry_triggers: ["long_rest"]}
 facts:
   alignment: "chaotic_neutral"
   background_name: "Acolyte"

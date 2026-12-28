@@ -4,7 +4,7 @@ class SrdImporter
   SUMMARIES = YAML.safe_load_file(Rails.root.join("config/srd/summaries.yml"))
   CORRECTIONS = YAML.safe_load_file(Rails.root.join("config/srd/corrections.yml"))
   FILES = %w[Classes Levels Subclasses Features Races Subraces Traits Spells Equipment-Categories
-    Equipment Magic-Items Weapon-Properties Skills Proficiencies Languages].freeze
+    Equipment Magic-Items Weapon-Properties Skills Proficiencies Languages Conditions].freeze
 
   # @param directory [Pathname] - Directory containing the complete bundled 2014 snapshot.
   def initialize(directory = Rails.root.join("../srd-json-files"))
@@ -29,6 +29,7 @@ class SrdImporter
       write(Language, "Languages") do |row|
         { language_type: row.fetch("type"), script: row["script"], data: row.slice("typical_speakers") }
       end
+      write(Condition, "Conditions") { { data: {} } }
       memberships
       @ids.each do |model, ids|
         model.active.where(content_source: @source).where.not(id: ids.values).update_all(retired_at: Time.current)

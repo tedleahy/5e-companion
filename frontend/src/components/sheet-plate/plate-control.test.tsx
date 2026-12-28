@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react-native';
 
 import type { CharacterSheet } from '@/api/character-sheet';
+import { activeCondition } from '@/test-utils/active-condition';
 import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
 import type { Element } from '@/test-utils/sheet-queries';
 import { setWindow } from '@/test-utils/window';
@@ -58,7 +59,7 @@ describe('plate control names', () => {
     });
 
     it('tells status marks apart, except where one stands for several', async () => {
-        const poisoned = { key: 'poisoned', name: 'Poisoned', instances: 1 };
+        const poisoned = activeCondition('poisoned', 'Poisoned');
         const sheet: CharacterSheet = { ...THORN, conditions: [poisoned], exhaustion_level: 2 };
         const statuses = () => controls().filter((name) => name?.startsWith('status'));
 

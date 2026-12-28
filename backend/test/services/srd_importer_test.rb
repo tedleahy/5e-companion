@@ -30,13 +30,13 @@ class SrdImporterTest < ActiveSupport::TestCase
     end
   end
 
-  test "imports the eleven catalogs and resolves forward references" do
+  test "imports the twelve catalogs and resolves forward references" do
     edit("Traits", &:reverse!)
     edit("Features", &:reverse!)
     assert_silent { import }
 
-    models = [ CatalogClass, Subclass, Feature, Race, Subrace, Trait, Spell, Equipment, EquipmentCategory, Proficiency, Language ]
-    assert_equal [ 12, 12, 407, 9, 4, 38, 319, 599, 39, 117, 16 ], models.map { |m| m.where(content_source: @source).count }
+    models = [ CatalogClass, Subclass, Feature, Race, Subrace, Trait, Spell, Equipment, EquipmentCategory, Proficiency, Language, Condition ]
+    assert_equal [ 12, 12, 407, 9, 4, 38, 319, 599, 39, 117, 16, 15 ], models.map { |m| m.where(content_source: @source).count }
 
     barbarian = record(CatalogClass, "barbarian")
     assert_equal 12, barbarian.hit_die
@@ -70,6 +70,14 @@ class SrdImporterTest < ActiveSupport::TestCase
     assert_equal "light-armor", record(Proficiency, "light-armor").equipment_category.external_key
 
     assert_equal({}, record(Proficiency, "light-armor").data)
+
+    expected_description = <<~TEXT.chomp
+      - A blinded creature can't see and automatically fails any ability check that requires sight.
+
+      - Attack rolls against the creature have advantage, and the creature's attack rolls have disadvantage.
+    TEXT
+
+    assert_equal expected_description, record(Condition, "blinded").description
 
     fireball = record(Spell, "fireball")
     assert_equal 3, fireball.level
@@ -279,6 +287,21 @@ class SrdImporterTest < ActiveSupport::TestCase
     assert_equal "Custom", foreign.reload.name
 
     assert_nil foreign.retired_at
+  end
+
+  test "a condition missing from a refresh is retired and returns as the same row" do
+    import
+    prone = record(Condition, "prone")
+    removed = nil
+    edit("Conditions") { |rows| removed = rows.delete_at(rows.index { |row| row["index"] == "prone" }) }
+    import
+
+    assert_not_includes Condition.active, prone
+
+    edit("Conditions") { |rows| rows << removed }
+    import
+
+    assert_includes Condition.active, prone
   end
 
   test "links to another source's content survive a refresh and the class's retirement" do
