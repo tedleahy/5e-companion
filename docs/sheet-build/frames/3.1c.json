@@ -1,0 +1,16 @@
+{
+  "3.1c": [
+    {"frame": "12", "mockup": "character-sheet", "change": "Take a short rest waits for the two dice"},
+    {"frame": "48", "mockup": "character-sheet", "change": "End concentration beside the spell's name"},
+    {"frame": "56", "mockup": "character-sheet", "change": "No visible change until the last die is entered. Then it reads as frame 57 does"},
+    {"frame": "57", "mockup": "character-sheet", "change": "The roll is used in Rest, and heals when the rest is taken"},
+    {"frame": "d10", "mockup": "character-sheet", "change": "Take a short rest waits for the two dice"},
+    {"frame": "d45", "mockup": "character-sheet", "change": "End concentration beside the spell's name"},
+    {"frame": "d52", "mockup": "character-sheet", "change": "No visible change until the last die is entered. Then it reads as frame d53 does"},
+    {"frame": "d53", "mockup": "character-sheet", "change": "The roll is used in Rest, and heals when the rest is taken"},
+    {"frame": "t12", "mockup": "character-sheet", "change": "Take a short rest waits for the two dice"},
+    {"frame": "t48", "mockup": "character-sheet", "change": "End concentration beside the spell's name"},
+    {"frame": "t55", "mockup": "character-sheet", "change": "No visible change until the last die is entered. Then it reads as frame t56 does"},
+    {"frame": "t56", "mockup": "character-sheet", "change": "The roll is used in Rest, and heals when the rest is taken"}
+  ]
+}
