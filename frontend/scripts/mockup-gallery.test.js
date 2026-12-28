@@ -1,5 +1,5 @@
 /** @jest-environment node */
-// cspell:words bsheet footbar spanel
+// cspell:words addmark bsheet castbtn dplate footbar notefoot riso shead spanel
 
 const { readFileSync } = require('node:fs');
 const path = require('node:path');
