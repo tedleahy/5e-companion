@@ -99,6 +99,16 @@ export type LongRestWrite = Versioned & {
     ate_and_drank: boolean | null;
 };
 
+/** The body of each request that saves something, by its path under the character. */
+export type SheetWrites = {
+    notes: NotesWrite;
+    money: MoneyWrite;
+    hit_points: HitPointsWrite;
+    status: StatusWrite;
+    rest: RestWrite;
+    [resource: `resources/${string}`]: ResourceWrite;
+};
+
 /** The body of a `POST rest/preview` response. */
 export type RestPreview = ShortRestPreview | LongRestPreview;
 
