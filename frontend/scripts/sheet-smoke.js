@@ -277,6 +277,33 @@ async function checkColumnsKept(tab, origin) {
     await resize(tab, 844, 390);
     assert.equal(await tab.evaluate(`${column('gear')}.scrollTop`), 700);
 
+    // Tiny turns of the wheel must add up to a move, not each pass for rounding.
+    await resize(tab, 390, 844);
+    const bottom = await tab.evaluate(`${SCROLLER}.scrollTop`);
+    for (let turn = 1; turn <= 8; turn += 1) {
+        await wheel(tab, SCROLLER, -1);
+        await waitUntil(tab, `${SCROLLER}.scrollTop === ${bottom - turn}`, 'The page never moved');
+    }
+    await settle(tab);
+    await resize(tab, 844, 390);
+    assert.equal(await tab.evaluate(`${column('gear')}.scrollTop`), bottom - 8);
+
+    // The note takes a moment to wrap again, and only then is there room for this place.
+    await openSheet(tab, `${origin}/characters/4?tab=character`, 820, 1180);
+    const button = (label) =>
+        `[...document.querySelectorAll('button')].find((one) => one.textContent === '${label}')`;
+    await waitUntil(tab, `Boolean(${button('Show all')})`, 'The note never folded');
+    await tab.evaluate(`${button('Show all')}.click()`);
+    await waitUntil(tab, `Boolean(${button('Show less')})`, 'The note never opened');
+    await settle(tab);
+    const noteEnd = await tab.evaluate(
+        `${column('character')}.scrollHeight - ${column('character')}.clientHeight`,
+    );
+    await scrollTo(tab, column('character'), noteEnd);
+    await resize(tab, 1180, 820);
+    await resize(tab, 820, 1180);
+    assert.equal(await tab.evaluate(`${column('character')}.scrollTop`), noteEnd);
+
     // A search in a window that shows all of Gear has nothing to scroll, but still ends its place.
     const search = async (text) => {
         await tab.evaluate(
@@ -356,22 +383,17 @@ async function checkFocusInView(tab, origin) {
 
     // Growing a little at a time, the plate must stay compact while a tall one would hide the field.
     await resize(tab, 390, 550);
-    await tab.evaluate(`(() => {
-        window.plateHeights = new Set();
-        const watch = () => {
-            const slot = document.querySelector('[data-testid="sheet-plate-slot"]');
-            window.plateHeights.add(slot.getBoundingClientRect().height);
-            window.watching = requestAnimationFrame(watch);
-        };
-        watch();
-    })()`);
-    for (let height = 551; height <= 555; height += 1) await resize(tab, 390, height);
-    assert.equal(
-        await tab.evaluate('cancelAnimationFrame(window.watching), window.plateHeights.size'),
-        1,
-        'The plate must not grow and shrink again',
-    );
+    await assertPlateStill(tab, async () => {
+        for (let height = 551; height <= 555; height += 1) await resize(tab, 390, height);
+    });
     await assertFocusInView(tab, '390 × 555');
+
+    // A tall plate's height isn't known yet when the wide one goes.
+    await openSheet(tab, `${origin}/characters/4?tab=spells`, 720, 650);
+    await tabTo(tab, IN_FIND_FIELD);
+    await resize(tab, 719, 650);
+    await assertPlateStill(tab, () => settle(tab));
+    await assertFocusInView(tab, '719 × 650');
 
     // The note wraps onto more lines, which it only finds out after the sheet has rendered.
     await openSheet(tab, `${origin}/characters/4?tab=character`, 1000);
@@ -399,6 +421,29 @@ async function checkFocusInView(tab, origin) {
     await resize(tab, 1023, 500);
     await assertFocus(tab, IN_FIND_FIELD);
     assert.equal(await tab.evaluate(`${column('spells')}.scrollTop`), 500);
+}
+
+/**
+ * Fails if the plate's height changes in any frame while something else happens.
+ *
+ * @param tab - The browser tab.
+ * @param during - Makes it happen, and waits for it to be over.
+ */
+async function assertPlateStill(tab, during) {
+    await tab.evaluate(`(() => {
+        window.plateHeights = new Set();
+        const watch = () => {
+            const slot = document.querySelector('[data-testid="sheet-plate-slot"]');
+            window.plateHeights.add(slot.getBoundingClientRect().height);
+            window.watching = requestAnimationFrame(watch);
+        };
+        watch();
+    })()`);
+    await during();
+    const heights = await tab.evaluate(
+        'cancelAnimationFrame(window.watching), [...window.plateHeights]',
+    );
+    assert.equal(heights.length, 1, `The plate must keep its height, not go through ${heights}`);
 }
 
 /** Scrolls and presses Tab right beside a resize, which must not undo either. */
