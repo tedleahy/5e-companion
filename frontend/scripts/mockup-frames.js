@@ -131,12 +131,15 @@ async function captureMockups(tab, shots, { mockups = MOCKUPS, save }) {
 
 /**
  * A gallery's page with one frame in it and `mockup-page.js` at its end. The gallery leaves out frames
- * that have no template, and building all of them takes seconds.
+ * that have no template, and building all of them takes seconds. The page stays hidden until the script
+ * shows it, because Chromium rounds edges by where they were first painted. Fonts that arrive after that
+ * would move some by a pixel in one picture and not the next.
  */
 function onlyFrame(file, frameId) {
     const script = readFileSync(path.join(__dirname, 'mockup-page.js'), 'utf8');
     return readFileSync(file, 'utf8')
         .replace(/id="tpl-(?!part-)([\w-]+)"/g, (tag, id) => (id === frameId ? tag : ''))
+        .replace('<body', (tag) => `<style>html { visibility: hidden; }</style>${tag}`)
         .replace('</body>', () => `<script>${script}</script></body>`);
 }
 

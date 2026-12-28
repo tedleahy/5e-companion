@@ -46,6 +46,9 @@ const GALLERY = `<!doctype html>
         document.querySelector('.studio').append(wrap);
     }
     document.body.classList.toggle('show-hits', /[?&]hits\\b/.test(location.search));
+    requestAnimationFrame(() => {
+        document.body.dataset.firstFrame = getComputedStyle(document.body).visibility;
+    });
     const die = document.querySelector('.die');
     if (die) {
         new IntersectionObserver(([{ isIntersecting }]) => {

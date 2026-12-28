@@ -89,6 +89,19 @@ it('lands the dice and holds the spinner still, so pictures repeat', async () =>
     expect(taken.every(({ png }) => png.equals(taken[0].png))).toBe(true);
 });
 
+it('paints nothing until the page is ready, so edges always round the same way', async () => {
+    const [first, last] = await withCaptureBrowser(async (tab) => {
+        await captureMockups(tab, [{ mockup: 'gallery', frame: '1' }], { mockups, save() {} });
+        return tab.evaluate(
+            '[document.body.dataset.firstFrame, getComputedStyle(document.body).visibility]',
+        );
+    });
+
+    expect(first).toBe('hidden');
+
+    expect(last).toBe('visible');
+});
+
 it('puts motion back once the mockups are taken', async () => {
     const reduced = await withCaptureBrowser(async (tab) => {
         await captureMockups(tab, [{ mockup: 'gallery', frame: '1' }], { mockups, save() {} });
