@@ -15,10 +15,10 @@
         The <a href="../mockups/character-sheet.html">character sheet mockup</a> is being built in
         six milestones after the review tooling. Each milestone has its own scope, steps and completion
         checks. Start with the <a href="#map">milestone map</a> or go straight to
-        <a href="sheet-build/milestone-2.html">wide layouts</a>.
+        <a href="sheet-build/milestone-3.html">live play</a>.
       </p>
       <div class="status" aria-label="Plan status">
-        <span class="done">Milestone 2 ready to merge</span>
+        <span class="done">Milestone 2 merged</span>
         <span>Expo SDK 58</span>
         <span>Rails API</span>
         <span>TanStack Query</span>
@@ -35,6 +35,7 @@
           <li><a href="sheet-build/milestone-0.html">0. Review tooling</a></li>
           <li><a href="sheet-build/milestone-1.html">1. Read-only phone sheet</a></li>
           <li><a href="sheet-build/milestone-2.html">2. Wide layouts</a></li>
+          <li><a href="sheet-build/milestone-3.html">3. Live play</a></li>
         </ol>
         <p class="part">On this page</p>
         <ol>
@@ -54,14 +55,14 @@
           <p class="outcome">These apply to every step in every milestone. Builders and reviewers
             both read them.</p>
 
-          <h3>Current state, 23 December 2026</h3>
+          <h3>Current state, 28 December 2026</h3>
           <ul>
-            <li>Milestones 0 and 1 are merged into <code>main</code>. The character list opens a
-              read-only sheet backed by <code>GET /api/v1/characters/:id</code>. Wider windows still
-              show a centred phone column.</li>
+            <li>Milestones 0, 1 and 2 are merged into <code>main</code>. The character list opens a
+              read-only sheet backed by <code>GET /api/v1/characters/:id</code>. Tablets keep Play visible
+              and desktops keep both Play and Stats visible.</li>
             <li>Rails imports the catalog entries the sheet reads and derives its display values.
               The API and the app share the <a href="sheet-build/milestone-1.html#fixtures">golden fixtures</a>.</li>
-            <li>Milestone 2 adds tablet and desktop layouts. Use the
+            <li>Milestone 3 adds the first writes during play. Use the
               <a href="../mockups/character-sheet.html">mockup</a>,
               <a href="design-system.html">design system</a> and
               <a href="character-sheet-plan.md">design notes</a> alongside the milestone plan.</li>
@@ -109,7 +110,8 @@
         <!-- ============================================================ DECISIONS -->
         <section id="decisions">
           <h2>Decisions</h2>
-          <p class="outcome">Settled in conversation on 19, 20, 24, 25, 29 and 30 October, 1, 5 and 8 November and 14, 15, 16, 18 and 20 December 2026. Wide layouts confirmed on 23 December.</p>
+          <p class="outcome">Settled in conversation on 19, 20, 24, 25, 29 and 30 October, 1, 5 and 8 November and 14, 15, 16, 18 and 20 December 2026. Wide layouts confirmed on 23 December.
+            <a href="sheet-build/milestone-3.html#decisions">Live play decisions</a> confirmed on 28 December.</p>
 
           <table class="compact">
             <tr><th>Topic</th><th>Decision</th></tr>
@@ -249,7 +251,7 @@
                 component library only, and four new frames: three states and the sparse sheet</td>
             </tr>
             <tr>
-              <td><b><a href="sheet-build/milestone-2.html">2. Wide layouts</a></b><br><span class="small">Ready to merge</span></td>
+              <td><b><a href="sheet-build/milestone-2.html">2. Wide layouts</a></b><br><span class="small">Merged</span></td>
               <td>The same sheet on a tablet or desktop, in two or three columns.</td>
               <td>None expected.</td>
               <td><a href="sheet-build/milestone-2.html#m2-steps">Eleven steps</a> across two machines.
@@ -259,24 +261,24 @@
                 windows, request states and sparse sheet. Scroll collapse stays phone-only.</td>
             </tr>
             <tr>
-              <td><b>3. Live play</b></td>
+              <td><b><a href="sheet-build/milestone-3.html">3. Live play</a></b><br><span class="small">Planned</span></td>
               <td>Run a session from the sheet: take damage and heal, spend pips, set conditions and
                 inspiration, rest, change money, write notes.</td>
-              <td>The write endpoints, <code>lock_version</code> on every write, rest handlers, writes that
-                return the updated sheet.</td>
-              <td>The static bottom sheet, the hit point pad, the status sheet, the rest screen, the money
-                pad, notes that save as you type, the roll sheet without its animation, and the
-                presentation that opens a pad as a sheet on phones and a side panel on wide screens.
-                Also carries the plate-collapse hook refactor and DevTools mockup capture deferred from
-                milestone 2.</td>
-              <td>5, 12, 13, 27, 47, 48, 56, 57</td>
+              <td><a href="sheet-build/milestone-3.html#contract">Versioned writes</a> that return
+                the updated sheet, the conditions catalogue and a rest preview that uses the same
+                rules as confirmation.</td>
+              <td><a href="sheet-build/milestone-3.html#m3-steps">Build order</a> for live counters,
+                notes, hit points, status, money, rests and hit dice. Phone sheets and pushed screens
+                share their content with a wide side panel.</td>
+              <td><a href="sheet-build/milestone-3.html#frames">5, 12, 13, 27, 47, 48, 56, 57</a>,
+                plus counters, notes and compact plates</td>
             </tr>
             <tr>
               <td><b>4. Detail screens</b></td>
               <td>Open anything on the sheet to see its numbers, rules text and controls. Prepare spells.
                 Set and clear overrides.</td>
               <td>Catalog read endpoints with rules text, override writes, item management, preparation.</td>
-              <td>The full-screen push and side panel, every detail shape, the prepare screen.</td>
+              <td>Reuse the push and side panel for every detail shape and the prepare screen.</td>
               <td>4, 9, 11, 17 to 26, 31, 34, 36, 37</td>
             </tr>
             <tr>
@@ -299,14 +301,10 @@
               <td>16, 28 to 30, 32, 33, 38 to 46</td>
             </tr>
           </table>
-          <p class="small"><b>Deferred from milestone 2 (do after <code>feature/sheet-m2</code> merges,
-            before or at the start of milestone 3):</b> (1) Take mockup screenshots through DevTools
-            reusing one Chromium instance across <code>mockups/shoot.sh</code>,
-            <code>bin/compare-frames</code> and <code>frontend/scripts/capture-frames.js</code> so
-            reference shots drop the snap Chromium workaround without shifting mid-milestone
-            comparisons; (2) Move the phone plate-collapse scroll and snap logic out of
-            <code>frontend/src/screens/character-sheet/index.tsx</code> into its own hook before
-            milestone 3's interactive pads grow the screen further.</p>
+          <p class="small">Two tasks carried over from milestone 2 start alongside the write contract.
+            <a href="sheet-build/milestone-3.html#step-3-0a">3.0a</a> reuses Chromium for mockup captures.
+            <a href="sheet-build/milestone-3.html#step-3-0b">3.0b</a> moves phone plate collapse into
+            its own hook before the pads join the screen.</p>
           <p class="small">Outside every milestone, as the sheet plan already defers them: the level-up wizard
             beyond its entry card, edit conflicts, hover, dark mode, and switching characters from inside
             the sheet.</p>

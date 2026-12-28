@@ -43,8 +43,8 @@ flowchart TD
   later checks after the command exits. If a wait seems stuck, inspect the holders with `lslocks`
   and `fuser` before intervening. Never delete the lock file or interrupt an active session.
   This guidance applies only to local command wrappers. Git coordinates closes across machines.
-- **Two machines.** Milestone 2 runs on `ted-thinkpad-L15` and `ted-tsm`, on this
-  [schedule](milestone-2.html#coordination). The ThinkPad is the coordinator. Only it starts steps or
+- **Two machines.** Use the [milestone 3 schedule](milestone-3.html#coordination) for
+  `ted-thinkpad-L15` and `ted-tsm`. The ThinkPad is the coordinator. Only it starts steps or
   moves them, with [`bin/step-launch`](#starting-a-step). Each step stays on one machine, where its
   builder and reviewer share a worktree. Publishing and closing are safe from either machine.
 - **Up to three reviews.** Round 1 covers the whole step. Rounds 2 and 3 check fixes and regressions
@@ -303,7 +303,7 @@ Repeat `--owns` for each file or folder the step may change, including its share
 
 Settle what it names, then run it again. It also points out active steps that haven't pushed a brief,
 because it can't see their questions. Ask those threads. It can't check prerequisites that aren't steps,
-such as 2.6's simplification review, so read the `Plan:` line it prints. If everything is in order, it
+such as 3.5's simplification review, so read the `Plan:` line it prints. If everything is in order, it
 records the step on GitHub and prints the prompt.
 
 Then launch the thread as above, but with this `workspaceStrategy`:

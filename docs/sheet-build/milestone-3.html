@@ -1,0 +1,715 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Milestone 3 · Live play · Character sheet build plan</title>
+  <link rel="stylesheet" href="plan.css">
+</head>
+<body>
+  <div class="page">
+    <header class="hero">
+      <p class="eyebrow">Character sheet · Milestone 3</p>
+      <h1>Live play</h1>
+      <p class="lede">
+        Brenna takes 7 damage, spends a pact slot and rests. Her temporary hit points absorb
+        5 damage, the slot comes back, and Hex lasts through the short rest. Close the app
+        and open it again. The sheet should still tell the same story.
+      </p>
+      <div class="status" aria-label="Plan status">
+        <span class="draft">Planned</span>
+        <span>6 stages · 25 steps</span>
+        <span>3 independent starts</span>
+      </div>
+    </header>
+
+    <div class="layout">
+      <nav aria-label="Plan contents">
+        <h2>Character sheet</h2>
+        <ol class="plans">
+          <li><a href="../character-sheet-build-plan.html">Build plan</a></li>
+          <li><a href="milestone-0.html">0. Review tooling</a></li>
+          <li><a href="milestone-1.html">1. Read-only phone sheet</a></li>
+          <li><a href="milestone-2.html">2. Wide layouts</a></li>
+          <li><span aria-current="page">3. Live play</span></li>
+        </ol>
+        <p class="part">On this page</p>
+        <ol>
+          <li><a href="#m3">Scope</a></li>
+          <li><a href="#decisions">Decisions</a></li>
+          <li><a href="#contract">Write contract</a></li>
+          <li><a href="#layouts">Screens and focus</a></li>
+          <li><a href="#frames">Frame coverage</a></li>
+          <li><a href="#m3-steps">Build order</a></li>
+          <li><a href="#coordination">Two-machine workflow</a></li>
+          <li><a href="#m3-done">Definition of done</a></li>
+        </ol>
+        <p class="part">Steps</p>
+        <ol class="plans">
+          <li><a href="#step-3-0a">3.0a Mockup capture</a></li>
+          <li><a href="#step-3-0b">3.0b Phone plate hook</a></li>
+          <li><a href="#step-3-0c">3.0c Write contract</a></li>
+          <li><a href="#step-3-1a">3.1a First write</a></li>
+          <li><a href="#step-3-1b">3.1b Client writes</a></li>
+          <li><a href="#step-3-1c">3.1c Design references</a></li>
+          <li><a href="#step-3-1d">3.1d Conditions catalogue</a></li>
+          <li><a href="#step-3-2a">3.2a Resource and money API</a></li>
+          <li><a href="#step-3-2b">3.2b Effect expiry</a></li>
+          <li><a href="#step-3-2c">3.2c Sheet and panel</a></li>
+          <li><a href="#step-3-2d">3.2d Notes</a></li>
+          <li><a href="#step-3-2e">3.2e Open and return</a></li>
+          <li><a href="#step-3-2f">3.2f Live captures</a></li>
+          <li><a href="#step-3-3a">3.3a Counters</a></li>
+          <li><a href="#step-3-3b">3.3b Money pad</a></li>
+          <li><a href="#step-3-3c">3.3c Hit point API</a></li>
+          <li><a href="#step-3-3d">3.3d Status API</a></li>
+          <li><a href="#step-3-3e">3.3e Hit point pad</a></li>
+          <li><a href="#step-3-3f">3.3f Status sheet</a></li>
+          <li><a href="#step-3-3g">3.3g Custom condition</a></li>
+          <li><a href="#step-3-4a">3.4a Rest preview</a></li>
+          <li><a href="#step-3-4b">3.4b Rest confirmation</a></li>
+          <li><a href="#step-3-4c">3.4c Rest screen</a></li>
+          <li><a href="#step-3-4d">3.4d Roll and stage dice</a></li>
+          <li><a href="#step-3-5">3.5 Integration</a></li>
+        </ol>
+      </nav>
+
+      <main>
+        <section id="m3">
+          <h2>Scope</h2>
+          <p class="outcome">A player can run a session from the
+            <a href="milestone-2.html#layouts">merged phone, tablet and desktop sheet</a>.
+            Every change survives a fresh read from Rails.</p>
+          <ul>
+            <li>Adjust hit points, temporary hit points, resources, spell slots and money.
+              Spend inspiration, add and remove conditions, track exhaustion and write character notes.</li>
+            <li>Preview short and long rests. Spend hit dice rolled in the app or at the table.
+              See what recovers, what ends and what stays as it was.</li>
+            <li>Keep the sheet usable while saving. Make failures visible and recover without
+              spending twice, losing a note or moving the player back to the top.</li>
+          </ul>
+          <h3>Where to stop</h3>
+          <p>Milestone 4 opens details, including spell notes per access path, item use and
+            preparation. Leave the Change action off the long rest until then. Milestone 5 adds
+            death saves, the dying plate, concentration saves and replacement, Wild Shape and
+            motion. Milestone 6 edits permanent facts, including resource limits. Keep the existing
+            menu out of this work. Offline play and merging changes from two devices remain
+            <a href="../character-sheet-build-plan.html#map">outside this build</a>.</p>
+        </section>
+
+        <section id="decisions">
+          <h2>Decisions</h2>
+          <p class="outcome">Agreed on 28 December 2026. These boundaries apply to the API,
+            the mockups and the app.</p>
+          <div class="decision">
+            <h3>Damage can reach zero</h3>
+            <p>Allow healing from zero. Apply automatic concentration endings now. For damage
+              that calls for a save, remind the player to roll at the table. Recording saves,
+              dying and death wait for milestone 5.</p>
+          </div>
+          <div class="decision">
+            <h3>Custom conditions work now</h3>
+            <p>Custom opens a small Add screen with a name and the same four end choices as
+              a standard condition. Add commits it. Back leaves the status sheet unchanged.</p>
+          </div>
+          <div class="decision">
+            <h3>Only “Take a short rest” spends hit dice and heals</h3>
+            <p>Accepting a roll returns to Rest with the result in the preview. Leaving Rest
+              discards it. Update the roll's “Restore” wording so players know when it takes effect.</p>
+          </div>
+          <h3>Recovery and counter rules</h3>
+          <p>The following are working defaults for the contract and examples. The three
+            decisions above are settled.</p>
+          <ul>
+            <li><b>Hit dice.</b> Recover half the character's total dice, rounded down, minimum one,
+              limited to dice actually spent. The
+              <a href="../character-sheet-review.html#f5">resolved review</a>, frame 13 and
+              <a href="../../srd-json-files/5e-SRD-Rule-Sections.json">Resting</a> agree.
+              The <a href="../data-model.md#characterresources">data model</a> now agrees too.
+              Test seven dice with four spent. Alarra's two spent would hide a rounding error.</li>
+            <li><b>Two classes.</b> Keep Vesper's wizard and rogue dice separate. Choose a pool
+              when spending. Apply one recovery allowance across both pools. When the split
+              matters, let the player allocate the dice within that allowance before confirming.</li>
+            <li><b>Exhaustion.</b> Track the level and show the mark. On a long rest, ask about
+              food and drink only if the character has exhaustion. A yes reduces it by one,
+              as in the <a href="../../srd-json-files/5e-SRD-Conditions.json">condition rules</a>.
+              Leave the other penalties to the table for this milestone.</li>
+            <li><b>Rest triggers.</b> A long rest refills eligible short-rest resources too.
+              An effect expires only on a listed event. “Any rest” therefore stores both triggers.
+              Seed Brenna's 3rd-level Hex with <code>long_rest</code> so the
+              <a href="../character-sheet-review.html#f2">eight-hour example</a> works in Rails.</li>
+            <li><b>Live counters.</b> Stay within known limits. Manual changes to the limit
+              and the warnings those edits can cause belong with editing. Preserve the existing
+              unknown-maximum and unlimited displays. Correcting a hit die count never heals.</li>
+          </ul>
+        </section>
+
+        <section id="contract">
+          <h2>Write contract</h2>
+          <p class="outcome">Send the player's action and the version they saw. Rails checks the
+            action and returns the complete <a href="milestone-1.html#contract">sheet</a>.
+            One reply updates every place that shows the result.</p>
+          <p>Proposed operations under <code>/api/v1/characters/:id</code>. Step 3.0c settles the
+            paths, payloads and examples before either side implements them. Keep string IDs,
+            snake_case, explicit nulls and the existing response fields. Add only what a control
+            needs. Keep long rules text out.</p>
+          <table>
+            <thead><tr><th>Operation</th><th>What the app sends with lock_version</th><th>What Rails checks</th></tr></thead>
+            <tbody>
+              <tr><td>PATCH notes</td><td>Text, or null to clear</td>
+                <td>Preserve the player's spelling, spaces and line breaks.</td></tr>
+              <tr><td>PATCH resources/:resource_id</td><td>Remaining uses</td>
+                <td>Pool belongs to this character and can be adjusted. Use its effective limit.</td></tr>
+              <tr><td>POST money</td><td>Coin, gain or spend, positive whole amount</td>
+                <td>Change only that balance. Reject overspending.</td></tr>
+              <tr><td>POST hit_points</td><td>Damage, heal or set temporary, and amount</td>
+                <td>Spend temporary first, cap healing and replace temporary without stacking.
+                  Zero clears temporary.</td></tr>
+              <tr><td>PATCH status</td><td>One explicit change to inspiration, exhaustion or a condition</td>
+                <td>Check catalogue identity, effect ownership, source, duration and allowed range.</td></tr>
+              <tr><td>POST rest/preview</td><td>Length, selected pools and counts, any roll results and recovery choices</td>
+                <td>Return the version, changes, unaffected rows and any choices still needed.
+                  The preview makes no writes.</td></tr>
+              <tr><td>POST rest</td><td>The choices behind the confirmed preview</td>
+                <td>Validate completeness and recalculate under lock. Reject invalid choices.
+                  The client cannot set the resulting totals.</td></tr>
+            </tbody>
+          </table>
+          <h3>One transaction per change</h3>
+          <ul>
+            <li>Use the same authentication, exact ID check and owner scope as
+              <a href="../../backend/app/controllers/api/v1/characters_controller.rb">show</a>.
+              Missing and other players' rows are indistinguishable. Resolve each nested ID
+              through its parent.</li>
+            <li>Check the supplied <code>lock_version</code> against the locked character before
+              changing any row. Increase it once for a change, including a child-only change.
+              A failed transaction leaves every row and version untouched. A level-up draft
+              keeps its original base version.</li>
+            <li>Return 200 with a fresh <a href="../../backend/app/services/character_sheet.rb">CharacterSheet</a>
+              built from the committed values, including derived lines. Use the existing
+              <code>error.code</code> shape for 401, 404, invalid input (422) and stale version
+              (409). Test two requests starting with the same version. Only one can change the sheet.</li>
+          </ul>
+          <h3>One writer per character</h3>
+          <ul>
+            <li>Serialise writes, including note saves. Keep the confirmed sheet in TanStack Query.
+              Coalesce rapid changes to the same counter or note without losing the latest input.
+              Disable repeat confirmation. A late read or save must never overwrite newer data.
+              Refresh affected list queries, including filtered lists, when hit points change.</li>
+            <li>On rejection keep the input and show how to fix it. After a timeout or 409,
+              fetch the current sheet before offering another attempt. Never replay damage, a spend
+              or a rest automatically. Show the player the refreshed result. Keep unsaved text
+              available and require a deliberate choice before overwriting a newer note.</li>
+            <li>Any change while a rest is open invalidates its preview. Recheck against the new
+              version and show changed outcomes before allowing confirmation. Never silently move
+              an old confirmation to the latest version.</li>
+          </ul>
+        </section>
+
+        <section id="layouts">
+          <h2>Screens and focus</h2>
+          <p class="outcome">Use the same controls and draft state across the
+            <a href="milestone-2.html#layouts">four width ranges</a>. The way a control opens
+            depends on the available space.</p>
+          <table>
+            <thead><tr><th>Action</th><th>Phone below 720</th><th>Tablet and desktop</th></tr></thead>
+            <tbody>
+              <tr><td>Hit points or status</td><td>Static modal bottom sheet over the current tab.</td>
+                <td>Side panel. Keep the opening control ringed.</td></tr>
+              <tr><td>Money, Rest or Add condition</td><td>Full-screen push with Back and a fixed action at the bottom.</td>
+                <td>Side panel with the action at its foot. Rest can use the plate's vitals.</td></tr>
+              <tr><td>Roll or I rolled</td><td>One modal sheet over Rest.</td>
+                <td>Replace the panel contents. Return to the same rest on closing the roll.</td></tr>
+              <tr><td>Notes and counters</td><td colspan="2">Edit where they appear. Only a deliberate tap in Notes opens the keyboard.</td></tr>
+            </tbody>
+          </table>
+          <ul>
+            <li><b>Bottom sheet.</b> Use the <a href="../design-system.html#sheets">static sheet</a>.
+              Show the scrim immediately. Make the background inert and trap focus. Close by scrim,
+              Close, Escape or Android Back. No drag or animation.</li>
+            <li><b>Side panel.</b> Cover the right column below the tablet strip so tabs remain
+              reachable. On desktop cover the third column from the strip down, 484 points at
+              1440. Keep Play and Stats usable wherever visible. No scrim or focus trap.
+              Exclude covered controls from focus and hit testing. A visible tab closes the panel
+              and selects that tab. Another opener replaces the current panel.</li>
+            <li><b>Return.</b> Move focus into the open surface. Closing returns to the opener,
+              its equivalent after resize, or Condition if a mark disappeared. A tab change keeps
+              focus on the chosen tab. Preserve scroll, selection, typed values and dice across
+              rotation. Back closes the innermost surface first.</li>
+            <li><b>Short windows.</b> Make long contents scroll and keep actions reachable with the
+              keyboard up or text doubled. The compact phone plate has no Rest. The compact wide
+              plate does. Provide a way to reach Status even when its single mark shows Hex or
+              disappears at large text sizes.</li>
+          </ul>
+        </section>
+
+        <section id="frames">
+          <h2>Frame coverage</h2>
+          <p class="outcome">Match the <a href="../../mockups/character-sheet.html">mockup gallery</a>
+            by frame number. Tablet portraits are 820 × 1180, landscapes 1180 × 820.
+            Use 390 × 812 on phone and 1440 × 900 on desktop.</p>
+          <table>
+            <thead><tr><th>Flow</th><th>Phone</th><th>Desktop</th><th>Tablet</th><th>What to check</th></tr></thead>
+            <tbody>
+              <tr><td>Hit points</td><td>5</td><td>d4</td><td>t5</td><td>Brenna previews 7 damage. Check the compact opener separately.</td></tr>
+              <tr><td>Short rest</td><td>12</td><td>d10</td><td>t12</td><td>Two d8s, Pact magic, Hex and the ring.</td></tr>
+              <tr><td>Long rest</td><td>13</td><td>d11</td><td>t13</td><td>Alarra's slots, Channel divinity and capped recovery.</td></tr>
+              <tr><td>Money</td><td>27</td><td>d24</td><td>t27</td><td>Spend 15 of 112 gold. Leave the other four coins alone.</td></tr>
+              <tr><td>Conditions</td><td>47</td><td>d44</td><td>t47</td><td>Mudge's Poisoned mark and end choices. Use the sparse seed. Compare the picker and plate only.</td></tr>
+              <tr><td>Inspiration</td><td>48</td><td>d45</td><td>t48</td><td>Brenna's Inspired mark and the warning about Hex.</td></tr>
+              <tr><td>I rolled</td><td>56</td><td>d52</td><td>t55</td><td>One die still missing. Confirmation unavailable.</td></tr>
+              <tr><td>Roll</td><td>57</td><td>d53</td><td>t56</td><td>6 + 5 + 4 gives 15. Only 13 fit. Capture the result without motion.</td></tr>
+              <tr><td>Counters</td><td>1, 3, 7, 8</td><td>d1, d6</td><td>t1, t2, t7, t8</td><td>Spend in one place and check the others, including spell headings.</td></tr>
+              <tr><td>Notes</td><td>15</td><td>d12</td><td>t15</td><td>Brenna's folded note, then typing, saving and a fresh read.</td></tr>
+            </tbody>
+          </table>
+          <p>Repeat at the 720, 1024 and 1280 boundaries, in the short wide layouts of t66 and t67
+            and after scrolling phone frame 2. Keep frame 55's full Mudge sheet with milestone 5.
+            Capture new states without a matching drawing as additional evidence. Record deliberate
+            differences, including later actions left off the screen.</p>
+        </section>
+
+        <section id="m3-steps">
+          <h2>Build order</h2>
+          <p class="outcome">Start with the two <a href="handoffs/2.6.md">milestone 2 deferrals</a>
+            and the write contract. Stages can overlap. Each card lists the steps that must
+            have merged into <code>feature/sheet-m3</code> before it starts.</p>
+          <ol class="schedule" aria-label="Steps, machines and prerequisites">
+            <li>
+              <h3 id="stage-1">Stage 1 · Contract and milestone 2 follow-up</h3>
+              <a href="#step-3-0a">3.0a Mockup capture<small>ThinkPad · Start now</small></a>
+              <a href="#step-3-0b">3.0b Phone plate hook<small>ThinkPad · Start now</small></a>
+              <a href="#step-3-0c">3.0c Write contract<small>ted-tsm · Start now</small></a>
+            </li>
+            <li>
+              <h3 id="stage-2">Stage 2 · API, client and design</h3>
+              <a href="#step-3-1a">3.1a First write<small>ted-tsm · After 3.0c</small></a>
+              <a href="#step-3-1b">3.1b Client writes<small>ThinkPad · After 3.0c</small></a>
+              <a href="#step-3-1c">3.1c Design references<small>ThinkPad · After 3.0a</small></a>
+              <a href="#step-3-1d">3.1d Conditions catalogue<small>ted-tsm · After 3.0c</small></a>
+            </li>
+            <li>
+              <h3 id="stage-3">Stage 3 · Shared rules and controls</h3>
+              <a href="#step-3-2a">3.2a Resource and money API<small>ted-tsm · After 3.1a</small></a>
+              <a href="#step-3-2b">3.2b Effect expiry<small>ted-tsm · After 3.1a and 3.1d</small></a>
+              <a href="#step-3-2c">3.2c Sheet and panel<small>ThinkPad · After 3.1c</small></a>
+              <a href="#step-3-2d">3.2d Notes<small>ThinkPad · After 3.0b, 3.1a and 3.1b</small></a>
+              <a href="#step-3-2e">3.2e Open and return<small>ThinkPad · After 3.0b and 3.2c</small></a>
+              <a href="#step-3-2f">3.2f Live captures<small>ThinkPad · After 3.0a and 3.2d</small></a>
+            </li>
+            <li>
+              <h3 id="stage-4">Stage 4 · Live play on the sheet</h3>
+              <a href="#step-3-3a">3.3a Counters<small>ThinkPad · After 3.2a and 3.2f</small></a>
+              <a href="#step-3-3b">3.3b Money pad<small>ThinkPad · After 3.2a, 3.2e and 3.2f</small></a>
+              <a href="#step-3-3c">3.3c Hit point API<small>ted-tsm · After 3.2b</small></a>
+              <a href="#step-3-3d">3.3d Status API<small>ted-tsm · After 3.2b</small></a>
+              <a href="#step-3-3e">3.3e Hit point pad<small>ThinkPad · After 3.3b and 3.3c</small></a>
+              <a href="#step-3-3f">3.3f Status sheet<small>ThinkPad · After 3.2e, 3.2f and 3.3d</small></a>
+              <a href="#step-3-3g">3.3g Custom condition<small>ThinkPad · After 3.3f</small></a>
+            </li>
+            <li>
+              <h3 id="stage-5">Stage 5 · Rests and hit dice</h3>
+              <a href="#step-3-4a">3.4a Rest preview<small>ted-tsm · After 3.2a, 3.3c and 3.3d</small></a>
+              <a href="#step-3-4b">3.4b Rest confirmation<small>ted-tsm · After 3.4a</small></a>
+              <a href="#step-3-4c">3.4c Rest screen<small>ThinkPad · After 3.3a, 3.3b and 3.4a</small></a>
+              <a href="#step-3-4d">3.4d Roll and stage dice<small>ThinkPad · After 3.4b and 3.4c</small></a>
+            </li>
+            <li>
+              <h3 id="stage-6">Stage 6 · Integration and verification</h3>
+              <a href="#step-3-5">3.5 Integration<small>ThinkPad · After 3.3a, 3.3e, 3.3g, 3.4d and the simplification review</small></a>
+            </li>
+          </ol>
+          <p>Prioritise the contract, the shared write path and the surface that hosts the pads.
+            Notes can be the first complete write while the other controls are being built.
+            Start the rest calculations as soon as the relevant rules land. The rest screen
+            can use the agreed examples while confirmation is still in review.</p>
+
+          <h3 id="coordination">Two-machine workflow</h3>
+          <p>After this plan merges, create <code>feature/sheet-m3</code> once from fetched
+            <code>main</code>. Keep two builds on <code>ted-thinkpad-L15</code> and one on
+            <code>ted-tsm</code> to start. The ThinkPad coordinates both. Machine assignments are
+            defaults. If the second machine is unavailable, take 3.0c and 3.0a first, then 3.0b
+            in the next free slot.</p>
+          <ul>
+            <li>Follow the <a href="../character-sheet-build-plan.html#ground">ground rules</a>
+              and <a href="chain.md#starting-a-step">chain</a>. Check active assignments, questions
+              and paths with <code>bin/step-launch</code>. Use a worktree and branch
+              <code>sheet-m3/&lt;id&gt;-&lt;slug&gt;</code> per step. Record implementer and reviewer
+              in the brief. Default to Opus 5.6 high and GPT-6.3 Astra medium respectively.</li>
+            <li>Give shared files a single owner. Reserve routes, fixtures, the schema dump, the
+              sheet entry point, spelling dictionary and capture helpers explicitly. When two
+              steps need the same file, sequence them or agree a split before launch. Each owns
+              its <code>frames/&lt;id&gt;.json</code> and accessibility cases.</li>
+            <li>Use the machine's shared lock for heavy checks and Android sessions. Isolate
+              mutable test data from other builds. One approved step closes at a time. Bring
+              in a changed base and rerun checks before merging. Every PR targets the milestone
+              directly with <code>stack: false</code>.</li>
+          </ul>
+          <h3>Evidence for every step</h3>
+          <p>Write the brief and failing tests first. Exercise the real API or screen, using
+            contract examples until the endpoint exists. For changed visuals take the required
+            <code>--before</code> shots before editing. Check web keyboard access, hit areas and
+            Expo Go at normal and double text size. Record the device, interactions and gaps.
+            Break representative behaviours temporarily and record the tests that caught them.
+            Commit the handoff, then run <code>bin/step-next &lt;id&gt;</code>. Retain the report
+            and record cross-step simplifications for the review before integration.</p>
+        </section>
+
+        <section id="step-details">
+          <h2>Step details</h2>
+          <p class="outcome">Use the <a href="#m3-steps">build order</a> for prerequisites,
+            the <a href="#contract">contract</a> for all writes and the
+            <a href="#frames">frame table</a> for comparisons.</p>
+
+          <h3 id="step-3-0a">3.0a Mockup capture in one browser</h3>
+          <p>Move reference shots to DevTools. Share the Chromium session across
+            <code>mockups/shoot.sh</code>, <code>bin/compare-frames</code> and
+            <code>frontend/scripts/capture-frames.js</code>. Retire the snap workaround.
+            Preserve the standalone command, hit-area query, scroll overrides, stable roll
+            faces, scale, per-frame sizes and before/after comparisons.</p>
+          <ul class="checks">
+            <li>Time identical runs before and after. Compare the 1.9 and 2.6 baselines,
+              a mockup-only change and a mixed set of phone, desktop and tablet frames.
+              Explain any pixel differences before accepting new references.</li>
+          </ul>
+
+          <h3 id="step-3-0b">3.0b Phone plate hook</h3>
+          <p>Extract the phone's collapse and snap logic from the
+            <a href="../../frontend/src/screens/character-sheet/index.tsx">sheet screen</a>.
+            Keep measured heights by width, the 56 and 16 point thresholds, scroll restoration
+            and the existing focus behaviour. Leave wide layout and animation alone.</p>
+          <ul class="checks">
+            <li>Repeat the <a href="handoffs/2.6.md">2.6</a> scroll and resize checks.
+              Try tiny scrolls, a tab change during momentum, delayed text and rotation back to
+              a previously measured width. Frames 1 and 2 still match.</li>
+          </ul>
+
+          <h3 id="step-3-0c">3.0c Write contract and examples</h3>
+          <p>Own <a href="../../contracts/character-sheet/">shared examples</a> and the
+            <a href="../../frontend/src/api/character-sheet.ts">sheet types</a>. Specify the
+            <a href="#contract">requests</a>, version rules, errors and response additions for
+            condition instances, end choices, hit dice and rest previews. Include the
+            <a href="#decisions">rounding example</a>. Give each domain a small request and
+            expected change against a named starting sheet. Keep the four existing GET tests green
+            as readers gain fields. Pair any change to a golden GET with its Rails producer.</p>
+          <ul class="checks">
+            <li>Check examples from both languages, including a conflict, child-only change,
+              empty note, two hit die pools and a staged roll. Use the complete GET shape as
+              the success oracle. Assert the version delta separately from ID normalisation.</li>
+          </ul>
+
+          <h3 id="step-3-1a">3.1a First write and version checks</h3>
+          <p>Implement character notes as the first end-to-end Rails request. Own the common
+            route conventions, character lookup, transaction and error handling. Each API step
+            registers its own routes as it adds handlers. Reuse the sheet
+            reader. Extend <a href="../../backend/config/initializers/cors.rb">local CORS</a>
+            for the agreed methods and JSON content type on the existing origins.</p>
+          <ul class="checks">
+            <li>Save, clear and reload. Check preflight, a rejected origin, no token, Orik,
+              a malformed ID, absent version and competing requests. A conflict must leave the
+              winner's text intact. Exercise a rollback and a fresh GET.</li>
+          </ul>
+
+          <h3 id="step-3-1b">3.1b Client writes and recovery</h3>
+          <p>Extend <a href="../../frontend/src/api/client.ts">apiFetch</a> for authenticated JSON
+            writes. Own the per-character writer, cache updates, error states and fixture replies.
+            Keep existing GET behaviour and keep fixture runs off the real API. Use the shared
+            examples for responses without duplicating the Rails rules in JavaScript.</p>
+          <ul class="checks">
+            <li>Delay a note save, queue a counter change and finish an older GET last.
+              Check version order and the final cache. Simulate a dropped response after a
+              successful spend. Refetch without spending again. Switching characters isolates
+              pending work and errors.</li>
+          </ul>
+
+          <h3 id="step-3-1c">3.1c Design references</h3>
+          <p>Own the <a href="../../mockups/character-sheet.html">gallery</a>,
+            <a href="../design-system.html#pads">design system</a> and
+            <a href="../character-sheet-plan.md">design notes</a>. Document the side panel
+            and its pressed opener. Draw Add condition, editing rounds and a reachable Status
+            control on short wide screens. Show a failed save and correct the staged roll copy.
+            Append any new frames so existing numbers stay stable.</p>
+          <ul class="checks">
+            <li>Record new frame IDs in the <a href="#frames">table</a>. Compare before and after
+              for affected frames, including 56 and 57 in all layouts. Check narrow widths,
+              visible labels, tap areas and the compact plate with large text.</li>
+          </ul>
+
+          <h3 id="step-3-1d">3.1d Conditions catalogue and sheet reads</h3>
+          <p>Import the <a href="../../srd-json-files/5e-SRD-Conditions.json">14 conditions and
+            Exhaustion</a>. Own the migration, foreign key for the existing <code>condition_id</code>,
+            importer, seeds and condition reads. Replace the
+            <a href="handoffs/B7.md">temporary manual-name grouping</a> for standard conditions.
+            Keep custom identities, source and end data. Link Mudge's existing Poisoned row
+            explicitly and set Hex's long-rest trigger.</p>
+          <ul class="checks">
+            <li>Import and seed twice. Keep one Mudge mark and one Hex anchor.
+              Two sources of Poisoned share a badge but keep independent identities. A custom
+              name cannot acquire a catalogue rule by matching its text.</li>
+          </ul>
+
+          <h3 id="step-3-2a">3.2a Resource and money writes</h3>
+          <p>Use <a href="../../backend/app/services/sheet_resources.rb">SheetResources</a>
+            for pool identity and effective maximums. Reject underflow, extra uses of a full
+            pool, changes to unlimited uses and IDs outside this sheet. Unknown maxima allow
+            non-negative counts. Apply a gain or spend to just one of the five balances.</p>
+          <ul class="checks">
+            <li>Spend the last pact slot and check every derived count in the reply.
+              Change Kethra's Lay on hands without rebasing the draft. Spend 15 gold, verify
+              97 remain, then reject a spend of 98 without touching another coin.</li>
+          </ul>
+
+          <h3 id="step-3-2b">3.2b Effect expiry and concentration</h3>
+          <p>Give damage, status and rests one way to end an effect. Use the
+            <a href="../data-model.md#charactereffects">stored triggers and source instance</a>.
+            End concentration at zero, on Incapacitated, Paralyzed, Petrified, Stunned or
+            Unconscious, and when its own duration ends. Remove linked dependants that list
+            <code>concentration_end</code> in the same transaction. Update each affected
+            character's version once.</p>
+          <ul class="checks">
+            <li>Exercise a linked effect on another character, an unrelated effect with the
+              same name, and a failed transaction. Hex survives a short rest. A custom
+              condition called Stunned leaves concentration alone.</li>
+          </ul>
+
+          <h3 id="step-3-2c">3.2c Bottom sheet and side panel</h3>
+          <p>Build the <a href="#layouts">two containers</a> in isolation, with the shared
+            title, Close, scrolling body and optional footer. Use React Native primitives,
+            theme tokens and existing focus helpers. Add component library examples with
+            short and overflowing content.</p>
+          <ul class="checks">
+            <li>Test focus entry, cycling in the modal, Escape, Android Back, scrim and
+              return. Verify the panel lets keyboard and touch reach neighbouring columns
+              while blocking the covered controls. Check the last action with double text.</li>
+          </ul>
+
+          <h3 id="step-3-2d">3.2d Notes that save as you type</h3>
+          <p>Own the Character tab's <a href="../../frontend/src/screens/character-sheet/character/notes.tsx">Notes</a>.
+            Show an empty field even on Thorn. Keep the six-line fold and Show all, expand on
+            focus, save after a pause and flush on blur or leaving. Show Saving, then Saved
+            only for the latest acknowledged text. Keep a failed draft available for retry
+            across tab changes.</p>
+          <ul class="checks">
+            <li>Type during a slow save, clear the field, switch tabs and reopen from the list.
+              Exercise an error and a stale version. Dragging over the field must still scroll.
+              Check frame 15 and its wide equivalents with the keyboard open and closed.</li>
+          </ul>
+
+          <h3 id="step-3-2e">3.2e Open, replace and return</h3>
+          <p>Own the sheet entry point, plate callbacks, navigation and focus when an opener
+            disappears. Connect the containers and phone push to the actual column bounds.
+            Establish where each later step attaches its content. Keep the selected tab,
+            search, scroll and in-progress input through layout changes. Use an exercise in
+            the component library until the real pads land.</p>
+          <ul class="checks">
+            <li>Open from a compact plate, cross 720 in both directions, then 1024 and 1280.
+              Replace a panel, change tabs and close a nested view. Verify focus and the
+              original column offsets. Leave no placeholder actions in the player app.</li>
+          </ul>
+
+          <h3 id="step-3-2f">3.2f Capture live controls</h3>
+          <p>Extend the existing manifest and DevTools runner just enough to open a control,
+            change an input and wait for the resulting state. Start with Notes. Reuse real
+            interactions for later pad and roll captures. Keep deterministic dice in the test
+            driver. Document the supported actions alongside the existing
+            <a href="../../frontend/README.md#web-screenshots">capture options</a>.</p>
+          <ul class="checks">
+            <li>Fail when the requested control or final state is absent. Prove the next
+              frame starts clean after editing a fixture. Keep the read-only seeded comparisons
+              repeatable. Confine any real writes to disposable comparison data.</li>
+          </ul>
+
+          <h3 id="step-3-3a">3.3a Live counters</h3>
+          <p>Connect <code>ResourceUses</code>, pip rows, slot grids and casting cards by
+            resource ID. Any filled pip spends one, any empty pip restores one. Keep large and
+            unknown pools on minus and plus. Leave unlimited uses unadjustable. Expose a pip
+            row as one named spinbutton on web and one adjustable control on native.</p>
+          <ul class="checks">
+            <li>Test touch, arrows, Home to zero, End to full and native adjustments.
+              Check rapid taps and a rejected change. Spend Pact magic and Magic initiate from
+              opposite columns. Check Alarra's slot totals, individual levels and phone Spells
+              after a tab change. A display-only count never becomes a second pool.</li>
+          </ul>
+
+          <h3 id="step-3-3b">3.3b Money and amount controls</h3>
+          <p>Own Gear's coin tiles, the money pad and the amount controls shared with hit points.
+            Open on the selected coin and switch in place. Show Gain and Spend, quick amounts
+            of 1, 5, 10 and 50, a stepper, before and after, and a button naming the action.
+            Phones show all coins below. Wide pads take typed amounts and Enter, with the
+            keyboard hint on desktop only.</p>
+          <ul class="checks">
+            <li>Match frame 27. Switch to empty electrum, reject an overspend, then gain and
+              reload. Reject an empty or fractional typed value. Back cancels. Closing returns
+              to the opening coin even after switching denomination.</li>
+          </ul>
+
+          <h3 id="step-3-3c">3.3c Hit point writes</h3>
+          <p>Apply the <a href="#decisions">zero and concentration decision</a>.
+            Damage drains temporary hit points before current ones and stops at zero.
+            Healing leaves temporary points alone. Setting temporary points can replace or
+            clear them. Never infer an unknown maximum or treat missing HP as zero.
+            At zero follow the data model for automatic Unconscious. Healing removes only
+            effects due on <code>hit_points_regained</code> and clears any old save counts.</p>
+          <ul class="checks">
+            <li>Try less than, exactly and more than the temporary amount. Take Brenna to
+              zero and heal back up. Hex ends once and stays ended. Independently applied
+              Unconscious survives. Damage at zero never records a death save here.</li>
+          </ul>
+
+          <h3 id="step-3-3d">3.3d Status writes</h3>
+          <p>Set inspiration and exhaustion (0–6, remove at zero). Add or remove the player's
+            own standard or custom effect. Target a specific instance when changing its end.
+            By hand has no trigger. Rounds uses a positive count ticked manually at the end
+            of the character's turn. Remove the instance on its last tick. Use the
+            <a href="#decisions">rest triggers</a> for Any rest and Long rest.</p>
+          <ul class="checks">
+            <li>Reject a blank custom name, invalid duration and another character's effect.
+              Keep other sources when removing one. Check exhaustion at both limits and the
+              automatic endings in 3.2b. Leave death handling for milestone 5.</li>
+          </ul>
+
+          <h3 id="step-3-3e">3.3e Hit point pad</h3>
+          <p>Wire tall and compact vitals to Damage, Heal and Temporary. Reuse the amount
+            controls with 1, 2, 5 and 10. Preview temporary absorption, caps and the exact
+            result before applying it. Explain an automatic ending or remind the player
+            to make a concentration save at the table when one is due. Show why an action
+            is unavailable if the sheet lacks the values needed to calculate it.</p>
+          <ul class="checks">
+            <li>Match frame 5. Brenna goes from 31 plus 5 temporary to 29 with none temporary.
+              Check the reminder, the refreshed list and a fresh read. Heal from zero, replace
+              temporary points and close from a scrolled phone without losing position.</li>
+          </ul>
+
+          <h3 id="step-3-3f">3.3f Status sheet</h3>
+          <p>Open from Condition, inspiration, exhaustion or a condition mark. Reserve the
+            concentration mark for spell detail. Put inspiration above the condition grid and
+            exhaustion below it. Toggle live. Show end choices for the new condition and let
+            the player revisit them and count down rounds. Make separate instances clear.
+            While concentrating, name the conditions that would end the spell.</p>
+          <ul class="checks">
+            <li>Match frames 47 and 48. Spend inspiration, close after the mark disappears,
+              then add, edit and remove Poisoned. Verify the grid's pressed state, compact
+              priority, the “+1” mark, and access with Hex alone at short wide heights.</li>
+          </ul>
+
+          <h3 id="step-3-3g">3.3g Add a custom condition</h3>
+          <p>Connect Custom to the small Add screen from 3.1c. Push on phone and replace
+            the panel on wide screens. Reuse the standard end controls, default to By hand
+            and require a name. Keep failed input. On success return to Status with the new
+            condition visible and removable.</p>
+          <ul class="checks">
+            <li>Cancel without changing the character. Add a named two-round condition,
+              reload, tick it twice and check that its mark disappears. Check keyboard
+              dismissal, focus return and the same end choices as a standard condition.</li>
+          </ul>
+
+          <h3 id="step-3-4a">3.4a Rest calculations and preview</h3>
+          <p>Build a read-only calculation in Rails that both preview and confirmation use.
+            Return rows in display order with before and after, effects ending and relevant
+            unchanged rows. Distinguish an estimate from an accepted roll. Describe die size,
+            available count and Constitution modifier per pool. Support resting without dice.</p>
+          <ul>
+            <li>Short rests recover eligible short-rest resources. Apply Constitution per
+              die when estimating and accepting healing. Never turn a negative result into
+              damage. Keep healing within the available room.</li>
+            <li>Long rests restore known HP, clear temporary points, recover both rest groups
+              within effective maxima and use the <a href="#decisions">single hit dice allowance</a>.
+              Apply explicit effect expiries. Show the food and drink choice for reducing
+              exhaustion by one. Leave game time to the table and explain the starting HP
+              requirement when a long rest is unavailable.</li>
+            <li>Skip manual, dawn, unlimited and unknown-maximum refills. Never spend Arcane
+              recovery automatically. Keep per-class choices separate from shared spell slots.</li>
+          </ul>
+          <ul class="checks">
+            <li>Preview twice without changing data or version. Check Brenna's average of 13,
+              Pact magic 1 to 2, ring 3 of 5 unchanged and Hex still active. Check Alarra's
+              38 to 52 HP, 9 to 11 slots, Channel divinity 1 to 2 and hit dice 5 to 7.
+              Force a recovery choice across Vesper's two pools.</li>
+          </ul>
+
+          <h3 id="step-3-4b">3.4b Confirm a rest</h3>
+          <p>Recalculate from the submitted choices and the locked character. Validate pool
+            IDs, counts, faces or total, any recovery allocation and the preview version.
+            Apply healing, spending, recovery and expiry atomically. Return the refreshed
+            sheet. Averages never stand in for missing rolls.</p>
+          <ul class="checks">
+            <li>Compare preview, reply and fresh GET. Force a late failure and verify the
+              whole rest rolls back. Reject an impossible roll, double confirmation and a
+              preview invalidated by spending a die from Play. Exercise a sparse character
+              with no usable hit dice.</li>
+          </ul>
+
+          <h3 id="step-3-4c">3.4c Rest screen</h3>
+          <p>Open Rest from the plate. Provide Short rest and Long rest tabs, current HP on
+            phone, per-pool choices, estimates, changes, Ends and unchanged rows. Keep the
+            action visible at the foot. Show the preparation reminder without Change.
+            Support confirmation with no dice. Hold confirmation while a roll is missing,
+            the preview is loading or a newer change needs checking.</p>
+          <ul class="checks">
+            <li>Compare frames 12 and 13. Try a failed preview, rapid count changes and
+              a late reply after switching length. Spend a slot in Play beside Rest and verify
+              the updated preview before confirming. Back writes nothing.</li>
+          </ul>
+
+          <h3 id="step-3-4d">3.4d Roll and stage hit dice</h3>
+          <p>Connect Roll and I rolled to one instant result screen. Up to four dice have
+            editable faces. For five or more use a single total and number pad. Show the
+            modifier, cap and actual healing. Disable acceptance until the input is complete.
+            Keep accepted dice in Rest, allow another spend from the remaining pool and
+            preserve accepted results across resize. No free re-roll or animation.</p>
+          <ul class="checks">
+            <li>Match frames 56 and 57 with fixed test faces. Exercise manual correction,
+              an invalid total and a second pool. Cancel a roll, then cancel a rest after
+              accepting a roll. Neither changes Rails. With 6 and 5 on two d8s, confirming
+              the short rest once takes Brenna from 31 to 44 and from four dice to two.</li>
+          </ul>
+
+          <h3 id="step-3-5">3.5 Integration and verification</h3>
+          <p>First follow the <a href="chain.md#finishing-a-milestone">simplification review</a>
+            on the complete diff. Record accepted changes and deferrals. Merge the agreed
+            work on separately reviewed branches before starting integration.</p>
+          <p>Exercise the real UI against disposable seeded Rails data. Extend the existing smoke
+            checks and comparison runner. Capture clean references separately from the write
+            sequence. Reset only the comparison dataset between independent scenarios.
+            Repeat <code>bin/compare-frames 1.9</code> and <code>bin/compare-frames 2.6</code>.
+            Include a desktop browser and Expo Go with rotation, large text and keyboard use.</p>
+          <ul class="checks">
+            <li>On Brenna, take 7 damage, spend the remaining pact slot, accept 6 and 5,
+              then take a short rest. Reload. Expect 44 HP, no temporary points, two pact
+              slots, two hit dice, Hex active and the ring unchanged.</li>
+            <li>On Alarra, spend in Play with Rest open and confirm the revised preview.
+              On Mudge, remove Poisoned, add a custom condition and let it expire.
+              Check a failed note save on Thorn, multiclass dice on Vesper, Kethra's draft
+              and the same 404 for Orik and an absent character.</li>
+            <li>Race two clients, interrupt a confirmed request and repeat a rapid tap.
+              Verify the database, loaded sheet and list agree and no spend was duplicated.
+              Reopen each character independently of the in-memory cache.</li>
+          </ul>
+        </section>
+
+        <section id="m3-done">
+          <h2>Definition of done</h2>
+          <ul class="checks">
+            <li>All live actions in <a href="#m3">scope</a> persist on phone, tablet and desktop.
+              Accepted rolls only affect a preview until the rest is confirmed.</li>
+            <li>Version checks protect every write. A failed or stale operation leaves no partial
+              change, no lost draft and no false success. The list and all counters agree.</li>
+            <li>The <a href="#frames">frame comparisons</a> cover the three presentations.
+              Keyboard, touch, screen reader controls, doubled text, short windows and resize
+              have evidence or an explicit gap in the handoff.</li>
+            <li>Every step has a review, approval and <a href="log/">log entry</a>. After 3.5
+              merges, run <code>bin/check-milestone</code> on the clean fetched milestone tip.
+              Frontend, accessibility, hit areas, smoke and Rails CI pass.</li>
+            <li>A fresh independent reviewer checks the full diff from <code>origin/main</code>
+              through <code>origin/feature/sheet-m3</code>, including cross-step failures.
+              Record both revisions, findings, remaining gaps and decisions in the milestone PR.
+              Recheck fixes on the new tip before approval to merge.</li>
+          </ul>
+        </section>
+      </main>
+    </div>
+
+    <footer>5e Companion · <a href="../character-sheet-build-plan.html#map">Milestone map</a> · <a href="#m3-steps">Build order</a></footer>
+  </div>
+</body>
+</html>
