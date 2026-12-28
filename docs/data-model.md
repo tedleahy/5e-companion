@@ -668,7 +668,8 @@ remaining uses.
 `reset_on` names the shortest rest, or the dawn action, that may recover the
 resource. It does not encode how much is recovered. Recovery math lives in application handlers
 for known keys, such as filling spell slots to the effective maximum and
-restoring half of hit dice, rounded up. Arcane Recovery is a player choice
+restoring half the character's total Hit Dice, rounded down (minimum one),
+up to the number spent. Arcane Recovery is a player choice
 that converts slots, not an automatic refill of this table.
 
 A short rest's handlers run for `short_rest` resources. A long rest's run for

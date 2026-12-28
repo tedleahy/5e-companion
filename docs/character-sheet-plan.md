@@ -245,6 +245,11 @@ All dated 12 September 2026.
   concentrating, the status sheet names the conditions that would end it.
   Casting another concentration spell warns on its detail, and its Cast button
   names what it ends. None of these block. 13 September 2026.
+- [Milestone 3](sheet-build/milestone-3.html#decisions) uses a reminder to
+  roll at the table until saves arrive in milestone 5. End concentration is
+  available from the reminder and Status. Ending linked effects on other
+  characters comes with [casting](character-sheet-build-plan.html#linked-effects).
+  28 December 2026.
 - At 0 hit points the hit point pad gains a Death save tab beside Damage and
   Heal. The vitals block and the header's death saves both open it.
   13 September 2026.
@@ -305,8 +310,12 @@ All dated 12 September 2026.
   access path's note are fields you tap and type into, with no Edit button.
   They save after typing pauses and when the field loses focus, and a small
   line reads Saving, then Saved. Only a deliberate tap opens the keyboard, not
-  a touch that starts a scroll. Edits from two devices at once follow the
-  deferred edit-conflict work. 13 September 2026.
+  a touch that starts a scroll. 13 September 2026.
+- Character notes also attempt to save when the app goes into the background.
+  If another device has changed the note, keep the local draft and pause
+  autosave until the player chooses which text to keep. See the
+  [note overwrite rule](sheet-build/milestone-3.html#note-conflict).
+  28 December 2026.
 - A long note shows its first six lines with Show all, and opens fully while
   it has focus, so it never pushes the rest of a tab away. 13 September 2026.
 - A spell note belongs to one way to cast, because CharacterSpells stores notes
@@ -654,8 +663,8 @@ Every phone screen in scope is drawn at least once. What remains is deferred:
 
 - **The level-up wizard.** The Character tab has its entry and draft card; the
   flow from character-flows.md is its own screen set.
-- **Edit conflicts.** `lock_version` catches a change made from another device
-  while a section is open. Nothing shows what happens then.
+- **Edit conflicts.** General section conflicts and merging edits remain
+  deferred. Milestone 3 covers the choice of which character note to keep.
 - **Tablet, and desktop past the detail screens.** Desktop and tablet are
   drawn through the detail screens behind the chevrons; later sections
   are still phone only.
@@ -729,6 +738,12 @@ text colour.
 - A short rest leads with spending hit dice: a count stepper, the dice
   expression and its average, then Roll in the app or I rolled for dice rolled at
   the table.
+- At zero HP a short rest is available. Only Take a short rest spends dice
+  and applies the healing. Automatic Unconscious stays until HP rises above
+  zero and cannot be toggled off. A long rest requires at least 1 HP.
+- For several hit dice pools, choose which to spend. A long rest restores the
+  largest dice first. Offer an inline adjustment only when more than one split
+  is possible. See [Vesper's example](sheet-build/milestone-3.html#step-3-4b).
 - Everything that changes shows before and after. Effects that end get an Ends
   mark. Resources the rest does not touch are listed too, so nobody wonders
   whether the app forgot them.
