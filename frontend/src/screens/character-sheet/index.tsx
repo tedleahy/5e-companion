@@ -1,7 +1,6 @@
 import { Link } from 'expo-router';
-import { useEffectEvent, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import {
-    Dimensions,
     Platform,
     ScrollView,
     StyleSheet,
@@ -47,21 +46,10 @@ import {
 
 import { FOCUS_CLEARANCE, SheetColumns, sheetBodyStyle } from './columns';
 import { useFocusInView } from './focus-in-view';
+import { usePhonePlate } from './phone-plate';
 import { Plate } from './plate';
 import { useSectionScroll, type ScrollPositions } from './section-scroll';
 import { Warnings } from './warnings';
-
-/** Scroll offset in points where the tall header snaps to the compact header. */
-const COLLAPSE_SCROLL_Y = 56;
-
-/** Scroll offset in points at or below which the compact header expands back to tall. */
-const EXPAND_SCROLL_Y = 16;
-
-/** Fallback tall plate height in points before layout measures the rendered plate. */
-const DEFAULT_TALL_PLATE_HEIGHT = 246;
-
-/** Fallback compact plate height in points before layout measures the rendered plate. */
-const DEFAULT_COMPACT_PLATE_HEIGHT = 54;
 
 /**
  * Returns a sheet tab name from a URL parameter, falling back to `play`.
@@ -112,20 +100,12 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
         initialTab === 'play' ? undefined : initialTab,
     );
     const panelId = useId();
-    const [compact, setCompact] = useState(false);
     const [headerHeight, setHeaderHeight] = useState(0);
     const bodyRef = useRef<ViewInstance>(null);
     const scrollRef = useRef<ScrollViewInstance>(null);
     const headerRef = useRef<ViewInstance>(null);
     const plateRef = useRef<ViewInstance>(null);
     const positionsRef: ScrollPositions = useRef({});
-    const plateHeights = useRef({
-        tall: DEFAULT_TALL_PLATE_HEIGHT,
-        compact: DEFAULT_COMPACT_PLATE_HEIGHT,
-    });
-    // The tall plate's height at each window width it has been drawn at, since its text wraps.
-    const tallHeights = useRef(new Map<number, number>());
-    const scrollMetrics = useRef({ layoutHeight: 0, contentHeight: 0 });
 
     const columns = data !== undefined && wide;
     const hasSpells = data ? hasSpellAccess(data) : false;
@@ -136,39 +116,17 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
         section: tab,
         active: data !== undefined && !wide,
     });
-    /**
-     * Keeps the height of the plate on screen, tall or compact.
-     *
-     * @param reported - A height that a layout event gave, in points. The web measures it again, because
-     *   React Native Web sends the event a moment late, when another plate can have taken over.
-     */
-    const recordPlateHeight = (reported: number) => {
-        const plate = plateRef.current as unknown as Element | null;
-        const height =
-            (Platform.OS === 'web' && plate?.getBoundingClientRect?.().height) || reported;
-        const { width } = Dimensions.get('window');
-        if (height > 0 && !compact) tallHeights.current.set(width, height);
-        if (height > 0) plateHeights.current[compact ? 'compact' : 'tall'] = height;
-        plateHeights.current.tall = tallHeights.current.get(width) ?? plateHeights.current.tall;
-    };
-    // `useFocusInView` needs the height before that event comes.
-    const recordNewPlate = useEffectEvent(() => recordPlateHeight(0));
-    useLayoutEffect(() => {
-        if (Platform.OS === 'web') recordNewPlate();
-    });
+    const phonePlate = usePhonePlate({ wide, plateRef });
     useFocusInView({
         bodyRef,
         headerRef,
-        plateHeights,
-        minCompactScroll: compact ? EXPAND_SCROLL_Y + 1 : null,
+        plateHeights: phonePlate.plateHeights,
+        minCompactScroll: phonePlate.minCompactScroll,
     });
     // The tab a sheet opens on stays selected in other layouts. A refresh that drops the last spell
     // moves Spells to the layout's first choice, which stays selected if spells come back. So does a
     // Spells link for a character without spells.
     if (data && (!requested || (!hasSpells && requested === 'spells'))) setRequested(tab);
-    // Only a phone's plate shrinks. If the window narrows again, going back to the section's place
-    // shrinks it as any scroll does.
-    if (wide && compact) setCompact(false);
 
     const followPlateControl = (removed: Element) => {
         const plate = plateRef.current as unknown as Element | null;
@@ -195,52 +153,23 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
 
     const selectTab = (next: SheetTab) => {
         setRequested(next);
-        setCompact(false);
+        phonePlate.expand();
         if (next !== tab) positionsRef.current[next] = 0;
         scrollRef.current?.scrollTo({ y: 0, animated: false });
     };
 
-    const handlePlateLayout = ({ nativeEvent: { layout } }: LayoutChangeEvent) =>
-        recordPlateHeight(layout.height);
-
     const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
         scroll.onScroll(event);
-        const { nativeEvent } = event;
-        const next = nextCompactState({
-            compact,
-            scrollY: nativeEvent.contentOffset.y,
-            contentHeight: nativeEvent.contentSize?.height ?? scrollMetrics.current.contentHeight,
-            layoutHeight:
-                nativeEvent.layoutMeasurement?.height ?? scrollMetrics.current.layoutHeight,
-            tallHeight: plateHeights.current.tall,
-            compactHeight: plateHeights.current.compact,
-        });
-        if (next !== compact) setCompact(next);
+        phonePlate.onScroll(event);
     };
 
-    // After a snap or resize, use the actual space left to scroll. The measured plate
-    // height can differ from the estimate used before the first collapse.
-    const checkCompactLayout = () => {
-        const { contentHeight, layoutHeight } = scrollMetrics.current;
-        if (
-            compact &&
-            contentHeight > 0 &&
-            layoutHeight > 0 &&
-            contentHeight - layoutHeight <= EXPAND_SCROLL_Y
-        ) {
-            setCompact(false);
-        }
-    };
-
-    const handleScrollLayout = ({ nativeEvent: { layout } }: LayoutChangeEvent) => {
-        scrollMetrics.current.layoutHeight = layout.height;
-        checkCompactLayout();
+    const handleScrollLayout = (event: LayoutChangeEvent) => {
+        phonePlate.onScrollLayout(event);
         scroll.onLayout();
     };
 
     const handleContentSizeChange = (_width: number, height: number) => {
-        scrollMetrics.current.contentHeight = height;
-        checkCompactLayout();
+        phonePlate.onContentSizeChange(height);
         scroll.onContentSizeChange();
     };
 
@@ -255,13 +184,13 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
             style={[styles.header, separateHeader && styles.overlay]}
         >
             {/* The plate shown while loading has a Back link too, so it's kept in here with the rest. */}
-            <View ref={plateRef} testID="sheet-plate-slot" onLayout={handlePlateLayout}>
+            <View ref={plateRef} testID="sheet-plate-slot" onLayout={phonePlate.onPlateLayout}>
                 <FocusKeeper within={plateRef} onFocusRemoved={followPlateControl}>
                     {!data ? (
                         <Plate title="Character" />
                     ) : wide ? (
                         <WideSheetPlate sheet={data} testID="sheet-plate-wide" />
-                    ) : compact ? (
+                    ) : phonePlate.compact ? (
                         <CompactSheetPlate sheet={data} testID="sheet-plate-compact" />
                     ) : (
                         <SheetPlate sheet={data} testID="sheet-plate-tall" />
@@ -358,39 +287,6 @@ function focusWithoutScroll(element: unknown) {
     (element as { focus?: (options: { preventScroll: boolean }) => void } | null)?.focus?.({
         preventScroll: true,
     });
-}
-
-type CompactStateInput = {
-    compact: boolean;
-    scrollY: number;
-    contentHeight: number;
-    layoutHeight: number;
-    tallHeight: number;
-    compactHeight: number;
-};
-
-/**
- * Decides whether the header should be compact for a scroll position. Skips collapsing when
- * shrinking the header would let the whole body fit on screen and clamp scroll back to the top.
- */
-function nextCompactState({
-    compact,
-    scrollY,
-    contentHeight,
-    layoutHeight,
-    tallHeight,
-    compactHeight,
-}: CompactStateInput): boolean {
-    if (compact) return scrollY > EXPAND_SCROLL_Y;
-    if (scrollY < COLLAPSE_SCROLL_Y) return false;
-
-    if (contentHeight > 0 && layoutHeight > 0) {
-        const headerShrink = Math.max(0, tallHeight - compactHeight);
-        const maxScrollWhenCompact = contentHeight - headerShrink - layoutHeight;
-        if (maxScrollWhenCompact <= EXPAND_SCROLL_Y) return false;
-    }
-
-    return true;
 }
 
 type MissingSheetProps = {
