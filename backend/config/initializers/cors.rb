@@ -47,7 +47,8 @@ if Rails.env.local?
     allow do
       origins allowed_origin
 
-      resource "/api/*", headers: %w[Authorization Content-Type], methods: %i[get patch post]
+      # rack-cors always allows Content-Type, which a JSON write needs too.
+      resource "/api/*", headers: %w[Authorization], methods: %i[get patch post]
     end
   end
 end
