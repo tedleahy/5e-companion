@@ -23,14 +23,18 @@ describe('useSectionScroll on the web', () => {
         set scrollTop(y: number) {
             this.offset = Math.min(y, this.scrollHeight - this.clientHeight);
         },
+        contains: () => true,
     };
+    let page: EventTarget;
     let positionsRef: ScrollPositions;
     let hook: { current: ReturnType<typeof useSectionScroll> };
 
     beforeEach(async () => {
         await setWindow({ height: 400 });
         jest.replaceProperty(Platform, 'OS', 'web');
-        Object.assign(scroller, { clientHeight: 400, offset: 0 });
+        Object.assign(scroller, { clientHeight: 400, scrollHeight: 1200, offset: 0 });
+        page = new EventTarget();
+        Object.assign(globalThis, { document: page });
         positionsRef = { current: {} };
         const { result } = await renderHook(() =>
             useSectionScroll({
@@ -48,6 +52,7 @@ describe('useSectionScroll on the web', () => {
     afterEach(() => {
         jest.restoreAllMocks();
         delete (globalThis as { visualViewport?: unknown }).visualViewport;
+        delete (globalThis as { document?: unknown }).document;
     });
 
     /** Tells the hook where the column is, as React Native Web does after any scroll. */
@@ -97,6 +102,53 @@ describe('useSectionScroll on the web', () => {
         expect(scroller.scrollTop).toBe(y);
 
         expect(positionsRef.current.gear).toBe(y);
+    });
+
+    describe('when the scroller gets shorter still after a resize', () => {
+        /** Leaves this much to scroll, with the content where the browser then puts it. */
+        function shortenTo(room: number) {
+            scroller.scrollHeight = scroller.clientHeight + room;
+            scroller.scrollTop = Math.min(scroller.offset, room);
+        }
+
+        beforeEach(async () => {
+            await resize(1160);
+
+            expect(scroller.scrollTop).toBe(40);
+        });
+
+        it('goes back to its place if that was the plate shrinking', async () => {
+            shortenTo(20);
+            reportScroll();
+            scroller.scrollHeight = 1200;
+            await resize(400);
+
+            expect(scroller.scrollTop).toBe(60);
+        });
+
+        it('stays with a scroll made after the plate shrank', async () => {
+            shortenTo(20);
+            reportScroll();
+            scroller.scrollTop = 5;
+            reportScroll();
+            scroller.scrollHeight = 1200;
+            await resize(400);
+
+            expect(scroller.scrollTop).toBe(5);
+        });
+
+        it.each(['click', 'input', 'keydown'])(
+            'stays where it is if that was the player, with a %s',
+            async (type) => {
+                page.dispatchEvent(new Event(type));
+                shortenTo(0);
+                hook.current.onContentSizeChange();
+                scroller.scrollHeight = 1200;
+                await resize(400);
+
+                expect(scroller.scrollTop).toBe(0);
+            },
+        );
     });
 
     it('keeps a scroll made after a resize that cut it short', async () => {

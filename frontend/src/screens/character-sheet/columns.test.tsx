@@ -290,6 +290,7 @@ it('keeps the tab, its button and its keyboard focus across every breakpoint', a
 
 /** Reports that a scroller has moved, as a finger or `scrollTo` would. */
 async function scroll(testID: string, y: number) {
+    moveInBrowser(testID, y);
     await fireEvent.scroll(screen.getByTestId(testID), {
         nativeEvent: {
             contentOffset: { x: 0, y },
@@ -299,37 +300,59 @@ async function scroll(testID: string, y: number) {
     });
 }
 
-/** Every move of a scroll view by the app, as `[testID, y]`, and the furthest down any can go. */
-let scroller: { moves: [string | undefined, number][]; room: number };
-
 /** A scroll view as Jest renders it, with what a browser would add. */
 type WebScroller = { props: { testID?: string }; scrollTop: number };
 
+let scroller: {
+    /** Every move of a scroll view by the app, as `[testID, y]`. */
+    moves: [string | undefined, number][];
+    /** The furthest down any can go. As in a browser, less room moves them up for good. */
+    room: number;
+    /** How far down each is, on the web. */
+    tops: Map<WebScroller, number>;
+};
+
+/** Moves a scroll view without the app doing it, on the web, once the app has looked at it. */
+function moveInBrowser(testID: string, y: number) {
+    const element = [...scroller.tops.keys()].findLast(({ props }) => props.testID === testID);
+    if (element) scroller.tops.set(element, y);
+}
+
 // Native scrolls with `scrollTo` and the web by setting `scrollTop`, which Jest's scroll views lack.
 beforeEach(() => {
-    scroller = { moves: [], room: Infinity };
-    const tops = new Map<WebScroller, number>();
+    scroller = { moves: [], room: Infinity, tops: new Map() };
     jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(function (
         this: WebScroller,
         options,
     ) {
         scroller.moves.push([this.props.testID, (options as { y: number }).y]);
     });
-    Object.defineProperty(ScrollView.prototype, 'scrollTop', {
-        configurable: true,
-        get(this: WebScroller) {
-            return tops.get(this) ?? 0;
+    Object.defineProperties(ScrollView.prototype, {
+        scrollTop: {
+            configurable: true,
+            get(this: WebScroller) {
+                const top = Math.min(scroller.tops.get(this) ?? 0, scroller.room);
+                scroller.tops.set(this, top);
+                return top;
+            },
+            set(this: WebScroller, y: number) {
+                const before = this.scrollTop;
+                scroller.tops.set(this, y);
+                if (this.scrollTop !== before) {
+                    scroller.moves.push([this.props.testID, this.scrollTop]);
+                }
+            },
         },
-        set(this: WebScroller, y: number) {
-            const before = this.scrollTop;
-            tops.set(this, Math.min(y, scroller.room));
-            if (this.scrollTop !== before) scroller.moves.push([this.props.testID, this.scrollTop]);
-        },
+        clientHeight: { configurable: true, value: 0 },
+        scrollHeight: { configurable: true, get: () => scroller.room },
     });
 });
 
 afterEach(() => {
-    delete (ScrollView.prototype as { scrollTop?: number }).scrollTop;
+    const prototype = ScrollView.prototype as Partial<Element>;
+    for (const name of ['scrollTop', 'clientHeight', 'scrollHeight'] as const) {
+        Reflect.deleteProperty(prototype, name);
+    }
 });
 
 /** Each move from here on, oldest first. */
@@ -447,7 +470,12 @@ describe('scroll positions as the window is resized', () => {
             const [play, gear] = [column('play'), column('gear')];
             const scrolls = recordScrolls();
 
-            await setWindow(size);
+            // A browser fits the old layout to the new window before React has rendered the new one.
+            await act(async () => {
+                scroller.room = 40;
+                Dimensions.set({ window: { ...Dimensions.get('window'), ...size } });
+                scroller.room = Infinity;
+            });
 
             expect([column('play'), column('gear')]).toEqual([play, gear]);
 
@@ -465,7 +493,6 @@ describe('scroll positions as the window is resized', () => {
         expect(column('spells')).toHaveStyle({ overflowAnchor: 'none' } as object);
     });
 
-    // A browser fits the old layout to the new window before React has rendered the new one.
     it('ignores where a column is between a new window size and its layout', async () => {
         await open('brenna', 820, 'gear');
         await scroll('sheet-column-gear', 60);
@@ -474,7 +501,9 @@ describe('scroll positions as the window is resized', () => {
 
         await act(async () => {
             const window = Dimensions.get('window');
+            scroller.room = 0;
             Dimensions.set({ window: { ...window, height: window.height + 780 } });
+            scroller.room = Infinity;
             onScroll({ nativeEvent: { contentOffset: { x: 0, y: 0 } } });
         });
 
@@ -510,7 +539,7 @@ describe('scroll positions as the window is resized', () => {
             scroller.room = Infinity;
             await setWindow({ width: 820 });
 
-            expect(scrolls).toEqual([['sheet-column-gear', y]]);
+            expect(scrolls).toEqual([]);
         });
     });
 
@@ -536,6 +565,7 @@ describe('scroll positions as the window is resized', () => {
         await scroll('sheet-scroll', 500);
         const { onScroll } = screen.getByTestId('sheet-scroll').props;
         await setWindow({ width: 820 });
+        moveInBrowser('sheet-scroll', 0);
         const scrolls = recordScrolls();
 
         await act(async () => onScroll({ nativeEvent: { contentOffset: { x: 0, y: 0 } } }));
@@ -568,6 +598,7 @@ describe('scroll positions as the window is resized', () => {
     it('goes to the top after a search that left nothing to scroll', async () => {
         await open('brenna', 390, 'gear');
         await scroll('sheet-scroll', 500);
+        moveInBrowser('sheet-scroll', 0);
         await fireEvent.scroll(screen.getByTestId('sheet-scroll'), {
             nativeEvent: {
                 contentOffset: { x: 0, y: 0 },

@@ -13,7 +13,10 @@ import type { SheetTab } from '@/components/sheet-tabs';
 /** How far down each section was when it was last on screen, in points. Unset means at the top. */
 export type ScrollPositions = RefObject<Partial<Record<SheetTab, number>>>;
 
-/** Where `scrollForResize` left each scroller. */
+/** What a browser sends when the player does something that can change how long a section is. */
+const ACTIONS = ['click', 'input', 'keydown'];
+
+/** Where each scroller was left by the last resize. Unset once the player has moved it. */
 const resizedTo = new WeakMap<Element, number>();
 
 /**
@@ -95,10 +98,14 @@ export function useSectionScroll({
     const windowSize = useWindowDimensions();
     // Whether the window has a new size that React hasn't rendered yet. Only for the web.
     const isResizing = useRef(false);
+    // Whether the player has typed or pressed anything in the scroller since the last resize. Only
+    // for the web.
+    const hasPlayerActed = useRef(false);
 
     // A browser tells of a new size before any scrolling just ahead of it, so look for that here.
     const recordBeforeResize = useEffectEvent(() => {
         isResizing.current = true;
+        hasPlayerActed.current = false;
         const scroller = scrollRef.current as unknown as Element | null;
         if (!active || !scroller) return;
 
@@ -109,10 +116,20 @@ export function useSectionScroll({
         // For the next size, which can come before React renders this one.
         resizedTo.set(scroller, scroller.scrollTop);
     });
+    const noteAction = useEffectEvent((target: Node) => {
+        const scroller = scrollRef.current as unknown as Element | null;
+        if (scroller?.contains(target)) hasPlayerActed.current = true;
+    });
     useEffect(() => {
         if (Platform.OS !== 'web') return;
         const subscription = Dimensions.addEventListener('change', () => recordBeforeResize());
-        return () => subscription.remove();
+        const page = globalThis.document;
+        const handleAction = ({ target }: Event) => noteAction(target as Node);
+        for (const type of ACTIONS) page?.addEventListener(type, handleAction, true);
+        return () => {
+            subscription.remove();
+            for (const type of ACTIONS) page?.removeEventListener(type, handleAction, true);
+        };
     }, []);
 
     // A browser lays the page out when asked to scroll it, so the new size's layout is ready here.
@@ -123,6 +140,17 @@ export function useSectionScroll({
         scrollForResize(scroller, positionsRef.current[section] ?? 0);
     });
     useLayoutEffect(() => restoreOnWeb(), [active, windowSize]);
+
+    const handleContentSizeChange = () => {
+        if (Platform.OS !== 'web') return keepRestoring();
+
+        // The player made the section longer or shorter, such as with a search. If that leaves nothing
+        // to scroll there's no scroll event, so note the place here.
+        const scroller = scrollRef.current as unknown as Element | null;
+        if (!isActive.current || !hasPlayerActed.current || !scroller) return;
+        resizedTo.delete(scroller);
+        positionsRef.current[section] = scroller.scrollTop;
+    };
 
     const keepRestoring = () => {
         const y = positionsRef.current[section];
@@ -144,7 +172,7 @@ export function useSectionScroll({
 
     return {
         onLayout: keepRestoring,
-        onContentSizeChange: keepRestoring,
+        onContentSizeChange: handleContentSizeChange,
         // From here on, more room is the player's doing, such as with a note's Show all.
         onTouchStart: () => {
             isRestoring.current = false;
@@ -158,10 +186,19 @@ export function useSectionScroll({
             const { y } = contentOffset;
             if (Platform.OS === 'web') {
                 // A browser fits the old layout to the new window first, which can cut the scroller
-                // short. Then it reports where `scrollForResize` put it. Neither is the player's doing.
-                const scroller = scrollRef.current as unknown as Element;
+                // short. Then it reports where `scrollForResize` put it, and a phone's plate that
+                // shrinks in reply can cut it short again. None of that is the player's doing.
                 if (isResizing.current || hasUnreportedSize()) return;
-                if (y === resizedTo.get(scroller)) return;
+                const scroller = scrollRef.current as unknown as Element;
+                const lastSeenAt = resizedTo.get(scroller);
+                const isPlayer =
+                    lastSeenAt === undefined ||
+                    hasPlayerActed.current ||
+                    hasPlayerScrolled(scroller, lastSeenAt);
+                if (!isPlayer) {
+                    resizedTo.set(scroller, y);
+                    return;
+                }
                 resizedTo.delete(scroller);
                 positionsRef.current[section] = y;
                 return;
