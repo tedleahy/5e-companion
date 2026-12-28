@@ -238,6 +238,60 @@ describe('a sheet that has not arrived', () => {
         }
     });
 
+    describe('with keyboard focus on Back as the sheet arrives, on the web', () => {
+        let page: WebPage;
+
+        beforeEach(() => {
+            page = mockWebPage();
+        });
+
+        afterEach(() => page.restore());
+
+        /** Answers the request that's waiting, and checks that the new plate's Back has focus. */
+        async function expectBackToKeepFocus(answer: () => void, plate: string) {
+            page.focusOn('[data-plate-control="back"]');
+            page.focus.mockClear();
+
+            answer();
+            await settle();
+
+            expect(screen.getByTestId(plate)).toBeOnTheScreen();
+
+            expect(page.focusedAttribute('data-plate-control')).toBe('back');
+
+            expect(page.focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+        }
+
+        it.each([
+            [390, 'sheet-plate-tall'],
+            [820, 'sheet-plate-wide'],
+        ])('keeps it on a first load, at %i points', async (width, plate) => {
+            await setWindow({ width });
+            const answer = api.holdSheet();
+            await renderWithQuery(<CharacterSheetScreen id="brenna" />);
+            await settle();
+
+            await expectBackToKeepFocus(answer, plate);
+        });
+
+        it.each([
+            [390, 'sheet-plate-tall'],
+            [820, 'sheet-plate-wide'],
+        ])('keeps it when Try again works, at %i points', async (width, plate) => {
+            await setWindow({ width });
+            api.sheetStatus = 500;
+            await renderWithQuery(<CharacterSheetScreen id="brenna" />);
+            await settle();
+            const answer = api.holdSheet();
+            await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+            await settle();
+
+            expect(screen.getByRole('status')).toHaveTextContent('Loading character…');
+
+            await expectBackToKeepFocus(answer, plate);
+        });
+    });
+
     it('says when there is no such character, with a way back instead of Try again', async () => {
         api.sheetStatus = 404;
         const { pathname } = await open('/characters/999');

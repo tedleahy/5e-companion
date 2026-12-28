@@ -218,29 +218,28 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
             onLayout={({ nativeEvent }) => setHeaderHeight(nativeEvent.layout.height)}
             style={[styles.header, separateHeader && styles.overlay]}
         >
-            {data ? (
-                <>
-                    <View ref={plateRef} testID="sheet-plate-slot" onLayout={handlePlateLayout}>
-                        <FocusKeeper within={plateRef} onFocusRemoved={followPlateControl}>
-                            {wide ? (
-                                <WideSheetPlate sheet={data} testID="sheet-plate-wide" />
-                            ) : compact ? (
-                                <CompactSheetPlate sheet={data} testID="sheet-plate-compact" />
-                            ) : (
-                                <SheetPlate sheet={data} testID="sheet-plate-tall" />
-                            )}
-                        </FocusKeeper>
-                    </View>
-                    <SheetTabs
-                        activeTab={tab}
-                        onSelect={selectTab}
-                        includeSpells={hasSpells}
-                        layout={breakpoint}
-                        panelId={panelId}
-                    />
-                </>
-            ) : (
-                <Plate title="Character" />
+            {/* The plate shown while loading has a Back link too, so it's kept in here with the rest. */}
+            <View ref={plateRef} testID="sheet-plate-slot" onLayout={handlePlateLayout}>
+                <FocusKeeper within={plateRef} onFocusRemoved={followPlateControl}>
+                    {!data ? (
+                        <Plate title="Character" />
+                    ) : wide ? (
+                        <WideSheetPlate sheet={data} testID="sheet-plate-wide" />
+                    ) : compact ? (
+                        <CompactSheetPlate sheet={data} testID="sheet-plate-compact" />
+                    ) : (
+                        <SheetPlate sheet={data} testID="sheet-plate-tall" />
+                    )}
+                </FocusKeeper>
+            </View>
+            {data && (
+                <SheetTabs
+                    activeTab={tab}
+                    onSelect={selectTab}
+                    includeSpells={hasSpells}
+                    layout={breakpoint}
+                    panelId={panelId}
+                />
             )}
         </View>
     );
