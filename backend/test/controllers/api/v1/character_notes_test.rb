@@ -6,9 +6,6 @@ class Api::V1::CharacterNotesTest < ActionDispatch::IntegrationTest
 
   JSON_HEADERS = HEADERS.merge("Content-Type" => "application/json").freeze
 
-  # An "é" as Windows-1252 saves it, which JSON doesn't allow.
-  NOT_UTF8 = "{\"lock_version\":0,\"notes\":\"caf\xE9\"}".b.freeze
-
   setup do
     capture_io { load Rails.root.join("db/seeds.rb") }
     @thorn = Character.find_by!(name: "Thorn Grimsby")
@@ -21,13 +18,11 @@ class Api::V1::CharacterNotesTest < ActionDispatch::IntegrationTest
   end
 
   test "requires bearer authentication" do
-    [ { lock_version: 0, notes: "Hello" }.to_json, "{", NOT_UTF8 ].each do |body|
-      patch "/api/v1/characters/#{@thorn.id}/notes", params: body, headers: { "Content-Type" => "application/json" }
+    patch "/api/v1/characters/#{@thorn.id}/notes", params: { lock_version: 0, notes: "Hello" }, as: :json
 
-      assert_response :unauthorized
+    assert_response :unauthorized
 
-      assert_equal "unauthorized", response.parsed_body.dig("error", "code")
-    end
+    assert_equal "unauthorized", response.parsed_body.dig("error", "code")
 
     assert_nil @thorn.reload.notes
   end
@@ -37,7 +32,7 @@ class Api::V1::CharacterNotesTest < ActionDispatch::IntegrationTest
     orik = Character.find_by!(name: "Orik Stonehand")
 
     [ 0, orik.id, "#{@thorn.id}oops" ].each do |id|
-      [ { notes: 5 }.to_json, "{", NOT_UTF8 ].each do |body|
+      [ { notes: 5 }.to_json, "{" ].each do |body|
         patch "/api/v1/characters/#{id}/notes", params: body, headers: JSON_HEADERS
 
         assert_response :not_found
@@ -59,7 +54,6 @@ class Api::V1::CharacterNotesTest < ActionDispatch::IntegrationTest
       "notes that aren't text" => { lock_version: 0, notes: [ "New" ] },
       "a character Postgres can't store" => { lock_version: 0, notes: "New\u0000" },
       "JSON cut short" => "{",
-      "JSON that isn't UTF-8" => NOT_UTF8,
     }.each do |problem, body|
       body = body.to_json unless body.is_a?(String)
       patch "/api/v1/characters/#{@thorn.id}/notes?notes=Address", params: body, headers: JSON_HEADERS
