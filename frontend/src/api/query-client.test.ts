@@ -1,5 +1,8 @@
 import { onlineManager } from '@tanstack/react-query';
 
+import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
+
+import { characterSheetQueryKey } from './characters';
 import { ApiError, MissingConfigError } from './client';
 import { createQueryClient, shouldRetry } from './query-client';
 
@@ -55,5 +58,27 @@ describe('createQueryClient', () => {
             onlineManager.setOnline(true);
             client.clear();
         }
+    });
+
+    it('never replaces a sheet with an older version of it, however it arrives', async () => {
+        const client = createQueryClient();
+        const queryKey = characterSheetQueryKey('brenna');
+        const older = loadSheetFixture('brenna');
+        const newer = { ...older, lock_version: 2, inspiration: !older.inspiration };
+
+        client.setQueryData(queryKey, newer);
+        client.setQueryData(queryKey, older);
+
+        expect(client.getQueryData(queryKey)).toEqual(newer);
+
+        await client.fetchQuery({ queryKey, queryFn: async () => older });
+
+        expect(client.getQueryData(queryKey)).toEqual(newer);
+
+        await client.fetchQuery({ queryKey, queryFn: async () => ({ ...newer, lock_version: 3 }) });
+
+        expect(client.getQueryData(queryKey)).toMatchObject({ lock_version: 3 });
+
+        client.clear();
     });
 });

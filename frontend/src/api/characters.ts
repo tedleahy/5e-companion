@@ -1,6 +1,8 @@
+import { hashKey } from '@tanstack/react-query';
 import { splitGraphemes } from 'unicode-segmenter/grapheme';
 
 import type { CharacterSheet } from './character-sheet';
+import type { SheetWrites } from './character-sheet-writes';
 import { ApiError, apiFetch } from './client';
 
 /** `level` puts the highest total level first. Both sorts then order by name. */
@@ -132,14 +134,17 @@ export async function fetchCharacterList(
     signal?: AbortSignal,
 ): Promise<CharacterList> {
     const fixtureMode = fixtures();
-    if (fixtureMode) return fixtureMode.fixtureList;
+    if (fixtureMode) return fixtureMode.fixtureList();
 
     return apiFetch<CharacterList>('/api/v1/characters', { query: { q, sort }, signal });
 }
 
+/** What the query key of every character's sheet starts with. */
+export const CHARACTER_SHEETS_KEY = ['characters', 'sheet'] as const;
+
 /** The query key for one character's sheet. */
 export function characterSheetQueryKey(id: string) {
-    return ['characters', 'sheet', id] as const;
+    return [...CHARACTER_SHEETS_KEY, id] as const;
 }
 
 /**
@@ -156,8 +161,49 @@ export async function fetchCharacterSheet(
     const fixtureMode = fixtures();
     if (fixtureMode) return fixtureMode.fixtureSheet(id);
 
+    return apiFetch<CharacterSheet>(characterPath(id), { signal });
+}
+
+/**
+ * Sends one change to a character sheet and returns the whole sheet afterwards. Throws as `apiFetch`
+ * does. `characterWriter` sends every change the player makes, so that they take turns.
+ *
+ * @param id - The character to change.
+ * @param path - Which request it is, by its path under the character.
+ * @param body - The change, and the version of the sheet it applies to.
+ * @param signal - Stops waiting for the reply. The change may still be saved.
+ */
+export async function sendSheetWrite<Path extends keyof SheetWrites>(
+    id: string,
+    path: Path,
+    body: SheetWrites[Path],
+    signal?: AbortSignal,
+): Promise<CharacterSheet> {
+    const fixtureMode = fixtures();
+    if (fixtureMode) return fixtureMode.fixtureWrite(id, path, body);
+
+    // These three replace a value. The others add to one or take from it.
+    const replaces = path === 'notes' || path === 'status' || path.startsWith('resources/');
+    return apiFetch<CharacterSheet>(`${characterPath(id)}/${path}`, {
+        method: replaces ? 'PATCH' : 'POST',
+        body,
+        signal,
+    });
+}
+
+/** Whether two sheets or two changes are the same once their versions are left out. */
+export function sameApartFromVersion(one: object, other: object): boolean {
+    // Unlike JSON.stringify, hashKey ignores the order of the fields.
+    const [left, right] = [one, other].map((value) =>
+        hashKey([{ ...value, lock_version: undefined }]),
+    );
+    return left === right;
+}
+
+/** The API path of one character. Throws a 404 for an id that would lead somewhere else. */
+function characterPath(id: string): string {
     // Encoding leaves dots alone, and the URL would resolve these to a different endpoint.
     if (id === '.' || id === '..') throw new ApiError(404, 'not_found', 'Not a character id.');
 
-    return apiFetch<CharacterSheet>(`/api/v1/characters/${encodeURIComponent(id)}`, { signal });
+    return `/api/v1/characters/${encodeURIComponent(id)}`;
 }
