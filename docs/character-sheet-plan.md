@@ -278,6 +278,9 @@ All dated 12 September 2026.
   order: a condition before concentration. More than one condition reads
   "Poisoned +1". A condition opens the status sheet and concentration opens the
   spell. 13 September 2026.
+- The Condition control stays beside that mark, cut down to its plus. When large
+  text leaves the mark out, the plus is still there. Without it, a concentrating
+  character had no way to Status from a compact plate. 28 December 2026.
 - Rest stays out of the compact header. Rests happen between fights, when
   scrolling back to the tall header costs nothing. 13 September 2026.
 - Roll and I rolled open one roll sheet. Each die is a big value square with
@@ -295,6 +298,9 @@ All dated 12 September 2026.
 - The roll's note says what confirming will do before it happens, allowing for
   caps, and for saves it names the outcome. The confirm button names the result
   and turns destructive when the result kills. 13 September 2026.
+- A roll in Rest is staged: it heals nothing until the rest is taken. Its button
+  says "Use this roll" and its note says "Heals 13 when you take the short
+  rest". 28 December 2026.
 - There is no free re-roll. Re-roll appears only where a rule grants one, such
   as the halfling Lucky trait on a 1. 13 September 2026.
 - Where a roll starts inside the hit point pad, as for death and concentration
@@ -485,7 +491,7 @@ repair screen.
 
 ## Mockup deliverable
 
-`mockups/character-sheet.html`, fifty-eight phone frames in twelve sections, built on
+`mockups/character-sheet.html`, seventy-six phone frames, built on
 the same ink mixer as the character list so a theme change still costs five
 values. Frame numbers count automatically in the gallery.
 
@@ -589,6 +595,23 @@ Sheet states, with tablet and desktop frames added in milestone 2:
 60. Couldn't load
 61. Character not found
 62. Sparse sheet, Kethra
+
+Live play, with tablet and desktop frames, added in milestone 3:
+
+63. A note that didn't save
+64. A note changed on another device
+65. A counter that didn't save
+66. Concentration save reminder
+67. Damage to 0 hit points
+68. Status at 0 hit points
+69. Status with several conditions, Mudge
+70. Adding a condition, Mudge
+71. Status from the compact header, with a mark and with large text
+72. Short rest with two pools of hit dice, Vesper
+73. Long rest with a recovery to split, Vesper
+74. Long rest with exhaustion
+75. A rest whose preview changed
+76. One total for five dice, Thorn
 
 A Magic Initiate feat gives Brenna a second casting stat block, and Cure wounds
 reaches her twice, once through the feat and once through an attuned Ring of
@@ -1141,11 +1164,44 @@ Loading, couldn't load, not found and Kethra are drawn at 1440 by 900, 1180 by
 - The two skill columns stay equal. At 720 "Animal handling" and "Sleight of
   hand" wrap onto a second line inside their rows.
 
+### Live play, 28 December 2026
+
+Phone frames 63 to 76, desktop d59 to d71 and tablet t68 to t83. Rest and the
+roll are drawn on a landscape tablet and the rest in portrait. The numbers and
+messages come from the examples in `contracts/character-sheet/writes`. They sit
+at the end of the gallery, so no older frame changed its number.
+
+- A failed save shows beside the change that caused it. A counter goes back to
+  the number the server holds and offers Try again. A note keeps its text.
+- A note changed on another device shows the newer text from where the two
+  differ, above the draft. Neither button is the primary, because each deletes
+  the other text.
+- Status lists active conditions under the grid once there is more than one, or
+  one the player can't change. The grid can't show two sources of Poisoned,
+  and they end apart. A single condition keeps frame 47's layout.
+- Count down sits on the condition's row, because it's used every turn. Changing
+  the end is one tap further in.
+- Dropping to 0 leaves the pad open on Heal, since that's the next thing anyone
+  does. It names what the app added and ended.
+- The save reminder has Keep and End. It records nothing about the roll.
+- A primary that can't act yet names what it needs: "Roll or enter 2 hit dice",
+  "Answer food and drink first". Frames 12, d10 and t12 offered Take a short
+  rest with two dice unrolled, which the API refuses, so they wait now too.
+- The recovery split moves dice between pools and its total is fixed, so it
+  can't ask for too many or too few.
+- When a rest's preview changes, the row that moved keeps its old numbers in a
+  mark. The accepted roll is kept while it still fits.
+- A long bottom sheet stops 96 below the top of the window and scrolls between
+  its title and Close.
+- In a short wide window the side panel's head is one row, and Rest's two
+  lengths join it.
+
 ### Still open
 
 - Hover, still deferred in the design system.
-- The side panel joins the design system in Milestone 3. The wide plates, strip
-  and column layouts are there now.
+- The pressed ring on the hit points, armour ring and death save box is the
+  plate's own colour, so it doesn't show there. Frames d4 and t5 have it. A
+  visible one would change older frames.
 
 ## Hit areas
 

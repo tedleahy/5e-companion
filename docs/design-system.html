@@ -987,6 +987,36 @@ button.mark{font-family:inherit;cursor:pointer}
 .desk.portrait .dcasts{grid-template-columns:1fr}
 .desk.portrait .dtabs .tab{flex-direction:column;gap:3px;padding:6px 2px 5px;font-size:11.5px}
 
+/* ---- side panel ----
+   The desktop form of both the full-screen push and the bottom sheet. It lies
+   over the third column from the strip down, casting its rose shadow left, the
+   way the bottom sheet casts it up. It is not modal: Play and Stats stay live,
+   the control that opened it keeps the pressed ring, and opening another detail
+   replaces its content. Close or Escape returns focus to that control. */
+.spanel{position:absolute;top:0;right:0;bottom:0;width:484px;z-index:4;display:flex;flex-direction:column;border-left:2px solid transparent}
+.spanel[hidden]{display:none}
+.spanel > .shead{flex:none}
+.spanel > .body{min-height:0;overflow-y:auto;scrollbar-width:none}
+.spanel > .body::-webkit-scrollbar{display:none}
+.spanel > .footbar{flex:none;position:static;margin:0;padding:14px 16px 16px}
+.riso .spanel{border-left-color:var(--structural);box-shadow:-5px 0 0 var(--accent)}
+/* The opener row keeps its ring, pulled 8px into the card's padding so it clears the text. */
+.act[aria-expanded=true]{width:calc(100% + 16px);margin:0 -8px;padding-left:8px;padding-right:8px}
+.riso .act[aria-expanded=true]{box-shadow:inset 0 0 0 2px var(--structural)}
+
+/* ---- the pad takes typing on desktop ---- */
+.padnum input{all:unset;box-sizing:border-box;flex:1;min-width:0;height:52px;text-align:center;font-family:inherit;font-size:36px;font-weight:700;line-height:1}
+.riso .padnum input{color:var(--structural);background:var(--wash);box-shadow:inset 0 0 0 1.5px var(--rule)}
+.riso .padnum input:focus-visible{box-shadow:inset 0 0 0 2px var(--structural);outline:none}
+.keyhint{margin:8px 0 0;font-size:11px;font-weight:500}
+.keyhint kbd{font-family:inherit;font-size:10.5px;font-weight:700;padding:1px 5px}
+.riso .keyhint{color:var(--dim)}
+.riso .keyhint kbd{color:var(--structural);box-shadow:inset 0 0 0 1.5px var(--rule)}
+.riso .ac[aria-expanded=true]{box-shadow:inset 0 0 0 2px var(--structural),3px 3px 0 var(--accent)}
+.riso .restbtn[aria-expanded=true]{box-shadow:inset 0 0 0 2px currentColor}
+.riso .gobtn[aria-expanded=true]{box-shadow:inset 0 0 0 2px var(--structural),3px 3px 0 var(--accent)}
+.desk.tablet .spanel{width:50%;top:60px}
+
 /* ---- short window: one row, under 480 tall ----
    A phone on its side is wide enough for columns but has no height to spare. The row keeps every
    number, and only the strip follows it. Side padding stays, so the row lines up with the strip. */
@@ -997,15 +1027,100 @@ button.mark{font-family:inherit;cursor:pointer}
 .desk.short .dplate .rail{order:0;margin-top:0}
 .desk.short .dplate .tile{width:auto;min-width:44px}
 
+/* ---- live play: what a screen adds when a save can fail, wait or be refused ---- */
+.riso :is(.gobtn,.step):disabled{border-color:var(--rule);color:var(--dim);box-shadow:none;transform:none;cursor:not-allowed}
+/* A failure is a margin note right above what failed, and stays until the save works. */
+.res:has(> .warn){flex-wrap:wrap}
+.res > .warn{flex-basis:100%}
+.riso .res > .warn{background:var(--wash)}
+.notestatus[data-bad]{font-weight:700}
+.riso .notestatus[data-bad]{color:var(--accent-text)}
+/* The rest scrolls under a footer, so its waiting button is opaque. */
+.riso .footbar .castbtn:disabled{background:var(--paper)}
+/* With controls to tap in it, the foot stands clear of the field. */
+.notefoot.roomy{min-height:28px;margin-top:8px}
+.notetext{margin:0;padding:10px 11px;font-size:13px;line-height:1.45;font-weight:500;white-space:pre-wrap}
+.riso .notetext{box-shadow:inset 0 0 0 1.5px var(--rule)}
+.bhead + .warn{margin-bottom:11px}
+.riso .block > .warn{background:var(--wash)}
+.notelbl{margin:12px 0 5px;font-size:11.5px;font-weight:700}
+.riso .notelbl{color:var(--dim)}
+
+/* ---- a long bottom sheet ----
+   It leaves 96 of the window showing above it. Its title and Close stay put while its body scrolls. */
+.bsheet.tall{display:flex;flex-direction:column;max-height:716px}
+.bsheet.tall > .menuitem.close{flex:none;margin-top:14px}
+.bsheet > .body{position:relative;display:block;flex:0 1 auto;min-height:0;padding:0;overflow-y:auto;scrollbar-width:none}
+.bsheet > .body::-webkit-scrollbar{display:none}
+.bsheet > .body > .prep{padding:3px 8px;min-height:48px}
+.bsheet > .body > .padnote{margin:10px 8px 0}
+.bsheet > .body > .warn{margin:4px 8px 8px}
+.riso .bsheet > .body > .warn{background:var(--wash)}
+
+/* ---- Status: concentration, and conditions as rows ----
+   The grid adds and removes a condition. Once there is more than one, or one the player can't change,
+   each gets a row, because two sources of Poisoned end apart. */
+.concend{margin-top:12px}
+.concend .padnote{margin:0}
+.concend .dangerbtn{margin-top:10px}
+.bsheet .concend{padding:0 8px}
+.riso .condgrid button:disabled{cursor:not-allowed}
+.fxs{margin-top:12px}
+.bsheet .fxs{padding:0 8px}
+.fxs > .grp{margin:0 0 2px}
+.fx{border-top:1.5px solid transparent}
+.riso .fx{border-top-color:var(--rule)}
+.fxs > .grp + .fx{border-top:0}
+.fxtop{display:flex;align-items:center;gap:10px;min-height:52px}
+.fxopen{all:unset;display:flex;align-items:center;gap:10px;flex:1;min-width:0;min-height:44px;cursor:pointer}
+.fxedit{padding:2px 0 14px}
+.fxedit .editrow{padding:0}
+.rankseg + .editrow{margin-top:10px}
+.fxedit .grp{margin:4px 0 8px}
+.fxedit .dangerbtn{margin-top:6px}
+.fxopen[aria-expanded=true] .chev{transform:rotate(-45deg);margin-top:5px}
+
+/* ---- the Condition control beside a mark on a compact plate ----
+   Only its plus. An icon doesn't grow with the text, so it stays when the mark has to go. */
+.addmark.icon{width:28px;height:28px;padding:0;justify-content:center;flex:none}
+.addmark.icon svg{width:13px;height:13px}
+
+/* ---- rest: pools, and a recovery the player can split ---- */
+.rankseg button small{font-size:11px;font-weight:500}
+.change > .step{width:36px;height:36px;font-size:18px}
+.change > .step + strong{min-width:44px;text-align:center}
+.pair + .res{margin-top:14px;padding-top:11px}
+.riso .pair + .res{border-top-color:var(--rule)}
+
+/* ---- one total for five dice or more ---- */
+.dietotal{width:120px;height:72px;display:grid;place-content:center;text-align:center}
+.dietotal b{font-size:30px;font-weight:700;line-height:1}
+.dietotal em{font-style:normal;font-size:10px;font-weight:700;margin-top:3px}
+.riso .dietotal{background:var(--card);border:2px solid var(--structural);color:var(--structural);box-shadow:3px 3px 0 var(--accent)}
+.riso .dietotal em{color:var(--dim)}
+.facegrid.three{grid-template-columns:repeat(3,1fr)}
+
+/* ---- a side panel in a short window: its head is one row, and Rest's switch joins it ---- */
+.desk.short .spanel > .shead{display:flex;align-items:center;gap:10px;padding:5px 12px !important}
+.desk.short .spanel > .shead .sheadtop{flex:1;min-width:0}
+.desk.short .spanel > .shead .ssub{display:none}
+.desk.short .spanel > .shead .seg{flex:2;margin:0}
+.desk.short .spanel > .footbar{padding:8px 16px 12px}
+.desk.short .spanel .castbtn{padding:9px}
+
 /* hit areas, sheet components: same rule as the list's, longer list */
-:is(.icnbtn,.restbtn,.tab,.act,.step,.quick button,.padtabs button,.castbtn,.disclose,.warn button,.vitals[role=button],.ac[role=button],.tile,.gobtn,.infobtn,.prep,.skill,.coin,.editbtn,.rankseg button,.dangerbtn,.grip,.rmbtn,.addrow,.menuitem,.addmark,button.mark,.condgrid button,.dyingbox[role=button],.minihp,.die,.facegrid button,.noteshow){position:relative}
-:is(.icnbtn,.restbtn,.tab,.act,.step,.quick button,.padtabs button,.castbtn,.disclose,.warn button,.vitals[role=button],.ac[role=button],.tile,.gobtn,.infobtn,.prep,.skill,.coin,.editbtn,.rankseg button,.dangerbtn,.grip,.rmbtn,.addrow,.menuitem,.addmark,button.mark,.condgrid button,.dyingbox[role=button],.minihp,.die,.facegrid button,.noteshow)::after{content:"";position:absolute;
+:is(.icnbtn,.restbtn,.tab,.act,.step,.quick button,.padtabs button,.castbtn,.disclose,.warn button,.vitals[role=button],.ac[role=button],.tile,.gobtn,.infobtn,.prep,.skill,.coin,.editbtn,.rankseg button,.dangerbtn,.grip,.rmbtn,.addrow,.menuitem,.addmark,button.mark,.condgrid button,.dyingbox[role=button],.minihp,.die,.facegrid button,.noteshow,.fxopen){position:relative}
+:is(.icnbtn,.restbtn,.tab,.act,.step,.quick button,.padtabs button,.castbtn,.disclose,.warn button,.vitals[role=button],.ac[role=button],.tile,.gobtn,.infobtn,.prep,.skill,.coin,.editbtn,.rankseg button,.dangerbtn,.grip,.rmbtn,.addrow,.menuitem,.addmark,button.mark,.condgrid button,.dyingbox[role=button],.minihp,.die,.facegrid button,.noteshow,.fxopen)::after{content:"";position:absolute;
   top:min(0px,calc((100% - 44px) / 2));bottom:min(0px,calc((100% - 44px) / 2));
   left:min(0px,calc((100% - 44px) / 2));right:min(0px,calc((100% - 44px) / 2))}
 .prep:has(> .prepmain)::after{content:none}
+/* A mark sits 9 before the plus and gives it 8, because a short mark is the wider of the two. */
+button.mark:has(+ .addmark.icon)::after{right:-1px}
 /* Pips sit 4px apart: 44 tall, and 26 or 24 wide, meeting mid-gap. */
 .pips i{position:relative}
 .pips i::after{content:"";position:absolute;top:-11px;bottom:-11px;left:-2px;right:-2px}
+
+.dmain{position:relative;display:flex;flex-direction:column}
 
 /* doc-only helpers inside specimens */
 .riso .sheetdemo{position:relative;display:flex;flex-direction:column;width:390px;max-width:100%;overflow:hidden}
@@ -1026,7 +1141,8 @@ button.mark{font-family:inherit;cursor:pointer}
     <b>5e Companion</b>
     <h1>Design system, v0.6</h1>
     <p>Distilled from <code>character-list.html</code> and <code>character-sheet.html</code>. It records the "riso" direction: two-ink risograph printing on toned paper, with a third overprint colour where the inks would overlap. Everything on this page is rendered with the same CSS as the mockups, so the specimens are the source of truth, not the prose.</p>
-    <p style="margin-top:8px">Updated 27 December 2026: casting cards keep their counters from 720 wide. See <a href="#layouts">layouts</a> and <a href="#decisions">decisions</a>. Skill rows and coins say how they fit a narrow column. See <a href="#displays">value displays</a> and <a href="#pads">pads</a>.<br>
+    <p style="margin-top:8px">Updated 28 December 2026: live play. The <a href="#side-panel">side panel</a> has a section, <a href="#sheets">bottom sheets</a> can be long, and Status is reachable from every <a href="#marks">compact plate</a>. New patterns for <a href="#save-failures">saves that fail</a>, <a href="#pads">totals and reminders</a> and <a href="#rest-changes">rests that wait for an answer</a>. See <a href="#decisions">decisions</a>.<br>
+    Updated 27 December 2026: casting cards keep their counters from 720 wide. See <a href="#layouts">layouts</a> and <a href="#decisions">decisions</a>. Skill rows and coins say how they fit a narrow column. See <a href="#displays">value displays</a> and <a href="#pads">pads</a>.<br>
     Updated 26 December 2026: a one-row plate for short wide windows. See <a href="#sheet-header">sheet header</a> and <a href="#decisions">decisions</a>.<br>
     Updated 23 December 2026: the character sheet from 720 wide. See <a href="#sheet-header">sheet header</a>, <a href="#tabs">tabs</a>, <a href="#layouts">layouts</a> and <a href="#decisions">decisions</a>.<br>
     Updated 15 October 2026: a clear button in the search field. See <a href="#search">search and sort</a> and <a href="#decisions">decisions</a>.<br>
@@ -1074,6 +1190,7 @@ button.mark{font-family:inherit;cursor:pointer}
     <li><a href="#block">Content block</a></li>
     <li><a href="#detail">Detail screens</a></li>
     <li><a href="#sheets">Bottom sheets</a></li>
+    <li><a href="#side-panel">Side panel</a></li>
     <li><a href="#editing">Per-section edit</a></li>
     <li><a href="#controls">Sheet controls</a></li>
     <li><a href="#pads">Pads and rolling</a></li>
@@ -1686,7 +1803,7 @@ button.mark{font-family:inherit;cursor:pointer}
   <p class="why" style="margin-top:12px">Where space holds fewer marks than there are, the priority order is bad, then conc, then ok.</p>
 
   <h3>Marks on the sheet plate</h3>
-  <p class="why">On the character sheet's header plate, a mark that opens something is a button. A condition mark opens the status sheet, and the concentration mark opens the spell behind it. The dashed Condition control is the plate's Add: dashed like every Add, in the plate's own text colour. While its sheet is open the control and the mark show the pressed ring. The compact header holds one mark in the same priority order; more than one condition reads "Poisoned +1".</p>
+  <p class="why">On the character sheet's header plate, a mark that opens something is a button. A condition mark opens the status sheet, and the concentration mark opens the spell behind it. The dashed Condition control is the plate's Add: dashed like every Add, in the plate's own text colour. While its sheet is open the control and the mark show the pressed ring. The compact header holds one mark in the same priority order; more than one condition reads "Poisoned +1". It keeps the Condition control beside the mark, cut down to its plus.</p>
   <div class="riso specimen tight">
     <div class="plate" style="max-width:460px">
       <div class="hmarks" style="margin:0">
@@ -1696,12 +1813,26 @@ button.mark{font-family:inherit;cursor:pointer}
       </div>
     </div>
   </div>
+  <div class="riso specimen tight">
+    <div class="plate" style="max-width:460px">
+      <div class="hmarks" style="margin:0">
+        <button class="mark" data-t="conc" aria-label="Concentrating on Hex, open Hex">Hex</button>
+        <button class="addmark icon" aria-label="Open status: inspiration, conditions and exhaustion" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg></button>
+      </div>
+    </div>
+  </div>
   <table>
     <thead><tr><th>Part</th><th>Spec</th></tr></thead>
     <tbody>
       <tr><td>Button mark</td><td>A <code>button.mark</code> with an aria-label that says what it opens. Pressed and open states are the 2px inset ring in the mark's own colour. Concentration is not a condition: its mark opens the spell's detail, not the status sheet.</td></tr>
       <tr><td>Condition control</td><td><code>.addmark</code>: 1.5px dashed border and text in on-structural, a plus icon and the word Condition. Opens the status sheet, so it carries <code>aria-haspopup="dialog"</code> and <code>aria-expanded</code>, and the pressed ring is on-structural. Dashed always means adding or not real yet, here and in <a href="#controls">list editing</a>.</td></tr>
-      <tr><td>The picker</td><td>The status sheet is a <a href="#sheets">bottom sheet</a>: a three-column grid of condition names toggled with <code>aria-pressed</code>, Custom in the last cell, the chosen condition's end under the grid, then an exhaustion stepper. It toggles live: a tap adds with no end, a second tap removes. See the specimen under <a href="#sheets">bottom sheets</a>.</td></tr>
+      <tr><td>Condition control, compact</td><td><code>.addmark.icon</code>: the plus alone, 28 square with the same dashed border and label. A concentration mark opens its spell, so without the plus a compact plate would have no way to Status. An icon doesn't grow with the text, so the plus stays above 1.3 times, where the mark is left out. Its touch area is 44 wide, and the mark before it gives up 8 of its own.</td></tr>
+      <tr><td>The picker</td><td>The status sheet is a <a href="#sheets">bottom sheet</a>, or a <a href="#side-panel">side panel</a> from 720 wide: a three-column grid of condition names toggled with <code>aria-pressed</code>, Custom in the last cell, the chosen condition's end under the grid, then an exhaustion stepper. It toggles live: a tap adds with no end, a second tap removes. See the specimen under <a href="#sheets">bottom sheets</a>.</td></tr>
+      <tr><td>Active conditions</td><td><code>.fx</code> rows under the grid, once there is more than one condition or one the player can't change. Each has its name and a dim line for its source and end. Two sources of Poisoned get two rows, because they end apart. A row the player added opens in place to its end choices and Remove. One from elsewhere has no control.</td></tr>
+      <tr><td>Rounds</td><td>A condition with rounds has Count down on its row, so a turn takes one tap. The last round removes it.</td></tr>
+      <tr><td>A condition the app holds</td><td>At 0 hit points Unconscious is on and disabled in the grid. Its row says &ldquo;Stays until hit points rise above 0&rdquo;.</td></tr>
+      <tr><td>End concentration</td><td><code>.concend</code>: the note naming the spell and what would end it, then the destructive button. It ends at once.</td></tr>
+      <tr><td>Custom condition</td><td>Custom opens its own screen: a name of up to 50 characters, the same four ends, and Add in the footer. The note says that the app applies no rules for it.</td></tr>
     </tbody>
   </table>
 </section>
@@ -2136,7 +2267,7 @@ button.mark{font-family:inherit;cursor:pointer}
       <tr><td>Marks row</td><td>Status marks as buttons, the dashed Condition control, and Rest in accent, pushed right. See <a href="#marks">marks</a>. Rest stays out of the compact header; rests happen between fights, when scrolling back costs nothing.</td></tr>
       <tr><td>Dying</td><td>At 0 hit points a <code>.dyingbox</code> joins the header under the vitals: card cutout, the death save pips, the counts spelled out. It is one button and opens the pad's <a href="#pads">Death save tab</a>. See <a href="#zero">zero hit points</a>.</td></tr>
       <tr><td>Form swap</td><td>A wild shape puts the form on top: its token, name and numbers are the live ones, and the character's own sit on a line underneath ("Fenn underneath: 47/61 hit points, AC 13…"). The Rest slot holds Revert.</td></tr>
-      <tr><td>Compact</td><td>54px: back button, first name, one status mark in the <a href="#marks">priority order</a> (a condition before concentration; two conditions read "Poisoned +1"), the hit points as a button, and the ring at 36px. Temporary hit points are spelled out as "+5 temp", so colour never carries them alone. No token and no meter: six things did not fit, and identity is carried by the name inside the sheet.</td></tr>
+      <tr><td>Compact</td><td>54px: back button, first name, one status mark in the <a href="#marks">priority order</a> (a condition before concentration; two conditions read "Poisoned +1"), the <a href="#marks">Condition control's plus</a>, the hit points as a button, and the ring at 36px. Temporary hit points are spelled out as "+5 temp", so colour never carries them alone. No token and no meter: six things did not fit, and identity is carried by the name inside the sheet.</td></tr>
       <tr><td>Warnings</td><td>Rules warnings sit under the header as <a href="#displays">warning strips</a>. They never block anything.</td></tr>
     </tbody>
   </table>
@@ -2313,10 +2444,10 @@ button.mark{font-family:inherit;cursor:pointer}
       <tr><td>Row</td><td>58px: back button, name, one mark, hit points, rail, Rest, menu. It never wraps. Gaps are 9, with 6 above and below. The sides keep the width's own padding, so the row lines up with the strip.</td></tr>
       <tr><td>Left out</td><td>Token, subtitle, the meter and its hint, and every mark but one.</td></tr>
       <tr><td>Name</td><td>The full name, 16.5 / 700, on one line. It takes the spare width and ends in an ellipsis. Brenna Duskhollow needs 146 and has 139 at 720 and 265 at 844.</td></tr>
-      <tr><td>Mark</td><td>The compact header's single mark, with the same <a href="#marks">priority order</a> and 112px limit. With no mark to show, the dashed Condition control takes the slot.</td></tr>
+      <tr><td>Mark</td><td>The compact header's single mark, with the same <a href="#marks">priority order</a> and 112px limit. With no mark to show, the dashed Condition control takes the slot. Beside a mark it is the <a href="#marks">plus alone</a>.</td></tr>
       <tr><td>Hit points</td><td>The compact header's button, with "+5 temp" spelled out.</td></tr>
       <tr><td>Rail</td><td>The 46px ring and the tiles. Each tile is as wide as its text, and at least 44.</td></tr>
-      <tr><td>Enlarged text</td><td>The name and tiles grow to 1.4 times, the ring to 1.3 and the hit points to 2. Above 1.3 the mark or Condition control is left out, as in the compact header.</td></tr>
+      <tr><td>Enlarged text</td><td>The name and tiles grow to 1.4 times, the ring to 1.3 and the hit points to 2. Above 1.3 the mark is left out and the Condition control is its plus alone, as in the compact header.</td></tr>
       <tr><td>Loading, failed, not found</td><td>The same plate as in a taller window. It is already one row.</td></tr>
     </tbody>
   </table>
@@ -2539,6 +2670,35 @@ button.mark{font-family:inherit;cursor:pointer}
       </div>
     </div>
   </div>
+  <p class="why">A sheet with more than fits, such as Status with several conditions, scrolls its body between a title and a Close row that stay put.</p>
+  <div class="riso specimen">
+    <div class="sheetdemo" style="height:640px">
+      <div class="bscrim" aria-hidden="true"></div>
+      <div class="bsheet tall" role="dialog" aria-modal="true" aria-label="Status" style="max-height:544px">
+        <p class="bsheet-title">Mudge Tealeaf</p>
+        <div class="body">
+          <label class="prep"><input type="checkbox"><span class="box"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span><div class="actl"><b>Inspiration</b><span>Spend it for advantage on an attack, save or check</span></div></label>
+          <div class="condgrid" role="group" aria-label="Conditions"><button aria-pressed="false">Blinded</button><button aria-pressed="false">Charmed</button><button aria-pressed="false">Deafened</button><button aria-pressed="false">Frightened</button><button aria-pressed="false">Grappled</button><button aria-pressed="false">Incapacitated</button><button aria-pressed="false">Invisible</button><button aria-pressed="false">Paralyzed</button><button aria-pressed="false">Petrified</button><button aria-pressed="true">Poisoned</button><button aria-pressed="false">Prone</button><button aria-pressed="false">Restrained</button><button aria-pressed="false">Stunned</button><button aria-pressed="false">Unconscious</button><button class="condcustom"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Custom</button></div>
+          <div class="fxs">
+            <p class="grp">Active conditions</p>
+            <div class="fx">
+              <div class="fxtop"><button class="fxopen" aria-expanded="true"><div class="actl"><b>Poisoned</b><span>2 rounds left</span></div><i class="chev down"></i></button><button class="gobtn">Count down</button></div>
+              <div class="fxedit">
+                <p class="grp">Poisoned ends</p>
+                <div class="rankseg" role="radiogroup" aria-label="When Poisoned ends"><button role="radio" aria-checked="false" tabindex="-1">By hand</button><button role="radio" aria-checked="true" tabindex="0">Rounds</button><button role="radio" aria-checked="false" tabindex="-1">Any rest</button><button role="radio" aria-checked="false" tabindex="-1">Long rest</button></div>
+                <div class="editrow"><span class="lbl">Rounds left</span><button class="step" aria-label="One round less">&minus;</button><span class="num">2</span><button class="step" aria-label="One round more">+</button></div>
+                <button class="dangerbtn">Remove Poisoned</button>
+              </div>
+            </div>
+            <div class="fx"><div class="fxtop"><div class="actl"><b>Poisoned</b><span>Giant spider, until a long rest</span></div></div></div>
+            <div class="fx"><div class="fxtop"><button class="fxopen" aria-expanded="false"><div class="actl"><b>Slowed</b><span>Until any rest</span></div><i class="chev down"></i></button></div></div>
+          </div>
+          <div class="editrow"><span class="lbl">Exhaustion</span><button class="step" aria-label="Lower exhaustion">&minus;</button><span class="num">0</span><button class="step" aria-label="Raise exhaustion">+</button><span class="mod">of 6</span></div>
+        </div>
+        <button class="menuitem close">Close</button>
+      </div>
+    </div>
+  </div>
   <table>
     <thead><tr><th>Part</th><th>Spec</th></tr></thead>
     <tbody>
@@ -2549,7 +2709,108 @@ button.mark{font-family:inherit;cursor:pointer}
       <tr><td>Close</td><td>An outlined row, centred, 48 tall. Escape and the scrim do the same. Closing returns focus to the opener.</td></tr>
       <tr><td>Modality</td><td><code>role="dialog"</code> with <code>aria-modal="true"</code> and an <code>aria-label</code>. The page behind is <code>inert</code> and focus is trapped. The opener carries <code>aria-haspopup="dialog"</code> and <code>aria-expanded</code>, and shows the pressed ring while its sheet is open.</td></tr>
       <tr><td>Layering</td><td>The sheet is its own layer: the page's primary under the scrim does not count against the sheet's. See the Layers rule under <a href="#buttons">buttons</a>. A roll that starts inside a pad replaces the pad's content in place, so no sheet opens over a sheet.</td></tr>
+      <tr><td>Long sheets</td><td><code>.bsheet.tall</code> stops 96 below the top of the window, so the page still shows above it. Its <code>.body</code> scrolls, and the title and Close don't.</td></tr>
+      <tr><td>From 720 wide</td><td>The same content opens in the <a href="#side-panel">side panel</a> instead, with no scrim and no Close row.</td></tr>
       <tr><td>What uses it</td><td>The sheet menu, the <a href="#marks">status picker</a>, and the <a href="#pads">hit point pad</a>. Detail screens stay full-screen pushes, and anything that commits from a footer stays a pushed screen.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ============================================================ -->
+<section id="side-panel">
+  <h2>Side panel</h2>
+  <p class="lead">From 720 wide, whatever a phone pushes or slides up from the bottom opens in a panel over the last column. It isn't modal, so hit points and slots stay usable beside it.</p>
+  <div class="riso specimen scroll-x" style="padding:0 0 26px">
+    <p class="widelabel">Portrait tablet, from 720. The Condition control opened it and keeps its ring.</p>
+    <div class="desk tablet portrait widedemo" style="width:720px">
+      <div class="shead attached dplate">
+              <button class="icnbtn" aria-label="Back to characters"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 3 5 8l5 5"/></svg></button>
+              <div class="tok" style="--tok:var(--structural);--on-tok:var(--on-structural)">B<b>6</b></div>
+              <div class="who">
+                <h2 class="sname">Brenna Duskhollow</h2>
+                <p class="ssub">Half-elf warlock 6, the Fiend</p>
+                <div class="hmarks">
+                  <button class="mark" data-t="conc" aria-label="Concentrating on Hex, open Hex">Concentrating: Hex</button>
+                  <button class="mark" aria-label="Inspired, open status" aria-haspopup="dialog" aria-expanded="false">Inspired</button>
+                  <button class="addmark" aria-label="Open status: inspiration, conditions and exhaustion" aria-haspopup="dialog" aria-expanded="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Condition</button>
+                </div>
+              </div>
+              <div class="vitals" role="button" tabindex="0" aria-label="31 of 44 hit points, 5 temporary. Open the hit point pad" aria-haspopup="dialog" aria-expanded="false">
+                <div class="hprow">
+                  <div class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i data-e></i><i data-e></i><i data-e></i></div>
+                  <div class="temp" aria-hidden="true"></div>
+                </div>
+                <p class="hpline"><b>31</b>/44 hit points, <b>5</b> temporary. Tap to heal or damage.</p>
+              </div>
+              <div class="rail">
+                <div class="ac" role="button" tabindex="0" aria-label="Armor class 13"><span>13<em>AC</em></span></div>
+                <button class="tile"><b>+2</b><em>Initiative</em></button>
+                <button class="tile"><b>30</b><em>Speed</em></button>
+                <button class="tile"><b>15</b><em>Spell save</em></button>
+              </div>
+              <button class="restbtn">Rest</button>
+              <button class="icnbtn" aria-label="Sheet menu" aria-haspopup="dialog" aria-expanded="false"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="3.2" r="1.1"/><circle cx="8" cy="8" r="1.1"/><circle cx="8" cy="12.8" r="1.1"/></svg></button>
+            </div>
+      <div class="dmain" style="height:520px">
+        <div class="dstrip">
+                <div class="dhead" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M13 3 5.5 10.5M3.5 8.5l4 4M5 11l-2.5 2.5"/></svg>Play</div>
+                <div class="dtabs" role="tablist" aria-label="Second column">
+                  <button class="tab" role="tab" aria-selected="false" tabindex="-1"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 1.8l5.4 3.1v6.2L8 14.2l-5.4-3.1V4.9z"/><path d="M8 4.8l3 5.2H5z"/></svg><span>Stats</span></button>
+                  <button class="tab" role="tab" aria-selected="true" tabindex="0"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 2.5c.5 3 1.5 4.5 5 5-3.5.5-4.5 2-5 5-.5-3-1.5-4.5-5-5 3.5-.5 4.5-2 5-5z"/></svg><span>Spells</span></button>
+                  <button class="tab" role="tab" aria-selected="false" tabindex="-1"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3.5 6.5h9l-.8 7h-7.4z"/><path d="M6 6.5V5a2 2 0 0 1 4 0v1.5"/></svg><span>Gear</span></button>
+                  <button class="tab" role="tab" aria-selected="false" tabindex="-1"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="5.3" r="2.6"/><path d="M3 14c.6-3 2.5-4.6 5-4.6s4.4 1.6 5 4.6"/></svg><span>Character</span></button>
+                </div>
+              </div>
+        <div class="dcols">
+          <section class="dcol" aria-label="Play">
+            <section class="block">
+              <h3 class="bhead">Resources <span>Tap a box to spend</span></h3>
+              <div class="res">
+                <div class="resl"><b>Pact magic</b><span>Two 3rd-level slots, short rest</span></div>
+                <div class="pips" role="spinbutton" tabindex="0" aria-label="Pact magic" aria-valuemin="0" aria-valuemax="2" aria-valuenow="1" aria-valuetext="1 of 2 left"><i data-on></i><i></i></div>
+              </div>
+              <div class="res">
+                <div class="resl"><b>Hit dice</b><span>d8, half recovered on a long rest</span></div>
+                <div class="pips wide" role="spinbutton" tabindex="0" aria-label="Hit dice" aria-valuemin="0" aria-valuemax="6" aria-valuenow="4" aria-valuetext="4 of 6 left"><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i></i><i></i></div>
+              </div>
+            </section>
+          </section>
+          <section class="dcol" aria-label="Spells"></section>
+        </div>
+        <div class="spanel riso" role="dialog" aria-label="Status">
+          <div class="shead" style="padding-bottom:13px">
+            <div class="sheadtop">
+              <button class="icnbtn dclose" aria-label="Close status"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+              <div class="who">
+                <h2 class="sname">Status</h2>
+                <p class="ssub">Brenna Duskhollow</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="body pad-bottom">
+            <label class="prep"><input type="checkbox" checked><span class="box"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span><div class="actl"><b>Inspiration</b><span>Spend it for advantage on an attack, save or check</span></div></label>
+            <div class="condgrid" role="group" aria-label="Conditions"><button aria-pressed="false">Blinded</button><button aria-pressed="false">Charmed</button><button aria-pressed="false">Deafened</button><button aria-pressed="false">Frightened</button><button aria-pressed="false">Grappled</button><button aria-pressed="false">Incapacitated</button><button aria-pressed="false">Invisible</button><button aria-pressed="false">Paralyzed</button><button aria-pressed="false">Petrified</button><button aria-pressed="false">Poisoned</button><button aria-pressed="false">Prone</button><button aria-pressed="false">Restrained</button><button aria-pressed="false">Stunned</button><button aria-pressed="false">Unconscious</button><button class="condcustom"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Custom</button></div>
+            <div class="concend"><p class="padnote"><b>Concentrating on Hex.</b> Incapacitated, Paralyzed, Petrified, Stunned or Unconscious would end it.</p><button class="dangerbtn">End concentration</button></div>
+            <div class="editrow"><span class="lbl">Exhaustion</span><button class="step" aria-label="Lower exhaustion">&minus;</button><span class="num">0</span><button class="step" aria-label="Raise exhaustion">+</button><span class="mod">of 6</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <table>
+    <thead><tr><th>Part</th><th>Spec</th></tr></thead>
+    <tbody>
+      <tr><td>Place</td><td><code>.spanel</code>, from the strip down to the bottom of the window. 484 wide on desktop. On a tablet it is half the window and starts 60 down, below the strip, so the tabs stay in reach.</td></tr>
+      <tr><td>Edge</td><td>A 2px structural left border and the 5px accent rule outside it, falling left as a bottom sheet's falls up.</td></tr>
+      <tr><td>Pressed opener</td><td>The control that opened it carries <code>aria-expanded</code> and keeps its 2px inset ring while the panel is open. A list row's ring sits 8 into the card's padding, clear of the text. The hit points and armour ring don't show theirs yet; see <a href="#open">deferred</a>.</td></tr>
+      <tr><td>Contents</td><td>The plain plate with Close, the title and the character's name, then a body that scrolls. An action that commits sits in a footer that doesn't scroll.</td></tr>
+      <tr><td>Replacing it</td><td>Opening something else swaps the contents and moves the ring. There is never a panel over a panel. A roll replaces Rest's contents, and closing the roll returns to the same rest.</td></tr>
+      <tr><td>Tabs</td><td>On a tablet, choosing a tab closes the panel and shows that tab. Focus stays on the tab.</td></tr>
+      <tr><td>Focus</td><td><code>role="dialog"</code> with a label, and no <code>aria-modal</code>, scrim or focus trap. Opening moves focus into it. Close and Escape return focus to the opener, or to the Condition control if the opener's mark has gone. What it covers can't be focused or tapped.</td></tr>
+      <tr><td>Typing</td><td>An amount is a field here, and Enter applies it. The stepper and quick amounts stay.</td></tr>
+      <tr><td>Short windows</td><td>Under 480 tall its head is one row: Close, the title, and Rest's two lengths beside it. The subtitle goes. The body scrolls between the head and the footer.</td></tr>
+      <tr><td>What uses it</td><td>Every detail, the pads, Status, Rest, the roll, the Add screens and the sheet menu.</td></tr>
     </tbody>
   </table>
 </section>
@@ -2775,6 +3036,61 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
     </tbody>
   </table>
 
+  <h3 id="save-failures">Saves that fail or clash</h3>
+  <p class="why">Most changes on the sheet save by themselves, so a failure shows where the change was made and stays until it's dealt with. A counter goes back to what the server holds. A note keeps what was typed, because retyping it costs more than a tap.</p>
+  <div class="riso specimen tight">
+    <div class="phone-frame">
+      <section class="block">
+        <h3 class="bhead">Resources <span>Tap a box to spend</span></h3>
+        <div class="res">
+          <div class="resl"><b>Pact magic</b><span>Two 3rd-level slots, short rest</span></div>
+          <div class="pips" role="spinbutton" tabindex="0" aria-label="Pact magic" aria-valuemin="0" aria-valuemax="2" aria-valuenow="1" aria-valuetext="1 of 2 left"><i data-on></i><i></i></div>
+          <div class="warn" role="alert"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 2.2 14.4 13.6H1.6z"/><path d="M8 6.4v3.4M8 11.1v1.1"/></svg><div><b>That slot wasn&rsquo;t saved as spent.</b> 1 of 2 is still left.</div><button>Try again</button></div>
+        </div>
+      </section>
+      <section class="block" style="margin-top:13px">
+          <h3 class="bhead">Notes <span>Saves as you type</span></h3>
+          <div class="notewrap expanded"><textarea class="notearea" aria-label="Notes about Brenna" rows="13">Owes the Fiend one favor, unspecified.
+Sunless Crown: the third door on the left is a mimic.
+Session 11: the ferryman takes silver, not gold.
+Brother Tamsin keeps a ledger of everyone who visits the shrine.
+Session 12: borrowed Alarra's ring of spell storing. Give it back.
+The ogre chieftain wants the brand on her palm, not her.
+Session 13: the map in the chapel is upside down on purpose.
+Session 14: the ferry leaves at dawn, with or without us.</textarea><div class="notefoot roomy"><p class="notestatus" role="alert" data-bad>Not saved. Your text is kept here.</p><button class="editbtn">Try again</button><button class="noteshow" hidden>Show less</button></div></div>
+      </section>
+    </div>
+  </div>
+  <div class="riso specimen tight">
+    <div class="phone-frame">
+      <section class="block">
+          <h3 class="bhead">Notes <span>Saving is paused</span></h3>
+          <div class="warn" role="alert"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 2.2 14.4 13.6H1.6z"/><path d="M8 6.4v3.4M8 11.1v1.1"/></svg><div><b>This note changed on another device.</b> Choose which one to keep. The other is deleted.</div></div>
+          <p class="notelbl">The newer note, from where it differs</p>
+          <p class="notetext">Session 14: the ferry takes gold after all. Two each way.</p>
+          <p class="notelbl">Your draft</p>
+          <div class="notewrap expanded"><textarea class="notearea" aria-label="Your draft of the notes about Brenna" rows="13">Owes the Fiend one favor, unspecified.
+Sunless Crown: the third door on the left is a mimic.
+Session 11: the ferryman takes silver, not gold.
+Brother Tamsin keeps a ledger of everyone who visits the shrine.
+Session 12: borrowed Alarra's ring of spell storing. Give it back.
+The ogre chieftain wants the brand on her palm, not her.
+Session 13: the map in the chapel is upside down on purpose.
+Session 14: the ferry leaves at dawn, with or without us.</textarea><div class="notefoot roomy"><p class="notestatus">Kept on this device until you choose.</p><button class="noteshow" hidden>Show less</button></div></div>
+          <div class="pair"><button class="gobtn">Use the newer note</button><button class="gobtn">Keep my draft</button></div>
+      </section>
+    </div>
+  </div>
+  <table>
+    <thead><tr><th>Part</th><th>Spec</th></tr></thead>
+    <tbody>
+      <tr><td>Counter</td><td>A <a href="#displays">warning strip</a> on the wash, the full width of the row under it. It says what didn't happen and what is left, with Try again. <code>role="alert"</code>.</td></tr>
+      <tr><td>Note</td><td>The status line turns to <code>--accent-text</code> at 700 and reads &ldquo;Not saved. Your text is kept here.&rdquo;, with Try again beside it. The foot sits 8 below the field, so the button's touch area stays clear of the text.</td></tr>
+      <tr><td>Note changed elsewhere</td><td>Saving pauses. The strip says so, then the newer note from where the two differ, then the draft, still editable. Two equal secondary buttons choose. Neither is the primary, because each deletes the other's text.</td></tr>
+      <tr><td>A control that can't act</td><td>A disabled stepper or secondary button takes a <code>--rule</code> border and dim text, and loses its shadow.</td></tr>
+    </tbody>
+  </table>
+
   <h3>Token colour picker</h3>
   <p class="why">The token is the control. Tap it to pick a colour. A native colour input sits on top of it, invisible, so the letter and level badge still show as they will on the sheet.</p>
   <div class="riso specimen tight">
@@ -2908,6 +3224,29 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
     </tbody>
   </table>
 
+  <h3>After damage</h3>
+  <p class="why">Damage that calls for a concentration save turns the pad into a reminder. The dice are rolled at the table, and the app records only whether the spell goes on.</p>
+  <div class="riso specimen tight">
+    <div class="phone-frame">
+      <div class="cast conc">
+        <div class="casttop"><b>Concentration save</b><span>Hex</span></div>
+        <div class="bigval">
+          <div class="bignum">10</div>
+          <p><b>DC 10.</b> Brenna took 7 damage, and half of it is under 10. The Constitution save is +2.</p>
+        </div>
+        <p class="padnote">Roll at the table. A failed save ends Hex.</p>
+        <div class="pair"><button class="gobtn">Keep Hex</button><button class="dangerbtn">End concentration</button></div>
+      </div>
+    </div>
+  </div>
+  <table>
+    <thead><tr><th>Part</th><th>Spec</th></tr></thead>
+    <tbody>
+      <tr><td>Reminder</td><td>The <a href="#displays">concentration card</a> with the DC as a big value, and what set it. Keep and End concentration share a row, secondary and destructive. Closing it keeps the spell. Rolling the save in the app comes with death saves.</td></tr>
+      <tr><td>At 0 hit points</td><td>The pad stays open on Heal. A warning strip names what the app did, such as adding Unconscious and ending Hex, and the note says what healing brings back and what it doesn't.</td></tr>
+    </tbody>
+  </table>
+
   <h3>Money pad</h3>
   <p class="why">Each coin opens a pad for that denomination. The row of five coins on the plate switches denomination without leaving the pad, and the app never converts between coins.</p>
   <div class="riso specimen">
@@ -2958,9 +3297,9 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
           <div class="dicerow"><div class="diewrap"><span class="dieshadow" aria-hidden="true"></span><button class="die" aria-pressed="false" aria-label="First d8, 6"><b>6</b><em>d8</em></button></div><div class="diewrap"><span class="dieshadow" aria-hidden="true"></span><button class="die" aria-pressed="false" aria-label="Second d8, 5"><b>5</b><em>d8</em></button></div><span class="dieplus">+4</span></div>
           <p class="dicemath" aria-live="polite">6 + 5 + 4 = <b>15</b></p>
           <div class="rollafter">
-            <p class="padnote rollnote"><b>13 hit points restored.</b> Brenna reaches the maximum of 44, so 2 are lost.</p>
+            <p class="padnote rollnote"><b>Heals 13 when you take the short rest.</b> Brenna reaches the maximum of 44, so 2 of the 15 are lost.</p>
             <p class="padnote rollhint">Tap a die to change it.</p>
-            <button class="castbtn rollconfirm">Restore 13 hit points</button>
+            <button class="castbtn rollconfirm">Use this roll</button>
           </div>
         </div>
         <button class="menuitem close">Close</button>
@@ -2978,13 +3317,25 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
       </div>
     </div>
   </div>
+  <div class="riso specimen tight">
+    <div class="phone-frame">
+      <div class="roll" style="padding:0">
+            <div class="dicerow"><output class="dietotal" aria-label="Total of 5d10, 27"><b>27</b><em>5d10 total</em></output><span class="dieplus">+15</span></div>
+            <p class="dicemath" aria-live="polite">27 + 15 = <b>42</b></p>
+            <div class="facegrid three" role="group" aria-label="Total on the dice"><button>1</button><button>2</button><button>3</button><button>4</button><button>5</button><button>6</button><button>7</button><button>8</button><button>9</button><button>Clear</button><button>0</button><button aria-label="Delete the last digit"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3.5h8v9H6L2 8zM8.5 6.2l3.4 3.6M11.9 6.2 8.5 9.8"/></svg></button></div>
+            <p class="padnote rollnote"><b>Heals 42 when you take the short rest.</b> Thorn goes from 20 to 62.</p>
+            <button class="castbtn rollconfirm">Use this roll</button>
+          </div>
+    </div>
+  </div>
   <table>
     <thead><tr><th>Part</th><th>Spec</th></tr></thead>
     <tbody>
       <tr><td>Die box</td><td>72px, the square cousin of the big value square, on a rose shadow that sits 3px off. The number at 30 / 700, the die size at 10 / 700 in dim. The die being entered is inverted. Up to four dice show separately; five or more collapse into one total entered on a number pad.</td></tr>
+      <tr><td>One total</td><td><code>.dietotal</code>, 120 wide, from five dice up. The player adds the dice and enters the total on a three-column number pad with Clear and a delete key. The modifier is still added for them. The confirm button waits until the total is one those dice can make.</td></tr>
       <tr><td>The roll</td><td>The system's other motion exception: each die jumps between fixed poses while its number flicks, stepped rather than smooth, with its rose shadow held still, then sinks onto the shadow to land. About half a second. A tap skips to the result, <code>prefers-reduced-motion</code> shows the result at once, and screen readers hear only the result, in the total's live region.</td></tr>
       <tr><td>Face buttons</td><td>For I rolled: a four-column grid of the die's faces, 44 tall. Confirm stays disabled and names what is missing ("Enter both dice") until every die has a value.</td></tr>
-      <tr><td>Note and confirm</td><td>The note says what confirming will do before it happens, allowing for caps ("15 rolled, room for 13"), and for saves it names the outcome. The confirm button names the result and turns destructive when the result kills. There is no free re-roll; Re-roll appears only where a rule grants one, such as the halfling Lucky trait on a 1.</td></tr>
+      <tr><td>Note and confirm</td><td>The note says what confirming will do before it happens, allowing for caps ("15 rolled, room for 13"), and for saves it names the outcome. The confirm button names the result and turns destructive when the result kills. A roll inside Rest is only staged, so its button reads &ldquo;Use this roll&rdquo; and the note says it heals when the rest is taken. There is no free re-roll; Re-roll appears only where a rule grants one, such as the halfling Lucky trait on a 1.</td></tr>
       <tr><td>Inside a pad</td><td>A roll that starts inside the hit point pad replaces the pad's content in place, so no sheet opens over a sheet.</td></tr>
     </tbody>
   </table>
@@ -3232,6 +3583,63 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
     </tbody>
   </table>
 
+  <h3 id="rest-changes">Before and after</h3>
+  <p class="why">Rest lists everything it will change before it changes anything. What it leaves alone is listed too, so nobody wonders whether the app forgot it.</p>
+  <div class="riso specimen tight">
+    <div class="phone-frame">
+          <section class="block">
+            <h3 class="bhead">Spend hit dice</h3>
+            <div class="rankseg two" role="radiogroup" aria-label="Which hit dice"><button role="radio" aria-checked="false" tabindex="-1"><span>Wizard d6</span><small>3 of 5 left</small></button><button role="radio" aria-checked="true" tabindex="0"><span>Rogue d8</span><small>2 of 2 left</small></button></div>
+            <div class="padnum">
+              <button class="step" aria-label="One less">&minus;</button>
+              <b>2</b>
+              <button class="step" aria-label="One more">+</button>
+            </div>
+            <p class="padnote">2d8, and a Constitution modifier of 0 adds nothing. The average, 9, would reach 25.</p>
+            <div class="pair"><button class="gobtn" aria-haspopup="dialog" aria-expanded="false">Roll 2d8</button><button class="gobtn" aria-haspopup="dialog" aria-expanded="false">I rolled</button></div>
+            <div class="res"><div class="resl"><b>Wizard 1d6</b><span>Rolled 4</span></div><button class="gobtn">Change</button></div>
+          </section>
+      <div style="margin-top:14px"><button class="castbtn" disabled style="width:100%">Roll or enter 2 hit dice</button></div>
+    </div>
+  </div>
+  <div class="riso specimen tight">
+    <div class="phone-frame">
+      <section class="block">
+        <h3 class="bhead">What changes <span>8 hours</span></h3>
+        <div class="change"><div><b>Hit points</b><span>All of them</span></div><strong><em class="was">12</em> &rarr; 26</strong></div>
+        <div class="change"><div><b>Spell slots</b><span>1st, 2nd and 3rd level</span></div><strong><em class="was">4</em> &rarr; 9</strong></div>
+        <div class="change"><div><b>Portent</b><span>Back after a long rest</span></div><strong><em class="was">1</em> &rarr; 2</strong></div>
+        <div class="change"><div><b>Rogue hit dice</b><span>Up to half of 7 between both pools, rounded down, so 3</span></div><button class="step" aria-label="Recover one less of Rogue hit dice">&minus;</button><strong><em class="was">0</em> &rarr; 2</strong><button class="step" aria-label="Recover one more of Rogue hit dice" disabled>+</button></div>
+        <div class="change"><div><b>Wizard hit dice</b><span>Up to half of 7 between both pools, rounded down, so 3</span></div><button class="step" aria-label="Recover one less of Wizard hit dice" disabled>&minus;</button><strong><em class="was">3</em> &rarr; 4</strong><button class="step" aria-label="Recover one more of Wizard hit dice">+</button></div>
+        <p class="padnote">3 hit dice come back in all. Taking one from a pool gives it to the other.</p>
+      </section>
+    </div>
+  </div>
+  <div class="riso specimen tight">
+    <div class="phone-frame">
+      <div class="warn" role="alert"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 2.2 14.4 13.6H1.6z"/><path d="M8 6.4v3.4M8 11.1v1.1"/></svg><div><b>The sheet changed while this was open.</b> A hit die was spent in Play. Your roll is kept. Check what changes, then rest.</div></div>
+          <section class="block" style="margin-top:13px">
+            <h3 class="bhead">What changes</h3>
+            <div class="change"><div><b>Pact magic</b><span>The 3rd-level slot spent</span></div><strong><em class="was">1</em> &rarr; 2</strong></div>
+            <div class="change"><div><b>Hit points</b><span>15 from the hit dice, and 13 fit</span></div><strong><em class="was">31</em> &rarr; 44</strong></div>
+            <div class="change"><div><b>Hit dice</b><span>2 spent to heal</span></div><span class="mark" data-t="bad">Was 4 &rarr; 2</span><strong><em class="was">3</em> &rarr; 1</strong></div>
+            <p class="grp" style="margin-top:12px">Not on a short rest</p>
+            <div class="change"><div><b>Hex</b><span>Concentration, 8 hours at 3rd level. An hour&rsquo;s rest doesn&rsquo;t reach it.</span></div><span class="mark" data-t="conc">Active</span></div>
+            <div class="change"><div><b>Ring of spell storing</b><span>Refilled by casting into it, never by resting</span></div><strong>3 of 5</strong></div>
+          </section>
+    </div>
+  </div>
+  <table>
+    <thead><tr><th>Part</th><th>Spec</th></tr></thead>
+    <tbody>
+      <tr><td>Row</td><td><code>.change</code>: the name, a dim reason, then before and after at 14 / 700, the before in dim at 500. An effect the rest ends has an Ends mark instead.</td></tr>
+      <tr><td>Several pools</td><td>A two-way choice of hit dice, with what is left of each in <code>small</code>. A roll already accepted stays as a row under the buttons, with Change.</td></tr>
+      <tr><td>A recovery to split</td><td>Steppers in the row, only when more than one split is possible. The number that comes back is fixed, so taking a die from one pool gives it to the other. A stepper with nowhere to go is disabled.</td></tr>
+      <tr><td>A waiting footer</td><td>The primary is disabled and its label names what it needs: &ldquo;Roll or enter 2 hit dice&rdquo;, &ldquo;Answer food and drink first&rdquo;. It turns opaque, because the page scrolls under it.</td></tr>
+      <tr><td>A preview out of date</td><td>A warning strip says what changed on the sheet and what was kept. The row that moved has a bad mark with its old values, and the footer works again once the new preview is showing.</td></tr>
+    </tbody>
+  </table>
+
   <h3>Concentration card</h3>
   <p class="why">One anchor row in the data, read everywhere: the header mark, the compact header and this card on the spell's detail. Overprint ink, because concentration marks already use it; the shadow stays rose like every other card.</p>
   <div class="riso specimen tight">
@@ -3257,7 +3665,7 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
     <tbody>
       <tr><td>Card</td><td><code>.cast.conc</code>: the statistics card with its border and heading in overprint. It leads the spell's detail: duration at the level cast, what ends it, the target from the anchor's notes, with Move for when the target drops.</td></tr>
       <tr><td>Ending it</td><td>End concentration is the destructive button and acts at once, because pushing to the detail was the deliberate step.</td></tr>
-      <tr><td>Prompts where it breaks</td><td>After damage the <a href="#pads">pad</a> becomes the save, with its DC and Roll, Kept, Lost. While concentrating, the status sheet names the conditions that would end it. Casting another concentration spell warns on its detail, and its Cast button names what it ends. None of these block.</td></tr>
+      <tr><td>Prompts where it breaks</td><td>After damage the <a href="#pads">pad</a> becomes a reminder of the save, with its DC and a choice to keep the spell or end it. Roll joins it when saves are recorded. While concentrating, the status sheet names the conditions that would end it. Casting another concentration spell warns on its detail, and its Cast button names what it ends. None of these block.</td></tr>
     </tbody>
   </table>
 </section>
@@ -3604,6 +4012,13 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
     <li><b>Hurt number on the sheet.</b> Current hit points below half are rose in the vitals, as on the list. The accessibility rule already said so and the sheet's styles did not. 23 December 2026.</li>
     <li><b>Short wide windows.</b> Under 480 tall, a window from 720 wide gets a one-row plate. It depends on height and never on scrolling, so it keeps every number, Rest and the menu. 26 December 2026.</li>
     <li><b>Casting counters.</b> From 720 wide, casting cards keep their slots, uses and hints, so a character&rsquo;s casting reads in one place. Resources counts them as well. This replaces one counter per screen, which now only hides the separate Spell slots block. 27 December 2026.</li>
+    <li><b>Side panel.</b> It joins this page as built: over the last column, not modal, with its opener ringed. 28 December 2026.</li>
+    <li><b>Status from anywhere.</b> A compact plate always keeps the Condition control, down to its plus. This replaces leaving it out above 1.3 times text, which left a concentrating character no way to Status. 28 December 2026.</li>
+    <li><b>Conditions as rows.</b> Active conditions are listed under the grid when there is more than one, or one the player can't change, because the grid can't show two sources of Poisoned. 28 December 2026.</li>
+    <li><b>Failed saves.</b> A failure shows beside the change that caused it, never as a banner. Counters go back and notes keep their text. 28 December 2026.</li>
+    <li><b>Notes from two devices.</b> The player picks one whole note. The app doesn't merge them. 28 December 2026.</li>
+    <li><b>Staged rolls.</b> A roll in Rest changes nothing until the rest is taken, so its button says &ldquo;Use this roll&rdquo; instead of naming hit points restored. 28 December 2026.</li>
+    <li><b>Waiting buttons.</b> A primary that can't act yet names what it needs, instead of only looking disabled. 28 December 2026.</li>
   </ul>
 </section>
 
@@ -3618,8 +4033,8 @@ Session 13: the map in the chapel is upside down on purpose.</textarea><div clas
     <li><b>Sheet copy.</b> The sheet mockup still uses she and her, which the no pronouns rule retires. The specimens here are already neutral. Text a player writes, such as an appearance note, is theirs and stays as written.</li>
     <li><b>Dark mode.</b> The derivation should handle a dark paper, but no dark pairing has been tried. Stored token hexes do not remap with the theme.</li>
     <li><b>Level-up wizard.</b> The Character tab has its entry and the draft card; the flow itself is its own screen set.</li>
-    <li><b>Edit conflicts.</b> <code>lock_version</code> catches a change made from another device while a section is open. Nothing shows what happens then.</li>
-    <li><b>Side panel.</b> On wide screens, details and the pads open in a panel over the last column. The mockup draws it; it joins this page when it is built.</li>
+    <li><b>Edit conflicts.</b> <code>lock_version</code> catches a change made from another device while a section is open. <a href="#save-failures">Notes</a> and <a href="#rest-changes">Rest</a> show what happens then. A section open for editing doesn&rsquo;t yet.</li>
+    <li><b>Pressed rings on the plate.</b> The hit points, the armour ring and the death save box draw a structural ring, which disappears against the structural plate. An open pad's opener looks 2px smaller instead of ringed.</li>
   </ul>
 </section>
 
