@@ -112,6 +112,26 @@ describe('write examples', () => {
             );
         },
     );
+
+    it('previews a rest the same way before the player finishes choosing', () => {
+        const unfinished = rests.filter(({ preview }) => preview && preview.needs.length > 0);
+        expect(unfinished.flatMap(({ preview }) => preview!.needs)).toEqual([
+            'hit_dice_rolls',
+            'food_and_drink',
+        ]);
+
+        unfinished.forEach(({ before, preview }) => {
+            const finished = rests.find(
+                (rest) =>
+                    rest.after &&
+                    rest.preview?.length === preview!.length &&
+                    JSON.stringify(rest.before) === JSON.stringify(before),
+            );
+            // Only the wording can differ, because an estimate has no roll to name.
+            const rows = preview!.changes.map((row) => ({ ...row, detail: expect.any(String) }));
+            expect(finished?.preview?.changes).toEqual(expect.arrayContaining(rows));
+        });
+    });
 });
 
 /** The number a preview row describes, read from a sheet. */
