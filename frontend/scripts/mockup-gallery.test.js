@@ -103,12 +103,19 @@ const INSPECT = `(async () => {
     };
 })()`;
 
+/** The older frames this milestone redrew, where a test can tell. */
+const CHANGED = {
+    'rest-short': ['12', 'd10', 't12'],
+    'status-brenna': ['48', 'd45', 't48'],
+    'roll-app': ['57', 'd53', 't56'],
+};
+
 /** What each frame shows, and what a player couldn't use in it, by frame number. */
 let drawn;
 
 beforeAll(async () => {
     drawn = {};
-    const frames = [...Object.values(LIVE_PLAY).flat(), '12', 'd10', 't12', '48', 'd45', 't48'];
+    const frames = [...Object.values(LIVE_PLAY).flat(), ...Object.values(CHANGED).flat()];
     await withCaptureBrowser((tab) =>
         captureMockups(
             tab,
@@ -239,6 +246,7 @@ it('draws a changed preview from the staged roll, with one die fewer', () => {
     for (const frame of LIVE_PLAY['rest-changed']) {
         const missing = lines.filter((line) => !drawn[frame].text.includes(line));
         expect([frame, missing]).toEqual([frame, []]);
+
         expect(drawn[frame].held).toBe(false);
     }
 });
@@ -246,7 +254,7 @@ it('draws a changed preview from the staged roll, with one die fewer', () => {
 it('holds the rest while something is still missing', () => {
     const waiting = ['rest-pools', 'rest-exhausted'].flatMap((state) => LIVE_PLAY[state]);
 
-    for (const frame of [...waiting, '12', 'd10', 't12']) {
+    for (const frame of [...waiting, ...CHANGED['rest-short']]) {
         expect([frame, drawn[frame].held]).toEqual([frame, true]);
     }
 });
@@ -257,13 +265,23 @@ it('says the roll only takes effect with the rest', () => {
 
     for (const frame of LIVE_PLAY['roll-total']) {
         expect(drawn[frame].text).toContain(`${total} + 15 = 42`);
+
         expect(drawn[frame].text).toContain('Heals 42 when you take the short rest.');
+    }
+
+    for (const frame of CHANGED['roll-app']) {
+        expect(drawn[frame].text).toContain('Heals 13 when you take the short rest.');
+    }
+
+    for (const frame of [...LIVE_PLAY['roll-total'], ...CHANGED['roll-app']]) {
+        expect(drawn[frame].text).toContain('Use this roll');
+
         expect(drawn[frame].text).not.toMatch(/restore/i);
     }
 });
 
 it('offers End concentration in Status and in the reminder', () => {
-    for (const frame of [...LIVE_PLAY['save-reminder'], '48', 'd45', 't48']) {
+    for (const frame of [...LIVE_PLAY['save-reminder'], ...CHANGED['status-brenna']]) {
         expect([frame, drawn[frame].text]).toEqual([
             frame,
             expect.stringContaining('End concentration'),
