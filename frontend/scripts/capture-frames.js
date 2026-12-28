@@ -6,7 +6,7 @@ const brenna = require('../../contracts/character-sheet/brenna.json');
 const thorn = require('../../contracts/character-sheet/thorn.json');
 const vesper = require('../../contracts/character-sheet/vesper.json');
 const { waitForText } = require('./a11y/check-pages');
-const { captureMockups, checkFrame, resize, withCaptureBrowser } = require('./mockup-frames');
+const { captureMockups, findFrame, resize, withCaptureBrowser } = require('./mockup-frames');
 const {
     collapsePlate,
     openPage,
@@ -56,7 +56,7 @@ function error(status, code) {
  * @param options.mockups - The folder of mockups. Defaults to the repository's.
  */
 async function captureFrames({ entries, output, api, mockups }) {
-    for (const entry of entries) checkFrame(entry, mockups);
+    for (const entry of entries) findFrame(entry, mockups);
 
     const appEntries = entries.filter(({ route }) => route);
     for (const { frame, shows, tab, state, data } of appEntries) {

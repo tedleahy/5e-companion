@@ -16,7 +16,7 @@ const { env } = require('node:process');
 
 const { captureFrames } = require('./capture-frames');
 const { writeGallery } = require('./mockup-fixture');
-const { captureMockups, checkFrame } = require('./mockup-frames');
+const { captureMockups, findFrame } = require('./mockup-frames');
 const { resizeTest, smokeTest } = require('./sheet-smoke');
 const { withWebBuild } = require('./web-build');
 
@@ -30,7 +30,7 @@ jest.mock('./sheet-smoke', () => ({
 jest.mock('./mockup-frames', () => ({
     ...jest.requireActual('./mockup-frames'),
     captureMockups: jest.fn(),
-    checkFrame: jest.fn(),
+    findFrame: jest.fn(),
 }));
 jest.setTimeout(30000);
 
@@ -132,7 +132,7 @@ beforeEach(async () => {
     jest.spyOn(console, 'log').mockImplementation(() => {});
     withWebBuild.mockReset().mockImplementation((_options, check) => check(app.origin));
     captureMockups.mockReset();
-    checkFrame.mockReset();
+    findFrame.mockReset();
     smokeTest.mockReset();
     resizeTest.mockReset();
 });
@@ -394,7 +394,7 @@ describe('with mockups', () => {
     beforeEach(() => {
         const actual = jest.requireActual('./mockup-frames');
         captureMockups.mockImplementation(actual.captureMockups);
-        checkFrame.mockImplementation(actual.checkFrame);
+        findFrame.mockImplementation(actual.findFrame);
         mockups = writeGallery(mkdtempSync(path.join(tmpdir(), 'capture-mockups-')));
     });
 

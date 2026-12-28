@@ -5,7 +5,7 @@ const { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } = 
 const { tmpdir } = require('node:os');
 const path = require('node:path');
 
-const { captureMockups, checkFrame, withCaptureBrowser } = require('./mockup-frames');
+const { captureMockups, findFrame, withCaptureBrowser } = require('./mockup-frames');
 const { writeGallery } = require('./mockup-fixture');
 
 jest.setTimeout(30000);
@@ -102,7 +102,7 @@ it.each([
     ['frame', { mockup: 'gallery', frame: 'd2' }, 'No frame d2 in gallery.html'],
     ['mockup', { mockup: 'missing', frame: '1' }, 'No mockup called missing'],
 ])('names a %s that does not exist', (_what, shot, message) => {
-    expect(() => checkFrame(shot, mockups)).toThrow(message);
+    expect(() => findFrame(shot, mockups)).toThrow(message);
 });
 
 /** Runs the real command in a copy that has no front-end packages, from another folder. */

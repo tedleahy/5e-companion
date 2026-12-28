@@ -47,34 +47,43 @@ function resize(tab, viewport) {
 }
 
 /**
- * Each frame in a mockup and its window size, phones first, then desktops and tablets. Frames are
- * numbered in the order of their templates. Phones are `1`, desktops `d1` and tablets `t1`.
+ * Each frame in a mockup, as its template's `id` and its window's `size`. Phones come first, then desktops
+ * and tablets. The gallery's own list numbers them, because its templates can be in another order.
  *
  * @param mockup - The mockup's name, without `.html`.
  * @param mockups - The folder of mockups.
  */
-function frameSizes(mockup, mockups) {
+function listFrames(mockup, mockups) {
     const file = path.join(mockups, `${mockup}.html`);
     if (!existsSync(file)) throw new Error(`No mockup called ${mockup}`);
 
-    const templates = [
-        ...readFileSync(file, 'utf8').matchAll(/id="tpl-([\w-]+)"(?: data-size="(\d+x\d+)")?/g),
-    ];
-    const kindOf = (id) => id.match(/^(part|d|t)-/)?.[1] ?? '';
+    const html = readFileSync(file, 'utf8');
+    const templates = new Map(
+        [...html.matchAll(/id="tpl-([\w-]+)"(?: data-size="(\d+x\d+)")?/g)].map(([, id, size]) => [
+            id,
+            size,
+        ]),
+    );
+    const listed = [...html.matchAll(/\{id:\s*'([\w-]+)'/g)]
+        .map(([, id]) => id)
+        .filter((id) => templates.has(id));
     return new Map(
-        Object.keys(SIZES).flatMap((kind) =>
-            templates
-                .filter(([, id]) => kindOf(id) === kind)
-                .map(([, , size], index) => [`${kind}${index + 1}`, size ?? SIZES[kind]]),
+        Object.entries(SIZES).flatMap(([kind, size]) =>
+            listed
+                .filter((id) => (id.match(/^([dt])-/)?.[1] ?? '') === kind)
+                .map((id, index) => [
+                    `${kind}${index + 1}`,
+                    { id, size: templates.get(id) ?? size },
+                ]),
         ),
     );
 }
 
-/** Returns a frame's window size, such as `390x812`. Throws when the mockup or frame doesn't exist. */
-function checkFrame({ mockup, frame }, mockups = MOCKUPS) {
-    const size = frameSizes(mockup, mockups).get(frame);
-    if (!size) throw new Error(`No frame ${frame} in ${mockup}.html`);
-    return size;
+/** Finds a shot's frame, as `listFrames` gives it. Throws when the mockup or frame doesn't exist. */
+function findFrame({ mockup, frame }, mockups = MOCKUPS) {
+    const found = listFrames(mockup, mockups).get(frame);
+    if (!found) throw new Error(`No frame ${frame} in ${mockup}.html`);
+    return found;
 }
 
 /**
@@ -88,15 +97,11 @@ function checkFrame({ mockup, frame }, mockups = MOCKUPS) {
  * @param options.save - Called with each shot and its PNG, as soon as it's taken.
  */
 async function captureMockups(tab, shots, { mockups = MOCKUPS, save }) {
-    const isolate = `<script>${readFileSync(path.join(__dirname, 'mockup-page.js'), 'utf8')}</script>`;
+    let html;
     // Served rather than opened as a file, because a snap Chromium can't read hidden folders or /tmp.
-    const server = createServer((request, response) => {
-        const file = path.join(mockups, new URL(request.url, 'http://127.0.0.1').pathname);
-        if (!file.endsWith('.html')) return response.writeHead(404).end();
-
+    const server = createServer((_request, response) => {
         response.setHeader('Content-Type', 'text/html; charset=utf-8');
-        // A replacement function, because the text of a replacement string can have its own meaning.
-        response.end(readFileSync(file, 'utf8').replace('</body>', (end) => isolate + end));
+        response.end(html);
     });
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
@@ -105,12 +110,14 @@ async function captureMockups(tab, shots, { mockups = MOCKUPS, save }) {
         await setMotion(tab, 'reduce');
         for (const shot of shots) {
             const { mockup, frame, query } = shot;
-            await resize(tab, checkFrame(shot, mockups));
-            // `all` builds every screen, because the gallery otherwise builds only those near the window.
-            const url = `http://127.0.0.1:${server.address().port}/${mockup}.html?all&frame=${frame}${query ? `&${query}` : ''}`;
+            const { id, size } = findFrame(shot, mockups);
+            html = onlyFrame(path.join(mockups, `${mockup}.html`), id);
+            await resize(tab, size);
+            // `all` builds the screen at once, instead of when it comes into view.
+            const url = `http://127.0.0.1:${server.address().port}/${mockup}?all&frame=${frame}${query ? `&${query}` : ''}`;
             await tab.send('Page.navigate', { url });
             await waitForSelector(tab, `[data-ready="${url}"]`).catch((cause) => {
-                throw new Error(`Frame ${frame}: the mockup never finished loading`, { cause });
+                throw new Error(`Frame ${frame}: ${cause.message}`, { cause });
             });
             const { data } = await tab.send('Page.captureScreenshot');
             await save(shot, Buffer.from(data, 'base64'));
@@ -120,6 +127,17 @@ async function captureMockups(tab, shots, { mockups = MOCKUPS, save }) {
         server.close();
         server.closeAllConnections();
     }
+}
+
+/**
+ * A gallery's page with one frame in it and `mockup-page.js` at its end. The gallery leaves out frames
+ * that have no template, and building all of them takes seconds.
+ */
+function onlyFrame(file, frameId) {
+    const script = readFileSync(path.join(__dirname, 'mockup-page.js'), 'utf8');
+    return readFileSync(file, 'utf8')
+        .replace(/id="tpl-(?!part-)([\w-]+)"/g, (tag, id) => (id === frameId ? tag : ''))
+        .replace('</body>', () => `<script>${script}</script></body>`);
 }
 
 /** Sets the page's `prefers-reduced-motion`. An empty value goes back to the browser's own. */
@@ -133,9 +151,9 @@ function setMotion(tab, value) {
 async function main([mockup, ...chosen]) {
     if (!mockup) throw new Error('Usage: mockups/shoot.sh <mockup-name> [frames]');
 
-    const frames = chosen.length > 0 ? chosen : [...frameSizes(mockup, MOCKUPS).keys()];
+    const frames = chosen.length > 0 ? chosen : [...listFrames(mockup, MOCKUPS).keys()];
     const shots = frames.map((frame) => ({ mockup, frame, query: process.env.QUERY }));
-    for (const shot of shots) checkFrame(shot);
+    for (const shot of shots) findFrame(shot);
     mkdirSync(path.join(MOCKUPS, 'shots'), { recursive: true });
     await withCaptureBrowser((tab) =>
         captureMockups(tab, shots, {
@@ -155,4 +173,4 @@ if (require.main === module) {
     });
 }
 
-module.exports = { captureMockups, checkFrame, resize, withCaptureBrowser };
+module.exports = { captureMockups, findFrame, resize, withCaptureBrowser };
