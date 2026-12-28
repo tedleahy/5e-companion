@@ -59,7 +59,7 @@ describe('apiFetch', () => {
     });
 
     it.each(['PATCH', 'POST'] as const)('sends a %s with a JSON body', async (method) => {
-        const body = { lock_version: 3, notes: 'Ravensford\n' };
+        const body = { lock_version: 3, notes: 'A line\n' };
 
         await expect(apiFetch('/api/v1/characters/7/notes', { method, body })).resolves.toEqual({
             ok: true,

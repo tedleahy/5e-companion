@@ -112,6 +112,9 @@ function fixtures(): typeof import('./fixtures') | null {
     return null;
 }
 
+/** What the query key of every character list starts with, whatever its search and sort. */
+export const CHARACTER_LISTS_KEY = ['characters', 'list'] as const;
+
 /**
  * The query key for one search and sort. Everything under `['characters']` shares a prefix.
  *
@@ -119,7 +122,7 @@ function fixtures(): typeof import('./fixtures') | null {
  * @param params.sort - The character order that distinguishes this cache entry.
  */
 export function characterListQueryKey({ q, sort }: CharacterListParams) {
-    return ['characters', 'list', { q, sort }] as const;
+    return [...CHARACTER_LISTS_KEY, { q, sort }] as const;
 }
 
 /**
