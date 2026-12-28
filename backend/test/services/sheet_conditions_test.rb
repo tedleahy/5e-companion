@@ -9,6 +9,7 @@ class SheetConditionsTest < ActiveSupport::TestCase
 
   test "a custom condition never joins a standard one by its name" do
     custom = add("Poisoned")
+    add("Poisoned", condition: @poisoned)
     add("Venom", condition: @poisoned)
     entries = conditions
 
@@ -16,7 +17,7 @@ class SheetConditionsTest < ActiveSupport::TestCase
 
     assert_equal [ "Poisoned", "Poisoned" ], entries.pluck(:name)
 
-    assert_equal [ 1, 1 ], entries.pluck(:instances)
+    assert_equal [ 1, 2 ], entries.pluck(:instances)
   end
 
   test "a homebrew condition keeps a generated key, even when its own matches the SRD's" do
@@ -29,6 +30,8 @@ class SheetConditionsTest < ActiveSupport::TestCase
 
   test "custom conditions with the same name share an entry and keep their own ids" do
     effects = [ add("Cursed"), add(" cursed ") ]
+    # Postgres returns a changed row last, so the order has to come from the reader.
+    effects.first.update!(notes: "From the hag")
     entry = conditions.sole
 
     assert_equal effects.first.effect_key, entry[:key]
