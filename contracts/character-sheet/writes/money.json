@@ -1,0 +1,23 @@
+[
+  {
+    "name": "spends 15 gold and leaves the other coins alone",
+    "sheet": "brenna",
+    "given": {},
+    "request": { "method": "POST", "path": "/api/v1/characters/brenna/money", "body": { "lock_version": 0, "kind": "spend", "coin": "gold", "amount": 15 } },
+    "response": { "status": 200, "version_delta": 1, "changes": { "money": { "gold": 97 } } }
+  },
+  {
+    "name": "gains electrum from none",
+    "sheet": "brenna",
+    "given": {},
+    "request": { "method": "POST", "path": "/api/v1/characters/brenna/money", "body": { "lock_version": 0, "kind": "gain", "coin": "electrum", "amount": 4 } },
+    "response": { "status": 200, "version_delta": 1, "changes": { "money": { "electrum": 4 } } }
+  },
+  {
+    "name": "refuses to overspend, even with other coins to cover it",
+    "sheet": "brenna",
+    "given": { "money": { "gold": 97 } },
+    "request": { "method": "POST", "path": "/api/v1/characters/brenna/money", "body": { "lock_version": 0, "kind": "spend", "coin": "gold", "amount": 98 } },
+    "response": { "status": 422, "body": { "error": { "code": "invalid_input", "message": "Only 97 gold to spend." } } }
+  }
+]

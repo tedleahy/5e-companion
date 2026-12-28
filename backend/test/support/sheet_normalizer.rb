@@ -6,10 +6,15 @@ module SheetNormalizer
   REFERENCED_LISTS = {
     "casting_source_id" => "spellcasting",
     "container_id" => "items",
+    "effect_id" => "effects",
+    "resource_id" => "resources",
     "resource_ids" => "resources",
     "spell_path_id" => "paths",
     "uses_resource_id" => "resources",
   }.freeze
+
+  # The fixed conditions, as the app's grid shows them.
+  CONDITIONS = JSON.parse(Rails.root.join("../contracts/character-sheet/catalog/conditions.json").read).freeze
 
   # Replaces each id with the list it belongs to and its order of first appearance there, such as
   # `items-2`. Only strings are replaced, so an id the API sends as a number still fails to match.
@@ -44,6 +49,10 @@ module SheetNormalizer
     case key
     when "id"
       placeholder(value, list, placeholders)
+    when "key"
+      # A custom condition's key is generated, so it's an id in all but name.
+      custom = list == "conditions" && CONDITIONS.none? { |row| row["key"] == value }
+      custom ? placeholder(value, list, placeholders) : value
     when /_ids?\z/
       target = REFERENCED_LISTS.fetch(key, key)
       value.is_a?(Array) ? value.map { |id| placeholder(id, target, placeholders) } : placeholder(value, target, placeholders)

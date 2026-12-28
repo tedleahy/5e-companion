@@ -1,0 +1,226 @@
+[
+  {
+    "name": "spends inspiration",
+    "sheet": "brenna",
+    "given": {},
+    "request": { "method": "PATCH", "path": "/api/v1/characters/brenna/status", "body": { "lock_version": 0, "kind": "set_inspiration", "inspiration": false } },
+    "response": { "status": 200, "version_delta": 1, "changes": { "inspiration": false } }
+  },
+  {
+    "name": "sets exhaustion",
+    "sheet": "brenna",
+    "given": {},
+    "request": { "method": "PATCH", "path": "/api/v1/characters/brenna/status", "body": { "lock_version": 0, "kind": "set_exhaustion", "level": 2 } },
+    "response": { "status": 200, "version_delta": 1, "changes": { "exhaustion_level": 2 } }
+  },
+  {
+    "name": "adds a condition that ends by hand",
+    "sheet": "brenna",
+    "given": {},
+    "request": {
+      "method": "PATCH",
+      "path": "/api/v1/characters/brenna/status",
+      "body": { "lock_version": 0, "kind": "add_condition", "key": "poisoned", "ends": { "kind": "by_hand", "rounds": null } }
+    },
+    "response": {
+      "status": 200,
+      "version_delta": 1,
+      "changes": {
+        "conditions": [
+          {
+            "key": "poisoned",
+            "name": "Poisoned",
+            "instances": 1,
+            "effects": [{ "id": "brenna-effect-poisoned", "source": "player", "source_name": null, "ends": { "kind": "by_hand", "rounds": null } }]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "gaining Stunned ends concentration",
+    "sheet": "brenna",
+    "given": {},
+    "request": {
+      "method": "PATCH",
+      "path": "/api/v1/characters/brenna/status",
+      "body": { "lock_version": 0, "kind": "add_condition", "key": "stunned", "ends": { "kind": "rounds", "rounds": 1 } }
+    },
+    "response": {
+      "status": 200,
+      "version_delta": 1,
+      "changes": {
+        "actions": { "brenna-act-hex": null },
+        "spells": { "Hex": { "marks": [] } },
+        "concentration": null,
+        "conditions": [
+          {
+            "key": "stunned",
+            "name": "Stunned",
+            "instances": 1,
+            "effects": [{ "id": "brenna-effect-stunned", "source": "player", "source_name": null, "ends": { "kind": "rounds", "rounds": 1 } }]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "a custom condition called Stunned leaves concentration alone",
+    "sheet": "brenna",
+    "given": {},
+    "request": {
+      "method": "PATCH",
+      "path": "/api/v1/characters/brenna/status",
+      "body": { "lock_version": 0, "kind": "add_custom_condition", "name": "Stunned", "ends": { "kind": "any_rest", "rounds": null } }
+    },
+    "response": {
+      "status": 200,
+      "version_delta": 1,
+      "changes": {
+        "conditions": [
+          {
+            "key": "brenna-condition-custom",
+            "name": "Stunned",
+            "instances": 1,
+            "effects": [{ "id": "brenna-effect-custom", "source": "player", "source_name": null, "ends": { "kind": "any_rest", "rounds": null } }]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "changes when one condition ends",
+    "sheet": "brenna",
+    "given": {
+      "conditions": [
+        {
+          "key": "poisoned",
+          "name": "Poisoned",
+          "instances": 1,
+          "effects": [{ "id": "brenna-effect-poisoned", "source": "player", "source_name": null, "ends": { "kind": "by_hand", "rounds": null } }]
+        }
+      ]
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/api/v1/characters/brenna/status",
+      "body": { "lock_version": 0, "kind": "set_condition_end", "effect_id": "brenna-effect-poisoned", "ends": { "kind": "rounds", "rounds": 2 } }
+    },
+    "response": {
+      "status": 200,
+      "version_delta": 1,
+      "changes": {
+        "conditions": [
+          {
+            "key": "poisoned",
+            "name": "Poisoned",
+            "instances": 1,
+            "effects": [{ "id": "brenna-effect-poisoned", "source": "player", "source_name": null, "ends": { "kind": "rounds", "rounds": 2 } }]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "counting down the last round removes the condition",
+    "sheet": "brenna",
+    "given": {
+      "conditions": [
+        {
+          "key": "poisoned",
+          "name": "Poisoned",
+          "instances": 1,
+          "effects": [{ "id": "brenna-effect-poisoned", "source": "player", "source_name": null, "ends": { "kind": "rounds", "rounds": 1 } }]
+        }
+      ]
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/api/v1/characters/brenna/status",
+      "body": { "lock_version": 0, "kind": "count_down_round", "effect_id": "brenna-effect-poisoned" }
+    },
+    "response": { "status": 200, "version_delta": 1, "changes": { "conditions": [] } }
+  },
+  {
+    "name": "removing one source of Poisoned keeps the other",
+    "sheet": "brenna",
+    "given": {
+      "conditions": [
+        {
+          "key": "poisoned",
+          "name": "Poisoned",
+          "instances": 2,
+          "effects": [
+            { "id": "brenna-effect-poisoned", "source": "player", "source_name": null, "ends": { "kind": "by_hand", "rounds": null } },
+            { "id": "brenna-effect-venom", "source": "player", "source_name": null, "ends": { "kind": "long_rest", "rounds": null } }
+          ]
+        }
+      ]
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/api/v1/characters/brenna/status",
+      "body": { "lock_version": 0, "kind": "remove_condition", "effect_id": "brenna-effect-poisoned" }
+    },
+    "response": {
+      "status": 200,
+      "version_delta": 1,
+      "changes": {
+        "conditions": [
+          {
+            "key": "poisoned",
+            "name": "Poisoned",
+            "instances": 1,
+            "effects": [{ "id": "brenna-effect-venom", "source": "player", "source_name": null, "ends": { "kind": "long_rest", "rounds": null } }]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "refuses to remove the automatic Unconscious",
+    "sheet": "brenna",
+    "given": {
+      "hit_points": { "current": 0, "temporary": 0 },
+      "actions": { "brenna-act-hex": null },
+      "spells": { "Hex": { "marks": [] } },
+      "concentration": null,
+      "conditions": [
+        {
+          "key": "unconscious",
+          "name": "Unconscious",
+          "instances": 1,
+          "effects": [{ "id": "brenna-effect-unconscious", "source": "zero_hit_points", "source_name": null, "ends": { "kind": "automatic", "rounds": null } }]
+        }
+      ]
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/api/v1/characters/brenna/status",
+      "body": { "lock_version": 0, "kind": "remove_condition", "effect_id": "brenna-effect-unconscious" }
+    },
+    "response": { "status": 422, "body": { "error": { "code": "invalid_input", "message": "Unconscious stays until hit points rise above 0." } } }
+  },
+  {
+    "name": "ends the spell being concentrated on",
+    "sheet": "brenna",
+    "given": {},
+    "request": {
+      "method": "PATCH",
+      "path": "/api/v1/characters/brenna/status",
+      "body": { "lock_version": 0, "kind": "end_concentration", "effect_id": "brenna-effect-hex" }
+    },
+    "response": { "status": 200, "version_delta": 1, "changes": { "actions": { "brenna-act-hex": null }, "spells": { "Hex": { "marks": [] } }, "concentration": null } }
+  },
+  {
+    "name": "refuses to end concentration that is already over",
+    "sheet": "brenna",
+    "given": { "actions": { "brenna-act-hex": null }, "spells": { "Hex": { "marks": [] } }, "concentration": null },
+    "request": {
+      "method": "PATCH",
+      "path": "/api/v1/characters/brenna/status",
+      "body": { "lock_version": 0, "kind": "end_concentration", "effect_id": "brenna-effect-hex" }
+    },
+    "response": { "status": 422, "body": { "error": { "code": "invalid_input", "message": "Concentration on that spell has already ended." } } }
+  }
+]

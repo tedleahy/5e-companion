@@ -13,8 +13,9 @@
  * `summary`, `label`, `detail` and `marks` field. Those are American English, sentence case, and
  * never use pronouns, because the data model doesn't store any. The app formats everything else.
  *
- * Milestone 1 carries only what the read-only phone sheet shows. Later milestones add fields;
- * they never rename or remove one.
+ * Milestone 1 carried only what the read-only phone sheet shows. Later milestones add fields;
+ * they never rename or remove one. `character-sheet-writes.ts` has the requests that change a sheet,
+ * which all answer with this same shape.
  */
 
 /** Ability identifiers, as the data model writes them. */
@@ -99,7 +100,7 @@ export type SaveRequirement = {
 /** The body of `GET /api/v1/characters/:id`. */
 export type CharacterSheet = {
     id: string;
-    /** Sent back with every write from milestone 3 on, so a stale write fails. */
+    /** Sent back with every write, so a stale one fails. Goes up by one with each saved change. */
     lock_version: number;
     name: string;
     /** A six-digit CSS hex color, such as `#2560b0`. */
@@ -416,6 +417,57 @@ export type ActiveCondition = {
     name: string;
     /** How many active effects apply it. Ending one keeps the condition while others remain. */
     instances: number;
+    /**
+     * Those effects, oldest first. `StatusWrite` changes one by its id. Optional only until step 3.1d,
+     * when the API starts sending it.
+     */
+    effects?: ConditionEffect[];
+};
+
+/** One application of a condition. */
+export type ConditionEffect = {
+    id: string;
+    /**
+     * `player` was added from Status, and only those can be changed or removed there.
+     * `zero_hit_points` is the automatic Unconscious, which stays until healing. `other` came from
+     * something else, such as a spell.
+     */
+    source: 'player' | 'zero_hit_points' | 'other';
+    /** What applied an `other` effect, or null when that wasn't recorded. Null for the rest. */
+    source_name: string | null;
+    /** `automatic` means a rule ends it, such as healing above 0 or a spell's concentration ending. */
+    ends: EndChoice | { kind: 'automatic'; rounds: null };
+};
+
+/** When a condition the player added ends. The same shape is sent and returned. */
+export type EndChoice =
+    | { kind: 'by_hand' | 'any_rest' | 'long_rest'; rounds: null }
+    /** `rounds` is how many are left, 1 or more. The player counts them down. */
+    | { kind: 'rounds'; rounds: number };
+
+/** The conditions Status always offers. Exhaustion has a stepper instead. */
+export type StandardConditionKey =
+    | 'blinded'
+    | 'charmed'
+    | 'deafened'
+    | 'frightened'
+    | 'grappled'
+    | 'incapacitated'
+    | 'invisible'
+    | 'paralyzed'
+    | 'petrified'
+    | 'poisoned'
+    | 'prone'
+    | 'restrained'
+    | 'stunned'
+    | 'unconscious';
+
+/** One entry of `contracts/character-sheet/catalog/conditions.json`, which is in grid order. */
+export type StandardCondition = {
+    key: StandardConditionKey;
+    name: string;
+    /** True when gaining it ends the character's concentration. */
+    ends_concentration: boolean;
 };
 
 /** The character's unconfirmed level-up, for the Character tab's draft card. */
