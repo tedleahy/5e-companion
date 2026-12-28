@@ -2804,7 +2804,7 @@ button.mark:has(+ .addmark.icon)::after{right:-1px}
     <tbody>
       <tr><td>Place</td><td><code>.spanel</code>, from the strip down to the bottom of the window. 484 wide on desktop. On a tablet it is half the window and starts 60 down, below the strip, so the tabs stay in reach.</td></tr>
       <tr><td>Edge</td><td>A 2px structural left border and the 5px accent rule outside it, falling left as a bottom sheet's falls up.</td></tr>
-      <tr><td>Pressed opener</td><td>The control that opened it carries <code>aria-expanded</code> and keeps its 2px inset ring while the panel is open. A list row's ring sits 8 into the card's padding, clear of the text. The hit points and armour ring don't show theirs yet; see <a href="#open">deferred</a>.</td></tr>
+      <tr><td>Pressed opener</td><td>The control that opened it carries <code>aria-expanded</code> and keeps its 2px inset ring while the panel is open. A list row's ring sits 8 into the card's padding, clear of the text. The hit points, armour ring, death save box and stat tiles look 2px smaller instead, because their ring is the plate's own colour. The plan owner chose to keep that on 28 December 2026.</td></tr>
       <tr><td>Contents</td><td>The plain plate with Close, the title and the character's name, then a body that scrolls. An action that commits sits in a footer that doesn't scroll.</td></tr>
       <tr><td>Replacing it</td><td>Opening something else swaps the contents and moves the ring. There is never a panel over a panel. A roll replaces Rest's contents, and closing the roll returns to the same rest.</td></tr>
       <tr><td>Tabs</td><td>On a tablet, choosing a tab closes the panel and shows that tab. Focus stays on the tab.</td></tr>
@@ -4035,7 +4035,6 @@ Session 14: the ferry leaves at dawn, with or without us.</textarea><div class="
     <li><b>Dark mode.</b> The derivation should handle a dark paper, but no dark pairing has been tried. Stored token hexes do not remap with the theme.</li>
     <li><b>Level-up wizard.</b> The Character tab has its entry and the draft card; the flow itself is its own screen set.</li>
     <li><b>Edit conflicts.</b> <code>lock_version</code> catches a change made from another device while a section is open. <a href="#save-failures">Notes</a> and <a href="#rest-changes">Rest</a> show what happens then. A section open for editing doesn&rsquo;t yet.</li>
-    <li><b>Pressed rings on the plate.</b> The hit points, the armour ring and the death save box draw a structural ring, which disappears against the structural plate. An open pad's opener looks 2px smaller instead of ringed.</li>
   </ul>
 </section>
 

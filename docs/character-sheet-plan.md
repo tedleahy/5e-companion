@@ -1202,13 +1202,13 @@ What they settle:
   its title and Close.
 - In a short wide window the side panel's head is one row, and Rest's two
   lengths join it.
+- Pressed or open, the hit points, armour ring, death save box and stat tiles
+  (initiative, speed and spell save) look 2 smaller, because their ring is the
+  plate's own colour. The plan owner chose to keep that on 28 December 2026.
 
 ### Still open
 
 - Hover, still deferred in the design system.
-- The pressed ring on the hit points, armour ring and death save box is the
-  plate's own colour, so it doesn't show there. Frames d4 and t5 have it. A
-  visible one would change older frames.
 
 ## Hit areas
 
