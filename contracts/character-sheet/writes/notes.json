@@ -25,6 +25,13 @@
     "response": { "status": 200, "version_delta": 0, "changes": {} }
   },
   {
+    "name": "a note of only spaces and line breaks is still a note",
+    "sheet": "brenna",
+    "given": {},
+    "request": { "method": "PATCH", "path": "/api/v1/characters/brenna/notes", "body": { "lock_version": 0, "notes": " \n\n " } },
+    "response": { "status": 200, "version_delta": 1, "changes": { "notes": " \n\n " } }
+  },
+  {
     "name": "a stale save leaves the newer note alone",
     "sheet": "thorn",
     "given": { "lock_version": 1, "notes": "Written on the tablet." },

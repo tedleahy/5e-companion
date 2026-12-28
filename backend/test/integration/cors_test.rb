@@ -32,14 +32,25 @@ class CorsTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "allows the bearer token header in a preflight" do
-    options api_v1_characters_url, headers: {
-      "Origin" => "http://100.101.102.103:8081",
-      "Access-Control-Request-Method" => "GET",
-      "Access-Control-Request-Headers" => "authorization",
-    }
+  test "allows a read or a JSON write with the bearer token in a preflight" do
+    %w[GET PATCH POST].each do |method|
+      preflight(ALLOWED.third, method)
 
-    assert_match(/authorization/i, response.headers["Access-Control-Allow-Headers"])
+      assert_equal ALLOWED.third, response.headers["Access-Control-Allow-Origin"], method
+
+      assert_includes response.headers["Access-Control-Allow-Methods"], method
+
+      assert_equal %w[authorization content-type],
+        response.headers["Access-Control-Allow-Headers"].downcase.split(/,\s*/).sort, method
+    end
+  end
+
+  test "refuses a preflight for a method the API doesn't use" do
+    %w[PUT DELETE].each do |method|
+      preflight(ALLOWED.first, method)
+
+      assert_nil response.headers["Access-Control-Allow-Origin"], method
+    end
   end
 
   test "rejects LAN, public, non-Tailscale and other tailnets' origins" do
@@ -47,6 +58,20 @@ class CorsTest < ActionDispatch::IntegrationTest
       get api_v1_characters_url, headers: { "Origin" => origin }
 
       assert_nil response.headers["Access-Control-Allow-Origin"], origin
+
+      preflight(origin, "PATCH")
+
+      assert_nil response.headers["Access-Control-Allow-Origin"], "#{origin} preflight"
     end
+  end
+
+  private
+
+  def preflight(origin, method)
+    options api_v1_characters_url, headers: {
+      "Origin" => origin,
+      "Access-Control-Request-Method" => method,
+      "Access-Control-Request-Headers" => "authorization,content-type",
+    }
   end
 end

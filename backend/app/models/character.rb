@@ -33,6 +33,19 @@ class Character < ApplicationRecord
     where("characters.name ILIKE ?", "%#{sanitize_sql_like(query)}%")
   }
 
+  # Loads what CharacterSheet reads through other tables, so its queries don't grow with the sheet.
+  scope :with_sheet_rows, -> {
+    class_rules = { catalog_class: :content_source }
+    preload(
+      character_proficiencies: :proficiency,
+      character_classes: [ :subclass, class_rules ],
+      character_resources: { character_class: class_rules },
+      character_features: { feature: [ :content_source, :subclass ], trait: :content_source },
+      character_items: { equipment: :content_source },
+      character_spells: { spell: :content_source, character_class: class_rules },
+    )
+  }
+
   def total_level
     character_classes.sum(&:level)
   end
