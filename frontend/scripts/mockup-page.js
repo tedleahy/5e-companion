@@ -35,7 +35,7 @@
     await twoFrames();
     await document.fonts.ready;
     const scroll = new URLSearchParams(location.search).get('scroll');
-    if (scroll) wrap.querySelector('.phone-scroll').scrollTop = Number(scroll);
+    if (scroll && !stage) wrap.querySelector('.phone-scroll').scrollTop = Number(scroll);
     // The gallery hears that a roll is in view, and lands its dice, after the first of these.
     await twoFrames();
     // Hidden by mockup-frames.js until now, so this is the first time it's painted.

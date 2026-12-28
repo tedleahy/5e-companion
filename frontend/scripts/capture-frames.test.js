@@ -294,6 +294,18 @@ it('names the frame whose text never appears', async () => {
     );
 });
 
+it('names the frame when its screenshot fails', async () => {
+    smokeTest.mockImplementation(async (tab) => {
+        const { send } = tab;
+        tab.send = async (method, params) => {
+            if (method === 'Page.captureScreenshot') throw new Error('No screenshot');
+            return send(method, params);
+        };
+    });
+
+    await expect(capture([{ ...sheet, frame: 't3' }])).rejects.toThrow('Frame t3: No screenshot');
+});
+
 it.each([
     ['no text to wait for', { shows: undefined }, 'Frame 2: add "shows"'],
     ['an unknown state', { state: 'compacted' }, 'Frame 2: unknown state "compacted"'],

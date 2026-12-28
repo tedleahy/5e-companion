@@ -6,7 +6,13 @@ const brenna = require('../../contracts/character-sheet/brenna.json');
 const thorn = require('../../contracts/character-sheet/thorn.json');
 const vesper = require('../../contracts/character-sheet/vesper.json');
 const { waitForText } = require('./a11y/check-pages');
-const { captureMockups, findFrame, resize, withCaptureBrowser } = require('./mockup-frames');
+const {
+    captureMockups,
+    findFrame,
+    namingFrame,
+    resize,
+    withCaptureBrowser,
+} = require('./mockup-frames');
 const {
     collapsePlate,
     openPage,
@@ -104,7 +110,9 @@ async function captureFrames({ entries, output, api, mockups }) {
                     console.log('Seeded sheet smoke tests passed');
                 }
                 for (const entry of frames) {
-                    const image = await capture(tab, { origin, api, entry });
+                    const image = await namingFrame(entry.frame, () =>
+                        capture(tab, { origin, api, entry }),
+                    );
                     writeFileSync(path.join(output, `${entry.frame}-app.png`), image, 'base64');
                 }
             });
@@ -121,9 +129,7 @@ async function capture(tab, { origin, api, entry }) {
     if (reply) await tab.answerApi(api, reply);
     else await tab.send('Fetch.disable');
 
-    await showEntry(tab, origin, entry).catch((cause) => {
-        throw new Error(`Frame ${frame}: ${cause.message}`, { cause });
-    });
+    await showEntry(tab, origin, entry);
     await tab.evaluate(
         'document.fonts.ready.then(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))',
     );

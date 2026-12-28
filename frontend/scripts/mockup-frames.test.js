@@ -81,6 +81,37 @@ it('paints hit areas and scrolls for one frame alone', async () => {
     expect(last.png.equals(plain.png)).toBe(true);
 });
 
+it('scrolls phones alone when the query covers wide frames too', async () => {
+    const query = 'scroll=690';
+    const [phone, scrolled, desktop, tablet, plainDesktop, plainTablet] = await capture([
+        { frame: '1' },
+        { frame: '1', query },
+        { frame: 'd1', query },
+        { frame: 't1', query },
+        { frame: 'd1' },
+        { frame: 't1' },
+    ]);
+
+    expect(scrolled.png.equals(phone.png)).toBe(false);
+
+    expect(desktop.png.equals(plainDesktop.png)).toBe(true);
+
+    expect(tablet.png.equals(plainTablet.png)).toBe(true);
+});
+
+it('names the frame when its screenshot fails after the page is ready', async () => {
+    const taken = withCaptureBrowser((tab) => {
+        const { send } = tab;
+        tab.send = async (method, params) => {
+            if (method === 'Page.captureScreenshot') throw new Error('No screenshot');
+            return send(method, params);
+        };
+        return captureMockups(tab, [{ mockup: 'gallery', frame: 't1' }], { mockups, save() {} });
+    });
+
+    await expect(taken).rejects.toThrow('Frame t1: No screenshot');
+});
+
 it('lands the dice and holds the spinner still, so pictures repeat', async () => {
     const taken = await capture([{ frame: '2' }, { frame: '2' }, { frame: '2' }]);
 

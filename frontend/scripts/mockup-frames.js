@@ -86,6 +86,15 @@ function findFrame({ mockup, frame }, mockups = MOCKUPS) {
     return found;
 }
 
+/** Runs one frame's capture, and adds the frame to the message if any part of it fails. */
+async function namingFrame(frame, take) {
+    try {
+        return await take();
+    } catch (cause) {
+        throw new Error(`Frame ${frame}: ${cause.message}`, { cause });
+    }
+}
+
 /**
  * Takes mockup frames one after another in a tab, each on a fresh page with reduced motion, which lands
  * dice on their drawn faces and stops spinners. Motion is back on for whatever uses the tab next.
@@ -112,16 +121,16 @@ async function captureMockups(tab, shots, { mockups = MOCKUPS, save }) {
             const { mockup, frame, query } = shot;
             const { id, size } = findFrame(shot, mockups);
             html = onlyFrame(path.join(mockups, `${mockup}.html`), id);
-            await resize(tab, size);
             // `all` builds the screen at once, instead of when it comes into view. `frame` only makes the
             // address different from the last page's.
             const url = `http://127.0.0.1:${server.address().port}/${mockup}?all&frame=${frame}${query ? `&${query}` : ''}`;
-            await tab.send('Page.navigate', { url });
-            await waitForSelector(tab, `[data-ready="${url}"]`).catch((cause) => {
-                throw new Error(`Frame ${frame}: ${cause.message}`, { cause });
+            const image = await namingFrame(frame, async () => {
+                await resize(tab, size);
+                await tab.send('Page.navigate', { url });
+                await waitForSelector(tab, `[data-ready="${url}"]`);
+                return tab.send('Page.captureScreenshot');
             });
-            const { data } = await tab.send('Page.captureScreenshot');
-            await save(shot, Buffer.from(data, 'base64'));
+            await save(shot, Buffer.from(image.data, 'base64'));
         }
         await setMotion(tab, '');
     } finally {
@@ -177,4 +186,4 @@ if (require.main === module) {
     });
 }
 
-module.exports = { captureMockups, findFrame, resize, withCaptureBrowser };
+module.exports = { captureMockups, findFrame, namingFrame, resize, withCaptureBrowser };
