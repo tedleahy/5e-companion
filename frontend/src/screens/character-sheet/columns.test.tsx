@@ -299,16 +299,43 @@ async function scroll(testID: string, y: number) {
     });
 }
 
-/** Each scroll view moved by the app from here on, as `[testID, y]`, oldest first. */
-function recordScrolls() {
-    const scrolls: [string | undefined, number][] = [];
+/** Every move of a scroll view by the app, as `[testID, y]`, and the furthest down any can go. */
+let scroller: { moves: [string | undefined, number][]; room: number };
+
+/** A scroll view as Jest renders it, with what a browser would add. */
+type WebScroller = { props: { testID?: string }; scrollTop: number };
+
+// Native scrolls with `scrollTo` and the web by setting `scrollTop`, which Jest's scroll views lack.
+beforeEach(() => {
+    scroller = { moves: [], room: Infinity };
+    const tops = new Map<WebScroller, number>();
     jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(function (
-        this: { props: { testID?: string } },
+        this: WebScroller,
         options,
     ) {
-        scrolls.push([this.props.testID, (options as { y: number }).y]);
+        scroller.moves.push([this.props.testID, (options as { y: number }).y]);
     });
-    return scrolls;
+    Object.defineProperty(ScrollView.prototype, 'scrollTop', {
+        configurable: true,
+        get(this: WebScroller) {
+            return tops.get(this) ?? 0;
+        },
+        set(this: WebScroller, y: number) {
+            const before = this.scrollTop;
+            tops.set(this, Math.min(y, scroller.room));
+            if (this.scrollTop !== before) scroller.moves.push([this.props.testID, this.scrollTop]);
+        },
+    });
+});
+
+afterEach(() => {
+    delete (ScrollView.prototype as { scrollTop?: number }).scrollTop;
+});
+
+/** Each move from here on, oldest first. */
+function recordScrolls() {
+    scroller.moves = [];
+    return scroller.moves;
 }
 
 it('opens a compact phone out to the wide plate, and leaves scrolling to shrink it again', async () => {
@@ -455,26 +482,15 @@ describe('scroll positions as the window is resized', () => {
     });
 
     describe('when a new size has less room to scroll', () => {
-        /** Makes the scroller report that it only got as far as `y`. */
-        function limitScroll(y: number) {
-            Object.defineProperty(ScrollView.prototype, 'scrollTop', {
-                configurable: true,
-                get: () => y,
-            });
-        }
-
-        afterEach(() => {
-            delete (ScrollView.prototype as { scrollTop?: number }).scrollTop;
-        });
-
         it('goes back to the place at the next size with room', async () => {
             await open('brenna', 820, 'gear');
             await scroll('sheet-column-gear', 500);
-            limitScroll(80);
+            scroller.room = 80;
             await setWindow({ width: 1180 });
             await scroll('sheet-column-gear', 80);
             const scrolls = recordScrolls();
 
+            scroller.room = Infinity;
             await setWindow({ width: 820 });
 
             expect(scrolls).toEqual([['sheet-column-gear', 500]]);
@@ -486,14 +502,15 @@ describe('scroll positions as the window is resized', () => {
         ])('stays where the player is once the player %s', async (_action, y) => {
             await open('brenna', 820, 'gear');
             await scroll('sheet-column-gear', 500);
-            limitScroll(80);
+            scroller.room = 80;
             await setWindow({ width: 1180 });
             await scroll('sheet-column-gear', y);
             const scrolls = recordScrolls();
 
+            scroller.room = Infinity;
             await setWindow({ width: 820 });
 
-            expect(scrolls).toEqual(y === 0 ? [] : [['sheet-column-gear', y]]);
+            expect(scrolls).toEqual([['sheet-column-gear', y]]);
         });
     });
 
@@ -510,7 +527,7 @@ describe('scroll positions as the window is resized', () => {
         await setWindow({ width: 1180 });
         await fireEvent.press(tab('stats'));
 
-        expect(scrolls.filter(([scroller]) => scroller === 'sheet-column-stats')).toHaveLength(1);
+        expect(scrolls.filter(([testID]) => testID === 'sheet-column-stats')).toHaveLength(1);
     });
 
     // React Native Web reports the end of a scroll 100 ms late, through the old handler.
@@ -628,16 +645,16 @@ describe('scroll positions as the window is resized', () => {
     it.each([
         ['sheet-column-gear', 390, 820],
         ['sheet-scroll', 820, 390],
-    ])('stops moving %s once the player touches it', async (scroller, from, to) => {
+    ])('stops moving %s once the player touches it', async (testID, from, to) => {
         jest.replaceProperty(Platform, 'OS', 'android');
         await open('brenna', from, 'gear');
         await scroll(from === 390 ? 'sheet-scroll' : 'sheet-column-gear', 500);
         const scrolls = recordScrolls();
         await setWindow({ width: to });
 
-        await fireEvent(screen.getByTestId(scroller), 'touchStart');
+        await fireEvent(screen.getByTestId(testID), 'touchStart');
         // Such as when they press Show all on a note.
-        await fireEvent(screen.getByTestId(scroller), 'contentSizeChange', 390, 2000);
+        await fireEvent(screen.getByTestId(testID), 'contentSizeChange', 390, 2000);
 
         expect(scrolls).toEqual([]);
     });

@@ -44,6 +44,7 @@ import {
 } from '@/screens/characters/list-messages';
 
 import { FOCUS_CLEARANCE, SheetColumns, sheetBodyStyle } from './columns';
+import { useFocusInView } from './focus-in-view';
 import { Plate } from './plate';
 import { useSectionScroll, type ScrollPositions } from './section-scroll';
 import { Warnings } from './warnings';
@@ -130,6 +131,7 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
         section: tab,
         active: data !== undefined && !wide,
     });
+    useFocusInView({ bodyRef, headerRef });
     // The tab a sheet opens on stays selected in other layouts. A refresh that drops the last spell
     // moves Spells to the layout's first choice, which stays selected if spells come back. So does a
     // Spells link for a character without spells.

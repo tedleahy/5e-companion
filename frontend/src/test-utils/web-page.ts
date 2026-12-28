@@ -28,7 +28,12 @@ export type WebPage = {
 export function mockWebPage(): WebPage {
     const platform = jest.replaceProperty(Platform, 'OS', 'web');
     const body = {};
-    const page = { body, activeElement: body as unknown };
+    const page = {
+        body,
+        activeElement: body as unknown,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+    };
     const mounted = new Set<WebElement>();
     const focus = jest.fn(function (this: unknown) {
         page.activeElement = this;
@@ -41,6 +46,8 @@ export function mockWebPage(): WebPage {
 
     const domMethods: PropertyDescriptorMap & ThisType<WebElement> = {
         focus: { value: focus },
+        // For `:focus-visible`. Without a layout, there's nothing to do for a control that has a ring.
+        matches: { value: () => false },
         isConnected: {
             get() {
                 return mounted.has(this);

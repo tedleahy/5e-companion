@@ -13,6 +13,22 @@ import type { SheetTab } from '@/components/sheet-tabs';
 /** How far down each section was when it was last on screen, in points. Unset means at the top. */
 export type ScrollPositions = RefObject<Partial<Record<SheetTab, number>>>;
 
+/** Where `scrollForResize` left each scroller. */
+const resizedTo = new WeakMap<Element, number>();
+
+/**
+ * Scrolls after a resize, on the web, without that counting as the section's place. It stays wherever
+ * the player last scrolled to.
+ *
+ * @param scroller - The element that scrolls.
+ * @param y - Where to, in points.
+ */
+export function scrollForResize(scroller: Element, y: number) {
+    scroller.scrollTop = y;
+    // Read back, because there may be less room than that.
+    resizedTo.set(scroller, scroller.scrollTop);
+}
+
 type SectionScrollOptions = {
     scrollRef: RefObject<ScrollViewInstance | null>;
     positionsRef: ScrollPositions;
@@ -47,16 +63,8 @@ export function useSectionScroll({
     // for Android and iOS.
     const recordedWidth = useRef<number | null>(null);
     const windowSize = useWindowDimensions();
-    // The next two are only for the web. This one is whether the window has a new size that React
-    // hasn't rendered yet.
+    // Whether the window has a new size that React hasn't rendered yet. Only for the web.
     const isResizing = useRef(false);
-    // Where the last resize left the scroller, until it moves again.
-    const resizedTo = useRef<number | null>(null);
-
-    const restore = () => {
-        const y = positionsRef.current[section];
-        if (y) scrollRef.current?.scrollTo({ y, animated: false });
-    };
 
     useEffect(() => {
         if (Platform.OS !== 'web') return;
@@ -69,15 +77,15 @@ export function useSectionScroll({
     // A browser lays the page out when asked to scroll it, so the new size's layout is ready here.
     const restoreOnWeb = useEffectEvent(() => {
         isResizing.current = false;
-        if (Platform.OS !== 'web' || !active) return;
-        restore();
         const scroller = scrollRef.current as unknown as Element | null;
-        resizedTo.current = scroller?.scrollTop ?? null;
+        if (Platform.OS !== 'web' || !active || !scroller) return;
+        scrollForResize(scroller, positionsRef.current[section] ?? 0);
     });
     useLayoutEffect(() => restoreOnWeb(), [active, windowSize]);
 
     const keepRestoring = () => {
-        if (isRestoring.current) restore();
+        const y = positionsRef.current[section];
+        if (isRestoring.current && y) scrollRef.current?.scrollTo({ y, animated: false });
     };
 
     useLayoutEffect(() => {
@@ -109,9 +117,10 @@ export function useSectionScroll({
             const { y } = contentOffset;
             if (Platform.OS === 'web') {
                 // A browser fits the old layout to the new window first, which can cut the scroller
-                // short. Then it reports where `restoreOnWeb` put it. Neither is the player's doing.
-                if (isResizing.current || y === resizedTo.current) return;
-                resizedTo.current = null;
+                // short. Then it reports where `scrollForResize` put it. Neither is the player's doing.
+                const scroller = scrollRef.current as unknown as Element;
+                if (isResizing.current || y === resizedTo.get(scroller)) return;
+                resizedTo.delete(scroller);
                 positionsRef.current[section] = y;
                 return;
             }
