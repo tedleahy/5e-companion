@@ -15,14 +15,19 @@ describe('distanceToShow', () => {
         ['under the header', 60, 104, -52],
         ['partly past the end', 380, 424, 36],
         ['far past the end', 500, 544, 156],
-        ['too tall, past the end', 300, 700, 188],
-        ['too tall, from above', 50, 450, -62],
+        ['too tall, past the end', 300, 700, 200],
+        ['too tall, from above', 50, 450, -50],
     ])('shows a control %s', (_place, top, bottom, expected) => {
         expect(distanceToShow({ top, bottom }, view)).toBe(expected);
     });
 
-    it('keeps the top showing where the space beside a control has to give', () => {
-        expect(distanceToShow({ top: 390, bottom: 434 }, { top: 344, bottom: 400 })).toBe(34);
+    it.each([
+        ['centers a control that has little space beside it', 352, 36],
+        ['shows the top of a control that has too little', 380, 10],
+    ])('%s', (_what, viewTop, expected) => {
+        expect(distanceToShow({ top: 390, bottom: 434 }, { top: viewTop, bottom: 400 })).toBe(
+            expected,
+        );
     });
 });
 
@@ -87,15 +92,17 @@ describe('useFocusInView', () => {
     /**
      * Renders the hook in something that renders on every resize, as the sheet does.
      *
-     * @param minCorrection - The least to scroll to in each render, as it comes to it.
+     * @param minCompactScroll - Tells each render the least a compact plate needs, or null for a tall
+     *   one.
      */
-    function render(minCorrection = () => 0) {
+    function render(minCompactScroll: () => number | null = () => null) {
         return renderHook(() => {
             useWindowDimensions();
             useFocusInView({
                 bodyRef: { current: body as unknown as ViewInstance },
                 headerRef: { current: header as unknown as ViewInstance },
-                minCorrection: minCorrection(),
+                plateHeights: { current: { tall: 100, compact: 40 } },
+                minCompactScroll: minCompactScroll(),
             });
         });
     }
@@ -245,8 +252,8 @@ describe('useFocusInView', () => {
         ['only as far as a smaller plate needs', 70, 186],
         ['no higher than where the plate would grow back', 250, 17],
     ])('scrolls %s once it shrinks', async (_where, shrinksBy, expected) => {
-        let minCorrection = 0;
-        const { rerender } = await render(() => minCorrection);
+        let minCompactScroll: number | null = null;
+        const { rerender } = await render(() => minCompactScroll);
         focus(button);
         await resize({ windowHeight: 400 });
 
@@ -254,10 +261,48 @@ describe('useFocusInView', () => {
 
         layout.buttonTop -= shrinksBy;
         layout.headerBottom -= 60;
-        minCorrection = 17;
+        minCompactScroll = 17;
         await rerender(undefined);
 
         expect(scroller.scrollTop).toBe(expected);
+    });
+
+    it.each([
+        ['stays there while a taller plate would hide the control', 640, 17],
+        ['goes back once there is room for a taller plate', 720, 0],
+    ])('%s', async (_what, windowHeight, expected) => {
+        // The button ends at 600 under a compact plate, and at 660 under a tall one.
+        Object.assign(layout, { headerBottom: 40, buttonTop: 556 });
+        await render(() => 17);
+        focus(button);
+        await resize({ windowHeight: 620 });
+
+        expect(scroller.scrollTop).toBe(17);
+
+        // `useSectionScroll` goes back to the section's place first.
+        scroller.scrollTop = 0;
+        page.dispatchEvent(new Event('focusin'));
+        await resize({ windowHeight });
+
+        expect(scroller.scrollTop).toBe(expected);
+    });
+
+    it('follows a control that late text pushes down without the sheet rendering', async () => {
+        await render();
+        focus(button);
+        await resize({ windowHeight: 400 });
+
+        await act(async () => jest.advanceTimersByTime(40));
+        layout.buttonTop += 50;
+        await act(async () => jest.advanceTimersByTime(40));
+
+        expect(scroller.scrollTop).toBe(306);
+
+        await act(async () => jest.advanceTimersByTime(100));
+        layout.buttonTop += 50;
+        await act(async () => jest.advanceTimersByTime(100));
+
+        expect(scroller.scrollTop).toBe(306);
     });
 
     it('shows the control again when the plate changes in reply, but not later on', async () => {
@@ -270,7 +315,7 @@ describe('useFocusInView', () => {
 
         expect(scroller.scrollTop).toBe(306);
 
-        await act(async () => jest.advanceTimersByTime(100));
+        await act(async () => jest.advanceTimersByTime(120));
         layout.buttonTop += 50;
         await rerender(undefined);
 

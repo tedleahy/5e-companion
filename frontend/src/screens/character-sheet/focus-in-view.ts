@@ -20,10 +20,14 @@ type LastSeen = {
     inView: boolean;
 };
 
+/** The heights of a phone's plate, in points, as last measured. */
+export type PlateHeights = RefObject<{ tall: number; compact: number }>;
+
 type FocusInViewOptions = {
     bodyRef: RefObject<ViewInstance | null>;
     headerRef: RefObject<ViewInstance | null>;
-    minCorrection: number;
+    plateHeights: PlateHeights;
+    minCompactScroll: number | null;
 };
 
 /**
@@ -37,10 +41,16 @@ type FocusInViewOptions = {
  *
  * @param options.bodyRef - What holds the controls to look after.
  * @param options.headerRef - The plate and tabs, which cover the top of a phone's scroller.
- * @param options.minCorrection - The least to scroll to when it has to scroll at all, in points. A
- *   compact plate would grow back above this, and could hide the control again.
+ * @param options.plateHeights - How tall a phone's plate is, tall and compact.
+ * @param options.minCompactScroll - The least a phone's page can scroll without its compact plate
+ *   growing back, in points. Null when the plate isn't compact.
  */
-export function useFocusInView({ bodyRef, headerRef, minCorrection }: FocusInViewOptions) {
+export function useFocusInView({
+    bodyRef,
+    headerRef,
+    plateHeights,
+    minCompactScroll,
+}: FocusInViewOptions) {
     const lastSeen = useRef<LastSeen | null>(null);
     // `resized` is from the browser telling of a new size until React has rendered it, and `settling`
     // is for a while after that.
@@ -48,7 +58,7 @@ export function useFocusInView({ bodyRef, headerRef, minCorrection }: FocusInVie
     // Where the control's scroller was before any correction for this size, in points. Corrections are
     // measured from here, so that one made under a tall plate shrinks when the plate does.
     const start = useRef<{ scroller: Element; scrollTop: number } | null>(null);
-    const settleTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+    const settleFrame = useRef(0);
 
     const look = useEffectEvent(() => {
         const focused = findFocused(bodyRef.current, headerRef.current);
@@ -60,13 +70,51 @@ export function useFocusInView({ bodyRef, headerRef, minCorrection }: FocusInVie
         };
     });
 
+    /**
+     * Scrolls to the control if it was in view before the resize.
+     *
+     * @param isNewSize - Whether this is the first time at this size, when `useSectionScroll` has just
+     *   moved the scroller. After that, anything else that moves it is the player.
+     */
+    const keepShowing = useEffectEvent((isNewSize: boolean) => {
+        const seen = lastSeen.current;
+        if (!isNewSize && seen && hasScrolledSince(seen)) {
+            phase.current = 'steady';
+            look();
+            return;
+        }
+
+        const inView = seen?.inView ?? false;
+        const focused = findFocused(bodyRef.current, headerRef.current);
+        if (focused && inView) {
+            if (start.current?.scroller !== focused.scroller) {
+                start.current = {
+                    scroller: focused.scroller,
+                    scrollTop: focused.scroller.scrollTop,
+                };
+            }
+            const { tall, compact } = plateHeights.current;
+            const target = scrollToShow(start.current.scrollTop, focused, {
+                minScroll: minCompactScroll ?? 0,
+                growth: minCompactScroll === null ? 0 : tall - compact,
+            });
+            if (target !== focused.scroller.scrollTop) scrollForResize(focused.scroller, target);
+        }
+        lastSeen.current = focused && {
+            control: focused.control,
+            scroller: focused.scroller,
+            scrollTop: focused.scroller.scrollTop,
+            // Even if there wasn't enough room to show it, so that a later size with room does.
+            inView,
+        };
+    });
+
     // Focus or scrolling that React Native Web hasn't had time to report before a new size.
     const lookBeforeResize = useEffectEvent(() => {
         const seen = lastSeen.current;
         const focused = findFocused(bodyRef.current, headerRef.current);
         const isStale =
-            focused?.control !== seen?.control ||
-            (seen !== null && hasPlayerScrolled(seen.scroller, seen.scrollTop));
+            focused?.control !== seen?.control || (seen !== null && hasScrolledSince(seen));
         if (isStale) look();
         else if (seen) seen.scrollTop = seen.scroller.scrollTop;
     });
@@ -87,9 +135,7 @@ export function useFocusInView({ bodyRef, headerRef, minCorrection }: FocusInVie
             if (isBetweenSizes()) return;
             if (phase.current === 'settling') {
                 const seen = lastSeen.current;
-                const isPlayer =
-                    target === seen?.scroller && hasPlayerScrolled(seen.scroller, seen.scrollTop);
-                if (!isPlayer) return;
+                if (target !== seen?.scroller || !hasScrolledSince(seen)) return;
                 phase.current = 'steady';
             }
             look();
@@ -100,7 +146,7 @@ export function useFocusInView({ bodyRef, headerRef, minCorrection }: FocusInVie
         const subscription = Dimensions.addEventListener('change', () => {
             phase.current = 'resized';
             start.current = null;
-            clearTimeout(settleTimer.current);
+            cancelAnimationFrame(settleFrame.current);
             lookBeforeResize();
         });
 
@@ -108,7 +154,7 @@ export function useFocusInView({ bodyRef, headerRef, minCorrection }: FocusInVie
             page.removeEventListener('focusin', handleFocus);
             page.removeEventListener('scroll', handleScroll, true);
             subscription.remove();
-            clearTimeout(settleTimer.current);
+            cancelAnimationFrame(settleFrame.current);
         };
     }, []);
 
@@ -120,52 +166,60 @@ export function useFocusInView({ bodyRef, headerRef, minCorrection }: FocusInVie
             if (!hasUnreportedSize()) look();
             return;
         }
+        const isNewSize = phase.current === 'resized';
         phase.current = 'settling';
+        keepShowing(isNewSize);
 
-        const wasInView = lastSeen.current?.inView ?? false;
-        const focused = findFocused(bodyRef.current, headerRef.current);
-        if (focused && wasInView) {
-            if (start.current?.scroller !== focused.scroller) {
-                start.current = {
-                    scroller: focused.scroller,
-                    scrollTop: focused.scroller.scrollTop,
-                };
+        // Text can report its new height after this, and move the control without the sheet rendering
+        // again. So look at every frame until things have had time to settle.
+        const settlesAt = performance.now() + SETTLE_TIME;
+        const settle = () => {
+            if (phase.current !== 'settling') return;
+            if (!hasUnreportedSize()) {
+                keepShowing(false);
+                if (performance.now() >= settlesAt) {
+                    phase.current = 'steady';
+                    // The new size can also have brought it into view.
+                    if (!lastSeen.current?.inView) look();
+                    return;
+                }
             }
-            showFrom(start.current.scrollTop, focused, minCorrection);
-        }
-        lastSeen.current = focused && {
-            control: focused.control,
-            scroller: focused.scroller,
-            scrollTop: focused.scroller.scrollTop,
-            // Even if there wasn't enough room to show it, so that a later size with room does.
-            inView: wasInView,
+            settleFrame.current = requestAnimationFrame(settle);
         };
-
-        clearTimeout(settleTimer.current);
-        settleTimer.current = setTimeout(() => {
-            if (hasUnreportedSize()) return;
-            phase.current = 'steady';
-            // The new size can also have brought it into view.
-            if (!lastSeen.current?.inView) look();
-        }, SETTLE_TIME);
+        cancelAnimationFrame(settleFrame.current);
+        settleFrame.current = requestAnimationFrame(settle);
     });
 }
 
-/**
- * Scrolls just far enough from a starting point to show a control, or back there if it shows from it.
- *
- * @param startsAt - The starting point, in points. The scroller may be somewhere else by now.
- * @param focused - The control and its scroller, as they are now.
- * @param minCorrection - The least to scroll to, unless it can stay at the starting point.
- */
-function showFrom(startsAt: number, focused: Focused, minCorrection: number) {
-    const { scroller, span, view } = focused;
-    const moved = scroller.scrollTop - startsAt;
-    const distance = distanceToShow({ top: span.top + moved, bottom: span.bottom + moved }, view);
-    if (moved === 0 && distance === 0) return;
+/** Whether the player has scrolled away from where a control was last seen. */
+function hasScrolledSince({ scroller, scrollTop }: LastSeen) {
+    return hasPlayerScrolled(scroller, scrollTop);
+}
 
-    const target = Math.max(startsAt + distance, minCorrection);
-    if (target !== scroller.scrollTop) scrollForResize(scroller, target);
+/**
+ * Where to scroll to show a control, moving as little as possible from a starting point, in points.
+ *
+ * @param startsAt - The starting point. The scroller may be somewhere else by now.
+ * @param focused - The control and its scroller, as they are now.
+ * @param plate - A compact plate's effect. Above `minScroll` it grows by `growth`, which pushes the
+ *   control down. If that would hide the control, the page stays at `minScroll` or below it.
+ */
+function scrollToShow(
+    startsAt: number,
+    { scroller, span, view }: Focused,
+    plate: { minScroll: number; growth: number },
+) {
+    const moved = scroller.scrollTop - startsAt;
+    const atStart = { top: span.top + moved, bottom: span.bottom + moved };
+    const target = startsAt + distanceToShow(atStart, view);
+    if (target >= plate.minScroll) return target;
+
+    const grown = {
+        control: { top: atStart.top + plate.growth, bottom: atStart.bottom + plate.growth },
+        view: { top: view.top + plate.growth, bottom: view.bottom },
+    };
+    const showsWhenGrown = distanceToShow(grown.control, grown.view) === 0;
+    return showsWhenGrown ? target : plate.minScroll;
 }
 
 type Span = { top: number; bottom: number };
@@ -181,7 +235,8 @@ type Focused = {
 
 /**
  * How far to scroll down to bring a control into view, in points. Negative is up, and 0 means all of
- * it is showing. It leaves the same space beside the control as a browser does.
+ * it is showing. It leaves the same space beside the control as a browser does, or less in a view
+ * without room for that.
  *
  * @param control - The control's top and bottom edges.
  * @param view - The edges of the part of the scroller that shows, on the same scale.
@@ -191,11 +246,13 @@ export function distanceToShow(control: Span, view: Span): number {
     const isShowing = control.top >= view.top - 1 && control.bottom <= view.bottom + 1;
     if (isShowing) return 0;
 
-    const toTop = control.top - FOCUS_CLEARANCE - view.top;
+    const spare = view.bottom - view.top - (control.bottom - control.top);
+    const clearance = Math.min(FOCUS_CLEARANCE, Math.max(0, spare / 2));
+    const toTop = control.top - clearance - view.top;
     if (control.top < view.top) return toTop;
 
     // One too tall for the view shows its top.
-    return Math.min(toTop, control.bottom + FOCUS_CLEARANCE - view.bottom);
+    return Math.min(toTop, control.bottom + clearance - view.bottom);
 }
 
 /**
