@@ -66,8 +66,8 @@
           <li><a href="#step-3-3e">3.3e Hit point pad</a></li>
           <li><a href="#step-3-3f">3.3f Status sheet</a></li>
           <li><a href="#step-3-3g">3.3g Custom condition</a></li>
-          <li><a href="#step-3-4a">3.4a Rest preview</a></li>
-          <li><a href="#step-3-4b">3.4b Rest confirmation</a></li>
+          <li><a href="#step-3-4a">3.4a Short rest API</a></li>
+          <li><a href="#step-3-4b">3.4b Long rest API</a></li>
           <li><a href="#step-3-4c">3.4c Rest screen</a></li>
           <li><a href="#step-3-4d">3.4d Roll and stage dice</a></li>
           <li><a href="#step-3-5">3.5 Integration</a></li>
@@ -82,7 +82,8 @@
             Every change survives a fresh read from Rails.</p>
           <ul>
             <li>Adjust hit points, temporary hit points, resources, spell slots and money.
-              Spend inspiration, add and remove conditions, track exhaustion and write character notes.</li>
+              Spend inspiration, add and remove conditions, track exhaustion, end concentration
+              and write character notes.</li>
             <li>Preview short and long rests. Spend hit dice rolled in the app or at the table.
               See what recovers, what ends and what stays as it was.</li>
             <li>Keep the sheet usable while saving. Make failures visible and recover without
@@ -103,9 +104,17 @@
             the mockups and the app.</p>
           <div class="decision">
             <h3>Damage can reach zero</h3>
-            <p>Allow healing from zero. Apply automatic concentration endings now. For damage
-              that calls for a save, remind the player to roll at the table. Recording saves,
-              dying and death wait for milestone 5.</p>
+            <p>At zero, allow a short rest and healing. Keep automatic Unconscious in place
+              until current HP rises above zero, including through a confirmed short rest.
+              Temporary points alone do not wake the character. A long rest requires at least
+              1 HP at the start. Dying and death wait for milestone 5.</p>
+          </div>
+          <div class="decision">
+            <h3>The player can end concentration</h3>
+            <p>Apply automatic endings first. If a save is due and the spell is still active,
+              remind the player to roll at the table. Offer End concentration there and beside
+              the spell name in Status. Dismissing the reminder keeps the spell active.
+              Rolling and recording saves in the app wait for milestone 5.</p>
           </div>
           <div class="decision">
             <h3>Custom conditions work now</h3>
@@ -118,8 +127,6 @@
               discards it. Update the roll's “Restore” wording so players know when it takes effect.</p>
           </div>
           <h3>Recovery and counter rules</h3>
-          <p>The following are working defaults for the contract and examples. The three
-            decisions above are settled.</p>
           <ul>
             <li><b>Hit dice.</b> Recover half the character's total dice, rounded down, minimum one,
               limited to dice actually spent. The
@@ -127,9 +134,10 @@
               <a href="../../srd-json-files/5e-SRD-Rule-Sections.json">Resting</a> agree.
               The <a href="../data-model.md#characterresources">data model</a> now agrees too.
               Test seven dice with four spent. Alarra's two spent would hide a rounding error.</li>
-            <li><b>Two classes.</b> Keep Vesper's wizard and rogue dice separate. Choose a pool
-              when spending. Apply one recovery allowance across both pools. When the split
-              matters, let the player allocate the dice within that allowance before confirming.</li>
+            <li><b>Two classes.</b> Choose a pool when spending. On a long rest use one allowance
+              across all pools, restoring the largest dice first. Only when several allocations
+              are possible, let the player adjust the split inline in the preview.
+              See <a href="#step-3-4b">Vesper's worked example</a>.</li>
             <li><b>Exhaustion.</b> Track the level and show the mark. On a long rest, ask about
               food and drink only if the character has exhaustion. A yes reduces it by one,
               as in the <a href="../../srd-json-files/5e-SRD-Conditions.json">condition rules</a>.
@@ -165,9 +173,12 @@
               <tr><td>POST hit_points</td><td>Damage, heal or set temporary, and amount</td>
                 <td>Spend temporary first, cap healing and replace temporary without stacking.
                   Zero clears temporary.</td></tr>
-              <tr><td>PATCH status</td><td>One explicit change to inspiration, exhaustion or a condition</td>
-                <td>Check catalogue identity, effect ownership, source, duration and allowed range.</td></tr>
-              <tr><td>POST rest/preview</td><td>Length, selected pools and counts, any roll results and recovery choices</td>
+              <tr><td>PATCH status</td><td>Change inspiration, exhaustion or one condition, or end
+                concentration by <code>concentration.effect_id</code></td>
+                <td>Check catalogue key, ownership, source, duration and range. Only end the
+                  active spell the player saw.</td></tr>
+              <tr><td>POST rest/preview</td><td>Short with pools, counts and any rolls, or long
+                with any recovery split and food and drink answer</td>
                 <td>Return the version, changes, unaffected rows and any choices still needed.
                   The preview makes no writes.</td></tr>
               <tr><td>POST rest</td><td>The choices behind the confirmed preview</td>
@@ -181,10 +192,13 @@
               <a href="../../backend/app/controllers/api/v1/characters_controller.rb">show</a>.
               Missing and other players' rows are indistinguishable. Resolve each nested ID
               through its parent.</li>
-            <li>Check the supplied <code>lock_version</code> against the locked character before
-              changing any row. Increase it once for a change, including a child-only change.
-              A failed transaction leaves every row and version untouched. A level-up draft
-              keeps its original base version.</li>
+            <li>Route every change through <a href="#step-3-1a">one Rails write method</a>.
+              Inside <code>character.with_lock</code>, compare the supplied <code>lock_version</code>
+              before changing any row. Handlers assign character fields and write child rows.
+              The shared method calls <code>save!</code> once if character fields changed, or
+              <code>touch</code> once if only child rows changed. Let Rails increment the version.
+              No change means no increment. A rollback restores all rows and the version.
+              A level-up draft keeps its original base version.</li>
             <li>Return 200 with a fresh <a href="../../backend/app/services/character_sheet.rb">CharacterSheet</a>
               built from the committed values, including derived lines. Use the existing
               <code>error.code</code> shape for 401, 404, invalid input (422) and stale version
@@ -198,8 +212,13 @@
               Refresh affected list queries, including filtered lists, when hit points change.</li>
             <li>On rejection keep the input and show how to fix it. After a timeout or 409,
               fetch the current sheet before offering another attempt. Never replay damage, a spend
-              or a rest automatically. Show the player the refreshed result. Keep unsaved text
-              available and require a deliberate choice before overwriting a newer note.</li>
+              or a rest automatically. Show the player the refreshed result.</li>
+            <li id="note-conflict">After a refresh, compare the saved note with the last
+              acknowledged text and the local draft. If it differs from both, keep the draft
+              and pause autosave. Show the newer text and offer to use it or overwrite it with
+              the draft. An overwrite uses the refreshed version and must pass the same check
+              again. A counter change or an already saved draft needs no prompt. Merging text
+              from two devices stays out of scope.</li>
             <li>Any change while a rest is open invalidates its preview. Recheck against the new
               version and show changed outcomes before allowing confirmation. Never silently move
               an old confirmation to the latest version.</li>
@@ -256,14 +275,15 @@
               <tr><td>Long rest</td><td>13</td><td>d11</td><td>t13</td><td>Alarra's slots, Channel divinity and capped recovery.</td></tr>
               <tr><td>Money</td><td>27</td><td>d24</td><td>t27</td><td>Spend 15 of 112 gold. Leave the other four coins alone.</td></tr>
               <tr><td>Conditions</td><td>47</td><td>d44</td><td>t47</td><td>Mudge's Poisoned mark and end choices. Use the sparse seed. Compare the picker and plate only.</td></tr>
-              <tr><td>Inspiration</td><td>48</td><td>d45</td><td>t48</td><td>Brenna's Inspired mark and the warning about Hex.</td></tr>
+              <tr><td>Inspiration</td><td>48</td><td>d45</td><td>t48</td><td>Brenna's Inspired mark, the warning about Hex and End concentration.</td></tr>
               <tr><td>I rolled</td><td>56</td><td>d52</td><td>t55</td><td>One die still missing. Confirmation unavailable.</td></tr>
               <tr><td>Roll</td><td>57</td><td>d53</td><td>t56</td><td>6 + 5 + 4 gives 15. Only 13 fit. Capture the result without motion.</td></tr>
               <tr><td>Counters</td><td>1, 3, 7, 8</td><td>d1, d6</td><td>t1, t2, t7, t8</td><td>Spend in one place and check the others, including spell headings.</td></tr>
               <tr><td>Notes</td><td>15</td><td>d12</td><td>t15</td><td>Brenna's folded note, then typing, saving and a fresh read.</td></tr>
             </tbody>
           </table>
-          <p>Repeat at the 720, 1024 and 1280 boundaries, in the short wide layouts of t66 and t67
+          <p><a href="#step-3-1c">3.1c adds the missing drawings</a> before the UI steps that
+            need them. Repeat at the 720, 1024 and 1280 boundaries, in the short wide layouts of t66 and t67
             and after scrolling phone frame 2. Keep frame 55's full Mudge sheet with milestone 5.
             Capture new states without a matching drawing as additional evidence. Record deliberate
             differences, including later actions left off the screen.</p>
@@ -293,7 +313,7 @@
               <a href="#step-3-2a">3.2a Resource and money API<small>ted-tsm · After 3.1a</small></a>
               <a href="#step-3-2b">3.2b Effect expiry<small>ted-tsm · After 3.1a and 3.1d</small></a>
               <a href="#step-3-2c">3.2c Sheet and panel<small>ThinkPad · After 3.1c</small></a>
-              <a href="#step-3-2d">3.2d Notes<small>ThinkPad · After 3.0b, 3.1a and 3.1b</small></a>
+              <a href="#step-3-2d">3.2d Notes<small>ThinkPad · After 3.0b, 3.1a, 3.1b and 3.1c</small></a>
               <a href="#step-3-2e">3.2e Open and return<small>ThinkPad · After 3.0b and 3.2c</small></a>
               <a href="#step-3-2f">3.2f Live captures<small>ThinkPad · After 3.0a and 3.2d</small></a>
             </li>
@@ -303,14 +323,14 @@
               <a href="#step-3-3b">3.3b Money pad<small>ThinkPad · After 3.2a, 3.2e and 3.2f</small></a>
               <a href="#step-3-3c">3.3c Hit point API<small>ted-tsm · After 3.2b</small></a>
               <a href="#step-3-3d">3.3d Status API<small>ted-tsm · After 3.2b</small></a>
-              <a href="#step-3-3e">3.3e Hit point pad<small>ThinkPad · After 3.3b and 3.3c</small></a>
+              <a href="#step-3-3e">3.3e Hit point pad<small>ThinkPad · After 3.3b, 3.3c and 3.3d</small></a>
               <a href="#step-3-3f">3.3f Status sheet<small>ThinkPad · After 3.2e, 3.2f and 3.3d</small></a>
               <a href="#step-3-3g">3.3g Custom condition<small>ThinkPad · After 3.3f</small></a>
             </li>
             <li>
               <h3 id="stage-5">Stage 5 · Rests and hit dice</h3>
-              <a href="#step-3-4a">3.4a Rest preview<small>ted-tsm · After 3.2a, 3.3c and 3.3d</small></a>
-              <a href="#step-3-4b">3.4b Rest confirmation<small>ted-tsm · After 3.4a</small></a>
+              <a href="#step-3-4a">3.4a Short rest API<small>ted-tsm · After 3.2a, 3.3c and 3.3d</small></a>
+              <a href="#step-3-4b">3.4b Long rest API<small>ted-tsm · After 3.4a</small></a>
               <a href="#step-3-4c">3.4c Rest screen<small>ThinkPad · After 3.3a, 3.3b and 3.4a</small></a>
               <a href="#step-3-4d">3.4d Roll and stage dice<small>ThinkPad · After 3.4b and 3.4c</small></a>
             </li>
@@ -321,8 +341,9 @@
           </ol>
           <p>Prioritise the contract, the shared write path and the surface that hosts the pads.
             Notes can be the first complete write while the other controls are being built.
-            Start the rest calculations as soon as the relevant rules land. The rest screen
-            can use the agreed examples while confirmation is still in review.</p>
+            Once 3.4a lands, build the long rest API and the rest screen in parallel when
+            their other prerequisites allow. The screen can confirm a real short rest and
+            use contract examples for long rests until 3.4b merges.</p>
 
           <h3 id="coordination">Two-machine workflow</h3>
           <p>After this plan merges, create <code>feature/sheet-m3</code> once from fetched
@@ -388,7 +409,10 @@
           <p>Own <a href="../../contracts/character-sheet/">shared examples</a> and the
             <a href="../../frontend/src/api/character-sheet.ts">sheet types</a>. Specify the
             <a href="#contract">requests</a>, version rules, errors and response additions for
-            condition instances, end choices, hit dice and rest previews. Include the
+            condition instances, end choices, ending concentration and both lengths of rest.
+            Put the 14 fixed condition keys and display names in a shared contract file for
+            the app's grid and the <a href="#step-3-1d">Rails catalogue test</a>. Exhaustion
+            has its own stepper. The sheet still returns only active conditions. Include the
             <a href="#decisions">rounding example</a>. Give each domain a small request and
             expected change against a named starting sheet. Keep the four existing GET tests green
             as readers gain fields. Pair any change to a golden GET with its Rails producer.</p>
@@ -400,14 +424,18 @@
 
           <h3 id="step-3-1a">3.1a First write and version checks</h3>
           <p>Implement character notes as the first end-to-end Rails request. Own the common
-            route conventions, character lookup, transaction and error handling. Each API step
-            registers its own routes as it adds handlers. Reuse the sheet
-            reader. Extend <a href="../../backend/config/initializers/cors.rb">local CORS</a>
+            route conventions, character lookup, <a href="#contract">shared write method</a>
+            and error handling. Each API step registers its own routes as it adds handlers.
+            Reuse the sheet reader. Extend <a href="../../backend/config/initializers/cors.rb">local CORS</a>
             for the agreed methods and JSON content type on the existing origins.</p>
           <ul class="checks">
             <li>Save, clear and reload. Check preflight, a rejected origin, no token, Orik,
               a malformed ID, absent version and competing requests. A conflict must leave the
               winner's text intact. Exercise a rollback and a fresh GET.</li>
+            <li>Test the method directly before the resource endpoint exists. Run three cases
+              in separate transactions. Change only a note, only a resource, then both together.
+              Each transaction advances the character version by exactly one. A no-op, stale
+              request or rollback adds zero.</li>
           </ul>
 
           <h3 id="step-3-1b">3.1b Client writes and recovery</h3>
@@ -419,19 +447,31 @@
             <li>Delay a note save, queue a counter change and finish an older GET last.
               Check version order and the final cache. Simulate a dropped response after a
               successful spend. Refetch without spending again. Switching characters isolates
-              pending work and errors.</li>
+              pending work and errors. A <a href="#note-conflict">note conflict</a> must pause
+              queued saves of that text, including saves triggered by leaving the screen.</li>
           </ul>
 
           <h3 id="step-3-1c">3.1c Design references</h3>
           <p>Own the <a href="../../mockups/character-sheet.html">gallery</a>,
             <a href="../design-system.html#pads">design system</a> and
             <a href="../character-sheet-plan.md">design notes</a>. Document the side panel
-            and its pressed opener. Draw Add condition, editing rounds and a reachable Status
-            control on short wide screens. Show a failed save and correct the staged roll copy.
-            Append any new frames so existing numbers stay stable.</p>
+            and its pressed opener. Append new frames to keep existing numbers stable.
+            Cover the following states before handing the drawings to the UI steps.</p>
+          <ul>
+            <li><b>Notes and counters.</b> Show a failed save with retry and a note changed
+              on another device, including the two choices for the local draft.</li>
+            <li><b>Health and status.</b> Draw the table-save reminder after damage and End
+              concentration there and in Status. Show automatic Unconscious at zero, Add
+              condition, editing rounds and access to Status on short wide screens.</li>
+            <li><b>Rest.</b> Draw the choice of pool when spending hit dice, the inline recovery
+              split for <a href="#step-3-4b">Vesper</a>, food and drink with exhaustion, and a
+              stale preview after a change in Play.</li>
+            <li><b>Roll.</b> Show total entry for five or more dice. Correct the staged roll
+              wording so the player knows that confirmation happens in Rest.</li>
+          </ul>
           <ul class="checks">
             <li>Record new frame IDs in the <a href="#frames">table</a>. Compare before and after
-              for affected frames, including 56 and 57 in all layouts. Check narrow widths,
+              for affected frames, including 48, 56 and 57 in all layouts. Check narrow widths,
               visible labels, tap areas and the compact plate with large text.</li>
           </ul>
 
@@ -440,9 +480,12 @@
             Exhaustion</a>. Own the migration, foreign key for the existing <code>condition_id</code>,
             importer, seeds and condition reads. Replace the
             <a href="handoffs/B7.md">temporary manual-name grouping</a> for standard conditions.
-            Keep custom identities, source and end data. Link Mudge's existing Poisoned row
-            explicitly and set Hex's long-rest trigger.</p>
+            Resolve standard conditions by their SRD key. Keep custom identities, source and
+            end data. Link Mudge's existing Poisoned row explicitly and set Hex's long-rest
+            trigger.</p>
           <ul class="checks">
+            <li>Check the app's <a href="#step-3-0c">fixed grid</a> against the imported
+              catalogue. The 14 keys and names must match after excluding Exhaustion.</li>
             <li>Import and seed twice. Keep one Mudge mark and one Hex anchor.
               Two sources of Poisoned share a badge but keep independent identities. A custom
               name cannot acquire a catalogue rule by matching its text.</li>
@@ -462,13 +505,15 @@
           <h3 id="step-3-2b">3.2b Effect expiry and concentration</h3>
           <p>Give damage, status and rests one way to end an effect. Use the
             <a href="../data-model.md#charactereffects">stored triggers and source instance</a>.
-            End concentration at zero, on Incapacitated, Paralyzed, Petrified, Stunned or
-            Unconscious, and when its own duration ends. Remove linked dependants that list
-            <code>concentration_end</code> in the same transaction. Update each affected
-            character's version once.</p>
+            End concentration on request, at zero, on Incapacitated, Paralyzed, Petrified,
+            Stunned or Unconscious, and when its own duration ends. In the same transaction
+            remove this character's effects that share the anchor's instance key and list
+            <code>concentration_end</code>. Defer <a href="../character-sheet-build-plan.html#linked-effects">effects
+            on other characters</a> until casting can create them.</p>
           <ul class="checks">
-            <li>Exercise a linked effect on another character, an unrelated effect with the
-              same name, and a failed transaction. Hex survives a short rest. A custom
+            <li>End Hex by hand. Check that a linked effect on Brenna ends, an unrelated
+              effect with the same name survives and a rollback restores both the anchor and
+              linked effect. Hex survives a short rest. A custom
               condition called Stunned leaves concentration alone.</li>
           </ul>
 
@@ -486,12 +531,15 @@
           <h3 id="step-3-2d">3.2d Notes that save as you type</h3>
           <p>Own the Character tab's <a href="../../frontend/src/screens/character-sheet/character/notes.tsx">Notes</a>.
             Show an empty field even on Thorn. Keep the six-line fold and Show all, expand on
-            focus, save after a pause and flush on blur or leaving. Show Saving, then Saved
-            only for the latest acknowledged text. Keep a failed draft available for retry
-            across tab changes.</p>
+            focus and save after a pause. Flush on blur or leaving. Attempt the same when the
+            app goes into the background. Show Saving, then Saved only for the latest acknowledged
+            text. Keep unacknowledged drafts available on return and across tab changes.
+            Follow the <a href="#note-conflict">overwrite rule</a> on a stale save.</p>
           <ul class="checks">
             <li>Type during a slow save, clear the field, switch tabs and reopen from the list.
-              Exercise an error and a stale version. Dragging over the field must still scroll.
+              Lock the phone mid-sentence and simulate a failed save. Check the draft on
+              resume. Change the same note elsewhere and try each choice. Backgrounding
+              must never bypass a pending choice. Dragging over the field must still scroll.
               Check frame 15 and its wide equivalents with the keyboard open and closed.</li>
           </ul>
 
@@ -548,17 +596,22 @@
             Damage drains temporary hit points before current ones and stops at zero.
             Healing leaves temporary points alone. Setting temporary points can replace or
             clear them. Never infer an unknown maximum or treat missing HP as zero.
-            At zero follow the data model for automatic Unconscious. Healing removes only
-            effects due on <code>hit_points_regained</code> and clears any old save counts.</p>
+            On reaching zero add automatic Unconscious once. Share the healing rule with
+            <a href="#step-3-4a">short rests</a>. Going above zero removes only effects due
+            on <code>hit_points_regained</code> and clears any old save counts.</p>
           <ul class="checks">
             <li>Try less than, exactly and more than the temporary amount. Take Brenna to
               zero and heal back up. Hex ends once and stays ended. Independently applied
-              Unconscious survives. Damage at zero never records a death save here.</li>
+              Unconscious survives. Temporary points at zero leave the automatic effect
+              in place. Damage at zero never records a death save here.</li>
           </ul>
 
           <h3 id="step-3-3d">3.3d Status writes</h3>
           <p>Set inspiration and exhaustion (0–6, remove at zero). Add or remove the player's
-            own standard or custom effect. Target a specific instance when changing its end.
+            own standard or custom effect. Look up standard conditions by key. Reject removal
+            or expiry edits to automatic Unconscious at zero. Use the <a href="#step-3-2b">shared
+            ending logic</a> for an explicit End concentration request from either control.
+            Target a specific instance when changing its end.
             By hand has no trigger. Rounds uses a positive count ticked manually at the end
             of the character's turn. Remove the instance on its last tick. Use the
             <a href="#decisions">rest triggers</a> for Any rest and Long rest.</p>
@@ -566,30 +619,38 @@
             <li>Reject a blank custom name, invalid duration and another character's effect.
               Keep other sources when removing one. Check exhaustion at both limits and the
               automatic endings in 3.2b. Leave death handling for milestone 5.</li>
+            <li>Reject a stale concentration ID without ending the current spell. At zero,
+              removing a separate manual Unconscious must leave the automatic one in place.</li>
           </ul>
 
           <h3 id="step-3-3e">3.3e Hit point pad</h3>
           <p>Wire tall and compact vitals to Damage, Heal and Temporary. Reuse the amount
             controls with 1, 2, 5 and 10. Preview temporary absorption, caps and the exact
-            result before applying it. Explain an automatic ending or remind the player
-            to make a concentration save at the table when one is due. Show why an action
-            is unavailable if the sheet lacks the values needed to calculate it.</p>
+            result before applying it. Once Rails confirms damage, explain an automatic ending
+            or show the table-save reminder with End concentration when a save is due.
+            Explain why a missing value makes an action unavailable.</p>
           <ul class="checks">
             <li>Match frame 5. Brenna goes from 31 plus 5 temporary to 29 with none temporary.
-              Check the reminder, the refreshed list and a fresh read. Heal from zero, replace
-              temporary points and close from a scrolled phone without losing position.</li>
+              Dismiss the reminder and check Hex remains. In a separate run, end Hex from
+              the reminder. Verify damage applied once in both cases on the list and on
+              a fresh read. Heal from zero, replace temporary points and close from a scrolled
+              phone without losing position.</li>
           </ul>
 
           <h3 id="step-3-3f">3.3f Status sheet</h3>
           <p>Open from Condition, inspiration, exhaustion or a condition mark. Reserve the
             concentration mark for spell detail. Put inspiration above the condition grid and
-            exhaustion below it. Toggle live. Show end choices for the new condition and let
+            exhaustion below it. Use the <a href="#step-3-0c">14 fixed choices</a> even
+            when no conditions are active. Toggle live. Show end choices for the new condition and let
             the player revisit them and count down rounds. Make separate instances clear.
-            While concentrating, name the conditions that would end the spell.</p>
+            At zero explain why automatic Unconscious stays until healing and disable
+            changes to that instance. While concentrating, show End concentration beside
+            the spell name and name the conditions that would end it.</p>
           <ul class="checks">
             <li>Match frames 47 and 48. Spend inspiration, close after the mark disappears,
               then add, edit and remove Poisoned. Verify the grid's pressed state, compact
-              priority, the “+1” mark, and access with Hex alone at short wide heights.</li>
+              priority, the “+1” mark, and access with Hex alone at short wide heights.
+              End Hex from Status and verify the mark stays gone after reloading.</li>
           </ul>
 
           <h3 id="step-3-3g">3.3g Add a custom condition</h3>
@@ -603,52 +664,70 @@
               dismissal, focus return and the same end choices as a standard condition.</li>
           </ul>
 
-          <h3 id="step-3-4a">3.4a Rest calculations and preview</h3>
-          <p>Build a read-only calculation in Rails that both preview and confirmation use.
-            Return rows in display order with before and after, effects ending and relevant
-            unchanged rows. Distinguish an estimate from an accepted roll. Describe die size,
-            available count and Constitution modifier per pool. Support resting without dice.</p>
+          <h3 id="step-3-4a">3.4a Short rest API</h3>
+          <p>Deliver both preview and confirmation for a short rest. Use the same calculation
+            for both. A preview returns the version and ordered rows for changes, effects ending
+            and relevant unchanged values. Confirmation checks that version and recalculates
+            under the <a href="#contract">shared write lock</a>. Apply every change together
+            and return the refreshed sheet.</p>
           <ul>
-            <li>Short rests recover eligible short-rest resources. Apply Constitution per
-              die when estimating and accepting healing. Never turn a negative result into
-              damage. Keep healing within the available room.</li>
-            <li>Long rests restore known HP, clear temporary points, recover both rest groups
-              within effective maxima and use the <a href="#decisions">single hit dice allowance</a>.
-              Apply explicit effect expiries. Show the food and drink choice for reducing
-              exhaustion by one. Leave game time to the table and explain the starting HP
-              requirement when a long rest is unavailable.</li>
-            <li>Skip manual, dawn, unlimited and unknown-maximum refills. Never spend Arcane
-              recovery automatically. Keep per-class choices separate from shared spell slots.</li>
+            <li>Recover eligible short-rest resources to their effective limits and apply
+              matching effect triggers. Skip manual, dawn, unlimited and unknown-maximum
+              refills. Keep shared slots separate from class pools. Never spend Arcane
+              recovery automatically. Reuse these rules in <a href="#step-3-4b">3.4b</a>.</li>
+            <li>Allow a short rest at zero HP and a rest without spending dice. For each
+              selected pool check its ID, available dice, die size and the faces or total.
+              Show an estimate until the player accepts a roll. Never confirm an estimate.
+              Add Constitution per die, prevent negative healing and cap at maximum HP.
+              Use <a href="#step-3-3c">the same healing rule as the pad</a>.</li>
           </ul>
           <ul class="checks">
             <li>Preview twice without changing data or version. Check Brenna's average of 13,
-              Pact magic 1 to 2, ring 3 of 5 unchanged and Hex still active. Check Alarra's
-              38 to 52 HP, 9 to 11 slots, Channel divinity 1 to 2 and hit dice 5 to 7.
-              Force a recovery choice across Vesper's two pools.</li>
+              Pact magic 1 to 2, ring 3 of 5 unchanged and Hex still active. Compare the
+              accepted preview with the confirmation reply and a fresh GET.</li>
+            <li>At zero, a rest without healing leaves automatic Unconscious in place. A
+              confirmed roll that restores HP removes it. Try a sparse sheet with no usable dice.</li>
+            <li>Reject an impossible roll, a second submission of the same spend and a preview
+              invalidated by spending a die in Play. Force a late failure and check that healing,
+              dice, recovered resources, expired effects and version all roll back.</li>
           </ul>
 
-          <h3 id="step-3-4b">3.4b Confirm a rest</h3>
-          <p>Recalculate from the submitted choices and the locked character. Validate pool
-            IDs, counts, faces or total, any recovery allocation and the preview version.
-            Apply healing, spending, recovery and expiry atomically. Return the refreshed
-            sheet. Averages never stand in for missing rolls.</p>
+          <h3 id="step-3-4b">3.4b Long rest API</h3>
+          <p>Extend <a href="#step-3-4a">the same preview and confirmation paths</a> to long
+            rests. Require at least 1 HP at the start. Restore known HP, clear temporary
+            points and recover eligible short-rest and long-rest resources. Expire effects
+            only on an explicit long-rest trigger. Apply the <a href="#decisions">food and
+            drink rule</a> when exhausted. Leave game time to the table.</p>
+          <p>Calculate one hit dice allowance across all classes. Return the proposed split
+            and whether it can change. Validate any adjustment against the spent dice in
+            each pool and the total recoverable. Keep the same allocation on confirmation.</p>
           <ul class="checks">
-            <li>Compare preview, reply and fresh GET. Force a late failure and verify the
-              whole rest rolls back. Reject an impossible roll, double confirmation and a
-              preview invalidated by spending a die from Play. Exercise a sparse character
-              with no usable hit dice.</li>
+            <li>Check Alarra's 38 to 52 HP, 9 to 11 slots, Channel divinity 1 to 2 and hit
+              dice 5 to 7. Try both answers for exhaustion. Verify Hex ends on a long rest
+              and a short-rest-only effect survives.</li>
+            <li>Vesper starts with 3 of 5 wizard dice and both rogue dice. Only the two
+              missing wizard dice can return. For a separate test, spend both rogue dice
+              first. Four dice are missing and three can return. Default to two d8s and
+              one d6. Adjust to one d8 and two d6s, confirm and reload.</li>
+            <li>Reject an invalid allocation, a stale preview and a long rest at zero HP.
+              Verify a failed confirmation changes no rows. Keep the short rest tests green.</li>
           </ul>
 
           <h3 id="step-3-4c">3.4c Rest screen</h3>
           <p>Open Rest from the plate. Provide Short rest and Long rest tabs, current HP on
-            phone, per-pool choices, estimates, changes, Ends and unchanged rows. Keep the
-            action visible at the foot. Show the preparation reminder without Change.
-            Support confirmation with no dice. Hold confirmation while a roll is missing,
-            the preview is loading or a newer change needs checking.</p>
+            phone, estimates, changes, Ends and unchanged rows. Choose a pool to spend from
+            on a short rest. On a long rest show the largest-dice-first default, inline
+            adjustments only when there is a choice, and the food and drink question only
+            when exhausted. Explain the starting HP requirement. Show the preparation
+            reminder without Change.</p>
+          <p>Keep the action visible at the foot. Allow confirmation without spending dice.
+            Hold confirmation while a roll is missing, the preview is loading or a newer
+            change needs checking. Keep the player's choices where still valid.</p>
           <ul class="checks">
-            <li>Compare frames 12 and 13. Try a failed preview, rapid count changes and
-              a late reply after switching length. Spend a slot in Play beside Rest and verify
-              the updated preview before confirming. Back writes nothing.</li>
+            <li>Compare frames 12 and 13 and the <a href="#step-3-1c">new drawings</a>.
+              Confirm a short rest against Rails. Try a failed preview, rapid count changes
+              and a late reply after switching length. Spend a slot in Play beside Rest and
+              verify the updated preview before confirming. Back writes nothing.</li>
           </ul>
 
           <h3 id="step-3-4d">3.4d Roll and stage hit dice</h3>
@@ -659,9 +738,11 @@
             preserve accepted results across resize. No free re-roll or animation.</p>
           <ul class="checks">
             <li>Match frames 56 and 57 with fixed test faces. Exercise manual correction,
-              an invalid total and a second pool. Cancel a roll, then cancel a rest after
-              accepting a roll. Neither changes Rails. With 6 and 5 on two d8s, confirming
+              five-die total entry, an invalid total and a second pool. Cancel a roll, then
+              cancel a rest after accepting a roll. Neither changes Rails. With 6 and 5 on two d8s, confirming
               the short rest once takes Brenna from 31 to 44 and from four dice to two.</li>
+            <li>With both rest APIs merged, repeat the
+              <a href="#step-3-4b">Vesper allocation checks</a> through the screen against Rails.</li>
           </ul>
 
           <h3 id="step-3-5">3.5 Integration and verification</h3>
@@ -674,12 +755,17 @@
             Repeat <code>bin/compare-frames 1.9</code> and <code>bin/compare-frames 2.6</code>.
             Include a desktop browser and Expo Go with rotation, large text and keyboard use.</p>
           <ul class="checks">
-            <li>On Brenna, take 7 damage, spend the remaining pact slot, accept 6 and 5,
-              then take a short rest. Reload. Expect 44 HP, no temporary points, two pact
+            <li>On Brenna, take 7 damage, dismiss the reminder after a successful table save,
+              spend the remaining pact slot, accept 6 and 5, then take a short rest.
+              Reload. Expect 44 HP, no temporary points, two pact
               slots, two hit dice, Hex active and the ring unchanged.</li>
+            <li>In a fresh run, end Hex after a failed table save. Take Brenna to zero.
+              Check that automatic Unconscious cannot be toggled off. Accept a healing roll,
+              verify the effect remains until the short rest is confirmed, then reload.</li>
             <li>On Alarra, spend in Play with Rest open and confirm the revised preview.
               On Mudge, remove Poisoned, add a custom condition and let it expire.
-              Check a failed note save on Thorn, multiclass dice on Vesper, Kethra's draft
+              Check a failed background note save and a competing edit on Thorn,
+              <a href="#step-3-4b">both recovery cases</a> on Vesper, Kethra's draft
               and the same 404 for Orik and an absent character.</li>
             <li>Race two clients, interrupt a confirmed request and repeat a rapid tap.
               Verify the database, loaded sheet and list agree and no spend was duplicated.
@@ -691,7 +777,9 @@
           <h2>Definition of done</h2>
           <ul class="checks">
             <li>All live actions in <a href="#m3">scope</a> persist on phone, tablet and desktop.
-              Accepted rolls only affect a preview until the rest is confirmed.</li>
+              Either control can end concentration. A short rest can heal from zero.
+              Preview and confirmation agree for both lengths. Accepted rolls only affect
+              a preview until the rest is confirmed.</li>
             <li>Version checks protect every write. A failed or stale operation leaves no partial
               change, no lost draft and no false success. The list and all counters agree.</li>
             <li>The <a href="#frames">frame comparisons</a> cover the three presentations.

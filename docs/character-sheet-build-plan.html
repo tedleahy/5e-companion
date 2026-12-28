@@ -263,10 +263,11 @@
             <tr>
               <td><b><a href="sheet-build/milestone-3.html">3. Live play</a></b><br><span class="small">Planned</span></td>
               <td>Run a session from the sheet: take damage and heal, spend pips, set conditions and
-                inspiration, rest, change money, write notes.</td>
+                inspiration, end concentration, rest, change money, write notes.</td>
               <td><a href="sheet-build/milestone-3.html#contract">Versioned writes</a> that return
-                the updated sheet, the conditions catalogue and a rest preview that uses the same
-                rules as confirmation.</td>
+                the updated sheet, the conditions catalogue and preview and confirmation for
+                <a href="sheet-build/milestone-3.html#step-3-4a">short</a> and
+                <a href="sheet-build/milestone-3.html#step-3-4b">long rests</a>.</td>
               <td><a href="sheet-build/milestone-3.html#m3-steps">Build order</a> for live counters,
                 notes, hit points, status, money, rests and hit dice. Phone sheets and pushed screens
                 share their content with a wide side panel.</td>
@@ -305,9 +306,15 @@
             <a href="sheet-build/milestone-3.html#step-3-0a">3.0a</a> reuses Chromium for mockup captures.
             <a href="sheet-build/milestone-3.html#step-3-0b">3.0b</a> moves phone plate collapse into
             its own hook before the pads join the screen.</p>
-          <p class="small">Outside every milestone, as the sheet plan already defers them: the level-up wizard
-            beyond its entry card, edit conflicts, hover, dark mode, and switching characters from inside
-            the sheet.</p>
+          <p class="small" id="linked-effects">Milestone 3 ends concentration and linked effects
+            on the current character. When casting first applies effects to other characters,
+            implement <a href="data-model.md#concentration">cross-character expiry</a> in the
+            same step. End all linked effects atomically and advance each affected character's
+            version once.</p>
+          <p class="small">Milestone 3 <a href="sheet-build/milestone-3.html#note-conflict">protects
+            unsaved notes</a> when a newer edit exists. General conflict resolution and merging
+            edits remain deferred, along with the level-up wizard beyond its entry card, hover,
+            dark mode and switching characters from inside the sheet.</p>
         </section>
 
         <!-- ============================================================ WORKFLOW -->
