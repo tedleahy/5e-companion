@@ -54,9 +54,11 @@ class EffectExpiryTest < ActiveSupport::TestCase
 
   test "a rest ends what lists it, and a preview names the same effects without ending them" do
     ends = SheetConditions::END_TRIGGERS.transform_values { |triggers| add("Cursed", expiry_triggers: triggers) }
+    # Not a choice the player has, but a spell or item can store it. A long rest doesn't count as a short one.
+    short_only = add("Blinded", expiry_triggers: %w[short_rest])
     hexed = add("Hexed", expiry_triggers: %w[concentration_end], source_instance_key: @hex.source_instance_key)
     due = {
-      "short_rest" => [ ends["any_rest"] ],
+      "short_rest" => [ ends["any_rest"], short_only ],
       "long_rest" => [ @hex, ends["any_rest"], ends["long_rest"], hexed ],
     }
     all = effects
@@ -75,32 +77,40 @@ class EffectExpiryTest < ActiveSupport::TestCase
     end
   end
 
-  test "healing above 0 ends the automatic Unconscious and keeps the player's own" do
+  test "healing above 0, alone or on a short rest, ends the automatic Unconscious and keeps the player's own" do
     unconscious = Condition.find_by!(external_key: "unconscious")
     own = add("Unconscious", condition: unconscious)
-    add("Unconscious", condition: unconscious, source_kind: "character", source_character: @brenna,
+    automatic = add("Unconscious", condition: unconscious, source_kind: "character", source_character: @brenna,
       expiry_triggers: %w[hit_points_regained])
+    poisoned = add("Poisoned", expiry_triggers: SheetConditions::END_TRIGGERS["any_rest"])
 
-    write { |expiry, rows| expiry.end_effects(rows, expiry.due_on("hit_points_regained")) }
+    assert_equal [ automatic ], EffectExpiry.new(@brenna).due_on("hit_points_regained")
+
+    healing_rest = %w[short_rest hit_points_regained]
+    assert_equal [ automatic, poisoned ], EffectExpiry.new(@brenna).due_on(*healing_rest)
+
+    write { |expiry, rows| expiry.end_effects(rows, expiry.due_on(*healing_rest)) }
 
     assert_equal [ @hex, own ], effects
   end
 
-  test "the SRD conditions that end concentration are the ones the app names, and no homebrew one is" do
-    homebrew = Condition.create!(content_source: @brenna.user.homebrew_source, external_key: "stunned", name: "Stunned")
-    ending = Condition.order(:id).select do |condition|
-      concentrating = true
+  test "gaining a condition ends concentration and what the spell caused only when the app says so" do
+    spell = [ @hex, add("Hexed", expiry_triggers: %w[concentration_end], source_instance_key: @hex.source_instance_key) ]
+    # Shares the SRD's key, so it would be a second "stunned" below if it ended anything.
+    Condition.create!(content_source: @brenna.user.homebrew_source, external_key: "stunned", name: "Stunned")
+    still_active = {}
+    Condition.order(:id).each do |condition|
       ActiveRecord::Base.transaction(requires_new: true) do
         write { |expiry, rows| expiry.add(rows, build(condition.name, condition: condition)) }
-        concentrating = effects.any?(&:is_concentration)
+        still_active[condition] = effects & spell
         raise ActiveRecord::Rollback
       end
-      !concentrating
     end
+    ending, others = still_active.partition { |_, left| left.empty? }.map(&:to_h)
 
-    assert_not_includes ending, homebrew
+    assert_equal CONDITIONS.select { |row| row["ends_concentration"] }.pluck("key"), ending.keys.pluck(:external_key)
 
-    assert_equal CONDITIONS.select { |row| row["ends_concentration"] }.pluck("key"), ending.pluck(:external_key)
+    assert_equal [ spell ], others.values.uniq
   end
 
   # What the hit point and status requests will do for these examples, apart from their own checks.
