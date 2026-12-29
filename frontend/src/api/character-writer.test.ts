@@ -5,6 +5,7 @@ import { createTestQueryClient } from '@/test-utils/render-with-query';
 import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
 
 import type { CharacterSheet } from './character-sheet';
+import type { RestWrite } from './character-sheet-writes';
 import { characterWriter, type CharacterWriter } from './character-writer';
 import {
     characterListQueryKey,
@@ -339,6 +340,29 @@ describe('taking turns', () => {
         expect(last().body).toMatchObject({ lock_version: 1, amount: 15 });
     });
 
+    it('ignores a repeat of a change that moved past our own save on its way', async () => {
+        saveNote('The bridge is out.');
+        void spendGold(15, 0);
+        const noted = { ...brenna, lock_version: 1, notes: 'The bridge is out.' };
+        await respond(200, noted);
+        await respond(200, { ...noted, lock_version: 2 });
+        // The screen has drawn the saved note, but not the spend.
+        void spendGold(15, 1);
+        await flush();
+
+        expect(sent().filter(({ path }) => path === 'brenna/money')).toHaveLength(1);
+    });
+
+    it('sends a rest again after an earlier one that changed nothing', async () => {
+        const rest: RestWrite = { lock_version: 0, length: 'short', hit_dice: [] };
+        void writer.submit('rest', rest);
+        await respond(200, brenna);
+        void writer.submit('rest', rest);
+        await flush();
+
+        expect(sent().map(({ path }) => path)).toEqual(['brenna/rest', 'brenna/rest']);
+    });
+
     it('sends every waiting change that adds to the last, instead of only the latest', async () => {
         const status = (inspiration: boolean) =>
             writer.submit('status', { lock_version: 0, kind: 'set_inspiration', inspiration });
@@ -360,17 +384,6 @@ describe('taking turns', () => {
             { lock_version: 4, kind: 'set_exhaustion', level: 1 },
             { lock_version: 5, kind: 'set_inspiration', inspiration: true },
         ]);
-    });
-
-    it("does not take another device's change in the reply for its own", async () => {
-        saveNote('Mine');
-        void setPactSlots(0);
-        // Rails reads its reply after saving, so a tablet's save in that instant is in it too.
-        await respond(200, { ...brenna, lock_version: 2, notes: 'Mine' });
-
-        expect(writer.getState().failures[PACT]).toMatchObject({ reason: 'stale' });
-
-        expect(requests).toHaveLength(1);
     });
 
     it("keeps one character's changes, failures and draft from another's", async () => {
@@ -874,6 +887,35 @@ describe('notes', () => {
         await respond(200, withNote('First', 1));
 
         expect(last().body).toEqual({ lock_version: 1, notes: 'Second' });
+    });
+
+    it('sends nothing for a waiting save once a refresh finds that text there', async () => {
+        client.setQueryData(characterSheetQueryKey('brenna'), withNote('Mine', 0));
+        void setPactSlots(0);
+        void writer.submit(RING, { lock_version: 0, current: 2 });
+        saveNote('Mine');
+        await drop();
+        await respond(200, withNote('Mine', 0));
+        writer.editNotes('Half-typed');
+        await respond(200, withNote('Mine', 1));
+
+        expect(last().path).toBe('brenna/resources/brenna-res-ring');
+
+        expect(writer.getState().notes.draft).toBe('Half-typed');
+    });
+
+    it('asks when another note is already there as its own save is confirmed', async () => {
+        saveNote('Mine');
+        await flush();
+        // An ordinary refresh finishes first, with a note that replaced ours.
+        client.setQueryData(characterSheetQueryKey('brenna'), withNote('Theirs', 2));
+        await respond(200, withNote('Mine', 1));
+
+        expect(writer.getState()).toEqual({
+            saving: {},
+            failures: {},
+            notes: { draft: 'Mine', saved: false, conflict: { saved: 'Theirs' } },
+        });
     });
 
     describe('changed on another device', () => {

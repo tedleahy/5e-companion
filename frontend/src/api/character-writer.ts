@@ -124,8 +124,8 @@ function createCharacterWriter(client: QueryClient, id: string) {
     const queue: Change[] = [];
     /** The version that each of our own saves replaced, with the one it led to. */
     const ownVersions = new Map<number, number>();
-    /** The last change saved on each path, as it was submitted, to know a repeat of it. */
-    const lastSaved = new Map<WritePath, string>();
+    /** The last change saved on each path, with the version it led to, to know a repeat of it. */
+    const lastSaved = new Map<WritePath, { body: SheetWrites[WritePath]; version: number }>();
     /** True when the sheet may be out of date and couldn't be fetched. */
     let refreshDue = false;
     /** The hit points the lists were last known to show. */
@@ -198,8 +198,7 @@ function createCharacterWriter(client: QueryClient, id: string) {
             }
 
             queue.shift();
-            const { path, target, body } = change;
-            if (!failure) lastSaved.set(path, hashKey([body]));
+            const { target, body } = change;
             let { failures } = state;
             if (failure) failures = { ...failures, [target]: { ...failure, body } };
             // A count that was refused no longer matters once a later one is saved.
@@ -242,7 +241,9 @@ function createCharacterWriter(client: QueryClient, id: string) {
             const failure = await send('notes', queue[0].body);
             const { notes: saved, lock_version: newest } = currentSheet()!;
             if (!failure || (failure.reason === 'unconfirmed' && saved === text)) {
-                acknowledge(text);
+                ownNotes = new Set([text]);
+                // Not simply saved. A refresh may already have brought a note that replaced it.
+                compareNotes();
                 return null;
             }
 
@@ -271,26 +272,19 @@ function createCharacterWriter(client: QueryClient, id: string) {
         if (draft === null || conflict) return;
 
         const { notes: saved } = currentSheet()!;
-        if (saved === (draft || null)) acknowledge(saved);
-        else if (!ownNotes.has(saved)) {
+        if (saved === (draft || null)) {
+            dropWaitingNotes();
+            update({
+                notes: { draft: null, saved: true, conflict: null },
+                failures: without(state.failures, 'notes'),
+            });
+        } else if (!ownNotes.has(saved)) {
             dropWaitingNotes();
             update({
                 notes: { ...state.notes, conflict: { saved } },
                 failures: without(state.failures, 'notes'),
             });
         }
-    }
-
-    /** Records that Rails has this text, and drops the draft unless the player has typed since. */
-    function acknowledge(text: string | null) {
-        ownNotes = new Set([text]);
-        if ((state.notes.draft || null) !== text) return;
-
-        dropWaitingNotes();
-        update({
-            notes: { draft: null, saved: true, conflict: null },
-            failures: without(state.failures, 'notes'),
-        });
     }
 
     /** Sends one change. Unless Rails refused it, a failure also fetches the sheet. */
@@ -300,10 +294,10 @@ function createCharacterWriter(client: QueryClient, id: string) {
     ): Promise<Outcome | null> {
         try {
             const sheet = await withTimeLimit((signal) => sendSheetWrite(id, path, body, signal));
-            // One save adds one. Any more means that another device's change is in the reply too, which
-            // the player hasn't seen, so a change made before it has to be reported as stale.
-            if (sheet.lock_version === body.lock_version + 1) {
+            // A save that changed nothing leaves the version alone, and does no harm if it's repeated.
+            if (sheet.lock_version > body.lock_version) {
                 ownVersions.set(body.lock_version, sheet.lock_version);
+                lastSaved.set(path, { body, version: sheet.lock_version });
             }
             client.setQueryData(queryKey, sheet);
             return null;
@@ -372,8 +366,11 @@ function createCharacterWriter(client: QueryClient, id: string) {
          */
         submit<Path extends Exclude<WritePath, 'notes'>>(path: Path, body: SheetWrites[Path]) {
             const waiting = queue.some((change) => change.path === path);
-            // The same change on the same version is a second tap on a button not yet redrawn.
-            if (!waiting && lastSaved.get(path) === hashKey([body])) {
+            const last = lastSaved.get(path);
+            // From a screen that doesn't show the change yet, it's a second tap on the same button.
+            const repeated =
+                last && body.lock_version < last.version && sameApartFromVersion(last.body, body);
+            if (!waiting && repeated) {
                 return Promise.resolve(currentSheet() ?? null);
             }
             return enqueue(path, body);
