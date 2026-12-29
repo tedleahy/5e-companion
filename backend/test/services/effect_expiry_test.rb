@@ -27,12 +27,14 @@ class EffectExpiryTest < ActiveSupport::TestCase
     assert_equal kept.first(3), effects
   end
 
-  test "ending something a spell caused leaves the concentration active" do
-    hexed = add("Hexed", expiry_triggers: %w[concentration_end], source_instance_key: @hex.source_instance_key)
+  test "ending something a spell caused leaves the concentration and its other effects active" do
+    hexed, cursed = %w[Hexed Cursed].map do |name|
+      add(name, expiry_triggers: %w[concentration_end], source_instance_key: @hex.source_instance_key)
+    end
 
     write { |expiry, rows| expiry.end_effects(rows, [ hexed ]) }
 
-    assert_equal [ @hex ], effects
+    assert_equal [ @hex, cursed ], effects
   end
 
   test "a write that fails later keeps the concentration, its linked effect and the version" do
