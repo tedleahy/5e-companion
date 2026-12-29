@@ -225,7 +225,7 @@ describe('the field', () => {
 
         expect(button('Show all')).toHaveStyle({ minHeight: 20 });
 
-        expect(button('Show all')).toHaveProp('hitSlop', { top: 12, bottom: 12 });
+        expect(button('Show all')).toHaveProp('hitSlop', { top: 6, bottom: 18 });
     });
 
     it.each([
@@ -484,7 +484,7 @@ describe('a save that fails', () => {
 
         expect(button('Try again')).toHaveStyle({ minHeight: 28 });
 
-        expect(button('Try again')).toHaveProp('hitSlop', { top: 8, bottom: 8 });
+        expect(button('Try again')).toHaveProp('hitSlop', { top: 6, bottom: 13 });
     });
 });
 

@@ -63,25 +63,24 @@ export function Notes({ sheet }: { sheet: CharacterSheet }) {
                         startsOpen={startsOpen}
                         onChangeText={notes.edit}
                         onBlur={notes.saveTyped}
-                    >
-                        {failed ? (
-                            <>
-                                <Text
-                                    key="failed"
-                                    role="alert"
-                                    style={[styles.status, styles.failed]}
-                                >
-                                    {failed}
-                                </Text>
+                        action={
+                            failed && (
                                 <InsetPressable
-                                    // Reaches 44 points with the button's own 28.
-                                    hitSlop={{ top: 8, bottom: 8 }}
+                                    // Reaches 44 points with the button's own 28, and stops at the
+                                    // field. On the web it's measured from inside the border.
+                                    hitSlop={{ top: 6, bottom: 13 }}
                                     onPress={notes.tryAgain}
                                     style={styles.tryAgain}
                                 >
                                     <Text style={styles.tryAgainText}>Try again</Text>
                                 </InsetPressable>
-                            </>
+                            )
+                        }
+                    >
+                        {failed ? (
+                            <Text key="failed" role="alert" style={[styles.status, styles.failed]}>
+                                {failed}
+                            </Text>
                         ) : (
                             <Text key="status" role="status" style={styles.status}>
                                 {status}
@@ -223,7 +222,8 @@ const styles = StyleSheet.create({
         // Stretching wrapped buttons makes Yoga work out the wrong heights, which cuts the last off.
         alignItems: 'flex-start',
         gap: 12,
-        marginTop: 12,
+        // Room for the hit areas of Show less above and of these.
+        marginTop: 22,
     },
     choice: {
         flexGrow: 1,

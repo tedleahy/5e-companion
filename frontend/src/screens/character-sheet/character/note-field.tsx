@@ -31,6 +31,7 @@ type NoteFieldProps = {
     startsOpen: boolean;
     onChangeText: (text: string) => void;
     onBlur: () => void;
+    action?: ReactNode;
     children?: ReactNode;
 };
 
@@ -45,7 +46,8 @@ type NoteFieldProps = {
  * @param props.startsOpen - Whether a long note is open to begin with.
  * @param props.onChangeText - Runs on every change.
  * @param props.onBlur - Runs when the field loses focus.
- * @param props.children - What goes under the field, beside its Show all.
+ * @param props.action - A button to go beside Show all, whose hit area reaches at most 6 points up.
+ * @param props.children - The text under the field.
  */
 export function NoteField({
     label,
@@ -54,6 +56,7 @@ export function NoteField({
     startsOpen,
     onChangeText,
     onBlur,
+    action,
     children,
 }: NoteFieldProps) {
     const { fontScale } = useWindowDimensions();
@@ -124,23 +127,28 @@ export function NoteField({
             </View>
             <View style={styles.foot}>
                 {children}
-                {long && (
-                    <View ref={toggleRef} style={styles.toggleSpace}>
-                        <InsetPressable
-                            aria-expanded={open}
-                            // Reaches 44 points with the button's own 20.
-                            hitSlop={{ top: 12, bottom: 12 }}
-                            onPress={() => {
-                                // Nobody can type in a line that's folded away.
-                                if (open) inputRef.current?.blur();
-                                setOpen(!open);
-                            }}
-                            style={styles.toggle}
-                        >
-                            <Text style={styles.toggleText}>{open ? 'Show less' : 'Show all'}</Text>
-                        </InsetPressable>
-                    </View>
-                )}
+                <View style={styles.actions}>
+                    {action}
+                    {long && (
+                        <View ref={toggleRef} style={styles.toggleSpace}>
+                            <InsetPressable
+                                aria-expanded={open}
+                                // Reaches 44 points with the button's own 20, and stops at the field.
+                                hitSlop={{ top: 6, bottom: 18 }}
+                                onPress={() => {
+                                    // Nobody can type in a line that's folded away.
+                                    if (open) inputRef.current?.blur();
+                                    setOpen(!open);
+                                }}
+                                style={styles.toggle}
+                            >
+                                <Text style={styles.toggleText}>
+                                    {open ? 'Show less' : 'Show all'}
+                                </Text>
+                            </InsetPressable>
+                        </View>
+                    )}
+                </View>
             </View>
         </>
     );
@@ -197,6 +205,15 @@ const styles = StyleSheet.create({
         rowGap: 4,
         minHeight: 20,
         marginTop: 6,
+    },
+    actions: {
+        flexGrow: 1,
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        columnGap: 10,
+        // Room for both hit areas when the largest text puts one button above the other.
+        rowGap: 16,
     },
     // Holds the focus outline, so scrolling this into view brings all of it.
     toggleSpace: {
