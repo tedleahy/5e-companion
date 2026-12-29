@@ -1,7 +1,7 @@
 import { hashKey, type QueryClient } from '@tanstack/react-query';
 
-import type { CharacterSheet } from './character-sheet';
-import type { SheetWrites } from './character-sheet-writes';
+import type { CharacterSheet, Money, StandardConditionKey } from './character-sheet';
+import type { MoneyWrite, SheetWrites, StatusWrite } from './character-sheet-writes';
 import {
     CHARACTER_LISTS_KEY,
     characterSheetQueryKey,
@@ -16,6 +16,29 @@ const REPLY_LIMIT_MS = 15_000;
 
 /** A request that changes a sheet, by its path under the character, such as `money`. */
 export type WritePath = keyof SheetWrites;
+
+type MoneyTarget = `money/${keyof Money}`;
+type StatusTarget =
+    | 'status/inspiration'
+    | 'status/exhaustion'
+    /** Adding a condition. What happens to it afterwards is under its effect. */
+    | `status/conditions/${StandardConditionKey}`
+    | 'status/custom_condition'
+    /** An effect the sheet has, by its id, including the spell being concentrated on. */
+    | `status/effects/${string}`;
+
+/**
+ * What a change is to, such as `money/gold`. Money and Status each send every change to one path, so
+ * the path alone would let a change to one coin or condition hide another's.
+ */
+export type WriteTarget = Exclude<WritePath, 'money' | 'status'> | MoneyTarget | StatusTarget;
+
+/** The body of a change to a target. */
+type TargetBody<Target extends WriteTarget> = Target extends WritePath
+    ? SheetWrites[Target]
+    : Target extends MoneyTarget
+      ? MoneyWrite
+      : StatusWrite;
 
 /** Why a change wasn't saved, as far as the app can tell. */
 export type WriteFailure = {
@@ -36,10 +59,10 @@ export type WriteFailure = {
 
 /** What a character's controls show while changes are being saved. */
 export type CharacterWriterState = {
-    /** The latest change being saved or waiting its turn, by path. A counter shows its count. */
-    saving: { readonly [Path in WritePath]?: SheetWrites[Path] };
-    /** The last failure by path, until another attempt or `dismissFailure`. */
-    failures: { readonly [Path in WritePath]?: WriteFailure };
+    /** The latest change being saved or waiting its turn, by target. A counter shows its count. */
+    saving: { readonly [Target in WriteTarget]?: TargetBody<Target> };
+    /** The last failure by target, until another attempt or `dismissFailure`. */
+    failures: { readonly [Target in WriteTarget]?: WriteFailure };
     notes: {
         /** The note as typed, until Rails has that text. Null when the sheet's own note is shown. */
         draft: string | null;
@@ -56,6 +79,7 @@ export type CharacterWriterState = {
 /** A change being saved or waiting its turn. */
 type Change = {
     path: WritePath;
+    target: WriteTarget;
     body: SheetWrites[WritePath];
     /** Resolves to the sheet once saved, or to null if it wasn't. */
     done: Promise<CharacterSheet | null>;
@@ -120,9 +144,9 @@ function createCharacterWriter(client: QueryClient, id: string) {
         state = {
             ...state,
             ...changes,
-            // A later change to the same path wins. fromEntries loses which body goes with which.
+            // A later change to the same target wins. fromEntries loses which body goes with which.
             saving: Object.fromEntries(
-                queue.map(({ path, body }) => [path, body]),
+                queue.map(({ target, body }) => [target, body]),
             ) as CharacterWriterState['saving'],
         };
         listeners.forEach((listener) => listener());
@@ -130,15 +154,19 @@ function createCharacterWriter(client: QueryClient, id: string) {
 
     /** Adds a change to the queue, unless one that's already there covers it. */
     function enqueue<Path extends WritePath>(path: Path, body: SheetWrites[Path]) {
-        const latest = queue.findLast((change) => change.path === path);
-        if (latest && sameApartFromVersion(latest.body, body)) return latest.done;
+        // By path, so that spending 5 gold, then silver, then 5 gold again still spends all three.
+        const previous = queue.findLast((change) => change.path === path);
+        if (previous && sameApartFromVersion(previous.body, body)) return previous.done;
+
+        const target = targetOf(path, body);
+        const latest = queue.findLast((change) => change.target === target);
 
         // The screen counts on from the value being saved, so the new one depends on that one's
         // version too. On a newer sheet it would undo what another device did in between.
-        if (latest && countsOn(path, latest.body, body)) {
+        if (latest && countsOn(target)) {
             body = { ...body, lock_version: latest.body.lock_version };
         }
-        if (latest && latest !== queue[0] && replacesValue(path)) {
+        if (latest && latest !== queue[0] && replacesValue(target)) {
             latest.body = body;
             update({});
             return latest.done;
@@ -148,8 +176,8 @@ function createCharacterWriter(client: QueryClient, id: string) {
         const done = new Promise<CharacterSheet | null>((resolve) => {
             finish = resolve;
         });
-        queue.push({ path, body, done, finish });
-        update({ failures: without(state.failures, path) });
+        queue.push({ path, target, body, done, finish });
+        update({ failures: without(state.failures, target) });
         if (queue.length === 1) void saveAll();
         return done;
     }
@@ -170,12 +198,12 @@ function createCharacterWriter(client: QueryClient, id: string) {
             }
 
             queue.shift();
-            const { path, body } = change;
+            const { path, target, body } = change;
             if (!failure) lastSaved.set(path, hashKey([body]));
             let { failures } = state;
-            if (failure) failures = { ...failures, [path]: { ...failure, body } };
+            if (failure) failures = { ...failures, [target]: { ...failure, body } };
             // A count that was refused no longer matters once a later one is saved.
-            else if (replacesValue(path)) failures = without(failures, path);
+            else if (replacesValue(target)) failures = without(failures, target);
             update({ failures });
             change.finish(failure ? null : (currentSheet() ?? null));
         }
@@ -351,9 +379,9 @@ function createCharacterWriter(client: QueryClient, id: string) {
             return enqueue(path, body);
         },
 
-        /** Forgets the failure of one kind of change, such as when the player closes its pad. */
-        dismissFailure(path: WritePath) {
-            update({ failures: without(state.failures, path) });
+        /** Forgets the failure of changes to one target, such as when the player closes its pad. */
+        dismissFailure(target: WriteTarget) {
+            update({ failures: without(state.failures, target) });
         },
 
         /** Keeps the note as typed, without saving it. */
@@ -383,19 +411,39 @@ function createCharacterWriter(client: QueryClient, id: string) {
     };
 }
 
+/** What a change is to, which decides what it shows beside and which changes it follows on from. */
+function targetOf<Path extends WritePath>(path: Path, body: SheetWrites[Path]): WriteTarget {
+    if (path === 'money') return `money/${(body as MoneyWrite).coin}`;
+    if (path !== 'status') return path as Exclude<WritePath, 'money' | 'status'>;
+
+    const change = body as StatusWrite;
+    switch (change.kind) {
+        case 'set_inspiration':
+            return 'status/inspiration';
+        case 'set_exhaustion':
+            return 'status/exhaustion';
+        case 'add_condition':
+            return `status/conditions/${change.key}`;
+        case 'add_custom_condition':
+            return 'status/custom_condition';
+        default:
+            return `status/effects/${change.effect_id}`;
+    }
+}
+
 /** Whether a change gives the new value itself, so that a later one makes it pointless. */
-function replacesValue(path: WritePath): boolean {
-    return path === 'notes' || path.startsWith('resources/');
+function replacesValue(target: WriteTarget): boolean {
+    return target === 'notes' || target.startsWith('resources/');
 }
 
 /** Whether the screen works out a new value from the last one: a count, a note or exhaustion. */
-function countsOn(path: WritePath, last: object, next: object): boolean {
-    return replacesValue(path) || ('level' in last && 'level' in next);
+function countsOn(target: WriteTarget): boolean {
+    return replacesValue(target) || target === 'status/exhaustion';
 }
 
-/** The failures without the one for `path`. */
-function without(failures: CharacterWriterState['failures'], path: WritePath) {
-    const { [path]: _dismissed, ...rest } = failures;
+/** The failures without the one for `target`. */
+function without(failures: CharacterWriterState['failures'], target: WriteTarget) {
+    const { [target]: _dismissed, ...rest } = failures;
     return rest;
 }
 
