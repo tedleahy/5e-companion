@@ -596,7 +596,8 @@
             Open on the selected coin and switch in place. Show Gain and Spend, quick amounts
             of 1, 5, 10 and 50, a stepper, before and after, and a button naming the action.
             Phones show all coins below. Wide pads take typed amounts and Enter, with the
-            keyboard hint on desktop only.</p>
+            keyboard hint on desktop only. The writer tracks each coin apart, under
+            <code>money/gold</code> and so on, so one coin's failure never hides another's.</p>
           <ul class="checks">
             <li>Match frame 27. Switch to empty electrum, reject an overspend, then gain and
               reload. Reject an empty or fractional typed value. Back cancels. Closing returns
@@ -656,13 +657,19 @@
             concentration mark for spell detail. Put inspiration above the condition grid and
             exhaustion below it. Use the <a href="#step-3-0c">14 fixed choices</a> even
             when no conditions are active. Toggle live. Show end choices for the new condition and let
-            the player revisit them and count down rounds. Make separate instances clear.
+            the player revisit them and count down rounds. Make separate instances clear. When
+            a condition comes from the player and from something else, a tap in the grid removes
+            only the player's own. The button then stays on, and can't be tapped until the
+            other one ends. The writer tracks inspiration, exhaustion and each condition or
+            effect apart, so show each one's own pending change and failure.
             At zero explain why automatic Unconscious stays until healing and disable
             changes to that instance. While concentrating, show End concentration beside
             the spell name and name the conditions that would end it.</p>
           <ul class="checks">
             <li>Match frames 47 and 48. Spend inspiration, close after the mark disappears,
-              then add, edit and remove Poisoned. Verify the grid's pressed state, compact
+              then add, edit and remove Poisoned. On Mudge, tap Poisoned while the giant
+              spider's is active too, and check that only the player's goes and the button
+              stays on and disabled. Verify the grid's pressed state, compact
               priority, the “+1” mark, and access with Hex alone at short wide heights.
               End Hex from Status and verify the mark stays gone after reloading.</li>
           </ul>
