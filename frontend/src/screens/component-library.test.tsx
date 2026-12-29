@@ -462,10 +462,16 @@ describe('ComponentLibrary', () => {
 
         expect(within(screen.getByLabelText('Status')).getByText('Unconscious')).toBeOnTheScreen();
 
-        // Short window shrinks the interactive stage so the footer fits inside 390 tall.
+        // Short window shrinks the interactive stage so the footer fits inside 390 tall while the
+        // neighboring Play column scrolls independently instead of clipping Neighbor taps.
         await setWindow({ width: 844, height: 390 });
 
         expect(screen.getByTestId('side-panel-interactive')).toHaveStyle({ height: 294 });
+
+        expect(screen.getByTestId('side-panel-live-column')).toHaveProp(
+            'nestedScrollEnabled',
+            true,
+        );
 
         await setWindow({ width: 390, height: 812 });
 

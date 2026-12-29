@@ -107,7 +107,11 @@ export function mockContainerWebEnv(): ContainerWebEnv {
         value: FakeMutationObserver,
     });
 
-    const nodeListeners = new WeakMap<object, Record<string, Listener[]>>();
+    const notifyFocusIn = (target: WebNode) => {
+        const event = { target };
+        for (const fn of [...(bubbleListeners.focusin ?? [])]) fn(event);
+    };
+
     const patchProto = (proto: object) => {
         const descriptors: PropertyDescriptorMap = {
             focus: {
@@ -115,23 +119,7 @@ export function mockContainerWebEnv(): ContainerWebEnv {
                 value(this: WebNode, options?: unknown) {
                     if (isNodeInert(this, inertNodes)) return;
                     origFocus.call(this, options);
-                    fireFocusIn(this, bubbleListeners, nodeListeners);
-                },
-            },
-            addEventListener: {
-                configurable: true,
-                value(this: object, type: string, fn: Listener) {
-                    const map = nodeListeners.get(this) ?? {};
-                    map[type] = [...(map[type] ?? []), fn];
-                    nodeListeners.set(this, map);
-                },
-            },
-            removeEventListener: {
-                configurable: true,
-                value(this: object, type: string, fn: Listener) {
-                    const map = nodeListeners.get(this);
-                    if (!map) return;
-                    map[type] = (map[type] ?? []).filter((entry) => entry !== fn);
+                    notifyFocusIn(this);
                 },
             },
             parentElement: {
@@ -232,7 +220,7 @@ export function mockContainerWebEnv(): ContainerWebEnv {
         focusControl(selector) {
             base.focusOn(selector);
             const active = doc.activeElement as WebNode;
-            fireFocusIn(active, bubbleListeners, nodeListeners);
+            notifyFocusIn(active);
             return active;
         },
         setElementInert(selector, value) {
@@ -280,22 +268,4 @@ function isNodeInert(node: WebNode, inertNodes: WeakSet<object>): boolean {
         fiber = fiber.return;
     }
     return false;
-}
-
-function fireFocusIn(
-    target: WebNode,
-    docBubble: Record<string, Listener[]>,
-    nodeListeners: WeakMap<object, Record<string, Listener[]>>,
-) {
-    const event = { target };
-    type Fiber = { return: Fiber | null; stateNode: unknown };
-    let fiber = (target as unknown as { _reactInternals?: Fiber })._reactInternals ?? null;
-    while (fiber) {
-        const stateNode = fiber.stateNode;
-        if (stateNode && typeof stateNode === 'object') {
-            for (const fn of [...(nodeListeners.get(stateNode)?.focusin ?? [])]) fn(event);
-        }
-        fiber = fiber.return;
-    }
-    for (const fn of [...(docBubble.focusin ?? [])]) fn(event);
 }

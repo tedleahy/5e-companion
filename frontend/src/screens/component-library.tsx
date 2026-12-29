@@ -1575,7 +1575,13 @@ function SidePanelDemos() {
                 stageHeight={isShortWindow ? Math.max(240, height - 96) : 500}
             >
                 <View style={styles.panelColumns}>
-                    <View testID="side-panel-live-column" style={styles.panelColumn}>
+                    <ScrollView
+                        testID="side-panel-live-column"
+                        nestedScrollEnabled
+                        keyboardShouldPersistTaps="handled"
+                        style={styles.panelColumn}
+                        contentContainerStyle={styles.panelColumnContent}
+                    >
                         <Block title="Play" note="Stays live" headingLevel={3}>
                             <View style={styles.stack}>
                                 {SHEET_DEMO_KINDS.map((kind) => (
@@ -1596,7 +1602,7 @@ function SidePanelDemos() {
                                 />
                             </View>
                         </Block>
-                    </View>
+                    </ScrollView>
                     {isDesktop && (
                         <View style={styles.panelColumn}>
                             <Block title="Stats" note="Stays live" headingLevel={3}>
@@ -2136,6 +2142,10 @@ const styles = StyleSheet.create({
     panelColumn: {
         flex: 1,
         minWidth: 0,
+        minHeight: 0,
+    },
+    panelColumnContent: {
+        paddingBottom: 8,
     },
     panelSpecimenSlot: {
         position: 'absolute',
