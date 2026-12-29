@@ -1,5 +1,12 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, type RefObject } from 'react';
-import { Platform, type ViewInstance } from 'react-native';
+import {
+    useEffect,
+    useEffectEvent,
+    useLayoutEffect,
+    useRef,
+    useState,
+    type RefObject,
+} from 'react';
+import { Platform, type LayoutChangeEvent, type ViewInstance } from 'react-native';
 
 /** Selector matching controls that can take keyboard focus on the web. */
 const FOCUSABLE_SELECTOR = 'button, a[href], input, textarea, select, [tabindex]';
@@ -238,4 +245,31 @@ export function useDialogFocus({
     }, [open, modal, containerRef]);
 
     return () => focusFirstIn(containerRef.current as unknown as HTMLElement | null);
+}
+
+/**
+ * Tracks whether a `ScrollView` overflows vertically so web keyboard users can focus and scroll
+ * overflowing body regions (satisfying WCAG scrollable-region keyboard access) without adding an
+ * extra tab stop when content fits without scrolling.
+ */
+export function useOverflowFocusable() {
+    const metricsRef = useRef({ layout: 0, content: 0 });
+    const [overflows, setOverflows] = useState(false);
+
+    const sync = () => {
+        const { layout, content } = metricsRef.current;
+        setOverflows(layout > 0 && content > layout + 1);
+    };
+
+    return {
+        overflows,
+        onLayout: (event: LayoutChangeEvent) => {
+            metricsRef.current.layout = event.nativeEvent.layout.height;
+            sync();
+        },
+        onContentSizeChange: (_width: number, height: number) => {
+            metricsRef.current.content = height;
+            sync();
+        },
+    };
 }

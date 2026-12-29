@@ -11,7 +11,7 @@ module.exports = [
         shows: 'Open short sheet',
         widths: [360, 390],
         pinned: {
-            height: 1650,
+            height: 1900,
             selector: '[data-testid="bottom-sheet-demos"]',
             waitFor: '[data-testid="bottom-sheet-body"]',
         },
@@ -31,7 +31,7 @@ module.exports = [
         pinned: {
             height: 812,
             selector: '[role="dialog"][aria-modal="true"]',
-            waitFor: '[role="dialog"][aria-modal="true"]',
+            waitFor: '[data-testid="bottom-sheet-body"]',
         },
         fits: true,
     },
@@ -69,7 +69,7 @@ module.exports = [
         pinned: {
             height: 900,
             selector: '[role="dialog"]',
-            waitFor: '[role="dialog"]',
+            waitFor: '[data-testid="side-panel-header"]',
         },
         fits: true,
     },
@@ -85,8 +85,8 @@ module.exports = [
         },
         pinned: {
             height: 390,
-            selector: '[role="dialog"]',
-            waitFor: '[role="dialog"]',
+            selector: '[role="dialog"] [data-testid="side-panel-header"]',
+            waitFor: '[role="button"]',
         },
         fits: true,
     },

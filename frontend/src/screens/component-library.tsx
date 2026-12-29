@@ -1338,7 +1338,10 @@ function BottomSheetDemos() {
             {SHEET_DEMO_KINDS.map((kind) => {
                 const entry = SHEET_DEMO_META[kind];
                 return (
-                    <PlateStory key={kind} label={entry.sheetStory}>
+                    <View key={kind} style={styles.plateStory}>
+                        <Text style={[typography.smallLabel, styles.label]}>
+                            {entry.sheetStory}
+                        </Text>
                         <View
                             style={[
                                 styles.sheetSpecimen,
@@ -1361,7 +1364,7 @@ function BottomSheetDemos() {
                                 <ContainerBodyContent kind={kind} />
                             </BottomSheetSurface>
                         </View>
-                    </PlateStory>
+                    </View>
                 );
             })}
         </View>
@@ -1831,7 +1834,9 @@ const styles = StyleSheet.create({
     },
     sheetSpecimen: {
         position: 'relative',
-        height: 440,
+        width: '100%',
+        maxWidth: 390,
+        height: 360,
         justifyContent: 'flex-end',
         paddingTop: 96,
         overflow: 'hidden',
@@ -1840,7 +1845,7 @@ const styles = StyleSheet.create({
         borderColor: colors.rule,
     },
     sheetSpecimenShort: {
-        height: 360,
+        height: 300,
     },
     specimenScrim: {
         backgroundColor: colors.scrim,

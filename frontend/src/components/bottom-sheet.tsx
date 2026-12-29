@@ -13,10 +13,12 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FocusKeeper } from '@/components/focus-keeper';
+import { focusRings } from '@/components/focus-ring';
 import { InsetPressable } from '@/components/inset-pressable';
+import { useFocusVisible } from '@/hooks/use-press-feedback';
 import { colors, fonts } from '@/theme';
 
-import { useDialogFocus } from './sheet-containers/dialog-focus';
+import { useDialogFocus, useOverflowFocusable } from './sheet-containers/dialog-focus';
 import { ModalPortal } from './sheet-containers/modal-portal';
 
 /** Space left showing above a tall bottom sheet so the dimmed page stays visible, in points. */
@@ -54,14 +56,22 @@ export function BottomSheetSurface({
     children,
     style,
 }: BottomSheetSurfaceProps) {
+    const { overflows, onLayout, onContentSizeChange } = useOverflowFocusable();
+    const { focusVisible, handlers } = useFocusVisible();
+    const webScrollProps =
+        Platform.OS === 'web' && overflows ? ({ tabIndex: 0, ...handlers } as object) : undefined;
+
     return (
         <View style={[styles.surface, style]}>
             <Text style={styles.title}>{subtitle ?? title}</Text>
             <ScrollView
                 testID="bottom-sheet-body"
-                style={styles.body}
+                onLayout={onLayout}
+                onContentSizeChange={onContentSizeChange}
+                style={[styles.body, focusVisible && focusRings.card]}
                 contentContainerStyle={styles.bodyContent}
                 keyboardShouldPersistTaps="handled"
+                {...webScrollProps}
             >
                 {children}
             </ScrollView>

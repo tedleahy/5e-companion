@@ -204,4 +204,30 @@ describe('BottomSheet', () => {
 
         expect(onClose).toHaveBeenCalledTimes(1);
     });
+
+    it('makes an overflowing body keyboard-focusable on web and leaves a short body out of tab order', async () => {
+        const page = mockWebPage();
+        try {
+            await render(
+                <BottomSheetSurface title="Status" subtitle="Mudge Tealeaf">
+                    <Text>Long list</Text>
+                </BottomSheetSurface>,
+            );
+
+            const body = screen.getByTestId('bottom-sheet-body');
+
+            expect(body.props.tabIndex).toBeUndefined();
+
+            await fireEvent(body, 'layout', { nativeEvent: { layout: { height: 200 } } });
+            await fireEvent(body, 'contentSizeChange', 300, 420);
+
+            expect(screen.getByTestId('bottom-sheet-body').props.tabIndex).toBe(0);
+
+            await fireEvent(body, 'contentSizeChange', 300, 150);
+
+            expect(screen.getByTestId('bottom-sheet-body').props.tabIndex).toBeUndefined();
+        } finally {
+            page.restore();
+        }
+    });
 });

@@ -24,11 +24,11 @@ import { HitArea, type HitSlop } from '@/components/hit-area';
 import { Paper } from '@/components/paper';
 import { SHEET_MAX_WIDTH } from '@/components/sheet-plate/plate-frame';
 import { useBreakpoint, type Breakpoint } from '@/hooks/use-breakpoint';
-import { usePressFeedback } from '@/hooks/use-press-feedback';
+import { useFocusVisible, usePressFeedback } from '@/hooks/use-press-feedback';
 import { scaleText, useTextScale } from '@/hooks/use-text-scale';
 import { colors, dropShadow, fonts, typography } from '@/theme';
 
-import { useDialogFocus } from './sheet-containers/dialog-focus';
+import { useDialogFocus, useOverflowFocusable } from './sheet-containers/dialog-focus';
 
 /** Windows shorter than this collapse the panel header to one row, matching `WideSheetPlate`. */
 const MIN_TALL_HEIGHT = 480;
@@ -108,6 +108,12 @@ export function SidePanelSurface({
     const compact = compactProp ?? height < MIN_TALL_HEIGHT;
     const titleScale = useTextScale(MAX_TITLE_SCALE);
     const { pressed, focusVisible, handlers } = usePressFeedback();
+    const { overflows, onLayout, onContentSizeChange } = useOverflowFocusable();
+    const bodyFocus = useFocusVisible();
+    const webScrollProps =
+        Platform.OS === 'web' && overflows
+            ? ({ tabIndex: 0, ...bodyFocus.handlers } as object)
+            : undefined;
 
     return (
         <View style={[styles.frame, style]}>
@@ -164,9 +170,12 @@ export function SidePanelSurface({
 
                 <ScrollView
                     testID="side-panel-body"
-                    style={styles.body}
+                    onLayout={onLayout}
+                    onContentSizeChange={onContentSizeChange}
+                    style={[styles.body, bodyFocus.focusVisible && focusRings.card]}
                     contentContainerStyle={styles.bodyContent}
                     keyboardShouldPersistTaps="handled"
+                    {...webScrollProps}
                 >
                     {children}
                 </ScrollView>

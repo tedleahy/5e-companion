@@ -286,4 +286,26 @@ describe('SidePanel', () => {
             page.restore();
         }
     });
+
+    it('makes an overflowing panel body keyboard-focusable on web', async () => {
+        const page = mockWebPage();
+        try {
+            await render(
+                <SidePanel open onClose={jest.fn()} title="Status" testID="panel-dialog">
+                    <Text>Long list</Text>
+                </SidePanel>,
+            );
+
+            const body = screen.getByTestId('side-panel-body');
+
+            expect(body.props.tabIndex).toBeUndefined();
+
+            await fireEvent(body, 'layout', { nativeEvent: { layout: { height: 240 } } });
+            await fireEvent(body, 'contentSizeChange', 400, 600);
+
+            expect(screen.getByTestId('side-panel-body').props.tabIndex).toBe(0);
+        } finally {
+            page.restore();
+        }
+    });
 });
