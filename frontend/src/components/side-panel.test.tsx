@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import {
+    AccessibilityInfo,
     BackHandler,
     Platform,
     Pressable,
@@ -10,11 +11,11 @@ import {
     type ViewInstance,
 } from 'react-native';
 
-import { mockWebPage } from '@/test-utils/web-page';
 import { setWindow } from '@/test-utils/window';
 import { colors } from '@/theme';
 
-import { coveredAreaProps, SidePanel } from './side-panel';
+import { mockContainerWebEnv } from './sheet-containers/web-test-env';
+import { coveredAreaProps, coveredContentStyle, SidePanel } from './side-panel';
 
 beforeEach(() => setWindow({ width: 1440, height: 900, fontScale: 1 }));
 
@@ -67,7 +68,7 @@ describe('SidePanel', () => {
         expect(style.boxShadow).toBe(`-5px 0 0 ${colors.accent}`);
     });
 
-    it('renders header, Close button, scrolling body, optional footer, and honors overrides', async () => {
+    it('renders header, Close button, pinned footer outside ScrollView, and honors overrides', async () => {
         const onClose = jest.fn();
         await render(
             <SidePanel
@@ -100,7 +101,11 @@ describe('SidePanel', () => {
 
         expect(screen.getByText('Short / Long')).toBeOnTheScreen();
 
-        expect(screen.getByText('Spend hit dice')).toBeOnTheScreen();
+        const body = screen.getByTestId('side-panel-body');
+
+        expect(within(body).getByText('Spend hit dice')).toBeOnTheScreen();
+
+        expect(within(body).queryByText('Take a short rest')).toBeNull();
 
         expect(screen.getByText('Take a short rest')).toBeOnTheScreen();
 
@@ -126,54 +131,140 @@ describe('SidePanel', () => {
             </SidePanel>,
         );
 
+        const header = screen.getByTestId('side-panel-header');
+
+        expect(StyleSheet.flatten(header.props.style).flexDirection).toBe('row');
+
         expect(screen.queryByText('Brenna Duskhollow')).toBeNull();
 
-        expect(screen.getByText('Short / Long')).toBeOnTheScreen();
+        expect(within(header).getByText('Short / Long')).toBeOnTheScreen();
 
         const footerStyle = StyleSheet.flatten(screen.getByTestId('side-panel-footer').props.style);
 
         expect(footerStyle.paddingTop).toBe(8);
     });
 
-    it('closes on Android hardware Back press while open and unsubscribes when closed', async () => {
+    it('moves native focus in on open, closes on Android Back, and returns focus on Back/Close', async () => {
         const platform = jest.replaceProperty(Platform, 'OS', 'android');
         const remove = jest.fn();
-        let handler: ((...args: never[]) => boolean | null | undefined) | undefined;
+        let backHandler: ((...args: never[]) => boolean | null | undefined) | undefined;
         const addSpy = jest
             .spyOn(BackHandler, 'addEventListener')
             .mockImplementation((_event, cb) => {
-                handler = cb as (...args: never[]) => boolean | null | undefined;
+                backHandler = cb as (...args: never[]) => boolean | null | undefined;
                 return { remove };
             });
+        let nextTag = 100;
+        const nodeTags = new WeakMap<object, number>();
+        const origCanonical = Object.getOwnPropertyDescriptor(View.prototype, 'canonical');
+        Object.defineProperty(View.prototype, 'canonical', {
+            configurable: true,
+            get() {
+                let tag = nodeTags.get(this);
+                if (tag == null) {
+                    tag = ++nextTag;
+                    nodeTags.set(this, tag);
+                }
+                return { nativeTag: tag };
+            },
+        });
+        const a11ySpy = jest
+            .spyOn(AccessibilityInfo, 'setAccessibilityFocus')
+            .mockImplementation(() => {});
+        const rafSpy = jest.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((cb) => {
+            cb(0);
+            return 1;
+        });
+
+        const openerFocus = jest.fn();
+        const viewFocusSpy = jest.fn();
+        const origViewFocus = (View.prototype as unknown as { focus?: () => void }).focus;
+        (View.prototype as unknown as { focus?: () => void }).focus = viewFocusSpy;
+
+        function NativeHarness() {
+            const [open, setOpen] = useState(false);
+            const openerRef = useRef<ViewInstance>(null);
+
+            return (
+                <View>
+                    <Pressable
+                        ref={(node) => {
+                            openerRef.current = node;
+                            if (node) (node as unknown as { focus: jest.Mock }).focus = openerFocus;
+                        }}
+                        testID="native-opener"
+                        role="button"
+                        onPress={() => setOpen(true)}
+                    >
+                        <Text>Open</Text>
+                    </Pressable>
+                    <Pressable
+                        testID="native-external-close"
+                        role="button"
+                        onPress={() => setOpen(false)}
+                    >
+                        <Text>Other tab</Text>
+                    </Pressable>
+                    <SidePanel
+                        open={open}
+                        onClose={() => setOpen(false)}
+                        title="Status"
+                        returnFocusTo={openerRef}
+                    >
+                        <Text>Body</Text>
+                    </SidePanel>
+                </View>
+            );
+        }
 
         try {
-            const onClose = jest.fn();
-            const { rerender } = await render(
-                <SidePanel open onClose={onClose} title="Status">
-                    <Text>Body</Text>
-                </SidePanel>,
-            );
+            await render(<NativeHarness />);
+            await fireEvent.press(screen.getByTestId('native-opener'));
 
             expect(addSpy).toHaveBeenCalledWith('hardwareBackPress', expect.any(Function));
 
-            expect(handler?.()).toBe(true);
+            // Focus enters Close button for both hardware keyboard and screen reader.
+            expect(viewFocusSpy).toHaveBeenCalledTimes(1);
 
-            expect(onClose).toHaveBeenCalledTimes(1);
+            expect(a11ySpy).toHaveBeenCalledWith(101);
 
-            await rerender(
-                <SidePanel open={false} onClose={onClose} title="Status">
-                    <Text>Body</Text>
-                </SidePanel>,
-            );
+            let handled: boolean | null | undefined;
+            await act(async () => {
+                handled = backHandler?.();
+            });
+
+            expect(handled).toBe(true);
 
             expect(remove).toHaveBeenCalledTimes(1);
+
+            expect(openerFocus).toHaveBeenCalledTimes(1);
+
+            expect(a11ySpy).toHaveBeenNthCalledWith(2, 102);
+
+            // External close leaves native focus on whatever triggered it instead of returning to opener.
+            openerFocus.mockClear();
+            a11ySpy.mockClear();
+            await fireEvent.press(screen.getByTestId('native-opener'));
+
+            expect(a11ySpy).toHaveBeenCalledTimes(1);
+
+            await fireEvent.press(screen.getByTestId('native-external-close'));
+
+            expect(openerFocus).not.toHaveBeenCalled();
+
+            expect(a11ySpy).toHaveBeenCalledTimes(1);
         } finally {
+            (View.prototype as unknown as { focus?: () => void }).focus = origViewFocus;
+            if (origCanonical) Object.defineProperty(View.prototype, 'canonical', origCanonical);
+            else delete (View.prototype as unknown as Record<string, unknown>).canonical;
+            rafSpy.mockRestore();
+            a11ySpy.mockRestore();
             addSpy.mockRestore();
             platform.restore();
         }
     });
 
-    it('returns native hiding props for covered columns', () => {
+    it('returns native hiding props and display-none content style for covered columns', () => {
         expect(coveredAreaProps(true)).toEqual({
             pointerEvents: 'none',
             importantForAccessibility: 'no-hide-descendants',
@@ -189,49 +280,64 @@ describe('SidePanel', () => {
             'aria-hidden': undefined,
             collapsable: false,
         });
+
+        expect(coveredContentStyle(true)).toEqual({ display: 'none' });
+
+        expect(coveredContentStyle(false)).toBeUndefined();
+
+        const web = jest.replaceProperty(Platform, 'OS', 'web');
+        try {
+            expect(coveredContentStyle(true)).toBeUndefined();
+        } finally {
+            web.restore();
+        }
     });
 
-    it('marks coveredRefs inert on web, closes on Escape, and restores inert before returning focus', async () => {
-        const page = mockWebPage();
-        const listeners: Record<string, ((event: unknown) => void)[]> = {};
-        const doc = globalThis.document as unknown as {
-            addEventListener: (type: string, fn: (event: unknown) => void) => void;
-            removeEventListener: (type: string, fn: (event: unknown) => void) => void;
-        };
-        doc.addEventListener = (type, fn) => {
-            listeners[type] = [...(listeners[type] ?? []), fn];
-        };
-        doc.removeEventListener = (type, fn) => {
-            listeners[type] = (listeners[type] ?? []).filter((entry) => entry !== fn);
-        };
-
+    it('manages web focus entry, non-modal Tab, inert restore, Escape guards, child removal, external close and replacement', async () => {
+        const env = mockContainerWebEnv();
         const coveredNode = { inert: false };
         let inertAtFocusReturn: boolean | undefined;
 
+        function SelfRemovingChild() {
+            const [shown, setShown] = useState(true);
+            return shown ? (
+                <Pressable testID="remove-condition" role="button" onPress={() => setShown(false)}>
+                    <Text>Remove Poisoned</Text>
+                </Pressable>
+            ) : (
+                <Text>Removed</Text>
+            );
+        }
+
         function Harness() {
-            const [open, setOpen] = useState(false);
-            const openerRef = useRef<ViewInstance>(null);
+            const [active, setActive] = useState<'status' | 'rest' | null>(null);
             const coveredRef = useRef<ViewInstance>(coveredNode as unknown as ViewInstance);
 
             return (
                 <View>
                     <Pressable
-                        ref={openerRef}
-                        testID="panel-opener"
+                        testID="opener-status"
                         role="button"
-                        onPress={() => setOpen(true)}
+                        onPress={() => setActive('status')}
                     >
-                        <Text>Open panel</Text>
+                        <Text>Open status</Text>
+                    </Pressable>
+                    <Pressable testID="opener-rest" role="button" onPress={() => setActive('rest')}>
+                        <Text>Open rest</Text>
+                    </Pressable>
+                    <Pressable testID="external-tab" role="tab" onPress={() => setActive(null)}>
+                        <Text>Spells tab</Text>
                     </Pressable>
                     <SidePanel
-                        open={open}
-                        onClose={() => setOpen(false)}
-                        title="Status"
+                        key={active ?? 'closed'}
+                        open={active !== null}
+                        onClose={() => setActive(null)}
+                        title={active === 'rest' ? 'Rest' : 'Status'}
+                        closeLabel={active === 'rest' ? 'Close rest' : 'Close status'}
                         testID="panel-dialog"
                         coveredRefs={[coveredRef]}
-                        returnFocusTo={openerRef}
                     >
-                        <Text>Status body</Text>
+                        <SelfRemovingChild />
                     </SidePanel>
                 </View>
             );
@@ -239,45 +345,65 @@ describe('SidePanel', () => {
 
         try {
             await render(<Harness />);
-            page.focusOn('[data-testid="panel-opener"]');
-            const openerEl = globalThis.document.activeElement as unknown as { focus: jest.Mock };
-            const originalFocus = openerEl.focus;
-            openerEl.focus = jest.fn(() => {
+            const firstOpener = env.focusControl('[data-testid="opener-status"]');
+            const origFocus = firstOpener.focus!;
+            firstOpener.focus = jest.fn((opts) => {
                 inertAtFocusReturn = coveredNode.inert;
-                originalFocus.call(openerEl);
+                origFocus.call(firstOpener, opts);
             });
 
-            await fireEvent.press(screen.getByTestId('panel-opener'));
+            await fireEvent.press(screen.getByTestId('opener-status'));
+
+            // Focus enters Close on open, covered column becomes inert, and Tab/Shift+Tab are NOT trapped at either boundary.
+            expect(env.focusedAttribute('aria-label')).toBe('Close status');
 
             expect(coveredNode.inert).toBe(true);
 
-            // Escape inside an external input does not close the panel.
-            const externalInput = { tagName: 'INPUT', isConnected: true };
-            (globalThis.document as unknown as { activeElement: unknown }).activeElement =
-                externalInput;
-            const ignoredEscape = {
-                key: 'Escape',
-                defaultPrevented: false,
-                preventDefault: jest.fn(),
-            };
-            await act(async () => {
-                for (const listener of listeners.keydown ?? []) listener(ignoredEscape);
-            });
+            const backTabAtStart = env.pressKey('Tab', { shiftKey: true });
+
+            expect(backTabAtStart.preventDefault).not.toHaveBeenCalled();
+
+            env.focusControl('[data-testid="remove-condition"]');
+            const forwardTabAtEnd = env.pressKey('Tab');
+
+            expect(forwardTabAtEnd.preventDefault).not.toHaveBeenCalled();
+
+            // Child removing its own focused control keeps focus inside the panel.
+            await fireEvent.press(screen.getByTestId('remove-condition'));
+
+            expect(env.focusedAttribute('aria-label')).toBe('Close status');
+
+            // Deliberate move to neighbor is preserved even if panel content stays mounted.
+            env.focusControl('[data-testid="external-tab"]');
+
+            expect(env.focusedAttribute('data-testid')).toBe('external-tab');
+
+            // Escape ignored when defaultPrevented, when panel is inert, or in an external input.
+            const prevented = env.pressKey('Escape', { defaultPrevented: true });
+
+            expect(prevented.preventDefault).not.toHaveBeenCalled();
 
             expect(screen.getByTestId('panel-dialog')).toBeOnTheScreen();
 
-            // Escape normally closes the panel, clears inert first, and returns focus.
-            page.blur();
-            const escapeEvent = {
-                key: 'Escape',
-                defaultPrevented: false,
-                preventDefault: jest.fn(),
-            };
-            await act(async () => {
-                for (const listener of listeners.keydown ?? []) listener(escapeEvent);
-            });
+            env.setElementInert('[data-testid="panel-dialog"]', true);
+            env.pressKey('Escape');
 
-            expect(escapeEvent.preventDefault).toHaveBeenCalledTimes(1);
+            expect(screen.getByTestId('panel-dialog')).toBeOnTheScreen();
+
+            env.setElementInert('[data-testid="panel-dialog"]', false);
+            (globalThis.document as unknown as { activeElement: unknown }).activeElement = {
+                tagName: 'INPUT',
+                isConnected: true,
+            };
+            env.pressKey('Escape');
+
+            expect(screen.getByTestId('panel-dialog')).toBeOnTheScreen();
+
+            // Escape closes, clears inert BEFORE focus returns, and returns to opener without returnFocusTo.
+            env.focusControl('[aria-label="Close status"]');
+            await act(async () => {
+                env.pressKey('Escape');
+            });
 
             expect(screen.queryByTestId('panel-dialog')).toBeNull();
 
@@ -285,14 +411,37 @@ describe('SidePanel', () => {
 
             expect(inertAtFocusReturn).toBe(false);
 
-            expect(openerEl.focus).toHaveBeenCalled();
+            expect(env.focusedAttribute('data-testid')).toBe('opener-status');
+
+            // External close (e.g. choosing a tab) leaves focus on that tab.
+            await fireEvent.press(screen.getByTestId('opener-status'));
+            env.focusControl('[data-testid="external-tab"]');
+            await fireEvent.press(screen.getByTestId('external-tab'));
+
+            expect(screen.queryByTestId('panel-dialog')).toBeNull();
+
+            expect(env.focusedAttribute('data-testid')).toBe('external-tab');
+
+            // Replacing panel contents from a second opener moves focus into the new panel and returns to it.
+            env.focusControl('[data-testid="opener-status"]');
+            await fireEvent.press(screen.getByTestId('opener-status'));
+            env.focusControl('[data-testid="opener-rest"]');
+            await fireEvent.press(screen.getByTestId('opener-rest'));
+
+            expect(env.focusedAttribute('aria-label')).toBe('Close rest');
+
+            await act(async () => {
+                env.pressKey('Escape');
+            });
+
+            expect(env.focusedAttribute('data-testid')).toBe('opener-rest');
         } finally {
-            page.restore();
+            env.restore();
         }
     });
 
-    it('makes an overflowing panel body keyboard-focusable on web', async () => {
-        const page = mockWebPage();
+    it('makes an overflowing panel body keyboard-focusable on web with an inset focus ring', async () => {
+        const env = mockContainerWebEnv();
         try {
             await render(
                 <SidePanel open onClose={jest.fn()} title="Status" testID="panel-dialog">
@@ -307,9 +456,23 @@ describe('SidePanel', () => {
             await fireEvent(body, 'layout', { nativeEvent: { layout: { height: 240 } } });
             await fireEvent(body, 'contentSizeChange', 400, 600);
 
-            expect(screen.getByTestId('side-panel-body').props.tabIndex).toBe(0);
+            const overflowingBody = screen.getByTestId('side-panel-body');
+
+            expect(overflowingBody.props.tabIndex).toBe(0);
+
+            await fireEvent(overflowingBody, 'focus', {
+                currentTarget: { matches: (selector: string) => selector === ':focus-visible' },
+            });
+
+            const focusedStyle = StyleSheet.flatten(
+                screen.getByTestId('side-panel-body').props.style,
+            );
+
+            expect(focusedStyle.outlineOffset).toBe(-4);
+
+            expect(focusedStyle.outlineColor).toBe(colors.structural);
         } finally {
-            page.restore();
+            env.restore();
         }
     });
 });

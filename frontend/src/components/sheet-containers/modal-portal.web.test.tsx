@@ -8,7 +8,7 @@ jest.mock('react-dom', () => ({
 }));
 
 describe('ModalPortal (web)', () => {
-    it('renders nothing while closed and mounts a portal host into document.body when open', async () => {
+    it('mounts a fixed portal host into document.body and removes it on unmount', async () => {
         const appended: unknown[] = [];
         const removed = jest.fn();
         const fakeHost = {
@@ -31,18 +31,8 @@ describe('ModalPortal (web)', () => {
         });
 
         try {
-            const { queryByText, rerender, unmount } = await render(
-                <ModalPortal visible={false} onRequestClose={jest.fn()}>
-                    <Text>Inside portal</Text>
-                </ModalPortal>,
-            );
-
-            expect(queryByText('Inside portal')).toBeNull();
-
-            expect(appended).toHaveLength(0);
-
-            await rerender(
-                <ModalPortal visible onRequestClose={jest.fn()}>
+            const { queryByText, unmount } = await render(
+                <ModalPortal onRequestClose={jest.fn()}>
                     <Text>Inside portal</Text>
                 </ModalPortal>,
             );

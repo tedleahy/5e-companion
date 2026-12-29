@@ -49,7 +49,7 @@ module.exports = [
         shows: 'Open short panel',
         widths: WIDE_WIDTHS,
         pinned: {
-            height: 1750,
+            height: 2250,
             selector: '[data-testid="side-panel-demos"]',
             waitFor: '[data-testid="side-panel-header"]',
         },
@@ -62,9 +62,14 @@ module.exports = [
         shows: 'Open short panel',
         widths: WIDE_WIDTHS,
         click: {
-            selector: '[data-testid="side-panel-live-column"] [role="button"]',
+            selector: '[data-testid="open-short-panel"]',
             waitFor: '[role="dialog"]',
             shows: 'Brenna is at 0 hit points.',
+        },
+        scroll: {
+            selector: '[data-testid="component-library-scroll"]',
+            y: 1550,
+            waitFor: '[role="dialog"]',
         },
         pinned: {
             height: 900,
@@ -76,17 +81,22 @@ module.exports = [
     {
         name: 'side panel compact short window',
         route: '/component-library?section=SidePanel',
-        shows: 'Open short panel',
+        shows: 'Open panel with footer',
         widths: [NARROWEST.tablet, 844],
         click: {
-            selector: '[data-testid="side-panel-live-column"] [role="button"]',
+            selector: '[data-testid="open-footer-panel"]',
             waitFor: '[role="dialog"]',
-            shows: 'Brenna is at 0 hit points.',
+            shows: 'Take a short rest',
+        },
+        scroll: {
+            selector: '[data-testid="component-library-scroll"]',
+            y: 1620,
+            waitFor: '[role="dialog"] [data-testid="side-panel-footer"]',
         },
         pinned: {
             height: 390,
-            selector: '[role="dialog"] [data-testid="side-panel-header"]',
-            waitFor: '[role="button"]',
+            selector: '[role="dialog"]',
+            waitFor: '[data-testid="side-panel-footer"]',
         },
         fits: true,
     },

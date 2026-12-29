@@ -1,4 +1,5 @@
 import {
+    useCallback,
     useEffect,
     useEffectEvent,
     useLayoutEffect,
@@ -6,7 +7,19 @@ import {
     useState,
     type RefObject,
 } from 'react';
-import { Platform, type LayoutChangeEvent, type ViewInstance } from 'react-native';
+import {
+    AccessibilityInfo,
+    findNodeHandle,
+    Platform,
+    StyleSheet,
+    type LayoutChangeEvent,
+    type ViewInstance,
+    type ViewStyle,
+} from 'react-native';
+
+import { focusRings } from '@/components/focus-ring';
+import { useFocusVisible } from '@/hooks/use-press-feedback';
+import { colors } from '@/theme';
 
 /** Selector matching controls that can take keyboard focus on the web. */
 const FOCUSABLE_SELECTOR = 'button, a[href], input, textarea, select, [tabindex]';
@@ -22,12 +35,7 @@ export function getWebDocument(): Document | null {
  * @param root - The dialog or panel container to search.
  */
 export function focusableElementsIn(root: Element): HTMLElement[] {
-    // Jest's `mockWebPage` only understands attribute selectors; real browsers use the full list.
-    const selector =
-        typeof globalThis.document?.createElement === 'function'
-            ? FOCUSABLE_SELECTOR
-            : '[role="button"]';
-    return Array.from(root.querySelectorAll(selector)).filter((element) => {
+    return Array.from(root.querySelectorAll(FOCUSABLE_SELECTOR)).filter((element) => {
         const html = element as HTMLElement & { disabled?: boolean };
         const tabbable =
             typeof html.tabIndex === 'number'
@@ -145,25 +153,38 @@ function bodySiblingsOutside(node: HTMLElement, doc: Document): HTMLElement[] {
     return Array.from(doc.body.children).filter((child) => child !== root) as HTMLElement[];
 }
 
+function focusNativeNode(node: ViewInstance | null | undefined): void {
+    if (!node) return;
+    (node as unknown as { focus?: () => void }).focus?.();
+    const tag = findNodeHandle(node as unknown as Parameters<typeof findNodeHandle>[0]);
+    if (tag != null) AccessibilityInfo.setAccessibilityFocus(tag);
+}
+
 type DialogFocusOptions = {
     open: boolean;
     modal: boolean;
     containerRef: RefObject<ViewInstance | null>;
+    nativeFocusRef?: RefObject<ViewInstance | null>;
     returnFocusTo?: RefObject<ViewInstance | null>;
     coveredRefs?: readonly RefObject<ViewInstance | null>[];
     onClose: () => void;
 };
 
 /**
- * Coordinates web focus entry, Escape dismissal, modal Tab trapping, inert background/covered
- * regions, and focus return for `BottomSheet` and `SidePanel`. Clears `inert` during layout
- * cleanup before `useEffect` cleanup returns focus so openers inside previously inert regions
- * always accept focus.
+ * Coordinates web and native focus entry, Escape dismissal, modal Tab trapping, inert
+ * background/covered regions, descendant-removal focus recovery, and dismissal-only focus return
+ * for `BottomSheet` and `SidePanel`.
+ *
+ * Focus returns to `returnFocusTo` (or the opener captured on open) when dismissed via Close,
+ * scrim, Escape, or Android Back. When closed externally (such as choosing a tab) while focus is
+ * already on a usable control outside the container, focus stays on that external control.
  *
  * @param options.open - Whether the dialog is open.
  * @param options.modal - True for `BottomSheet` (marks page siblings inert and traps Tab); false
  *   for `SidePanel` (marks `coveredRefs` inert without trapping Tab).
  * @param options.containerRef - Ref to the dialog DOM element.
+ * @param options.nativeFocusRef - Optional native control ref (such as SidePanel's Close button)
+ *   to focus for hardware keyboard and screen readers on open.
  * @param options.returnFocusTo - Optional opener ref overriding the active element captured on open.
  * @param options.coveredRefs - Refs to covered regions marked inert while a non-modal panel is open.
  * @param options.onClose - Called when Escape dismisses the container.
@@ -172,19 +193,24 @@ export function useDialogFocus({
     open,
     modal,
     containerRef,
+    nativeFocusRef,
     returnFocusTo,
     coveredRefs,
     onClose,
 }: DialogFocusOptions): () => void {
     const openerRef = useRef<HTMLElement | null>(null);
+    const dismissedByContainerRef = useRef(false);
+    const lastFocusedInsideRef = useRef<Element | null>(null);
     const handleClose = useEffectEvent(onClose);
     const getReturnTarget = useEffectEvent(
         () => (returnFocusTo?.current as unknown as HTMLElement | null) ?? openerRef.current,
     );
+    const getNativeReturnTarget = useEffectEvent(() => returnFocusTo?.current ?? null);
 
-    // Record the opener before any inert change blurs it.
+    // Record the web opener before any inert change blurs it.
     useLayoutEffect(() => {
         if (!open) return;
+        dismissedByContainerRef.current = false;
         const doc = getWebDocument();
         const container = containerRef.current as unknown as HTMLElement | null;
         if (!doc || !container) return;
@@ -210,6 +236,7 @@ export function useDialogFocus({
         return setInert(targets);
     }, [open, modal, containerRef, coveredRefs]);
 
+    // Web focus entry, Escape/Tab handling, descendant-removal recovery, and focus return.
     useEffect(() => {
         if (!open) return;
         const doc = getWebDocument();
@@ -217,12 +244,38 @@ export function useDialogFocus({
         if (!doc || !container) return;
 
         focusFirstIn(container);
+        lastFocusedInsideRef.current =
+            doc.activeElement && container.contains(doc.activeElement) ? doc.activeElement : null;
+
+        const handleFocusIn = (event: Event) => {
+            const target = event.target as Element | null;
+            lastFocusedInsideRef.current = target && container.contains(target) ? target : null;
+        };
+
+        const observer =
+            typeof MutationObserver === 'function'
+                ? new MutationObserver(() => {
+                      const prev = lastFocusedInsideRef.current;
+                      if (!prev || prev.isConnected) return;
+                      const active = doc.activeElement;
+                      const dropped = !active || active === doc.body || !active.isConnected;
+                      if (dropped) {
+                          focusFirstIn(container);
+                          lastFocusedInsideRef.current =
+                              doc.activeElement && container.contains(doc.activeElement)
+                                  ? doc.activeElement
+                                  : null;
+                      }
+                  })
+                : null;
+        observer?.observe(container, { childList: true, subtree: true });
 
         const handleKeyDown = (event: KeyboardEvent) => {
             if (modal) {
                 if (event.key === 'Escape') {
                     event.preventDefault();
                     event.stopPropagation();
+                    dismissedByContainerRef.current = true;
                     handleClose();
                     return;
                 }
@@ -234,42 +287,88 @@ export function useDialogFocus({
             const active = doc.activeElement;
             if (active && !container.contains(active) && isTextInput(active)) return;
             event.preventDefault();
+            dismissedByContainerRef.current = true;
             handleClose();
         };
 
+        doc.addEventListener('focusin', handleFocusIn);
         doc.addEventListener('keydown', handleKeyDown, modal);
         return () => {
+            observer?.disconnect();
+            doc.removeEventListener('focusin', handleFocusIn);
             doc.removeEventListener('keydown', handleKeyDown, modal);
-            restoreFocus(getReturnTarget());
+            const active = doc.activeElement;
+            const onExternalControl = Boolean(
+                active && active !== doc.body && active.isConnected && !container.contains(active),
+            );
+            if (dismissedByContainerRef.current || !onExternalControl) {
+                restoreFocus(getReturnTarget());
+            }
         };
     }, [open, modal, containerRef]);
 
-    return () => focusFirstIn(containerRef.current as unknown as HTMLElement | null);
+    // Native hardware-keyboard and screen-reader focus entry/return for SidePanel.
+    useEffect(() => {
+        if (!open || Platform.OS === 'web' || !nativeFocusRef) return;
+        dismissedByContainerRef.current = false;
+        const enterFrame = requestAnimationFrame(() => focusNativeNode(nativeFocusRef.current));
+        return () => {
+            cancelAnimationFrame(enterFrame);
+            if (dismissedByContainerRef.current) {
+                const target = getNativeReturnTarget();
+                requestAnimationFrame(() => focusNativeNode(target));
+            }
+        };
+    }, [open, nativeFocusRef]);
+
+    return useCallback(() => {
+        dismissedByContainerRef.current = true;
+    }, []);
 }
 
 /**
- * Tracks whether a `ScrollView` overflows vertically so web keyboard users can focus and scroll
- * overflowing body regions (satisfying WCAG scrollable-region keyboard access) without adding an
- * extra tab stop when content fits without scrolling.
+ * Shared scroll-body keyboard focus support for `BottomSheet` and `SidePanel`. Adds `tabIndex={0}`
+ * on web only when content overflows vertically, with either a standard card ring or an inset ring
+ * (`outlineOffset: -4`) that stays visible inside edge-to-edge panels.
+ *
+ * @param inset - Whether to draw the focus ring inside the scroll view's edges. Defaults to false.
  */
-export function useOverflowFocusable() {
+export function useScrollableBodyFocus(inset = false) {
     const metricsRef = useRef({ layout: 0, content: 0 });
     const [overflows, setOverflows] = useState(false);
+    const { focusVisible, handlers } = useFocusVisible();
 
     const sync = () => {
         const { layout, content } = metricsRef.current;
         setOverflows(layout > 0 && content > layout + 1);
     };
 
+    const webProps =
+        Platform.OS === 'web' && overflows ? ({ tabIndex: 0, ...handlers } as object) : undefined;
+
     return {
-        overflows,
-        onLayout: (event: LayoutChangeEvent) => {
-            metricsRef.current.layout = event.nativeEvent.layout.height;
-            sync();
+        scrollProps: {
+            onLayout: (event: LayoutChangeEvent) => {
+                metricsRef.current.layout = event.nativeEvent.layout.height;
+                sync();
+            },
+            onContentSizeChange: (_width: number, height: number) => {
+                metricsRef.current.content = height;
+                sync();
+            },
+            ...webProps,
         },
-        onContentSizeChange: (_width: number, height: number) => {
-            metricsRef.current.content = height;
-            sync();
-        },
+        focusRingStyle: focusVisible
+            ? ((inset ? styles.insetFocusRing : focusRings.card) as ViewStyle)
+            : undefined,
     };
 }
+
+const styles = StyleSheet.create({
+    insetFocusRing: {
+        outlineStyle: 'solid',
+        outlineWidth: 2,
+        outlineOffset: -4,
+        outlineColor: colors.structural,
+    },
+});

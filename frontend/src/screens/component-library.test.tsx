@@ -398,55 +398,74 @@ describe('ComponentLibrary', () => {
         expect(loadSheetFixture).not.toHaveBeenCalled();
     });
 
-    it('renders BottomSheet and SidePanel demos with short, overflowing and footer examples', async () => {
+    it('renders BottomSheet and SidePanel demos with short, overflowing, footer and short-window examples', async () => {
         await setWindow({ width: 390, height: 812 });
         await render(<ComponentLibrary section="BottomSheet" />);
 
-        expect(screen.getByRole('button', { name: 'Open short sheet' })).toBeOnTheScreen();
-
-        expect(screen.getByRole('button', { name: 'Open overflowing sheet' })).toBeOnTheScreen();
-
-        expect(screen.getByRole('button', { name: 'Open sheet with footer' })).toBeOnTheScreen();
-
         await fireEvent.press(screen.getByRole('button', { name: 'Open short sheet' }));
+        const shortSheet = screen.getByLabelText('Hit points');
 
-        const sheetDialog = screen.getByLabelText('Hit points');
+        expect(shortSheet).toHaveProp('role', 'dialog');
 
-        expect(sheetDialog).toHaveProp('role', 'dialog');
+        expect(shortSheet).toHaveProp('aria-modal', true);
 
-        expect(sheetDialog).toHaveProp('aria-modal', true);
+        expect(within(shortSheet).getByText('Brenna is at 0 hit points.')).toBeOnTheScreen();
 
-        await fireEvent.press(within(sheetDialog).getByRole('button', { name: 'Close' }));
+        await fireEvent.press(within(shortSheet).getByRole('button', { name: 'Close' }));
 
         expect(screen.queryByLabelText('Hit points')).toBeNull();
+
+        await fireEvent.press(screen.getByRole('button', { name: 'Open overflowing sheet' }));
+        const overflowSheet = screen.getByLabelText('Status');
+
+        expect(within(overflowSheet).getByText('Unconscious')).toBeOnTheScreen();
+
+        await fireEvent.press(within(overflowSheet).getByRole('button', { name: 'Close' }));
+
+        await fireEvent.press(screen.getByRole('button', { name: 'Open sheet with footer' }));
+        const footerSheet = screen.getByLabelText('Rest');
+
+        expect(
+            within(footerSheet).getByRole('button', { name: 'Take a short rest' }),
+        ).toBeOnTheScreen();
+
+        await fireEvent.press(within(footerSheet).getByRole('button', { name: 'Close' }));
 
         await setWindow({ width: 1440, height: 900 });
         await screen.rerender(<ComponentLibrary section="SidePanel" />);
 
         expect(screen.getByTestId('full-width-demo')).toBeOnTheScreen();
 
-        expect(screen.getByRole('button', { name: 'Open short panel' })).toBeOnTheScreen();
-
-        expect(screen.getByRole('button', { name: 'Open overflowing panel' })).toBeOnTheScreen();
-
-        expect(screen.getByRole('button', { name: 'Open panel with footer' })).toBeOnTheScreen();
-
         // Static specimens don't claim to be open dialogs; opening the interactive demo does.
         expect(screen.queryByLabelText('Hit points')).toBeNull();
 
         await fireEvent.press(screen.getByRole('button', { name: 'Open short panel' }));
+        const shortPanel = screen.getByLabelText('Hit points');
 
-        const panelDialog = screen.getByLabelText('Hit points');
+        expect(shortPanel).toHaveProp('role', 'dialog');
 
-        expect(panelDialog).toHaveProp('role', 'dialog');
+        expect(shortPanel.props['aria-modal']).toBeUndefined();
 
-        expect(panelDialog.props['aria-modal']).toBeUndefined();
+        // Opening another demo replaces the panel in place.
+        await fireEvent.press(screen.getByRole('button', { name: 'Open panel with footer' }));
+        const footerPanel = screen.getByLabelText('Rest');
 
-        await fireEvent.press(
-            within(panelDialog).getByRole('button', { name: 'Close hit points' }),
-        );
+        expect(
+            within(footerPanel).getByRole('button', { name: 'Take a short rest' }),
+        ).toBeOnTheScreen();
 
-        expect(screen.queryByLabelText('Hit points')).toBeNull();
+        await fireEvent.press(within(footerPanel).getByRole('button', { name: 'Close rest' }));
+
+        expect(screen.queryByLabelText('Rest')).toBeNull();
+
+        await fireEvent.press(screen.getByRole('button', { name: 'Open overflowing panel' }));
+
+        expect(within(screen.getByLabelText('Status')).getByText('Unconscious')).toBeOnTheScreen();
+
+        // Short window shrinks the interactive stage so the footer fits inside 390 tall.
+        await setWindow({ width: 844, height: 390 });
+
+        expect(screen.getByTestId('side-panel-interactive')).toHaveStyle({ height: 294 });
 
         await setWindow({ width: 390, height: 812 });
 

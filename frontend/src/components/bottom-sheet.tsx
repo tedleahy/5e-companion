@@ -1,4 +1,4 @@
-import { useRef, type ReactNode, type RefObject } from 'react';
+import { useContext, useRef, type ReactNode, type RefObject } from 'react';
 import {
     Platform,
     Pressable,
@@ -6,32 +6,32 @@ import {
     StyleSheet,
     Text,
     View,
-    type StyleProp,
     type ViewInstance,
-    type ViewStyle,
+    type ViewProps,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
-import { FocusKeeper } from '@/components/focus-keeper';
-import { focusRings } from '@/components/focus-ring';
 import { InsetPressable } from '@/components/inset-pressable';
-import { useFocusVisible } from '@/hooks/use-press-feedback';
 import { colors, fonts } from '@/theme';
 
-import { useDialogFocus, useOverflowFocusable } from './sheet-containers/dialog-focus';
+import { useDialogFocus, useScrollableBodyFocus } from './sheet-containers/dialog-focus';
 import { ModalPortal } from './sheet-containers/modal-portal';
 
 /** Space left showing above a tall bottom sheet so the dimmed page stays visible, in points. */
 const SHEET_TOP_CLEARANCE = 96;
+/** Base bottom padding below the Close row before any native system inset, in points. */
+const SHEET_BOTTOM_PADDING = 18;
+const ZERO_INSETS = { top: 0, right: 0, bottom: 0, left: 0 };
 
 type BottomSheetSurfaceProps = {
     title: string;
     subtitle?: string;
-    closeLabel?: string;
     onClose?: () => void;
     footer?: ReactNode;
+    bottomInset?: number;
+    dialogRef?: RefObject<ViewInstance | null>;
+    dialogProps?: ViewProps;
     children: ReactNode;
-    style?: StyleProp<ViewStyle>;
 };
 
 /**
@@ -41,37 +41,41 @@ type BottomSheetSurfaceProps = {
  *
  * @param props.title - Fallback visible title line when `subtitle` is omitted.
  * @param props.subtitle - Optional character name shown in the dim title line.
- * @param props.closeLabel - Visible label for the Close row. Defaults to `'Close'`.
  * @param props.onClose - Called when Close is pressed.
  * @param props.footer - Optional non-scrolling action row pinned above Close.
+ * @param props.bottomInset - Extra bottom padding for native system navigation bars. Defaults to 0.
+ * @param props.dialogRef - Optional ref attached to the sheet surface when rendered as a live dialog.
+ * @param props.dialogProps - Optional dialog semantics passed by `BottomSheet`.
  * @param props.children - The scrolling body content.
- * @param props.style - Optional extra styles on the card surface.
  */
 export function BottomSheetSurface({
     title,
     subtitle,
-    closeLabel = 'Close',
     onClose,
     footer,
+    bottomInset = 0,
+    dialogRef,
+    dialogProps,
     children,
-    style,
 }: BottomSheetSurfaceProps) {
-    const { overflows, onLayout, onContentSizeChange } = useOverflowFocusable();
-    const { focusVisible, handlers } = useFocusVisible();
-    const webScrollProps =
-        Platform.OS === 'web' && overflows ? ({ tabIndex: 0, ...handlers } as object) : undefined;
+    const { scrollProps, focusRingStyle } = useScrollableBodyFocus();
 
     return (
-        <View style={[styles.surface, style]}>
+        <View
+            ref={dialogRef}
+            {...dialogProps}
+            style={[
+                styles.surface,
+                bottomInset > 0 && { paddingBottom: SHEET_BOTTOM_PADDING + bottomInset },
+            ]}
+        >
             <Text style={styles.title}>{subtitle ?? title}</Text>
             <ScrollView
                 testID="bottom-sheet-body"
-                onLayout={onLayout}
-                onContentSizeChange={onContentSizeChange}
-                style={[styles.body, focusVisible && focusRings.card]}
+                {...scrollProps}
+                style={[styles.body, focusRingStyle]}
                 contentContainerStyle={styles.bodyContent}
                 keyboardShouldPersistTaps="handled"
-                {...webScrollProps}
             >
                 {children}
             </ScrollView>
@@ -80,30 +84,34 @@ export function BottomSheetSurface({
                     {footer}
                 </View>
             )}
-            <InsetPressable onPress={onClose} style={styles.closeButton}>
-                <Text style={styles.closeLabel}>{closeLabel}</Text>
+            <InsetPressable aria-label="Close" onPress={onClose} style={styles.closeButton}>
+                <Text style={styles.closeLabel}>Close</Text>
             </InsetPressable>
         </View>
     );
 }
 
-type BottomSheetProps = Omit<BottomSheetSurfaceProps, 'onClose' | 'style'> & {
+type BottomSheetProps = {
     open: boolean;
     onClose: () => void;
+    title: string;
+    subtitle?: string;
+    footer?: ReactNode;
     returnFocusTo?: RefObject<ViewInstance | null>;
     testID?: string;
+    children: ReactNode;
 };
 
 /**
  * Static modal bottom sheet for phones. Appears immediately along the bottom edge over a scrim with
  * no slide or drag handle. Traps keyboard focus and marks the background inert on the web, closes
- * on scrim tap, Close, Escape, or Android Back, and returns focus to what opened it.
+ * on scrim tap, Close, Escape, or Android Back, and returns focus to what opened it (or leaves
+ * focus on an external usable control when closed externally).
  *
  * @param props.open - Whether the sheet is open.
  * @param props.onClose - Called when the player dismisses the sheet.
  * @param props.title - Accessible dialog name (`aria-label`) and fallback visible title.
  * @param props.subtitle - Optional character name shown in the dim title line.
- * @param props.closeLabel - Visible label for the Close row. Defaults to `'Close'`.
  * @param props.footer - Optional non-scrolling action row pinned above Close.
  * @param props.returnFocusTo - Optional opener ref to focus on web when closing.
  * @param props.testID - Optional test identifier on the dialog element.
@@ -114,14 +122,15 @@ export function BottomSheet({
     onClose,
     title,
     subtitle,
-    closeLabel = 'Close',
     footer,
     returnFocusTo,
     testID,
     children,
 }: BottomSheetProps) {
     const dialogRef = useRef<ViewInstance>(null);
-    const keepFocusInside = useDialogFocus({
+    // Read insets outside the native Modal window, which lacks the root SafeAreaProvider.
+    const insets = useContext(SafeAreaInsetsContext) ?? ZERO_INSETS;
+    const markDismissed = useDialogFocus({
         open,
         modal: true,
         containerRef: dialogRef,
@@ -129,66 +138,70 @@ export function BottomSheet({
         onClose,
     });
 
+    const dismiss = () => {
+        markDismissed();
+        onClose();
+    };
+
     if (!open) return null;
 
     const webTabStop = Platform.OS === 'web' ? ({ tabIndex: -1 } as object) : undefined;
+    const nativeBottomInset = Platform.OS === 'web' ? 0 : insets.bottom;
+    const topClearance = Math.max(SHEET_TOP_CLEARANCE, Platform.OS === 'web' ? 0 : insets.top);
 
     return (
-        <ModalPortal visible={open} onRequestClose={onClose}>
-            <View testID="bottom-sheet-overlay" style={styles.overlay}>
+        <ModalPortal onRequestClose={dismiss}>
+            <View
+                testID="bottom-sheet-overlay"
+                style={[styles.overlay, { paddingTop: topClearance }]}
+            >
                 <Pressable
                     testID="bottom-sheet-scrim"
                     accessible={false}
                     aria-hidden
-                    onPress={onClose}
+                    onPress={dismiss}
                     style={[StyleSheet.absoluteFill, styles.scrim]}
                     {...webTabStop}
                 />
-                <View
-                    ref={dialogRef}
-                    testID={testID}
-                    role="dialog"
-                    aria-modal
-                    aria-label={title}
-                    accessibilityViewIsModal
-                    style={[styles.chrome, styles.dialog]}
-                    {...webTabStop}
+                <BottomSheetSurface
+                    title={title}
+                    subtitle={subtitle}
+                    onClose={dismiss}
+                    footer={footer}
+                    bottomInset={nativeBottomInset}
+                    dialogRef={dialogRef}
+                    dialogProps={{
+                        testID,
+                        role: 'dialog',
+                        'aria-modal': true,
+                        'aria-label': title,
+                        accessibilityViewIsModal: true,
+                        ...webTabStop,
+                    }}
                 >
-                    <FocusKeeper within={dialogRef} onFocusRemoved={keepFocusInside}>
-                        <BottomSheetSurface
-                            title={title}
-                            subtitle={subtitle}
-                            closeLabel={closeLabel}
-                            onClose={onClose}
-                            footer={footer}
-                            style={styles.innerSurface}
-                        >
-                            {children}
-                        </BottomSheetSurface>
-                        <SafeAreaView edges={['bottom']} style={styles.safeBottom} />
-                    </FocusKeeper>
-                </View>
+                    {children}
+                </BottomSheetSurface>
             </View>
         </ModalPortal>
     );
 }
 
-const SHEET_CHROME = {
-    flexShrink: 1,
-    maxHeight: '100%' as const,
-    backgroundColor: colors.card,
-    borderTopWidth: 2,
-    borderTopColor: colors.structural,
-    boxShadow: `0 -5px 0 ${colors.accent}`,
-};
-
 const styles = StyleSheet.create({
     overlay: { flex: 1, justifyContent: 'flex-end', paddingTop: SHEET_TOP_CLEARANCE },
     scrim: { backgroundColor: colors.scrim },
-    chrome: SHEET_CHROME,
-    dialog: { outlineStyle: 'solid', outlineWidth: 0 },
-    surface: { ...SHEET_CHROME, paddingTop: 10, paddingHorizontal: 12, paddingBottom: 18 },
-    innerSurface: { borderTopWidth: 0, boxShadow: 'none' },
+    surface: {
+        flexShrink: 1,
+        maxHeight: '100%',
+        backgroundColor: colors.card,
+        borderTopWidth: 2,
+        borderTopColor: colors.structural,
+        boxShadow: `0 -5px 0 ${colors.accent}`,
+        paddingTop: 10,
+        paddingHorizontal: 12,
+        paddingBottom: SHEET_BOTTOM_PADDING,
+        outlineStyle: 'solid',
+        outlineWidth: 0,
+    },
     title: {
         marginVertical: 4,
         marginHorizontal: 8,
@@ -217,5 +230,4 @@ const styles = StyleSheet.create({
         color: colors.structural,
         textAlign: 'center',
     },
-    safeBottom: { backgroundColor: colors.card },
 });
