@@ -340,6 +340,26 @@ describe('taking turns', () => {
         expect(last().body).toMatchObject({ lock_version: 1, amount: 15 });
     });
 
+    it('gives each caller the sheet its own change led to, even once a newer one is shown', async () => {
+        const first = spendGold(15);
+        const repeat = spendGold(15);
+        await flush();
+        const newer = { ...brenna, lock_version: 2, exhaustion_level: 1 };
+        client.setQueryData(characterSheetQueryKey('brenna'), newer);
+        const spent = { ...brenna, lock_version: 1 };
+        await respond(200, spent);
+
+        await expect(Promise.all([first, repeat, spendGold(15)])).resolves.toEqual([
+            spent,
+            spent,
+            spent,
+        ]);
+
+        expect(shown()).toEqual(newer);
+
+        expect(requests).toHaveLength(1);
+    });
+
     it('ignores a repeat of a change that moved past our own save on its way', async () => {
         saveNote('The bridge is out.');
         void spendGold(15, 0);
@@ -403,7 +423,7 @@ describe('taking turns', () => {
         expect(thorn.getState()).toEqual({
             saving: { 'status/exhaustion': { lock_version: 0, kind: 'set_exhaustion', level: 1 } },
             failures: {},
-            notes: { draft: null, saved: false, conflict: null },
+            notes: { draft: null, saved: null, conflict: null },
         });
 
         // The screen that comes back asks for its writer again.
@@ -677,7 +697,7 @@ describe('notes', () => {
 
         expect(writer.getState()).toMatchObject({
             saving: { notes: { notes: 'First, then more' } },
-            notes: { draft: 'First, then more', saved: false },
+            notes: { draft: 'First, then more', saved: null },
         });
 
         expect(last().body).toEqual({ lock_version: 1, notes: 'First, then more' });
@@ -687,12 +707,12 @@ describe('notes', () => {
         expect(writer.getState()).toEqual({
             saving: {},
             failures: {},
-            notes: { draft: null, saved: true, conflict: null },
+            notes: { draft: null, saved: { text: 'First, then more' }, conflict: null },
         });
 
         writer.editNotes('Typing again');
 
-        expect(writer.getState().notes).toMatchObject({ draft: 'Typing again', saved: false });
+        expect(writer.getState().notes).toMatchObject({ draft: 'Typing again', saved: null });
     });
 
     it('clears the note, and sends nothing when there was none', async () => {
@@ -705,7 +725,7 @@ describe('notes', () => {
         saveNote('');
         await flush();
 
-        expect(writer.getState().notes).toMatchObject({ draft: null, saved: true });
+        expect(writer.getState().notes).toMatchObject({ draft: null, saved: { text: null } });
 
         expect(requests).toHaveLength(1);
     });
@@ -717,7 +737,7 @@ describe('notes', () => {
 
         expect(writer.getState()).toMatchObject({
             failures: { notes: { reason: 'unconfirmed' } },
-            notes: { draft: 'Precious', saved: false },
+            notes: { draft: 'Precious', saved: null },
         });
 
         writer.saveNotes();
@@ -738,7 +758,7 @@ describe('notes', () => {
         expect(writer.getState()).toEqual({
             saving: {},
             failures: {},
-            notes: { draft: null, saved: true, conflict: null },
+            notes: { draft: null, saved: { text: 'Mine' }, conflict: null },
         });
     });
 
@@ -757,7 +777,11 @@ describe('notes', () => {
         await respond(409, STALE);
         await respond(200, withNote('Same', 1));
 
-        expect(writer.getState().notes).toEqual({ draft: null, saved: true, conflict: null });
+        expect(writer.getState().notes).toEqual({
+            draft: null,
+            saved: { text: 'Same' },
+            conflict: null,
+        });
     });
 
     it('counts a lost reply as saved when the note is there, and keeps what was typed since', async () => {
@@ -770,7 +794,7 @@ describe('notes', () => {
         expect(writer.getState()).toEqual({
             saving: {},
             failures: {},
-            notes: { draft: 'First, then more', saved: false, conflict: null },
+            notes: { draft: 'First, then more', saved: null, conflict: null },
         });
     });
 
@@ -793,7 +817,7 @@ describe('notes', () => {
 
         expect(writer.getState().notes).toEqual({
             draft: 'A replacement',
-            saved: false,
+            saved: null,
             conflict: { saved: null },
         });
 
@@ -816,7 +840,7 @@ describe('notes', () => {
 
         expect(writer.getState().notes).toEqual({
             draft: 'Mine',
-            saved: false,
+            saved: null,
             conflict: { saved: 'Theirs' },
         });
 
@@ -846,7 +870,7 @@ describe('notes', () => {
         expect(writer.getState()).toEqual({
             saving: {},
             failures: {},
-            notes: { draft: null, saved: true, conflict: null },
+            notes: { draft: null, saved: { text: null }, conflict: null },
         });
     });
 
@@ -862,7 +886,7 @@ describe('notes', () => {
 
         expect(writer.getState()).toMatchObject({
             failures: {},
-            notes: { draft: null, saved: true },
+            notes: { draft: null, saved: { text: 'Mine' } },
         });
 
         expect(writer.getState().failures.notes).toBeUndefined();
@@ -914,7 +938,7 @@ describe('notes', () => {
         expect(writer.getState()).toEqual({
             saving: {},
             failures: {},
-            notes: { draft: 'Mine', saved: false, conflict: { saved: 'Theirs' } },
+            notes: { draft: 'Mine', saved: null, conflict: { saved: 'Theirs' } },
         });
     });
 
@@ -928,7 +952,7 @@ describe('notes', () => {
         it('waits for a choice, and only notes wait', async () => {
             expect(writer.getState().notes).toEqual({
                 draft: 'Mine',
-                saved: false,
+                saved: null,
                 conflict: { saved: 'Theirs' },
             });
 
@@ -955,7 +979,7 @@ describe('notes', () => {
             writer.keepSavedNote();
             writer.saveNotes();
 
-            expect(writer.getState().notes).toEqual({ draft: null, saved: false, conflict: null });
+            expect(writer.getState().notes).toEqual({ draft: null, saved: null, conflict: null });
 
             expect(requests).toHaveLength(2);
 
@@ -977,14 +1001,18 @@ describe('notes', () => {
 
             expect(writer.getState().notes).toEqual({
                 draft: 'Mine',
-                saved: false,
+                saved: null,
                 conflict: { saved: 'Theirs again' },
             });
 
             writer.overwriteSavedNote();
             await respond(200, withNote('Mine', 3));
 
-            expect(writer.getState().notes).toEqual({ draft: null, saved: true, conflict: null });
+            expect(writer.getState().notes).toEqual({
+                draft: null,
+                saved: { text: 'Mine' },
+                conflict: null,
+            });
         });
     });
 
@@ -1016,7 +1044,7 @@ describe('notes', () => {
 
         expect(writer.getState().notes).toEqual({
             draft: 'Half-typed',
-            saved: false,
+            saved: null,
             conflict: null,
         });
     });
