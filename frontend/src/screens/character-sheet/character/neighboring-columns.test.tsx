@@ -53,9 +53,13 @@ describe('Play and Stats on desktop', () => {
     it('stay the same while Show all opens the note in Character', async () => {
         await openBeside('character');
         const character = within(column('character'));
-        await fireEvent(character.getByTestId('note-text'), 'layout', {
-            nativeEvent: { layout: { x: 0, y: 0, width: 300, height: 190 } },
-        });
+        await fireEvent(
+            character.getByTestId('note-text', { includeHiddenElements: true }),
+            'layout',
+            {
+                nativeEvent: { layout: { x: 0, y: 0, width: 300, height: 190 } },
+            },
+        );
         const before = neighbors();
 
         await fireEvent.press(character.getByRole('button', { name: 'Show all' }));

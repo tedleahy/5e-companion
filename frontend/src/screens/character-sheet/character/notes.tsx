@@ -1,128 +1,231 @@
-import { useEffect, useRef, useState } from 'react';
-import {
-    Platform,
-    StyleSheet,
-    Text,
-    useWindowDimensions,
-    View,
-    type ViewInstance,
-} from 'react-native';
+import { useRef, useState } from 'react';
+import { StyleSheet, Text, useWindowDimensions, View, type ViewInstance } from 'react-native';
 
+import type { CharacterSheet } from '@/api/character-sheet';
+import type { WriteFailure } from '@/api/character-writer';
+import { ApiError } from '@/api/client';
+import { firstName } from '@/characters/display';
+import { SecondaryButton } from '@/components/buttons';
+import { FocusKeeper } from '@/components/focus-keeper';
 import { InsetPressable } from '@/components/inset-pressable';
 import { Block } from '@/components/sheet-blocks/block';
-import { scaleText } from '@/hooks/use-text-scale';
+import { WarningStrip } from '@/components/warning-strip';
+import { useAnnouncement } from '@/hooks/use-announcement';
+import { useBreakpoint } from '@/hooks/use-breakpoint';
+import { useNotes } from '@/hooks/use-notes';
 import { colors, fonts } from '@/theme';
 
-/** The note's text at normal text size, and the space around it, in points. */
-const TEXT_SIZE = { fontSize: 13, lineHeight: 19 };
-const PADDING_VERTICAL = 10;
-const PADDING_HORIZONTAL = 11;
+import { NoteField } from './note-field';
 
-/** How many lines a folded note shows. */
-const FOLDED_LINES = 6;
+/** What the strip says when another device's note would be lost. */
+const CONFLICT = {
+    lead: 'This note changed on another device.',
+    detail: 'Choose which one to keep. The other is deleted.',
+};
 
 /**
- * The player's notes. A note over six lines is folded, with a button that opens it, so it doesn't
- * push the rest of the tab away.
+ * The player's notes, which save as they type. When a save fails the text stays, with a way to try
+ * again. When another device has changed the note, nothing is saved until the player picks one.
  *
- * @param props.notes - The notes as typed, with their line breaks.
+ * @param props.sheet - The character, whose sheet is in the query cache.
  */
-export function Notes({ notes }: { notes: string }) {
-    const { fontScale } = useWindowDimensions();
-    const [textHeight, setTextHeight] = useState(0);
-    const [open, setOpen] = useState(false);
-    const toggleRef = useRef<ViewInstance>(null);
+export function Notes({ sheet }: { sheet: CharacterSheet }) {
+    const notes = useNotes(sheet.id);
+    const { text, unsaved, failure, conflict } = notes;
+    const [startsOpen] = useState(unsaved);
+    const verb = useBreakpoint() === 'desktop' ? 'Click' : 'Tap';
+    const bodyRef = useRef<ViewInstance>(null);
 
-    // Opening the note pushes the button down, so follow it when the keyboard is on it.
-    useEffect(() => {
-        if (Platform.OS === 'web') keepFocusInView(toggleRef.current as unknown as Element | null);
-    }, [open]);
+    const failed = failure && failureText(failure);
+    const status = conflict
+        ? 'Kept on this device until you choose.'
+        : unsaved
+          ? 'Saving'
+          : notes.justSaved
+            ? 'Saved'
+            : '';
+    const news = conflict ? `${CONFLICT.lead} ${CONFLICT.detail}` : failed;
+    useAnnouncement(news ?? (status === 'Saved' ? status : null));
 
-    const text = scaleText(TEXT_SIZE, fontScale);
-    // Android rounds line heights up to whole pixels, so the text comes out a little over a whole
-    // number of lines.
-    const lines = Math.round(textHeight / text.lineHeight);
-    const long = lines > FOLDED_LINES;
-    const height =
-        long && !open
-            ? // No space at the bottom, where the top of the next line would show.
-              PADDING_VERTICAL + (textHeight / lines) * FOLDED_LINES
-            : textHeight + PADDING_VERTICAL * 2;
+    const name = `notes about ${firstName(sheet.name)}`;
 
     return (
-        <Block title="Notes" note="Saves as you type">
-            <View testID="note" style={[styles.note, { height }]}>
-                {/* Scaled here, because Android enlarges large text by less than `fontScale`, and the
-                    fold has to know the real line height. */}
-                <Text
-                    testID="note-text"
-                    allowFontScaling={false}
-                    onLayout={({ nativeEvent }) => setTextHeight(nativeEvent.layout.height)}
-                    style={[styles.text, text]}
-                >
-                    {notes}
-                </Text>
-            </View>
-            {long && (
-                <View ref={toggleRef} style={styles.toggleSpace}>
-                    <InsetPressable
-                        aria-expanded={open}
-                        // Reaches 44 points with the button's own 20.
-                        hitSlop={{ top: 12, bottom: 12 }}
-                        onPress={() => setOpen(!open)}
-                        style={styles.toggle}
+        <Block title="Notes" note={conflict ? 'Saving is paused' : 'Saves as you type'}>
+            <View ref={bodyRef} tabIndex={-1} style={styles.body}>
+                {/* Try again and the two choices go once they're pressed. The space around them stays,
+                    so it takes keyboard focus. */}
+                <FocusKeeper within={bodyRef} onFocusRemoved={() => bodyRef.current?.focus()}>
+                    {conflict && <NewerNote newer={conflict.saved} draft={text} />}
+                    <NoteField
+                        label={conflict ? `Your draft of the ${name}` : `N${name.slice(1)}`}
+                        placeholder={`${verb} to add a note`}
+                        value={text}
+                        startsOpen={startsOpen}
+                        onChangeText={notes.edit}
+                        onBlur={notes.saveTyped}
                     >
-                        <Text style={styles.toggleText}>{open ? 'Show less' : 'Show all'}</Text>
-                    </InsetPressable>
-                </View>
-            )}
+                        {failed ? (
+                            <>
+                                <Text
+                                    key="failed"
+                                    role="alert"
+                                    style={[styles.status, styles.failed]}
+                                >
+                                    {failed}
+                                </Text>
+                                <InsetPressable
+                                    // Reaches 44 points with the button's own 28.
+                                    hitSlop={{ top: 8, bottom: 8 }}
+                                    onPress={notes.tryAgain}
+                                    style={styles.tryAgain}
+                                >
+                                    <Text style={styles.tryAgainText}>Try again</Text>
+                                </InsetPressable>
+                            </>
+                        ) : (
+                            <Text key="status" role="status" style={styles.status}>
+                                {status}
+                            </Text>
+                        )}
+                    </NoteField>
+                    {conflict && (
+                        <View style={styles.choices}>
+                            <Choice label="Use the newer note" onPress={notes.keepSaved} />
+                            <Choice label="Keep my draft" onPress={notes.overwriteSaved} />
+                        </View>
+                    )}
+                </FocusKeeper>
+            </View>
         </Block>
     );
 }
 
-/**
- * Scrolls an element just into view if something in it shows keyboard focus. A mouse press focuses
- * the button too, but then the player is reading the note and shouldn't be moved.
- */
-function keepFocusInView(element: Element | null) {
-    if (element?.querySelector(':focus-visible')) element.scrollIntoView({ block: 'nearest' });
+/** Why the note isn't saved, with what to do about it when that isn't just trying again. */
+function failureText({ error }: WriteFailure): string {
+    const kept = 'Not saved. Your text is kept here.';
+    if (!(error instanceof ApiError)) return kept;
+
+    switch (error.status) {
+        // Rails' own reply to text that isn't valid Unicode, which has no sentence for the player.
+        case 400:
+            return 'Not saved. Part of an emoji or symbol is missing. Delete it and try again.';
+        case 401:
+            return "Not saved. You're not signed in. Your text is kept here.";
+        case 422:
+            return `Not saved. ${error.message}`;
+        default:
+            return kept;
+    }
 }
 
-/** How far the button's focus outline reaches past its edges, in points. */
-const FOCUS_OUTLINE = 5;
+/**
+ * The warning about a note from another device, and that note from its first line that differs.
+ *
+ * @param props.newer - The other device's note, or null if it was cleared there.
+ * @param props.draft - What the player has typed here.
+ */
+function NewerNote({ newer, draft }: { newer: string | null; draft: string }) {
+    const lines = (newer ?? '').split('\n');
+    const draftLines = draft.split('\n');
+    const start = lines.findIndex((line, index) => line !== draftLines[index]);
+    // A note that only stops earlier than the draft has no line of its own to show.
+    const rest = start < 0 ? '' : lines.slice(start).join('\n');
+    const differs = rest.trim() !== '';
+    const blank = !newer?.trim();
+
+    return (
+        <>
+            <View role="alert">
+                <WarningStrip {...CONFLICT} inBlock />
+            </View>
+            <Text style={styles.label}>
+                {differs ? 'The newer note, from where it differs' : 'The newer note'}
+            </Text>
+            <View style={styles.newer}>
+                <Text testID="newer-note" style={[styles.newerText, blank && styles.blank]}>
+                    {blank ? 'Blank' : differs ? rest : newer}
+                </Text>
+            </View>
+            <Text style={styles.label}>Your draft</Text>
+        </>
+    );
+}
+
+/** One of the two equal choices. They go one above the other when their labels don't both fit. */
+function Choice({ label, onPress }: { label: string; onPress: () => void }) {
+    const { fontScale } = useWindowDimensions();
+    return (
+        <SecondaryButton
+            label={label}
+            size="medium"
+            onPress={onPress}
+            style={[styles.choice, { minWidth: CHOICE_WIDTH * fontScale }]}
+        />
+    );
+}
+
+/** What "Use the newer note" needs on one line at normal text size, with its padding, in points. */
+const CHOICE_WIDTH = 144;
 
 const styles = StyleSheet.create({
-    note: {
-        overflow: 'hidden',
-        backgroundColor: colors.wash,
-        boxShadow: `inset 0 0 0 1.5px ${colors.rule}`,
+    body: {
+        // It only takes focus from a button that goes, so a ring around it would mean nothing.
+        outlineStyle: 'solid',
+        outlineWidth: 0,
     },
-    text: {
-        // Out of the box's layout, so the box's height never limits the height the text reports.
-        position: 'absolute',
-        top: PADDING_VERTICAL,
-        left: PADDING_HORIZONTAL,
-        right: PADDING_HORIZONTAL,
-        fontFamily: fonts.regular,
-        color: colors.text,
+    status: {
+        flexShrink: 1,
+        fontFamily: fonts.medium,
+        fontSize: 11,
+        color: colors.dim,
     },
-    // Holds the focus outline, so scrolling this into view brings all of it.
-    toggleSpace: {
-        alignSelf: 'flex-end',
-        marginTop: 6 - FOCUS_OUTLINE,
-        marginBottom: -FOCUS_OUTLINE,
-        paddingVertical: FOCUS_OUTLINE,
+    failed: {
+        fontFamily: fonts.bold,
+        color: colors.accentText,
     },
-    toggle: {
+    tryAgain: {
         justifyContent: 'center',
-        minHeight: 20,
-        // Keeps the pressed ring off the text, which still lines up with the box's edge.
-        paddingHorizontal: 6,
-        marginRight: -6,
+        minHeight: 28,
+        paddingHorizontal: 11,
+        backgroundColor: colors.card,
+        borderWidth: 1.5,
+        borderColor: colors.structural,
     },
-    toggleText: {
+    tryAgainText: {
         fontFamily: fonts.bold,
         fontSize: 12,
         color: colors.structural,
+    },
+    label: {
+        marginTop: 12,
+        marginBottom: 5,
+        fontFamily: fonts.bold,
+        fontSize: 11.5,
+        color: colors.dim,
+    },
+    newer: {
+        paddingVertical: 10,
+        paddingHorizontal: 11,
+        boxShadow: `inset 0 0 0 1.5px ${colors.rule}`,
+    },
+    newerText: {
+        fontFamily: fonts.medium,
+        fontSize: 13,
+        lineHeight: 19,
+        color: colors.text,
+    },
+    blank: {
+        color: colors.dim,
+    },
+    choices: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 12,
+        marginTop: 12,
+    },
+    choice: {
+        flexGrow: 1,
+        flexBasis: 0,
+        paddingHorizontal: 8,
     },
 });
