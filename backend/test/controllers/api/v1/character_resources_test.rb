@@ -83,7 +83,7 @@ class Api::V1::CharacterResourcesTest < ActionDispatch::IntegrationTest
       key: "disabled_pool", name: "Disabled pool", current: 0, maximum_override: 0, reset_on: "long_rest",
     )
 
-    [ 0, "#{@pact.id}oops", alarra_pool.id, disabled.id ].each do |resource_id|
+    [ 0, "#{@pact.id}oops", "#{@pact.id}.1", alarra_pool.id, disabled.id ].each do |resource_id|
       patch resource_path(@brenna.id, resource_id), params: { lock_version: 0, current: 0 },
         headers: HEADERS, as: :json
 
@@ -119,6 +119,17 @@ class Api::V1::CharacterResourcesTest < ActionDispatch::IntegrationTest
     end
 
     assert_equal 0, novice.reload.lock_version
+
+    # A dotted ID whose prefix is a valid pool on this sheet must not be split into a format.
+    brenna_version = @brenna.lock_version
+    patch resource_path(@brenna.id, "#{@pact.id}.1"),
+      params: { lock_version: brenna_version, current: 0 }, headers: HEADERS, as: :json
+
+    assert_response :not_found
+
+    assert_equal({ "error" => { "code" => "not_found" } }, response.parsed_body)
+
+    assert_equal [ 1, brenna_version ], [ @pact.reload.current, @brenna.reload.lock_version ]
   end
 
   test "refuses counts above a known maximum with singular wording and honors maximum overrides" do
