@@ -42,9 +42,10 @@ afterAll(async () => {
  * Runs the real checker on one small page served at a route other than the origin root.
  *
  * @param body - HTML placed after the fixture's heading.
- * @param options - Page fields that override the fixture defaults.
+ * @param options - Page fields that override the fixture defaults, and `apiOrigin` for an API that
+ *   isn't on the fixture's own server.
  */
-async function check(body, options = {}) {
+async function check(body, { apiOrigin, ...options } = {}) {
     // Load inside each case so every test reports its failure before the checker exists.
     const { checkPages } = require('./check-pages');
     html = `<!doctype html>
@@ -62,6 +63,7 @@ async function check(body, options = {}) {
         </html>`;
     return checkPages({
         origin,
+        apiOrigin,
         pages: [{ name: page, route, shows: 'Fixture page', ...options }],
         widths: [width],
     });
@@ -201,6 +203,44 @@ it('finds violations at the end of columns that scroll on their own', async () =
         ['Short', 'answers across 40 by 40'],
         ['Long', 'answers across 40 by 40'],
     ]);
+});
+
+describe('typing', () => {
+    it('types into a text area, in a window that starts as tall as the page asks', async () => {
+        const violations = await check(
+            `<textarea aria-label="Notes" style="height: 44px"></textarea><p id="typed"></p>
+            <script>
+                document.querySelector('textarea').addEventListener('input', ({ target }) => {
+                    document.getElementById('typed').textContent = target.value + innerHeight;
+                });
+            </script>`,
+            { height: 1500, type: { into: 'Notes', text: 'Tall ', shows: 'Tall 1500' } },
+        );
+
+        expect(violations).toEqual([]);
+    });
+
+    it('answers a save sent as JSON to an API on another origin', async () => {
+        const violations = await check(
+            `<p id="answer"></p>
+            <script>
+                fetch('http://127.0.0.1:39999/api/v1/notes', {
+                    method: 'PATCH',
+                    headers: { Authorization: 'Bearer token', 'Content-Type': 'application/json' },
+                    body: '{}',
+                })
+                    .then((response) => response.json())
+                    .then(({ notes }) => (document.getElementById('answer').textContent = notes));
+            </script>`,
+            {
+                apiOrigin: 'http://127.0.0.1:39999',
+                click: { selector: 'h1', shows: 'Kept' },
+                reply: () => ({ status: 200, body: { notes: 'Kept' } }),
+            },
+        );
+
+        expect(violations).toEqual([]);
+    });
 });
 
 describe('fits', () => {

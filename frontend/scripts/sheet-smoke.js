@@ -291,8 +291,6 @@ async function checkColumnsKept(tab, origin) {
 
     // The note takes a moment to wrap again, and only then is there room for this place.
     await openSheet(tab, `${origin}/characters/4?tab=character`, 820, 1180);
-    const button = (label) =>
-        `[...document.querySelectorAll('button')].find((one) => one.textContent === '${label}')`;
     await waitUntil(tab, `Boolean(${button('Show all')})`, 'The note never folded');
     await tab.evaluate(`${button('Show all')}.click()`);
     await waitUntil(tab, `Boolean(${button('Show less')})`, 'The note never opened');
@@ -808,6 +806,127 @@ async function checkFocusRingRoom(tab, origin) {
     }
 }
 
+/** The notes field in the page. */
+const NOTE = `document.querySelector('[data-testid="note"] textarea')`;
+
+/** A button in the page, by its whole label. */
+const button = (label) =>
+    `[...document.querySelectorAll('button')].find((one) => one.textContent === '${label}')`;
+
+/**
+ * Scrolls, types and saves in Brenna's notes in Chromium, on a phone and beside the columns. Jest has
+ * no layout, scrolling or real focus.
+ *
+ * @param tab - A browser tab. It's left answering the API with `reply`.
+ * @param origin - The web app serving the build.
+ * @param apiOrigin - The API's origin, whose replies this fakes. Its saves must never reach Rails.
+ * @param reply - Answers everything but a save, in the way `answerApi` describes.
+ */
+async function notesTest(tab, origin, apiOrigin, reply) {
+    const url = '/api/v1/characters/4';
+    const { body: original } = reply(new URL(url, apiOrigin));
+    // What a save answers, and the sheet that every other request gets.
+    let saveReply;
+    let sheet;
+    await tab.answerApi(apiOrigin, ({ pathname }) => {
+        if (pathname === `${url}/notes`) return saveReply;
+        return pathname === url
+            ? { status: 200, body: sheet }
+            : reply(new URL(pathname, apiOrigin));
+    });
+    const newSheet = (notes) => ({ ...sheet, notes, lock_version: sheet.lock_version + 1 });
+    const failed = { status: 500, body: { error: { code: 'server_error', message: 'Failed' } } };
+    const stale = { status: 409, body: { error: { code: 'stale_version', message: 'Stale' } } };
+    const inNotes = `${NOTE}.closest('[data-testid="block"]').contains(document.activeElement)`;
+
+    for (const [width, height, scroller] of [
+        [390, 700, SCROLLER],
+        [820, 700, column('character')],
+    ]) {
+        sheet = original;
+        saveReply = failed;
+        await openSheet(tab, `${origin}/characters/4?tab=character`, width, height);
+        await waitUntil(tab, `Boolean(${button('Show all')})`, 'The note never folded');
+
+        // A wheel over the folded field scrolls the page, not the lines the fold hides.
+        await tab.evaluate(`${NOTE}.parentElement.scrollIntoView({ block: 'center' })`);
+        await settle(tab);
+        const top = await tab.evaluate(`${scroller}.scrollTop`);
+        await wheel(tab, `${NOTE}.parentElement`, -120);
+        await waitUntil(tab, `${scroller}.scrollTop < ${top}`, 'The note swallowed the wheel');
+        assert.equal(await tab.evaluate(`${NOTE}.scrollTop`), 0);
+
+        // Typing at the end, a new line at a time, stays in view as the field grows.
+        await tab.evaluate(`${NOTE}.focus()`);
+        await waitUntil(tab, `Boolean(${button('Show less')})`, 'The note never opened');
+        await settle(tab);
+        await tab.evaluate(
+            `${NOTE}.setSelectionRange(${original.notes.length}, ${original.notes.length})`,
+        );
+        for (const line of ['Ask Tamsin', 'about the map']) {
+            await pressKey(tab, 'Enter');
+            await tab.send('Input.insertText', { text: line });
+            await settle(tab);
+        }
+        const typed = `${original.notes}\nAsk Tamsin\nabout the map`;
+        assert.equal(await tab.evaluate(`${NOTE}.value`), typed);
+        assert.ok(
+            await tab.evaluate(`(() => {
+                const { bottom } = ${NOTE}.getBoundingClientRect();
+                return ${NOTE}.scrollHeight <= ${NOTE}.clientHeight && bottom <= innerHeight + 10;
+            })()`),
+            `The last line typed must be in view at ${width}`,
+        );
+
+        // Try again goes once it's pressed, and focus stays beside the note.
+        await waitUntil(tab, `Boolean(${button('Try again')})`, 'The save never failed');
+        await tabTo(tab, `document.activeElement === ${button('Try again')}`);
+        sheet = newSheet(typed);
+        saveReply = { status: 200, body: sheet };
+        await pressKey(tab, 'Enter');
+        await waitForText(tab, 'Saved');
+        await assertFocus(tab, inNotes);
+
+        // So do both choices, after another device changed the note.
+        let note = typed;
+        for (const choice of ['Use the newer note', 'Keep my draft']) {
+            const newer = `${note}\nFrom the tablet`;
+            const kept = choice === 'Keep my draft' ? `Yes ${note}` : newer;
+            sheet = newSheet(newer);
+            saveReply = stale;
+            await tab.evaluate(`${NOTE}.focus(); ${NOTE}.setSelectionRange(0, 0)`);
+            await tab.send('Input.insertText', { text: 'Yes ' });
+            await waitUntil(tab, `Boolean(${button(choice)})`, 'The two notes never showed');
+            await tabTo(tab, `document.activeElement === ${button(choice)}`);
+            if (kept !== newer) sheet = newSheet(kept);
+            saveReply = { status: 200, body: sheet };
+            await pressKey(tab, 'Enter');
+            await waitUntil(
+                tab,
+                `!${button(choice)} && ${NOTE}.value === ${JSON.stringify(kept)}`,
+                `${choice} never settled it`,
+            );
+            await assertFocus(tab, inNotes);
+            note = kept;
+        }
+    }
+
+    // A draft and its focus survive the change from a phone's page to columns.
+    sheet = original;
+    saveReply = failed;
+    await openSheet(tab, `${origin}/characters/4?tab=character`, 719, 700);
+    await waitUntil(tab, `Boolean(${NOTE})`, 'The note never showed');
+    await tab.evaluate(`${NOTE}.focus()`);
+    await tab.send('Input.insertText', { text: 'Draft ' });
+    await waitForText(tab, 'Try again');
+    await resize(tab, 820, 700);
+    assert.ok(await tab.evaluate(`${NOTE}.value.includes('Draft ')`));
+    await waitForText(tab, 'Try again');
+    await assertFocus(tab, `document.activeElement === ${NOTE}`);
+
+    await tab.answerApi(apiOrigin, reply);
+}
+
 /** What a focus ring needs outside its control, in points: a gap of 3 and a line of 2. */
 const RING_ROOM = 5;
 
@@ -1028,6 +1147,7 @@ module.exports = {
     smokeTest,
     arrivalTest,
     resizeTest,
+    notesTest,
     openPage,
     showTab,
     scrollToSkills,

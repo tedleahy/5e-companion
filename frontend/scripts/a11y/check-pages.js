@@ -17,7 +17,7 @@ function pageScript() {
 
 /** How long a page has to show its text, in milliseconds. */
 const SHOWS_TIMEOUT = 10000;
-/** The window's height before it grows to fit the page, in points. A `pinned` page has its own. */
+/** The window's height before it grows to fit the page, in points. A page can set its own. */
 const START_HEIGHT = 900;
 /** Upper bound on concurrent headless tabs so memory stays modest alongside parallel runs. */
 const MAX_CONCURRENCY = 6;
@@ -276,7 +276,10 @@ async function openTab(browser, { isolated = false } = {}) {
                             responseCode: 200,
                             responseHeaders: [
                                 { name: 'Access-Control-Allow-Origin', value: '*' },
-                                { name: 'Access-Control-Allow-Headers', value: 'Authorization' },
+                                {
+                                    name: 'Access-Control-Allow-Headers',
+                                    value: 'Authorization, Content-Type',
+                                },
                                 {
                                     name: 'Access-Control-Allow-Methods',
                                     value: 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
@@ -298,7 +301,10 @@ async function openTab(browser, { isolated = false } = {}) {
                               responseHeaders: [
                                   { name: 'Content-Type', value: 'application/json' },
                                   { name: 'Access-Control-Allow-Origin', value: '*' },
-                                  { name: 'Access-Control-Allow-Headers', value: 'Authorization' },
+                                  {
+                                      name: 'Access-Control-Allow-Headers',
+                                      value: 'Authorization, Content-Type',
+                                  },
                               ],
                               body: Buffer.from(JSON.stringify(answer.body)).toString('base64'),
                           });
@@ -358,8 +364,8 @@ async function recheckAtWidth(tab, page, width) {
     return runChecks(tab, page, width);
 }
 
-function startHeight({ pinned }) {
-    return pinned?.height ?? START_HEIGHT;
+function startHeight({ pinned, height }) {
+    return pinned?.height ?? height ?? START_HEIGHT;
 }
 
 async function checkPage(tab, origin, apiOrigin, page, width) {
@@ -388,7 +394,8 @@ async function checkPage(tab, origin, apiOrigin, page, width) {
         if (script) await tab.send('Page.removeScriptToEvaluateOnNewDocument', script);
     }
     if (type) {
-        const input = JSON.stringify(`input[aria-label="${type.into}"]`);
+        const field = `[aria-label="${type.into}"]`;
+        const input = JSON.stringify(`input${field}, textarea${field}`);
         await tab.evaluate(`document.querySelector(${input}).focus()`);
         // React ignores a value assigned from a script, so type it.
         await tab.send('Input.insertText', { text: type.text });
@@ -435,7 +442,8 @@ async function checkPage(tab, origin, apiOrigin, page, width) {
 }
 
 /** Runs the checks on an open page that already has `pageScript`. */
-async function runChecks(tab, { fits, scroll, pinned }, width) {
+async function runChecks(tab, page, width) {
+    const { fits, scroll, pinned } = page;
     if (pinned) await waitForPinned(tab, pinned);
     // Whatever is scrolled out of a window that doesn't grow can't answer, so a pinned page only
     // checks the part that's always in view.
@@ -445,7 +453,7 @@ async function runChecks(tab, { fits, scroll, pinned }, width) {
     // Growing the window would un-scroll a scrolled state (such as a compact sticky header), and
     // replace a layout that only short windows have.
     if (scroll || pinned) await waitTwoFrames(tab);
-    else await growToFit(tab, width);
+    else await growToFit(tab, width, startHeight(page));
     const found = await tab.evaluate(`pageChecks.violations(${within})`);
     tab.throwIfFailed();
     return [...misfits, ...found];
@@ -517,8 +525,8 @@ async function waitFor(tab, expression, message) {
  * Makes the window taller until nothing scrolls vertically, because axe skips what's scrolled out
  * of view and a point outside the window never answers.
  */
-async function growToFit(tab, width) {
-    let height = START_HEIGHT;
+async function growToFit(tab, width, startsAt) {
+    let height = startsAt;
     // A scroller that's a share of the window's height takes a few rounds. One with a fixed height
     // never fits.
     for (let round = 0; round < 20; round += 1) {
