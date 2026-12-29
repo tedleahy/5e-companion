@@ -2,7 +2,7 @@
   "3.2d": [
     {"frame": "15", "mockup": "character-sheet", "route": "/characters/brenna?tab=character", "data": "fixtures", "viewport": "390x812", "shows": "About Brenna", "change": "No visible change at the top of the page. The folded note further down is now a field to type in."},
     {"frame": "d12", "mockup": "character-sheet", "route": "/characters/brenna?tab=character", "data": "fixtures", "viewport": "1440x900", "shows": "About Brenna", "change": "No visible change at the top of the column. The folded note further down is now a field to type in."},
-    {"frame": "t15", "mockup": "character-sheet", "route": "/characters/brenna?tab=character", "data": "fixtures", "viewport": "820x1180", "shows": "About Brenna", "change": "The folded note is a field to type in, with a line under it for Saving and Saved. It was plain text."},
+    {"frame": "t15", "mockup": "character-sheet", "route": "/characters/brenna?tab=character", "data": "fixtures", "viewport": "820x1180", "shows": "About Brenna", "change": "No visible change at the top of the column. The folded note further down is now a field to type in."},
     {"frame": "63", "mockup": "character-sheet"},
     {"frame": "d59", "mockup": "character-sheet"},
     {"frame": "t68", "mockup": "character-sheet"},
