@@ -73,6 +73,20 @@ module SheetExamples
     ids.merge(saved.to_h)
   end
 
+  # Checks that the character's saved sheet matches, whatever its row ids and version are. Compares only the
+  # parts that differ, so a failure shows nothing else.
+  #
+  # @param expected [Hash] - A whole sheet with readable ids.
+  # @param character [Character] - The character to read again.
+  # @param message [String] - Says which example failed.
+  def assert_sheet(expected, character, message)
+    actual = JSON.parse(CharacterSheet.new(Character.find(character.id)).to_h.to_json)
+    expected, actual = [ expected, actual ].map { |sheet| normalize_sheet(sheet) }
+    changed = expected.keys.reject { |key| expected[key] == actual[key] }
+
+    assert_equal expected.slice(*changed), actual.slice(*changed), message
+  end
+
   private
 
   ENDS = {
