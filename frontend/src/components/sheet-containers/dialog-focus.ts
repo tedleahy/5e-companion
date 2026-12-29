@@ -155,7 +155,17 @@ function bodySiblingsOutside(node: HTMLElement, doc: Document): HTMLElement[] {
 
 function focusNativeNode(node: ViewInstance | null | undefined): void {
     if (!node) return;
-    (node as unknown as { focus?: () => void }).focus?.();
+    const target = node as unknown as {
+        focus?: () => void;
+        setNativeProps?: (props: { hasTVPreferredFocus: boolean }) => void;
+    };
+    target.focus?.();
+    // RN 0.88 gates View.focus() behind enableImperativeFocus (off in Expo Go), while Android's
+    // ReactViewManager always calls view.requestFocus() when hasTVPreferredFocus flips to true.
+    if (Platform.OS === 'android') {
+        target.setNativeProps?.({ hasTVPreferredFocus: true });
+        requestAnimationFrame(() => target.setNativeProps?.({ hasTVPreferredFocus: false }));
+    }
     const tag = findNodeHandle(node as unknown as Parameters<typeof findNodeHandle>[0]);
     if (tag != null) AccessibilityInfo.setAccessibilityFocus(tag);
 }

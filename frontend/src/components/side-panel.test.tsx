@@ -177,6 +177,7 @@ describe('SidePanel', () => {
         });
 
         const openerFocus = jest.fn();
+        const openerNativeProps = jest.fn();
         const viewFocusSpy = jest.fn();
         const origViewFocus = (View.prototype as unknown as { focus?: () => void }).focus;
         (View.prototype as unknown as { focus?: () => void }).focus = viewFocusSpy;
@@ -190,7 +191,11 @@ describe('SidePanel', () => {
                     <Pressable
                         ref={(node) => {
                             openerRef.current = node;
-                            if (node) (node as unknown as { focus: jest.Mock }).focus = openerFocus;
+                            if (node) {
+                                (node as unknown as { focus: jest.Mock }).focus = openerFocus;
+                                (node as unknown as { setNativeProps: jest.Mock }).setNativeProps =
+                                    openerNativeProps;
+                            }
                         }}
                         testID="native-opener"
                         role="button"
@@ -238,6 +243,8 @@ describe('SidePanel', () => {
             expect(remove).toHaveBeenCalledTimes(1);
 
             expect(openerFocus).toHaveBeenCalledTimes(1);
+
+            expect(openerNativeProps).toHaveBeenCalledWith({ hasTVPreferredFocus: true });
 
             expect(a11ySpy).toHaveBeenNthCalledWith(2, 102);
 
