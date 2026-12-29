@@ -36,7 +36,7 @@ export function Notes({ sheet }: { sheet: CharacterSheet }) {
     const verb = useBreakpoint() === 'desktop' ? 'Click' : 'Tap';
     const bodyRef = useRef<ViewInstance>(null);
 
-    const failed = failure && failureText(failure);
+    const failed = failure && failureText(failure, text);
     const status = conflict
         ? 'Kept on this device until you choose.'
         : unsaved
@@ -100,14 +100,16 @@ export function Notes({ sheet }: { sheet: CharacterSheet }) {
 }
 
 /** Why the note isn't saved, with what to do about it when that isn't just trying again. */
-function failureText({ error }: WriteFailure): string {
+function failureText({ error }: WriteFailure, text: string): string {
     const kept = 'Not saved. Your text is kept here.';
     if (!(error instanceof ApiError)) return kept;
+    // Rails can't read half an emoji. It gives no reason, or says to reload, which would lose the text.
+    // With this flag, the pattern doesn't match the halves of a whole one.
+    if ([400, 422].includes(error.status) && /[\ud800-\udfff]/u.test(text)) {
+        return 'Not saved. Part of an emoji or symbol is missing. Delete it and try again.';
+    }
 
     switch (error.status) {
-        // Rails' own reply to text that isn't valid Unicode, which has no sentence for the player.
-        case 400:
-            return 'Not saved. Part of an emoji or symbol is missing. Delete it and try again.';
         case 401:
             return "Not saved. You're not signed in. Your text is kept here.";
         case 422:

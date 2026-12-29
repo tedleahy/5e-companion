@@ -449,31 +449,48 @@ describe('a save that fails', () => {
     it.each([
         [
             "Rails' own reason",
+            'The bell',
             422,
             { code: 'invalid_input', message: 'Paste these notes as plain text.' },
             'Not saved. Paste these notes as plain text.',
         ],
         [
-            'what to do about a broken emoji',
+            'what to do about half an emoji that Rails could not read',
+            'The bell \ud83d',
+            422,
+            { code: 'invalid_input', message: "That change couldn't be read. Reload the sheet." },
+            'Not saved. Part of an emoji or symbol is missing. Delete it and try again.',
+        ],
+        [
+            'what to do about half an emoji that Rails refused without a reason',
+            'The \udc09 bell',
             400,
             { status: 400, error: 'Bad Request' },
             'Not saved. Part of an emoji or symbol is missing. Delete it and try again.',
         ],
         [
+            "Rails' own reason when every emoji is whole",
+            'The bell \ud83d\udd14',
+            422,
+            { code: 'invalid_input', message: 'Paste these notes as plain text.' },
+            'Not saved. Paste these notes as plain text.',
+        ],
+        [
             'that the player is signed out',
+            'The bell',
             401,
             { code: 'unauthorized', message: 'Send a bearer token.' },
             "Not saved. You're not signed in. Your text is kept here.",
         ],
-    ])('gives %s', async (_, status, error, text) => {
+    ])('gives %s', async (_, typed, status, error, text) => {
         await openNotes(null);
-        await type('The bell \udc09');
+        await type(typed);
         await pause();
         await refuse(requests[0], status, error);
 
         expect(screen.getByText(text)).toBeOnTheScreen();
 
-        expect(field()).toHaveProp('value', 'The bell \udc09');
+        expect(field()).toHaveProp('value', typed);
     });
 
     it('makes Try again 44 points tall to press', async () => {
