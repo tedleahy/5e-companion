@@ -27,7 +27,9 @@ module CharacterSheets
   end
 
   # @param id [String] - The character's id from the request.
-  def render_sheet(id)
-    render json: CharacterSheet.new(find_exact(Current.user.characters.with_sheet_rows, id)).to_h
+  # @return [Hash] - The whole sheet, in the shape the API answers with.
+  # @raise [NotFound] - When the player has no character with that id.
+  def read_sheet(id)
+    CharacterSheet.new(find_exact(Current.user.characters.with_sheet_rows, id)).to_h
   end
 end

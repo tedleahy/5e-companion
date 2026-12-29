@@ -47,6 +47,22 @@ class CompetingWritesTest < ActionDispatch::IntegrationTest
     assert_equal version + 1, response.parsed_body.fetch("lock_version")
   end
 
+  test "a reply is read before another request can change the character" do
+    character = Character.find_by!(name: "Thorn Grimsby")
+    statements = []
+    record = ->(event) { statements << event.payload[:sql] }
+    ActiveSupport::Notifications.subscribed(record, "sql.active_record") do
+      patch "/api/v1/characters/#{character.id}/notes",
+        params: { lock_version: character.lock_version, notes: "The bridge is out." },
+        headers: { "Authorization" => "Bearer dev-character-list-token" }, as: :json
+    end
+
+    assert_response :ok
+
+    # The commit lets go of the character. Anything read after it could be someone else's change.
+    assert_equal "COMMIT", statements.last
+  end
+
   private
 
   def wait_for_blocked_requests(count)

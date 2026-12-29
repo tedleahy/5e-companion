@@ -22,7 +22,7 @@ module Api
       end
 
       def show
-        render_sheet(params[:id])
+        render json: read_sheet(params[:id])
       end
 
       private
