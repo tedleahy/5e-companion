@@ -78,6 +78,20 @@ it('passes a 44-point button and a 36-point button with an invisible hit area', 
     expect(violations).toEqual([]);
 });
 
+it('measures a control cut off by its box from the middle of what shows', async () => {
+    const cutOff = (shown) => `
+        <div style="overflow: hidden; height: ${shown}px">
+            <textarea aria-label="Notes" style="height: 400px"></textarea>
+        </div>
+        <p>What follows</p>`;
+
+    expect(await check(cutOff(100))).toEqual([]);
+
+    expect((await check(cutOff(30))).map(({ rule, detail }) => [rule, detail])).toEqual([
+        ['hit-area', 'answers across 44 by 30'],
+    ]);
+});
+
 it('reports the page, width and axe rule for a button with no name', async () => {
     const violations = await check('<button></button>');
 

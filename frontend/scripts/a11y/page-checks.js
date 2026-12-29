@@ -148,7 +148,7 @@
 
     function smallHitAreas(controls) {
         return controls.flatMap((control) => {
-            const { left, right, top, bottom } = control.getBoundingClientRect();
+            const { left, right, top, bottom } = shownBox(control);
             const x = (left + right) / 2;
             const y = (top + bottom) / 2;
             const width = answeringLength(control, (offset) => [x + offset, y]);
@@ -161,6 +161,20 @@
                 detail: `answers across ${Math.round(width)} by ${Math.round(height)}`,
             };
         });
+    }
+
+    /** The part of a control's box that shows, such as the first lines of a field that's folded. */
+    function shownBox(control) {
+        let { left, right, top, bottom } = control.getBoundingClientRect();
+        for (let box = control.parentElement; box !== document.body; box = box.parentElement) {
+            if (getComputedStyle(box).overflowY !== 'hidden') continue;
+            const clip = box.getBoundingClientRect();
+            left = Math.max(left, clip.left);
+            right = Math.min(right, clip.right);
+            top = Math.max(top, clip.top);
+            bottom = Math.min(bottom, clip.bottom);
+        }
+        return { left, right, top, bottom };
     }
 
     /**

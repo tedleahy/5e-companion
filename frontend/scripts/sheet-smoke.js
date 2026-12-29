@@ -406,7 +406,11 @@ async function checkFocusInView(tab, origin) {
 
     // The note wraps onto more lines, which it only finds out after the sheet has rendered.
     await openSheet(tab, `${origin}/characters/4?tab=character`, 1000);
-    await tabTo(tab, `document.activeElement.textContent === 'Show all'`);
+    // Tab goes through the field, which opens the note. Fold it, to open it from the button.
+    await tabTo(tab, `document.activeElement.textContent === 'Show less'`);
+    await pressKey(tab, 'Enter');
+    await settle(tab);
+    await assertFocus(tab, `document.activeElement.textContent === 'Show all'`);
     await pressKey(tab, 'Enter');
     await settle(tab);
     await assertFocusInView(tab, 1000);
