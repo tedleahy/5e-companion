@@ -1029,7 +1029,7 @@ button.mark{font-family:inherit;cursor:pointer}
 
 /* ---- live play: what a screen adds when a save can fail, wait or be refused ---- */
 .riso :is(.gobtn,.step):disabled{border-color:var(--rule);color:var(--dim);box-shadow:none;transform:none;cursor:not-allowed}
-/* A failure is a margin note right above what failed, and stays until the save works. */
+/* A failure is a margin note under what failed, and stays until the save works. */
 .res:has(> .warn){flex-wrap:wrap}
 .res > .warn{flex-basis:100%}
 .riso .res > .warn{background:var(--wash)}
@@ -2252,6 +2252,7 @@ button.mark:has(+ .addmark.icon)::after{right:-1px}
           <button class="icnbtn" aria-label="Back to characters"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 3 5 8l5 5"/></svg></button>
           <h2 class="sname">Brenna</h2>
           <button class="mark" data-t="conc" aria-label="Concentrating on Hex, open Hex">Hex</button>
+          <button class="addmark icon" aria-label="Open status: inspiration, conditions and exhaustion" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg></button>
           <button class="minihp" aria-label="Hit points 31 of 44, 5 temporary, open the pad" aria-haspopup="dialog" aria-expanded="false"><b>31</b>/44<em>+5 temp</em></button>
           <div class="ac" role="button" tabindex="0" aria-label="Armor class 13"><span>13<em>AC</em></span></div>
         </div>
@@ -2401,6 +2402,7 @@ button.mark:has(+ .addmark.icon)::after{right:-1px}
         <button class="icnbtn" aria-label="Back to characters"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 3 5 8l5 5"/></svg></button>
         <h2 class="sname">Brenna Duskhollow</h2>
         <button class="mark" data-t="conc" aria-label="Concentrating on Hex, open Hex">Hex</button>
+        <button class="addmark icon" aria-label="Open status: inspiration, conditions and exhaustion" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg></button>
         <button class="minihp" aria-label="Hit points 31 of 44, 5 temporary, open the pad" aria-haspopup="dialog" aria-expanded="false"><b>31</b>/44<em>+5 temp</em></button>
         <div class="rail">
           <div class="ac" role="button" tabindex="0" aria-label="Armor class 13"><span>13<em>AC</em></span></div>
@@ -2444,7 +2446,7 @@ button.mark:has(+ .addmark.icon)::after{right:-1px}
     <tbody>
       <tr><td>Row</td><td>58px: back button, name, one mark, hit points, rail, Rest, menu. It never wraps. Gaps are 9, with 6 above and below. The sides keep the width's own padding, so the row lines up with the strip.</td></tr>
       <tr><td>Left out</td><td>Token, subtitle, the meter and its hint, and every mark but one.</td></tr>
-      <tr><td>Name</td><td>The full name, 16.5 / 700, on one line. It takes the spare width and ends in an ellipsis. Brenna Duskhollow needs 146 and has 139 at 720 and 265 at 844.</td></tr>
+      <tr><td>Name</td><td>The full name, 16.5 / 700, on one line. It takes the spare width and ends in an ellipsis. Brenna Duskhollow needs 146. Beside Hex and the plus it has 101 at 720 and 225 at 844.</td></tr>
       <tr><td>Mark</td><td>The compact header's single mark, with the same <a href="#marks">priority order</a> and 112px limit. With no mark to show, the dashed Condition control takes the slot. Beside a mark it is the <a href="#marks">plus alone</a>.</td></tr>
       <tr><td>Hit points</td><td>The compact header's button, with "+5 temp" spelled out.</td></tr>
       <tr><td>Rail</td><td>The 46px ring and the tiles. Each tile is as wide as its text, and at least 44.</td></tr>
@@ -2483,6 +2485,7 @@ button.mark:has(+ .addmark.icon)::after{right:-1px}
           <button class="icnbtn" aria-label="Back to characters"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 3 5 8l5 5"/></svg></button>
           <h2 class="sname">Mudge</h2>
           <button class="mark" data-t="bad" aria-label="Poisoned, open status" aria-haspopup="dialog" aria-expanded="false">Poisoned</button>
+          <button class="addmark icon" aria-label="Open status: inspiration, conditions and exhaustion" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg></button>
           <button class="minihp" aria-label="Hit points 9 of 27, open the pad" aria-haspopup="dialog" aria-expanded="false"><b>9</b>/27</button>
           <div class="ac" role="button" tabindex="0" aria-label="Armor class 15"><span>15<em>AC</em></span></div>
         </div>
@@ -3169,7 +3172,7 @@ Session 14: the ferry leaves at dawn, with or without us.</textarea><div class="
 <!-- ============================================================ -->
 <section id="pads">
   <h2>Pads and rolling</h2>
-  <p class="lead">The in-play pads. The hit point pad opens as a <a href="#sheets">bottom sheet</a> so the player keeps their place; the money pad is a pushed screen; one roll sheet serves both Roll and I rolled. No keyboards anywhere here: numbers change with steppers, quick amounts and face buttons.</p>
+  <p class="lead">The in-play pads. The hit point pad opens as a <a href="#sheets">bottom sheet</a> so the player keeps their place; the money pad is a pushed screen; one roll sheet serves both Roll and I rolled. On phones nothing here opens a keyboard: numbers change with steppers, quick amounts and face buttons. From 720 wide, the amount in a pad and the one total for five dice or more are also fields that take typing.</p>
 
   <h3>Hit point pad</h3>
   <p class="why">The most frequent interaction in the app. It opens from the vitals on the tall header or the hit points on the compact one, and the vitals stay visible through the scrim. Inside the sheet the pad loses its card chrome. Damage, heal or temporary on tabs, a stepper with quick amounts, and a line that says what will happen before it does.</p>
@@ -3179,6 +3182,7 @@ Session 14: the ferry leaves at dawn, with or without us.</textarea><div class="
         <button class="icnbtn" aria-label="Back to characters"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 3 5 8l5 5"/></svg></button>
         <h2 class="sname">Brenna</h2>
         <button class="mark" data-t="conc" aria-label="Concentrating on Hex, open Hex">Hex</button>
+        <button class="addmark icon" aria-label="Open status: inspiration, conditions and exhaustion" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg></button>
         <button class="minihp" aria-label="Hit points 31 of 44, 5 temporary, open the pad" aria-haspopup="dialog" aria-expanded="true"><b>31</b>/44<em>+5 temp</em></button>
         <div class="ac" role="button" tabindex="0" aria-label="Armor class 13"><span>13<em>AC</em></span></div>
       </div>
@@ -3213,7 +3217,7 @@ Session 14: the ferry leaves at dawn, with or without us.</textarea><div class="
       </div>
     </div>
   </div>
-  <p class="why">At 0 hit points the pad gains a Death save tab beside Damage and Heal, and both the vitals and the header's death saves open it. Success and failure <a href="#controls">pips</a> correct mistakes. The roll is recorded in place, and a roll made at the table is one of four band buttons: 1, 2 to 9, 10 to 19, 20 — only the band matters, so nothing is typed. Damage at 0 is a failure, with a critical hit toggle for two; when the damage would kill, the note says so and the button turns destructive and names the outcome. A dead character's pad offers Bring back in place of Heal, defaulting to 1 hit point, which clears both counts. Concentration damage turns the pad into the save: the DC, Roll, Kept and Lost.</p>
+  <p class="why">At 0 hit points the pad gains a Death save tab beside Damage and Heal, and both the vitals and the header's death saves open it. Success and failure <a href="#controls">pips</a> correct mistakes. The roll is recorded in place, and a roll made at the table is one of four band buttons: 1, 2 to 9, 10 to 19, 20 — only the band matters, so nothing is typed. Damage at 0 is a failure, with a critical hit toggle for two; when the damage would kill, the note says so and the button turns destructive and names the outcome. A dead character's pad offers Bring back in place of Heal, defaulting to 1 hit point, which clears both counts. Damage while concentrating turns the pad into a reminder of the save: its DC, then a choice to keep the spell or end concentration. The player rolls at the table, and the app rolls and records nothing yet.</p>
   <table>
     <thead><tr><th>Part</th><th>Spec</th></tr></thead>
     <tbody>
@@ -3288,7 +3292,7 @@ Session 14: the ferry leaves at dawn, with or without us.</textarea><div class="
   </table>
 
   <h3>Roll sheet</h3>
-  <p class="why">One sheet serves Roll and I rolled. Each die is a big value square with its die size under the number. Entering a number by hand and rolling in the app are separate paths: I rolled taps the face each die showed and the app adds the modifier, so nothing is typed; Roll animates the dice and reads the result. The dice stay editable either way.</p>
+  <p class="why">One sheet serves Roll and I rolled. Each die is a big value square with its die size under the number. Entering a number by hand and rolling in the app are separate paths: I rolled taps the face each of up to four dice showed, or takes one total for five or more, and the app adds the modifier; Roll animates the dice and reads the result. The dice stay editable either way.</p>
   <div class="riso specimen">
     <div class="sheetdemo" style="height:480px">
       <div class="bscrim" aria-hidden="true"></div>
@@ -3333,7 +3337,7 @@ Session 14: the ferry leaves at dawn, with or without us.</textarea><div class="
     <thead><tr><th>Part</th><th>Spec</th></tr></thead>
     <tbody>
       <tr><td>Die box</td><td>72px, the square cousin of the big value square, on a rose shadow that sits 3px off. The number at 30 / 700, the die size at 10 / 700 in dim. The die being entered is inverted. Up to four dice show separately; five or more collapse into one total entered on a number pad.</td></tr>
-      <tr><td>One total</td><td><code>.dietotal</code>, 120 wide, from five dice up. The player adds the dice and enters the total on a three-column number pad with Clear and a delete key. The modifier is still added for them. The confirm button waits until the total is one those dice can make.</td></tr>
+      <tr><td>One total</td><td><code>.dietotal</code>, 120 wide, from five dice up. The player adds the dice and enters the total on a three-column number pad with Clear and a delete key. From 720 wide the total is also a field that takes typing. The modifier is still added for them. The confirm button waits until the total is one those dice can make.</td></tr>
       <tr><td>The roll</td><td>The system's other motion exception: each die jumps between fixed poses while its number flicks, stepped rather than smooth, with its rose shadow held still, then sinks onto the shadow to land. About half a second. A tap skips to the result, <code>prefers-reduced-motion</code> shows the result at once, and screen readers hear only the result, in the total's live region.</td></tr>
       <tr><td>Face buttons</td><td>For I rolled: a four-column grid of the die's faces, 44 tall. Confirm stays disabled and names what is missing ("Enter both dice") until every die has a value.</td></tr>
       <tr><td>Note and confirm</td><td>The note says what confirming will do before it happens, allowing for caps ("15 rolled, room for 13"), and for saves it names the outcome. The confirm button names the result and turns destructive when the result kills. A roll inside Rest is only staged, so its button reads &ldquo;Use this roll&rdquo; and the note says it heals when the rest is taken. There is no free re-roll; Re-roll appears only where a rule grants one, such as the halfling Lucky trait on a 1.</td></tr>
@@ -3594,7 +3598,7 @@ Session 14: the ferry leaves at dawn, with or without us.</textarea><div class="
             <div class="padnum">
               <button class="step" aria-label="One less">&minus;</button>
               <b>2</b>
-              <button class="step" aria-label="One more">+</button>
+              <button class="step" aria-label="One more" disabled>+</button>
             </div>
             <p class="padnote">2d8, and a Constitution modifier of 0 adds nothing. The average, 9, would reach 25.</p>
             <div class="pair"><button class="gobtn" aria-haspopup="dialog" aria-expanded="false">Roll 2d8</button><button class="gobtn" aria-haspopup="dialog" aria-expanded="false">I rolled</button></div>

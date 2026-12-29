@@ -46,8 +46,13 @@ module Api
 
         # Makes the change and answers with the whole saved sheet. The block gets what CharacterWrite.call yields.
         def write_sheet(&change)
-          CharacterWrite.call(@character, body_params[:lock_version], &change)
-          render_sheet(@character.id.to_s)
+          sheet = Character.transaction do
+            CharacterWrite.call(@character, body_params[:lock_version], &change)
+            # Read while the character is still locked. Otherwise another device's change could be in the
+            # reply, and the app would take it for the player's own.
+            read_sheet(@character.id.to_s)
+          end
+          render json: sheet
         end
       end
     end

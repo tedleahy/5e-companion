@@ -5,6 +5,7 @@ import { createTestQueryClient } from '@/test-utils/render-with-query';
 import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
 
 import type { CharacterSheet } from './character-sheet';
+import type { RestWrite } from './character-sheet-writes';
 import { characterWriter, type CharacterWriter } from './character-writer';
 import {
     characterListQueryKey,
@@ -207,7 +208,9 @@ describe('taking turns', () => {
 
             expect(requests).toHaveLength(2);
 
-            expect(writer.getState().failures.status).toMatchObject({ reason: 'stale' });
+            expect(writer.getState().failures['status/exhaustion']).toMatchObject({
+                reason: 'stale',
+            });
         });
 
         it('still sends a separate change made on the newer sheet', async () => {
@@ -222,6 +225,83 @@ describe('taking turns', () => {
         });
     });
 
+    it('shows each coin and each part of the status apart, in the order they were changed', async () => {
+        const gold = { lock_version: 0, kind: 'spend', coin: 'gold', amount: 900 } as const;
+        const silver = { lock_version: 0, kind: 'gain', coin: 'silver', amount: 3 } as const;
+        const ends = { kind: 'by_hand', rounds: null } as const;
+        const statuses = {
+            'status/inspiration': { kind: 'set_inspiration', inspiration: true },
+            'status/exhaustion': { kind: 'set_exhaustion', level: 1 },
+            'status/conditions/poisoned': { kind: 'add_condition', key: 'poisoned', ends },
+            'status/conditions/prone': { kind: 'add_condition', key: 'prone', ends },
+            'status/custom_condition': { kind: 'add_custom_condition', name: 'Slowed', ends },
+            'status/effects/7': { kind: 'remove_condition', effect_id: '7' },
+            'status/effects/8': { kind: 'count_down_round', effect_id: '8' },
+        } as const;
+        void writer.submit('money', gold);
+        void writer.submit('money', silver);
+        for (const change of Object.values(statuses)) {
+            void writer.submit('status', { lock_version: 0, ...change });
+        }
+        await flush();
+
+        expect(writer.getState().saving).toEqual({
+            'money/gold': gold,
+            'money/silver': silver,
+            ...Object.fromEntries(
+                Object.entries(statuses).map(([target, change]) => [
+                    target,
+                    { lock_version: 0, ...change },
+                ]),
+            ),
+        });
+
+        await respond(422, { error: { code: 'invalid_input', message: 'Too much.' } });
+        await respond(200, { ...brenna, lock_version: 1 });
+
+        expect(Object.keys(writer.getState().failures)).toEqual(['money/gold']);
+
+        expect(Object.keys(writer.getState().saving)).toEqual(Object.keys(statuses));
+
+        writer.dismissFailure('money/silver');
+
+        expect(Object.keys(writer.getState().failures)).toEqual(['money/gold']);
+    });
+
+    it('spends the same amount twice when another coin was spent in between', async () => {
+        void spendGold(5);
+        void writer.submit('money', { lock_version: 0, kind: 'spend', coin: 'silver', amount: 3 });
+        void spendGold(5);
+        await respond(200, { ...brenna, lock_version: 1 });
+        await respond(200, { ...brenna, lock_version: 2 });
+        await respond(200, { ...brenna, lock_version: 3 });
+
+        expect(requests.map(({ body }) => body)).toMatchObject([
+            { coin: 'gold', amount: 5 },
+            { coin: 'silver', amount: 3 },
+            { coin: 'gold', amount: 5 },
+        ]);
+    });
+
+    it('keeps a step of exhaustion on the last one, even with another status change between', async () => {
+        void writer.submit('status', { lock_version: 0, kind: 'set_exhaustion', level: 1 });
+        void writer.submit('status', {
+            lock_version: 0,
+            kind: 'set_inspiration',
+            inspiration: true,
+        });
+        await flush();
+        const tired = { ...brenna, lock_version: 1, exhaustion_level: 1 };
+        client.setQueryData(characterSheetQueryKey('brenna'), tired);
+        void writer.submit('status', { lock_version: 1, kind: 'set_exhaustion', level: 2 });
+        await respond(409, STALE);
+        await respond(200, tired);
+
+        expect(requests).toHaveLength(2);
+
+        expect(writer.getState().failures['status/exhaustion']).toMatchObject({ reason: 'stale' });
+    });
+
     it('sends a repeated confirmation once, and tells both when it is saved', async () => {
         const first = spendGold(15);
         const repeat = spendGold(15);
@@ -231,6 +311,99 @@ describe('taking turns', () => {
         await expect(Promise.all([first, repeat])).resolves.toEqual([saved, saved]);
 
         expect(requests).toHaveLength(1);
+    });
+
+    it('ignores a repeat made on the version our own earlier save led to', async () => {
+        saveNote('The bridge is out.');
+        void spendGold(15, 0);
+        const noted = { ...brenna, lock_version: 1, notes: 'The bridge is out.' };
+        await respond(200, noted);
+        void spendGold(15, 1);
+        await respond(200, { ...noted, lock_version: 2 });
+
+        expect(sent().filter(({ path }) => path === 'brenna/money')).toHaveLength(1);
+    });
+
+    it('ignores a repeat made before the screen has drawn the saved sheet', async () => {
+        const saved = { ...brenna, lock_version: 1 };
+        void spendGold(15, 0);
+        await respond(200, saved);
+
+        await expect(spendGold(15, 0)).resolves.toEqual(saved);
+
+        expect(requests).toHaveLength(1);
+
+        // Once the new sheet is on screen, the same amount is another spend.
+        void spendGold(15, 1);
+        await flush();
+
+        expect(last().body).toMatchObject({ lock_version: 1, amount: 15 });
+    });
+
+    it('gives each caller the sheet its own change led to, even once a newer one is shown', async () => {
+        const first = spendGold(15);
+        const repeat = spendGold(15);
+        await flush();
+        const newer = { ...brenna, lock_version: 2, exhaustion_level: 1 };
+        client.setQueryData(characterSheetQueryKey('brenna'), newer);
+        const spent = { ...brenna, lock_version: 1 };
+        await respond(200, spent);
+
+        await expect(Promise.all([first, repeat, spendGold(15)])).resolves.toEqual([
+            spent,
+            spent,
+            spent,
+        ]);
+
+        expect(shown()).toEqual(newer);
+
+        expect(requests).toHaveLength(1);
+    });
+
+    it('ignores a repeat of a change that moved past our own save on its way', async () => {
+        saveNote('The bridge is out.');
+        void spendGold(15, 0);
+        const noted = { ...brenna, lock_version: 1, notes: 'The bridge is out.' };
+        await respond(200, noted);
+        await respond(200, { ...noted, lock_version: 2 });
+        // The screen has drawn the saved note, but not the spend.
+        void spendGold(15, 1);
+        await flush();
+
+        expect(sent().filter(({ path }) => path === 'brenna/money')).toHaveLength(1);
+    });
+
+    it('sends a rest again after an earlier one that changed nothing', async () => {
+        const rest: RestWrite = { lock_version: 0, length: 'short', hit_dice: [] };
+        void writer.submit('rest', rest);
+        await respond(200, brenna);
+        void writer.submit('rest', rest);
+        await flush();
+
+        expect(sent().map(({ path }) => path)).toEqual(['brenna/rest', 'brenna/rest']);
+    });
+
+    it('sends every waiting change that adds to the last, instead of only the latest', async () => {
+        const status = (inspiration: boolean) =>
+            writer.submit('status', { lock_version: 0, kind: 'set_inspiration', inspiration });
+        void spendGold(1);
+        void spendGold(2);
+        void spendGold(3);
+        void status(false);
+        void writer.submit('status', { lock_version: 0, kind: 'set_exhaustion', level: 1 });
+        void status(true);
+        for (let version = 1; version <= 6; version += 1) {
+            await respond(200, { ...brenna, lock_version: version });
+        }
+
+        expect(requests.map(({ body }) => body)).toEqual([
+            { lock_version: 0, kind: 'spend', coin: 'gold', amount: 1 },
+            { lock_version: 1, kind: 'spend', coin: 'gold', amount: 2 },
+            { lock_version: 2, kind: 'spend', coin: 'gold', amount: 3 },
+            { lock_version: 3, kind: 'set_inspiration', inspiration: false },
+            { lock_version: 4, kind: 'set_exhaustion', level: 1 },
+            { lock_version: 5, kind: 'set_inspiration', inspiration: true },
+        ]);
     });
 
     it("keeps one character's changes, failures and draft from another's", async () => {
@@ -248,14 +421,14 @@ describe('taking turns', () => {
         });
 
         expect(thorn.getState()).toEqual({
-            saving: { status: { lock_version: 0, kind: 'set_exhaustion', level: 1 } },
+            saving: { 'status/exhaustion': { lock_version: 0, kind: 'set_exhaustion', level: 1 } },
             failures: {},
-            notes: { draft: null, saved: false, conflict: null },
+            notes: { draft: null, saved: null, conflict: null },
         });
 
         // The screen that comes back asks for its writer again.
         expect(characterWriter(client, 'brenna').getState()).toMatchObject({
-            failures: { money: { reason: 'refused' } },
+            failures: { 'money/gold': { reason: 'refused' } },
             notes: { draft: 'Only on Brenna' },
         });
     });
@@ -342,7 +515,7 @@ describe('when a change fails', () => {
             notes: expect.any(Object),
             saving: {},
             failures: {
-                money: {
+                'money/gold': {
                     reason: 'refused',
                     error: expect.objectContaining({ message: 'Only 112 gold to spend.' }),
                     body: { lock_version: 0, kind: 'spend', coin: 'gold', amount: 900 },
@@ -354,7 +527,7 @@ describe('when a change fails', () => {
 
         expect(requests).toHaveLength(1);
 
-        writer.dismissFailure('money');
+        writer.dismissFailure('money/gold');
 
         expect(writer.getState().failures).toEqual({});
     });
@@ -389,7 +562,7 @@ describe('when a change fails', () => {
 
         expect(shown()).toEqual(spent);
 
-        expect(writer.getState().failures.money).toMatchObject({ reason: 'unconfirmed' });
+        expect(writer.getState().failures['money/gold']).toMatchObject({ reason: 'unconfirmed' });
 
         expect(requests).toHaveLength(2);
     });
@@ -418,9 +591,20 @@ describe('when a change fails', () => {
         await fail();
         await respond(200, brenna);
 
-        expect(writer.getState().failures.money).toMatchObject({ reason: 'unconfirmed' });
+        expect(writer.getState().failures['money/gold']).toMatchObject({ reason: 'unconfirmed' });
 
         expect(requests).toHaveLength(2);
+    });
+
+    it('gives up on the fetch after a lost reply too, so later changes are not held up', async () => {
+        void spendGold(15);
+        await drop();
+        await jest.advanceTimersByTimeAsync(15_000);
+
+        expect(writer.getState()).toMatchObject({
+            saving: {},
+            failures: { 'money/gold': { reason: 'unreachable' } },
+        });
     });
 
     it('fetches the sheet after a conflict, and sends nothing made on the old one', async () => {
@@ -433,7 +617,7 @@ describe('when a change fails', () => {
         expect(shown()).toEqual(newer);
 
         expect(writer.getState().failures).toMatchObject({
-            money: { reason: 'stale' },
+            'money/gold': { reason: 'stale' },
             [PACT]: { reason: 'stale' },
         });
 
@@ -450,7 +634,7 @@ describe('when a change fails', () => {
         await drop();
         await drop();
 
-        expect(writer.getState().failures.money).toMatchObject({ reason: 'unreachable' });
+        expect(writer.getState().failures['money/gold']).toMatchObject({ reason: 'unreachable' });
 
         void spendGold(15);
         await flush();
@@ -469,7 +653,7 @@ describe('when a change fails', () => {
         void spendGold(15);
         await respond(200, { ...brenna, lock_version: 1 });
 
-        expect(writer.getState().failures.money).toMatchObject({ reason: 'stale' });
+        expect(writer.getState().failures['money/gold']).toMatchObject({ reason: 'stale' });
 
         expect(sent().filter(({ method }) => method === 'POST')).toHaveLength(1);
     });
@@ -513,7 +697,7 @@ describe('notes', () => {
 
         expect(writer.getState()).toMatchObject({
             saving: { notes: { notes: 'First, then more' } },
-            notes: { draft: 'First, then more', saved: false },
+            notes: { draft: 'First, then more', saved: null },
         });
 
         expect(last().body).toEqual({ lock_version: 1, notes: 'First, then more' });
@@ -523,12 +707,12 @@ describe('notes', () => {
         expect(writer.getState()).toEqual({
             saving: {},
             failures: {},
-            notes: { draft: null, saved: true, conflict: null },
+            notes: { draft: null, saved: { text: 'First, then more' }, conflict: null },
         });
 
         writer.editNotes('Typing again');
 
-        expect(writer.getState().notes).toMatchObject({ draft: 'Typing again', saved: false });
+        expect(writer.getState().notes).toMatchObject({ draft: 'Typing again', saved: null });
     });
 
     it('clears the note, and sends nothing when there was none', async () => {
@@ -541,7 +725,7 @@ describe('notes', () => {
         saveNote('');
         await flush();
 
-        expect(writer.getState().notes).toMatchObject({ draft: null, saved: true });
+        expect(writer.getState().notes).toMatchObject({ draft: null, saved: { text: null } });
 
         expect(requests).toHaveLength(1);
     });
@@ -553,7 +737,7 @@ describe('notes', () => {
 
         expect(writer.getState()).toMatchObject({
             failures: { notes: { reason: 'unconfirmed' } },
-            notes: { draft: 'Precious', saved: false },
+            notes: { draft: 'Precious', saved: null },
         });
 
         writer.saveNotes();
@@ -574,7 +758,7 @@ describe('notes', () => {
         expect(writer.getState()).toEqual({
             saving: {},
             failures: {},
-            notes: { draft: null, saved: true, conflict: null },
+            notes: { draft: null, saved: { text: 'Mine' }, conflict: null },
         });
     });
 
@@ -593,7 +777,11 @@ describe('notes', () => {
         await respond(409, STALE);
         await respond(200, withNote('Same', 1));
 
-        expect(writer.getState().notes).toEqual({ draft: null, saved: true, conflict: null });
+        expect(writer.getState().notes).toEqual({
+            draft: null,
+            saved: { text: 'Same' },
+            conflict: null,
+        });
     });
 
     it('counts a lost reply as saved when the note is there, and keeps what was typed since', async () => {
@@ -606,7 +794,7 @@ describe('notes', () => {
         expect(writer.getState()).toEqual({
             saving: {},
             failures: {},
-            notes: { draft: 'First, then more', saved: false, conflict: null },
+            notes: { draft: 'First, then more', saved: null, conflict: null },
         });
     });
 
@@ -629,7 +817,7 @@ describe('notes', () => {
 
         expect(writer.getState().notes).toEqual({
             draft: 'A replacement',
-            saved: false,
+            saved: null,
             conflict: { saved: null },
         });
 
@@ -652,7 +840,7 @@ describe('notes', () => {
 
         expect(writer.getState().notes).toEqual({
             draft: 'Mine',
-            saved: false,
+            saved: null,
             conflict: { saved: 'Theirs' },
         });
 
@@ -682,7 +870,7 @@ describe('notes', () => {
         expect(writer.getState()).toEqual({
             saving: {},
             failures: {},
-            notes: { draft: null, saved: true, conflict: null },
+            notes: { draft: null, saved: { text: null }, conflict: null },
         });
     });
 
@@ -698,7 +886,7 @@ describe('notes', () => {
 
         expect(writer.getState()).toMatchObject({
             failures: {},
-            notes: { draft: null, saved: true },
+            notes: { draft: null, saved: { text: 'Mine' } },
         });
 
         expect(writer.getState().failures.notes).toBeUndefined();
@@ -725,6 +913,35 @@ describe('notes', () => {
         expect(last().body).toEqual({ lock_version: 1, notes: 'Second' });
     });
 
+    it('sends nothing for a waiting save once a refresh finds that text there', async () => {
+        client.setQueryData(characterSheetQueryKey('brenna'), withNote('Mine', 0));
+        void setPactSlots(0);
+        void writer.submit(RING, { lock_version: 0, current: 2 });
+        saveNote('Mine');
+        await drop();
+        await respond(200, withNote('Mine', 0));
+        writer.editNotes('Half-typed');
+        await respond(200, withNote('Mine', 1));
+
+        expect(last().path).toBe('brenna/resources/brenna-res-ring');
+
+        expect(writer.getState().notes.draft).toBe('Half-typed');
+    });
+
+    it('asks when another note is already there as its own save is confirmed', async () => {
+        saveNote('Mine');
+        await flush();
+        // An ordinary refresh finishes first, with a note that replaced ours.
+        client.setQueryData(characterSheetQueryKey('brenna'), withNote('Theirs', 2));
+        await respond(200, withNote('Mine', 1));
+
+        expect(writer.getState()).toEqual({
+            saving: {},
+            failures: {},
+            notes: { draft: 'Mine', saved: null, conflict: { saved: 'Theirs' } },
+        });
+    });
+
     describe('changed on another device', () => {
         beforeEach(async () => {
             saveNote('Mine');
@@ -735,7 +952,7 @@ describe('notes', () => {
         it('waits for a choice, and only notes wait', async () => {
             expect(writer.getState().notes).toEqual({
                 draft: 'Mine',
-                saved: false,
+                saved: null,
                 conflict: { saved: 'Theirs' },
             });
 
@@ -762,7 +979,7 @@ describe('notes', () => {
             writer.keepSavedNote();
             writer.saveNotes();
 
-            expect(writer.getState().notes).toEqual({ draft: null, saved: false, conflict: null });
+            expect(writer.getState().notes).toEqual({ draft: null, saved: null, conflict: null });
 
             expect(requests).toHaveLength(2);
 
@@ -784,14 +1001,18 @@ describe('notes', () => {
 
             expect(writer.getState().notes).toEqual({
                 draft: 'Mine',
-                saved: false,
+                saved: null,
                 conflict: { saved: 'Theirs again' },
             });
 
             writer.overwriteSavedNote();
             await respond(200, withNote('Mine', 3));
 
-            expect(writer.getState().notes).toEqual({ draft: null, saved: true, conflict: null });
+            expect(writer.getState().notes).toEqual({
+                draft: null,
+                saved: { text: 'Mine' },
+                conflict: null,
+            });
         });
     });
 
@@ -804,17 +1025,27 @@ describe('notes', () => {
         saveNote('Mine, with more');
         await respond(409, STALE);
         await respond(200, withNote('Theirs', 1));
+
+        // The counter is still being saved, but the note isn't.
+        expect(writer.getState().notes.conflict).toEqual({ saved: 'Theirs' });
+
+        expect(Object.keys(writer.getState().saving)).toEqual([PACT]);
+
         writer.keepSavedNote();
+        writer.editNotes('Half-typed');
         await flush();
 
         expect(last().path).toBe('brenna/resources/brenna-res-pact');
 
         await respond(200, withNote('Theirs', 2));
 
+        // The new text waits until it's asked to be saved.
         expect(requests).toHaveLength(3);
 
-        expect(writer.getState()).toMatchObject({
-            notes: { draft: null, saved: false, conflict: null },
+        expect(writer.getState().notes).toEqual({
+            draft: 'Half-typed',
+            saved: null,
+            conflict: null,
         });
     });
 });

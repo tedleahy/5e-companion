@@ -35,6 +35,26 @@ const LIVE_PLAY = {
     'roll-total': ['76', 'd71', 't83'],
 };
 
+/** What a player most needs to tap in each state, which has to be on screen without scrolling. Null for none. */
+const MAIN_ACTION = {
+    'note-failed': 'Try again',
+    'note-conflict': 'Keep my draft',
+    'counter-failed': 'Try again',
+    'save-reminder': 'Keep Hex',
+    'hp-zero': 'Heal 4',
+    // Nothing is waiting on the player here. Exhaustion is the last thing they can change.
+    'status-zero': 'Raise exhaustion',
+    'status-several': 'Count down',
+    'add-condition': 'Add Slowed',
+    // Some of these have Status open and some don't. 'opens Status from every compact plate' covers them.
+    'compact-status': null,
+    'rest-pools': 'Roll or enter 2 hit dice',
+    'rest-split': 'Take a long rest',
+    'rest-exhausted': 'Answer food and drink first',
+    'rest-changed': 'Take a short rest',
+    'roll-total': 'Use this roll',
+};
+
 /** Reads the page. It's text because Jest would rewrite a function defined here. */
 const INSPECT = `(async () => {
     /**
@@ -100,7 +120,7 @@ const INSPECT = `(async () => {
         .find(Boolean);
     surface.id = 'surface';
     const action = [...surface.querySelectorAll('.footbar button, .castbtn')].at(-1);
-    const box = action?.getBoundingClientRect();
+    const nameOf = (control) => control.getAttribute('aria-label') ?? control.innerText;
     return {
         text: surface.innerText.split(/\\s+/).join(' '),
         misfits: await window.pageChecks.misfits(),
@@ -110,11 +130,25 @@ const INSPECT = `(async () => {
             ({ rule }) => !['hit-area', 'overlap', 'label-content-name-mismatch'].includes(rule),
         ),
         badAreas: badAreas(surface),
-        actionOnScreen: !box || (box.top >= 0 && box.bottom <= window.innerHeight),
+        // Whole, and not under something else, such as a footer.
+        onScreen: [...surface.querySelectorAll('button')]
+            .filter((control) => {
+                const { left, right, top, bottom } = control.getBoundingClientRect();
+                const [middle, center] = [(left + right) / 2, (top + bottom) / 2];
+                // Just inside each edge too, because a footer can cover only part of a button.
+                const points = [
+                    [middle, center],
+                    [left + 3, center],
+                    [right - 3, center],
+                    [middle, top + 3],
+                    [middle, bottom - 3],
+                ];
+                return left >= 0 && right <= window.innerWidth && top >= 0 && bottom <= window.innerHeight &&
+                    points.every(([x, y]) => control.contains(document.elementFromPoint(x, y)));
+            })
+            .map(nameOf),
         held: action?.disabled ?? false,
-        heldControls: [...surface.querySelectorAll('button:disabled')].map(
-            (control) => control.getAttribute('aria-label') ?? control.innerText,
-        ),
+        heldControls: [...surface.querySelectorAll('button:disabled')].map(nameOf),
         waysToStatus: [...document.querySelectorAll('.shead .addmark')].filter((control) => {
             const { left, right, top, bottom } = control.getBoundingClientRect();
             return right > left && left >= 0 && right <= window.innerWidth && top >= 0 && bottom <= window.innerHeight;
@@ -238,6 +272,15 @@ it('moves a recovered die only where one can go', () => {
         expect([frame, drawn[frame].heldControls]).toEqual([
             frame,
             ['Recover one more of Rogue hit dice', 'Recover one less of Wizard hit dice'],
+        ]);
+    }
+});
+
+it('stops at the hit dice that are left', () => {
+    for (const frame of LIVE_PLAY['rest-pools']) {
+        expect([frame, drawn[frame].heldControls]).toEqual([
+            frame,
+            ['One more', 'Roll or enter 2 hit dice'],
         ]);
     }
 });
@@ -413,14 +456,17 @@ it('keeps focus out of the column under a side panel until it closes', async () 
 });
 
 it('keeps every new frame usable: inside its width, easy to tap and its main action on screen', () => {
-    for (const frame of Object.values(LIVE_PLAY).flat()) {
-        const { misfits, violations, badAreas, actionOnScreen } = drawn[frame];
-        expect({ frame, misfits, violations, badAreas, actionOnScreen }).toEqual({
-            frame,
-            misfits: [],
-            violations: [],
-            badAreas: [],
-            actionOnScreen: true,
-        });
+    for (const [state, frames] of Object.entries(LIVE_PLAY)) {
+        const action = MAIN_ACTION[state];
+        for (const frame of frames) {
+            const { misfits, violations, badAreas, onScreen } = drawn[frame];
+            expect({ frame, misfits, violations, badAreas, onScreen }).toEqual({
+                frame,
+                misfits: [],
+                violations: [],
+                badAreas: [],
+                onScreen: expect.arrayContaining(action === null ? [] : [action]),
+            });
+        }
     }
 });

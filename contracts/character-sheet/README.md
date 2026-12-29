@@ -23,7 +23,8 @@ All under `/api/v1/characters/:id`, with a JSON body that includes `lock_version
 | `POST rest/preview`            | `RestWrite`      | `writes/rest.json`       |
 | `POST rest`                    | `RestWrite`      | `writes/rest.json`       |
 
-A saved change answers 200 with the whole sheet, the same shape as the `GET`. A preview answers 200 with a
+A saved change answers 200 with the whole sheet, the same shape as the `GET`. The sheet is as that change left it,
+so it never has another request's later change in it. A preview answers 200 with a
 `RestPreview` and saves nothing.
 
 The field that names a change is `kind`, never `action`, because Rails puts the controller's action in
