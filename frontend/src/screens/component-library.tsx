@@ -2159,6 +2159,7 @@ const styles = StyleSheet.create({
         borderTopColor: colors.rule,
     },
     demoOpener: {
+        minHeight: 44,
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor: colors.card,
