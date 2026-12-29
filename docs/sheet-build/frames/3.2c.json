@@ -1,0 +1,12 @@
+{
+  "3.2c": [
+    {"frame": "67", "mockup": "character-sheet", "route": "/component-library?section=BottomSheet", "viewport": "390x812", "shows": "Open short sheet"},
+    {"frame": "69", "mockup": "character-sheet", "route": "/component-library?section=BottomSheet", "viewport": "390x1200", "shows": "Overflowing sheet"},
+    {"frame": "d63", "mockup": "character-sheet", "route": "/component-library?section=SidePanel", "viewport": "1440x900", "shows": "Open short panel"},
+    {"frame": "t72", "mockup": "character-sheet", "route": "/component-library?section=SidePanel", "viewport": "820x1180", "shows": "Open short panel"},
+    {"frame": "d65", "mockup": "character-sheet", "route": "/component-library?section=SidePanel", "viewport": "1440x1200", "shows": "Overflowing panel with footer"},
+    {"frame": "t74", "mockup": "character-sheet", "route": "/component-library?section=SidePanel", "viewport": "820x1200", "shows": "Overflowing panel with footer"},
+    {"frame": "d67", "mockup": "character-sheet", "route": "/component-library?section=SidePanel", "viewport": "1440x1200", "shows": "Take a short rest"},
+    {"frame": "t79", "mockup": "character-sheet", "route": "/component-library?section=SidePanel", "viewport": "1180x1200", "shows": "Take a short rest"}
+  ]
+}

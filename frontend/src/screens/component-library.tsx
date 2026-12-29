@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRef, useState, type ReactNode } from 'react';
+import { ScrollView, StyleSheet, Text, View, type ViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { Attack, CharacterSheet, Item, ResetOn } from '@/api/character-sheet';
@@ -13,6 +13,7 @@ import {
     resourceSummary,
     savingThrowRows,
 } from '@/characters/display';
+import { BottomSheet, BottomSheetSurface } from '@/components/bottom-sheet';
 import { PrimaryButton, SecondaryButton } from '@/components/buttons';
 import { CharacterToken } from '@/components/character-token';
 import { ClearIcon } from '@/components/clear-icon';
@@ -48,6 +49,7 @@ import {
     SheetTabs,
     type SheetTab,
 } from '@/components/sheet-tabs';
+import { coveredAreaProps, SidePanel, SidePanelSurface } from '@/components/side-panel';
 import { Spinner } from '@/components/spinner';
 import { VisuallyHidden } from '@/components/visually-hidden';
 import { WarningIcon } from '@/components/warning-icon';
@@ -1026,6 +1028,21 @@ const ENTRIES: Entry[] = [
             </Paper>
         ),
     },
+    {
+        name: 'BottomSheet',
+        path: 'src/components/bottom-sheet.tsx',
+        description:
+            'Static modal sheet for phones. Appears immediately along the bottom edge over a scrim with a pinned title, scrolling body, optional footer and Close.',
+        demo: () => <BottomSheetDemos />,
+    },
+    {
+        name: 'SidePanel',
+        path: 'src/components/side-panel.tsx',
+        description:
+            'Non-modal side panel for tablets and desktops. Covers the last column while keeping neighboring columns usable.',
+        fullWidth: true,
+        demo: () => <SidePanelDemos />,
+    },
 ];
 
 /**
@@ -1229,11 +1246,316 @@ function WidePlateDemos({ sheets }: { sheets: DemoSheets }) {
 }
 
 /** What a phone shows instead of a demo that only wide windows use. */
-function WideOnlyNote({ part }: { part: 'plate' | 'strip' }) {
+function WideOnlyNote({ part }: { part: 'plate' | 'strip' | 'panel' }) {
     return (
         <Text style={[typography.subtitle, styles.label]}>
             {`Phones don't use this ${part}. Open the library in a window at least 720 points wide.`}
         </Text>
+    );
+}
+
+/** Sample body lines used by the BottomSheet and SidePanel demos. */
+const OVERFLOW_ITEMS = [
+    { label: 'Blinded', value: 'Cannot see, fails sight checks' },
+    { label: 'Charmed', value: 'Cannot attack the charmer' },
+    { label: 'Deafened', value: 'Cannot hear, fails hearing checks' },
+    { label: 'Frightened', value: 'Disadvantage while source is in sight' },
+    { label: 'Grappled', value: 'Speed becomes 0 until released' },
+    { label: 'Incapacitated', value: 'No actions or reactions, ends concentration' },
+    { label: 'Poisoned', value: 'Giant spider, until a long rest' },
+    { label: 'Slowed', value: 'Custom condition, 2 rounds left' },
+];
+
+type SheetDemoKind = 'short' | 'overflow' | 'footer';
+
+const SHEET_DEMO_KINDS: readonly SheetDemoKind[] = ['short', 'overflow', 'footer'];
+
+const SHEET_DEMO_META: Record<
+    SheetDemoKind,
+    {
+        title: string;
+        subtitle: string;
+        sheetButton: string;
+        panelButton: string;
+        sheetStory: string;
+    }
+> = {
+    short: {
+        title: 'Hit points',
+        subtitle: 'Brenna Duskhollow',
+        sheetButton: 'Open short sheet',
+        panelButton: 'Open short panel',
+        sheetStory: 'Short sheet',
+    },
+    overflow: {
+        title: 'Status',
+        subtitle: 'Mudge Tealeaf',
+        sheetButton: 'Open overflowing sheet',
+        panelButton: 'Open overflowing panel',
+        sheetStory: 'Overflowing sheet',
+    },
+    footer: {
+        title: 'Rest',
+        subtitle: 'Vesper Quill',
+        sheetButton: 'Open sheet with footer',
+        panelButton: 'Open panel with footer',
+        sheetStory: 'Sheet with pinned footer',
+    },
+};
+
+/** Interactive openers and static phone specimens for `BottomSheet`. */
+function BottomSheetDemos() {
+    const [active, setActive] = useState<SheetDemoKind | null>(null);
+    const meta = SHEET_DEMO_META[active ?? 'short'];
+
+    return (
+        <View testID="bottom-sheet-demos" style={styles.stack}>
+            <Row>
+                {SHEET_DEMO_KINDS.map((kind) => (
+                    <SecondaryButton
+                        key={kind}
+                        size="medium"
+                        label={SHEET_DEMO_META[kind].sheetButton}
+                        onPress={() => setActive(kind)}
+                    />
+                ))}
+            </Row>
+
+            <BottomSheet
+                open={active !== null}
+                onClose={() => setActive(null)}
+                title={meta.title}
+                subtitle={meta.subtitle}
+                footer={
+                    active === 'footer' ? (
+                        <PrimaryButton label="Take a short rest" onPress={() => setActive(null)} />
+                    ) : undefined
+                }
+            >
+                <ContainerBodyContent kind={active ?? 'short'} />
+            </BottomSheet>
+
+            {SHEET_DEMO_KINDS.map((kind) => {
+                const entry = SHEET_DEMO_META[kind];
+                return (
+                    <PlateStory key={kind} label={entry.sheetStory}>
+                        <View
+                            style={[
+                                styles.sheetSpecimen,
+                                kind === 'short' && styles.sheetSpecimenShort,
+                            ]}
+                        >
+                            <View
+                                aria-hidden
+                                style={[StyleSheet.absoluteFill, styles.specimenScrim]}
+                            />
+                            <BottomSheetSurface
+                                title={entry.title}
+                                subtitle={entry.subtitle}
+                                footer={
+                                    kind === 'footer' ? (
+                                        <PrimaryButton label="Take a short rest" />
+                                    ) : undefined
+                                }
+                            >
+                                <ContainerBodyContent kind={kind} />
+                            </BottomSheetSurface>
+                        </View>
+                    </PlateStory>
+                );
+            })}
+        </View>
+    );
+}
+
+/** Interactive multi-column stage and static specimens for `SidePanel`. */
+function SidePanelDemos() {
+    const breakpoint = useBreakpoint();
+    const [active, setActive] = useState<SheetDemoKind | null>(null);
+    const [neighborTaps, setNeighborTaps] = useState(0);
+    const coveredRef = useRef<ViewInstance>(null);
+
+    if (breakpoint === 'phone') return <WideOnlyNote part="panel" />;
+
+    const isDesktop = breakpoint === 'desktop';
+    const panelOpen = active !== null;
+    const meta = SHEET_DEMO_META[active ?? 'short'];
+    const slotStyle = [
+        styles.panelSpecimenSlot,
+        isDesktop ? styles.panelSpecimenDesktop : styles.panelSpecimenTablet,
+    ];
+
+    return (
+        <View testID="side-panel-demos" style={styles.wideDemos}>
+            <PanelStage label="Interactive panel over live columns" testID="side-panel-interactive">
+                <View style={styles.panelColumns}>
+                    <View testID="side-panel-live-column" style={styles.panelColumn}>
+                        <Block title="Play" note="Stays live" headingLevel={3}>
+                            <View style={styles.stack}>
+                                {SHEET_DEMO_KINDS.map((kind) => (
+                                    <SecondaryButton
+                                        key={kind}
+                                        size="medium"
+                                        label={SHEET_DEMO_META[kind].panelButton}
+                                        onPress={() => setActive(kind)}
+                                    />
+                                ))}
+                                <SecondaryButton
+                                    size="small"
+                                    label={`Neighbor taps: ${neighborTaps}`}
+                                    onPress={() => setNeighborTaps((count) => count + 1)}
+                                />
+                            </View>
+                        </Block>
+                    </View>
+                    {isDesktop && (
+                        <View style={styles.panelColumn}>
+                            <Block title="Stats" note="Stays live" headingLevel={3}>
+                                <Text style={[typography.subtitle, styles.body]}>
+                                    Play and Stats remain usable while the side panel is open.
+                                </Text>
+                            </Block>
+                        </View>
+                    )}
+                    <View
+                        ref={coveredRef}
+                        testID="side-panel-covered-column"
+                        style={styles.panelColumn}
+                        {...coveredAreaProps(panelOpen)}
+                    >
+                        <Block title="Spells" note="Covered when open" headingLevel={3}>
+                            <SecondaryButton
+                                size="small"
+                                label="Covered action"
+                                onPress={() => {}}
+                            />
+                        </Block>
+                    </View>
+                </View>
+                <SidePanel
+                    open={panelOpen}
+                    onClose={() => setActive(null)}
+                    title={meta.title}
+                    subtitle={meta.subtitle}
+                    closeLabel={`Close ${meta.title.toLowerCase()}`}
+                    headingLevel={3}
+                    coveredRefs={[coveredRef]}
+                    footer={
+                        active === 'footer' ? (
+                            <PrimaryButton
+                                label="Take a short rest"
+                                onPress={() => setActive(null)}
+                            />
+                        ) : undefined
+                    }
+                >
+                    <ContainerBodyContent kind={active ?? 'short'} />
+                </SidePanel>
+            </PanelStage>
+
+            <PanelStage label="Overflowing panel with footer">
+                <View style={styles.panelColumns}>
+                    <View style={styles.panelColumn}>
+                        <Block title="Play" note="Visible beside panel" headingLevel={3}>
+                            <Text style={[typography.subtitle, styles.body]}>
+                                Resources and attacks remain visible beside the panel.
+                            </Text>
+                        </Block>
+                    </View>
+                    {isDesktop && <View style={styles.panelColumn} />}
+                    <View style={styles.panelColumn} />
+                </View>
+                <View style={slotStyle}>
+                    <SidePanelSurface
+                        title="Rest"
+                        subtitle="Vesper Quill"
+                        closeLabel="Close rest"
+                        headingLevel={3}
+                        footer={<PrimaryButton label="Take a short rest" />}
+                    >
+                        <ContainerBodyContent kind="overflow" />
+                    </SidePanelSurface>
+                </View>
+            </PanelStage>
+
+            <PanelStage label="Short window compact header" short>
+                <View style={styles.panelColumns}>
+                    <View style={styles.panelColumn}>
+                        <Block title="Play" headingLevel={3}>
+                            <Text style={[typography.subtitle, styles.body]}>
+                                Short landscape window under 480 points tall.
+                            </Text>
+                        </Block>
+                    </View>
+                    <View style={styles.panelColumn} />
+                </View>
+                <View style={slotStyle}>
+                    <SidePanelSurface
+                        title="Rest"
+                        subtitle="Brenna Duskhollow"
+                        closeLabel="Close rest"
+                        headingLevel={3}
+                        compact
+                        headerExtra={
+                            <Text style={[typography.smallLabel, styles.onPlate]}>
+                                Short / Long
+                            </Text>
+                        }
+                        footer={<PrimaryButton label="Take a short rest" />}
+                    >
+                        <ContainerBodyContent kind="short" />
+                    </SidePanelSurface>
+                </View>
+            </PanelStage>
+        </View>
+    );
+}
+
+function PanelStage({
+    label,
+    short = false,
+    testID,
+    children,
+}: {
+    label: string;
+    short?: boolean;
+    testID?: string;
+    children: ReactNode;
+}) {
+    return (
+        <View style={styles.plateStory}>
+            <Text style={[typography.smallLabel, styles.label, styles.stripLabel]}>{label}</Text>
+            <View testID={testID} style={[styles.panelStage, short && styles.panelStageShort]}>
+                {children}
+            </View>
+        </View>
+    );
+}
+
+/** Shared placeholder body content for the container demos (real pads arrive in later steps). */
+function ContainerBodyContent({ kind }: { kind: SheetDemoKind }) {
+    if (kind === 'short') {
+        return (
+            <View style={styles.demoBody}>
+                <Text style={[typography.rowName, styles.name]}>Brenna is at 0 hit points.</Text>
+                <Text style={[typography.body, styles.body]}>
+                    Unconscious was added, and concentration on Hex ended. Healing wakes Brenna on
+                    4/44.
+                </Text>
+            </View>
+        );
+    }
+
+    const items = kind === 'footer' ? OVERFLOW_ITEMS.slice(0, 6) : OVERFLOW_ITEMS;
+    return (
+        <View style={styles.demoBody}>
+            {items.map((item) => (
+                <View key={item.label} style={styles.demoRow}>
+                    <Text style={[typography.rowName, styles.name]}>{item.label}</Text>
+                    <Text style={[typography.subtitle, styles.path]}>{item.value}</Text>
+                </View>
+            ))}
+        </View>
     );
 }
 
@@ -1506,5 +1828,64 @@ const styles = StyleSheet.create({
     // Bleeds to the Section's inner border on phone so plate demos match the real 390-point width.
     phonePreviewBleed: {
         marginHorizontal: -18,
+    },
+    sheetSpecimen: {
+        position: 'relative',
+        height: 440,
+        justifyContent: 'flex-end',
+        paddingTop: 96,
+        overflow: 'hidden',
+        backgroundColor: colors.paper,
+        borderWidth: 2,
+        borderColor: colors.rule,
+    },
+    sheetSpecimenShort: {
+        height: 360,
+    },
+    specimenScrim: {
+        backgroundColor: colors.scrim,
+    },
+    panelStage: {
+        position: 'relative',
+        height: 500,
+        backgroundColor: colors.paper,
+        borderTopWidth: 2,
+        borderBottomWidth: 2,
+        borderColor: colors.rule,
+        overflow: 'hidden',
+    },
+    panelStageShort: {
+        height: 310,
+    },
+    panelColumns: {
+        flex: 1,
+        flexDirection: 'row',
+        gap: 16,
+        padding: 16,
+    },
+    panelColumn: {
+        flex: 1,
+        minWidth: 0,
+    },
+    panelSpecimenSlot: {
+        position: 'absolute',
+        top: 0,
+        right: 0,
+        bottom: 0,
+    },
+    panelSpecimenDesktop: {
+        width: 484,
+    },
+    panelSpecimenTablet: {
+        width: '50%',
+    },
+    demoBody: {
+        paddingHorizontal: 8,
+        gap: 10,
+    },
+    demoRow: {
+        paddingTop: 8,
+        borderTopWidth: 1.5,
+        borderTopColor: colors.rule,
     },
 });

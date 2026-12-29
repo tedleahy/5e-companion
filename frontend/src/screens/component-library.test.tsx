@@ -58,6 +58,8 @@ describe('ComponentLibrary', () => {
             'ItemRow',
             'LabeledValues',
             'WarningStrip',
+            'BottomSheet',
+            'SidePanel',
         ]);
     });
 
@@ -394,5 +396,60 @@ describe('ComponentLibrary', () => {
         }
 
         expect(loadSheetFixture).not.toHaveBeenCalled();
+    });
+
+    it('renders BottomSheet and SidePanel demos with short, overflowing and footer examples', async () => {
+        await setWindow({ width: 390, height: 812 });
+        await render(<ComponentLibrary section="BottomSheet" />);
+
+        expect(screen.getByRole('button', { name: 'Open short sheet' })).toBeOnTheScreen();
+
+        expect(screen.getByRole('button', { name: 'Open overflowing sheet' })).toBeOnTheScreen();
+
+        expect(screen.getByRole('button', { name: 'Open sheet with footer' })).toBeOnTheScreen();
+
+        await fireEvent.press(screen.getByRole('button', { name: 'Open short sheet' }));
+
+        const sheetDialog = screen.getByLabelText('Hit points');
+
+        expect(sheetDialog).toHaveProp('role', 'dialog');
+
+        expect(sheetDialog).toHaveProp('aria-modal', true);
+
+        await fireEvent.press(within(sheetDialog).getByRole('button', { name: 'Close' }));
+
+        expect(screen.queryByLabelText('Hit points')).toBeNull();
+
+        await setWindow({ width: 1440, height: 900 });
+        await screen.rerender(<ComponentLibrary section="SidePanel" />);
+
+        expect(screen.getByTestId('full-width-demo')).toBeOnTheScreen();
+
+        expect(screen.getByRole('button', { name: 'Open short panel' })).toBeOnTheScreen();
+
+        expect(screen.getByRole('button', { name: 'Open overflowing panel' })).toBeOnTheScreen();
+
+        expect(screen.getByRole('button', { name: 'Open panel with footer' })).toBeOnTheScreen();
+
+        // Static specimens don't claim to be open dialogs; opening the interactive demo does.
+        expect(screen.queryByLabelText('Hit points')).toBeNull();
+
+        await fireEvent.press(screen.getByRole('button', { name: 'Open short panel' }));
+
+        const panelDialog = screen.getByLabelText('Hit points');
+
+        expect(panelDialog).toHaveProp('role', 'dialog');
+
+        expect(panelDialog.props['aria-modal']).toBeUndefined();
+
+        await fireEvent.press(
+            within(panelDialog).getByRole('button', { name: 'Close hit points' }),
+        );
+
+        expect(screen.queryByLabelText('Hit points')).toBeNull();
+
+        await setWindow({ width: 390, height: 812 });
+
+        expect(screen.getByText(/^Phones don't use this panel\./)).toBeOnTheScreen();
     });
 });
