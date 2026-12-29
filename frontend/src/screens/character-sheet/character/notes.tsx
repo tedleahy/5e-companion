@@ -47,7 +47,7 @@ export function Notes({ sheet }: { sheet: CharacterSheet }) {
     const news = conflict ? `${CONFLICT.lead} ${CONFLICT.detail}` : failed;
     useAnnouncement(news ?? (status === 'Saved' ? status : null));
 
-    const name = `notes about ${firstName(sheet.name)}`;
+    const about = `about ${firstName(sheet.name)}`;
 
     return (
         <Block title="Notes" note={conflict ? 'Saving is paused' : 'Saves as you type'}>
@@ -57,7 +57,7 @@ export function Notes({ sheet }: { sheet: CharacterSheet }) {
                 <FocusKeeper within={bodyRef} onFocusRemoved={() => bodyRef.current?.focus()}>
                     {conflict && <NewerNote newer={conflict.saved} draft={text} />}
                     <NoteField
-                        label={conflict ? `Your draft of the ${name}` : `N${name.slice(1)}`}
+                        label={conflict ? `Your draft of the notes ${about}` : `Notes ${about}`}
                         placeholder={`${verb} to add a note`}
                         value={text}
                         startsOpen={startsOpen}
