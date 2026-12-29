@@ -220,6 +220,8 @@ const styles = StyleSheet.create({
     choices: {
         flexDirection: 'row',
         flexWrap: 'wrap',
+        // Stretching wrapped buttons makes Yoga work out the wrong heights, which cuts the last off.
+        alignItems: 'flex-start',
         gap: 12,
         marginTop: 12,
     },

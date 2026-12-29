@@ -1,7 +1,7 @@
 import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { router, Stack } from 'expo-router';
-import { AccessibilityInfo, Platform, ScrollView } from 'react-native';
+import { AccessibilityInfo, DeviceEventEmitter, Platform, ScrollView } from 'react-native';
 
 import type { SheetWarning } from '@/api/character-sheet';
 import CharacterSheetRoute from '@/app/characters/[id]';
@@ -1276,5 +1276,29 @@ describe('loaded sheet shell', () => {
             'keyboardShouldPersistTaps',
             'handled',
         );
+    });
+
+    it('ends the page above the keyboard while it is up, so typing stays in view', async () => {
+        await open('/characters/brenna?tab=character');
+        const space = screen.getByTestId('sheet-keyboard-space');
+        await fireEvent(space, 'layout', {
+            nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 844 } },
+            persist: () => {},
+        });
+
+        await act(async () => {
+            DeviceEventEmitter.emit('keyboardWillShow', {
+                duration: 0,
+                endCoordinates: { screenX: 0, screenY: 544, width: 390, height: 300 },
+            });
+        });
+
+        expect(space).toHaveStyle({ paddingBottom: 300 });
+
+        await act(async () => {
+            DeviceEventEmitter.emit('keyboardWillHide', null);
+        });
+
+        expect(space).toHaveStyle({ paddingBottom: 0 });
     });
 });
