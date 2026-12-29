@@ -178,12 +178,16 @@ describe('SidePanel', () => {
             pointerEvents: 'none',
             importantForAccessibility: 'no-hide-descendants',
             accessibilityElementsHidden: true,
+            'aria-hidden': true,
+            collapsable: false,
         });
 
         expect(coveredAreaProps(false)).toEqual({
             pointerEvents: 'auto',
             importantForAccessibility: 'auto',
             accessibilityElementsHidden: false,
+            'aria-hidden': undefined,
+            collapsable: false,
         });
     });
 

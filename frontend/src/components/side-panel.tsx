@@ -55,11 +55,21 @@ function defaultPanelWidth(breakpoint: Breakpoint, windowWidth: number): Dimensi
  */
 export function coveredAreaProps(
     covered: boolean,
-): Pick<ViewProps, 'pointerEvents' | 'importantForAccessibility' | 'accessibilityElementsHidden'> {
+): Pick<
+    ViewProps,
+    | 'pointerEvents'
+    | 'importantForAccessibility'
+    | 'accessibilityElementsHidden'
+    | 'aria-hidden'
+    | 'collapsable'
+> {
     return {
         pointerEvents: covered ? 'none' : 'auto',
         importantForAccessibility: covered ? 'no-hide-descendants' : 'auto',
         accessibilityElementsHidden: covered,
+        'aria-hidden': covered || undefined,
+        // Keeps Android Fabric from flattening this host View and dropping importantForAccessibility.
+        collapsable: false,
     };
 }
 

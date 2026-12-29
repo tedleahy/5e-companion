@@ -1376,6 +1376,7 @@ function SidePanelDemos() {
     const breakpoint = useBreakpoint();
     const [active, setActive] = useState<SheetDemoKind | null>(null);
     const [neighborTaps, setNeighborTaps] = useState(0);
+    const [coveredTaps, setCoveredTaps] = useState(0);
     const coveredRef = useRef<ViewInstance>(null);
 
     if (breakpoint === 'phone') return <WideOnlyNote part="panel" />;
@@ -1429,8 +1430,8 @@ function SidePanelDemos() {
                         <Block title="Spells" note="Covered when open" headingLevel={3}>
                             <SecondaryButton
                                 size="small"
-                                label="Covered action"
-                                onPress={() => {}}
+                                label={`Covered taps: ${coveredTaps}`}
+                                onPress={() => setCoveredTaps((count) => count + 1)}
                             />
                         </Block>
                     </View>
