@@ -134,8 +134,17 @@ const INSPECT = `(async () => {
         onScreen: [...surface.querySelectorAll('button')]
             .filter((control) => {
                 const { left, right, top, bottom } = control.getBoundingClientRect();
+                const [middle, center] = [(left + right) / 2, (top + bottom) / 2];
+                // Just inside each edge too, because a footer can cover only part of a button.
+                const points = [
+                    [middle, center],
+                    [left + 3, center],
+                    [right - 3, center],
+                    [middle, top + 3],
+                    [middle, bottom - 3],
+                ];
                 return left >= 0 && right <= window.innerWidth && top >= 0 && bottom <= window.innerHeight &&
-                    control.contains(document.elementFromPoint((left + right) / 2, (top + bottom) / 2));
+                    points.every(([x, y]) => control.contains(document.elementFromPoint(x, y)));
             })
             .map(nameOf),
         held: action?.disabled ?? false,
