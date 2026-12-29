@@ -140,7 +140,7 @@ class Api::V1::CharacterResourcesTest < ActionDispatch::IntegrationTest
 
     assert_response :unprocessable_entity
 
-    assert_equal({ "error" => { "code" => "invalid_input", "message" => "Dark One's own luck has 1 use at most." } },
+    assert_equal({ "error" => { "code" => "invalid_input", "message" => "Dark One's own luck: 1 use at most." } },
       response.parsed_body)
 
     @pact.update!(maximum_override: 3)
@@ -157,7 +157,7 @@ class Api::V1::CharacterResourcesTest < ActionDispatch::IntegrationTest
 
     assert_response :unprocessable_entity
 
-    assert_equal({ "error" => { "code" => "invalid_input", "message" => "Pact magic has 3 uses at most." } },
+    assert_equal({ "error" => { "code" => "invalid_input", "message" => "Pact magic: 3 uses at most." } },
       response.parsed_body)
   end
 

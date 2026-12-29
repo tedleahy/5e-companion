@@ -13,7 +13,7 @@ module Api
             raise CharacterWrite::Invalid, "#{pool[:name]} has unlimited uses." if pool[:unlimited]
             if pool[:maximum] && current > pool[:maximum]
               raise CharacterWrite::Invalid,
-                "#{pool[:name]} has #{pool[:maximum]} #{"use".pluralize(pool[:maximum])} at most."
+                "#{pool[:name]}: #{pool[:maximum]} #{"use".pluralize(pool[:maximum])} at most."
             end
 
             resource = character.character_resources.find { |row| row.id.to_s == pool[:id] }

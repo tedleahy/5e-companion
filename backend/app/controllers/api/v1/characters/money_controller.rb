@@ -18,16 +18,11 @@ module Api
           column = "#{coin}_pieces"
           write_sheet do |character|
             balance = character[column]
-            if kind == "spend"
-              raise CharacterWrite::Invalid, "Only #{balance} #{coin} to spend." if amount > balance
+            total = kind == "gain" ? balance + amount : balance - amount
+            raise CharacterWrite::Invalid, "Only #{balance} #{coin} to spend." if total.negative?
+            raise CharacterWrite::Invalid, "That's more #{coin} than this sheet can hold." if total > MAX_INTEGER
 
-              character[column] = balance - amount
-            else
-              total = balance + amount
-              raise CharacterWrite::Invalid, "That's more #{coin} than this sheet can hold." if total > MAX_INTEGER
-
-              character[column] = total
-            end
+            character[column] = total
           end
         end
       end

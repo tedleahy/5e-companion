@@ -29,7 +29,7 @@
     "sheet": "brenna",
     "given": {},
     "request": { "method": "PATCH", "path": "/api/v1/characters/brenna/resources/brenna-res-pact", "body": { "lock_version": 0, "current": 3 } },
-    "response": { "status": 422, "body": { "error": { "code": "invalid_input", "message": "Pact magic has 2 uses at most." } } }
+    "response": { "status": 422, "body": { "error": { "code": "invalid_input", "message": "Pact magic: 2 uses at most." } } }
   },
   {
     "name": "another character's resource is not found",
