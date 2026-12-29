@@ -12,6 +12,8 @@ Rails.application.routes.draw do
         # because `resources` would accept PUT as well as PATCH.
         scope module: :characters do
           patch "notes", to: "notes#update"
+          patch "resources/:resource_id", to: "resources#update"
+          post "money", to: "money#create"
         end
       end
     end

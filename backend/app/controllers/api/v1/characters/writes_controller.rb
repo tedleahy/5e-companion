@@ -13,6 +13,9 @@ module Api
         # The app can't send most malformed bodies, so one sentence covers them.
         MALFORMED = "That change couldn't be read. Reload the sheet and try again.".freeze
 
+        # Signed 32-bit integer columns in Postgres can't hold a larger count or coin balance.
+        MAX_INTEGER = (1 << 31) - 1
+
         before_action :set_character, :require_lock_version
 
         rescue_from(CharacterWrite::Invalid) { |error| render_invalid(error.message) }

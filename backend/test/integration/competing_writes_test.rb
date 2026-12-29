@@ -47,6 +47,41 @@ class CompetingWritesTest < ActionDispatch::IntegrationTest
     assert_equal version + 1, response.parsed_body.fetch("lock_version")
   end
 
+  test "of two overlapping money spends with the same version, only one spends" do
+    character = Character.find_by!(name: "Brenna Duskhollow")
+    path = "/api/v1/characters/#{character.id}"
+    headers = { "Authorization" => "Bearer dev-character-list-token" }
+    get path, headers: headers
+    version = response.parsed_body.fetch("lock_version")
+    requests = []
+
+    character.with_lock do
+      requests = 2.times.map do
+        browser = open_session
+        Thread.new do
+          browser.post "#{path}/money",
+            params: { lock_version: version, kind: "spend", coin: "gold", amount: 60 },
+            headers: headers, as: :json
+          { status: browser.response.status, body: browser.response.parsed_body }
+        end
+      end
+      wait_for_blocked_requests(2)
+    end
+    replies = requests.map(&:value).sort_by { |reply| reply[:status] }
+
+    assert_equal [ 200, 409 ], replies.pluck(:status)
+
+    assert_equal({ "error" => { "code" => "stale_version" } }, replies.last[:body])
+
+    get path, headers: headers
+
+    assert_equal replies.first[:body], response.parsed_body
+
+    assert_equal 52, response.parsed_body.dig("money", "gold")
+
+    assert_equal version + 1, response.parsed_body.fetch("lock_version")
+  end
+
   test "a reply is read before another request can change the character" do
     character = Character.find_by!(name: "Thorn Grimsby")
     statements = []
