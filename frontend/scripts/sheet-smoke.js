@@ -852,13 +852,20 @@ async function notesTest(tab, origin, apiOrigin, reply) {
         await openSheet(tab, `${origin}/characters/4?tab=character`, width, height);
         await waitUntil(tab, `Boolean(${button('Show all')})`, 'The note never folded');
 
-        // A wheel over the folded field scrolls the page, not the lines the fold hides.
+        // A wheel over the field scrolls the page, folded or open, and never the text inside it.
+        const wheelOver = async (state) => {
+            const top = await tab.evaluate(`${scroller}.scrollTop`);
+            await wheel(tab, `${NOTE}.parentElement`, -120);
+            await waitUntil(
+                tab,
+                `${scroller}.scrollTop < ${top}`,
+                `The ${state} note swallowed the wheel at ${width}`,
+            );
+            assert.equal(await tab.evaluate(`${NOTE}.scrollTop`), 0);
+        };
         await tab.evaluate(`${NOTE}.parentElement.scrollIntoView({ block: 'center' })`);
         await settle(tab);
-        const top = await tab.evaluate(`${scroller}.scrollTop`);
-        await wheel(tab, `${NOTE}.parentElement`, -120);
-        await waitUntil(tab, `${scroller}.scrollTop < ${top}`, 'The note swallowed the wheel');
-        assert.equal(await tab.evaluate(`${NOTE}.scrollTop`), 0);
+        await wheelOver('folded');
 
         // Typing at the end, a new line at a time, stays in view as the field grows.
         await tab.evaluate(`${NOTE}.focus()`);
@@ -881,6 +888,8 @@ async function notesTest(tab, origin, apiOrigin, reply) {
             })()`),
             `The last line typed must be in view at ${width}`,
         );
+        await wheelOver('open');
+        await assertFocus(tab, `document.activeElement === ${NOTE}`);
 
         // Try again goes once it's pressed, and focus stays beside the note.
         await waitUntil(tab, `Boolean(${button('Try again')})`, 'The save never failed');
@@ -900,7 +909,15 @@ async function notesTest(tab, origin, apiOrigin, reply) {
             saveReply = stale;
             await tab.evaluate(`${NOTE}.focus(); ${NOTE}.setSelectionRange(0, 0)`);
             await tab.send('Input.insertText', { text: 'Yes ' });
+            await settle(tab);
+            const line = await tab.evaluate(`${NOTE}.getBoundingClientRect().top`);
             await waitUntil(tab, `Boolean(${button(choice)})`, 'The two notes never showed');
+            // The newer note comes in above, without moving the line being typed.
+            await waitUntil(
+                tab,
+                `Math.abs(${NOTE}.getBoundingClientRect().top - ${line}) <= 1`,
+                `The newer note moved the draft at ${width}`,
+            );
             await tabTo(tab, `document.activeElement === ${button(choice)}`);
             if (kept !== newer) sheet = newSheet(kept);
             saveReply = { status: 200, body: sheet };

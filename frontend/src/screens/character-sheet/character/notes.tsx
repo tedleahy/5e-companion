@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View, type ViewInstance } from 'react-native';
 
 import type { CharacterSheet } from '@/api/character-sheet';
@@ -32,7 +32,6 @@ const CONFLICT = {
 export function Notes({ sheet }: { sheet: CharacterSheet }) {
     const notes = useNotes(sheet.id);
     const { text, unsaved, failure, conflict } = notes;
-    const [startsOpen] = useState(unsaved);
     const verb = useBreakpoint() === 'desktop' ? 'Click' : 'Tap';
     const bodyRef = useRef<ViewInstance>(null);
 
@@ -55,12 +54,12 @@ export function Notes({ sheet }: { sheet: CharacterSheet }) {
                 {/* Try again and the two choices go once they're pressed. The space around them stays,
                     so it takes keyboard focus. */}
                 <FocusKeeper within={bodyRef} onFocusRemoved={() => bodyRef.current?.focus()}>
-                    {conflict && <NewerNote newer={conflict.saved} draft={text} />}
                     <NoteField
                         label={conflict ? `Your draft of the notes ${about}` : `Notes ${about}`}
                         placeholder={`${verb} to add a note`}
                         value={text}
-                        startsOpen={startsOpen}
+                        startsOpen={unsaved}
+                        above={conflict && <NewerNote newer={conflict.saved} draft={text} />}
                         onChangeText={notes.edit}
                         onBlur={notes.saveTyped}
                         action={

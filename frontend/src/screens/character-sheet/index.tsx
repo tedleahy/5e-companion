@@ -272,6 +272,7 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
                                             layout={breakpoint}
                                             tab={tab}
                                             panelId={panelId}
+                                            pageRef={scrollRef}
                                             positionsRef={positionsRef}
                                         />
                                     </FocusKeeper>

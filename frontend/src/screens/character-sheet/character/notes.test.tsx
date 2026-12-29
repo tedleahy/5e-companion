@@ -156,6 +156,12 @@ describe('the field', () => {
         expect(screen.getByTestId('note')).toHaveStyle({ height: 6 * LINE + PADDING });
     });
 
+    it('keeps typing on the sheet in landscape, where Android would cover it with its own editor', async () => {
+        await openNotes(null);
+
+        expect(field()).toHaveProp('disableFullscreenUI', true);
+    });
+
     it('never folds the input itself, so a drag over it has nothing in it to scroll', async () => {
         await openNotes('Owes the forge a favor.');
         await layOut(7 * LINE);
@@ -430,6 +436,30 @@ describe('a save that fails', () => {
         await save(requests[2], 1);
 
         expect(screen.getByText('Saved')).toBeOnTheScreen();
+    });
+
+    it('sends more typing once when Try again comes before the pause', async () => {
+        await openNotes(null);
+        await type('The bell');
+        await pause();
+        await refuse(requests[0], 422, { code: 'invalid_input', message: 'No.' });
+        await type('The bell rang');
+        await fireEvent.press(button('Try again'));
+        await refuse(requests[1], 422, { code: 'invalid_input', message: 'No.' });
+        await pause();
+
+        expect(savedTexts()).toEqual(['The bell', 'The bell rang']);
+    });
+
+    it('sends more typing once when Keep my draft comes before the pause', async () => {
+        await openNotes(null);
+        await clash('Mine', 'Theirs');
+        await type('Mine again');
+        await fireEvent.press(button('Keep my draft'));
+        await refuse(requests[2], 422, { code: 'invalid_input', message: 'No.' });
+        await pause();
+
+        expect(savedTexts()).toEqual(['Mine', 'Mine again']);
     });
 
     it('tries again after more typing, and says it failed until then', async () => {

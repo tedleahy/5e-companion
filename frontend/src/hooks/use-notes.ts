@@ -29,12 +29,17 @@ export function useNotes(id: string) {
     // Set while there's typing that hasn't been sent.
     const pause = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-    const saveTyped = useCallback(() => {
-        if (pause.current === null) return;
+    /** Ends the wait for typing to stop. Returns whether there was one. */
+    const endPause = useCallback(() => {
+        if (pause.current === null) return false;
         clearTimeout(pause.current);
         pause.current = null;
-        writer.saveNotes();
-    }, [writer]);
+        return true;
+    }, []);
+
+    const saveTyped = useCallback(() => {
+        if (endPause()) writer.saveNotes();
+    }, [endPause, writer]);
 
     useEffect(() => {
         const subscription = AppState.addEventListener('change', (next) => {
@@ -59,14 +64,24 @@ export function useNotes(id: string) {
         failure,
         conflict,
         edit(text: string) {
-            if (pause.current !== null) clearTimeout(pause.current);
+            endPause();
             writer.editNotes(text);
             pause.current = setTimeout(saveTyped, PAUSE_MS);
         },
         /** Saves now, if the player has typed since the last save. */
         saveTyped,
-        tryAgain: writer.saveNotes,
-        keepSaved: writer.keepSavedNote,
-        overwriteSaved: writer.overwriteSavedNote,
+        // These settle whatever has been typed, so the pause has nothing left to save.
+        tryAgain() {
+            endPause();
+            writer.saveNotes();
+        },
+        keepSaved() {
+            endPause();
+            writer.keepSavedNote();
+        },
+        overwriteSaved() {
+            endPause();
+            writer.overwriteSavedNote();
+        },
     };
 }

@@ -1,7 +1,13 @@
 import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { router, Stack } from 'expo-router';
-import { AccessibilityInfo, DeviceEventEmitter, Platform, ScrollView } from 'react-native';
+import {
+    AccessibilityInfo,
+    DeviceEventEmitter,
+    Dimensions,
+    Platform,
+    ScrollView,
+} from 'react-native';
 
 import type { SheetWarning } from '@/api/character-sheet';
 import CharacterSheetRoute from '@/app/characters/[id]';
@@ -107,6 +113,90 @@ describe('opening a sheet from the list', () => {
 
         // The list took the sheet's place, rather than going on top of it.
         expect(router.canGoBack()).toBe(false);
+    });
+});
+
+describe('leaving a sheet in the middle of a note', () => {
+    it('saves on the way out, and has the draft and its failure on the way back', async () => {
+        await open('/characters/brenna?tab=character');
+        const field = () => screen.getByLabelText('Notes about Brenna');
+        await fireEvent.changeText(field(), 'The bell rang');
+        api.paths.length = 0;
+
+        await fireEvent.press(screen.getByRole('link', { name: 'Back to characters' }));
+        // Sooner than the pause in typing would have saved it.
+        await settle(100);
+
+        expect(api.paths).toContain('/api/v1/characters/brenna/notes');
+
+        await settle(1000);
+        await follow(/^Brenna Duskhollow\./);
+        await fireEvent.press(screen.getByRole('tab', { name: 'Character' }));
+
+        expect(field()).toHaveDisplayValue('The bell rang');
+
+        expect(screen.getByRole('button', { name: 'Try again' })).toBeOnTheScreen();
+    });
+});
+
+describe('another note arriving above the draft', () => {
+    /** Types in Brenna's notes from 300 points down, after the tablet saved another note. */
+    async function clash() {
+        await open('/characters/brenna?tab=character');
+        const { width } = Dimensions.get('window');
+        const scroller = width < 720 ? 'sheet-scroll' : 'sheet-column-character';
+        await fireEvent.scroll(screen.getByTestId(scroller), {
+            nativeEvent: {
+                contentOffset: { x: 0, y: 300 },
+                contentSize: { width, height: 2000 },
+                layoutMeasurement: { width, height: 600 },
+            },
+        });
+        const field = screen.getByLabelText('Notes about Brenna');
+        await fireEvent(field, 'focus');
+        await fireEvent.changeText(field, 'Mine');
+        const { brenna } = api.sheets;
+        api.sheets.brenna = { ...brenna, notes: 'Theirs', lock_version: brenna.lock_version + 1 };
+        api.saveStatus = 409;
+        await settle(900);
+        return { field, scroller };
+    }
+
+    /** Reports the height of the warning and the newer note. */
+    async function layOutNewer(height: number, width = 300) {
+        await fireEvent(screen.getByTestId('note-above'), 'layout', {
+            nativeEvent: { layout: { x: 0, y: 0, width, height } },
+        });
+    }
+
+    let scrollTo: jest.SpyInstance;
+
+    beforeEach(() => {
+        scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => {});
+    });
+
+    it.each([390, 820])('keeps the line being typed where it was at %d wide', async (width) => {
+        await setWindow({ width });
+        const { scroller } = await clash();
+        scrollTo.mockClear();
+
+        await layOutNewer(160);
+
+        expect(scrollTo.mock.calls).toEqual([[{ y: 460, animated: false }]]);
+
+        expect(scrollTo.mock.contexts[0].props.testID).toBe(scroller);
+    });
+
+    it('leaves the page alone when the player is not typing, or the window changed', async () => {
+        const { field } = await clash();
+        await layOutNewer(160);
+        scrollTo.mockClear();
+
+        await layOutNewer(220, 200);
+        await fireEvent(field, 'blur');
+        await layOutNewer(260, 200);
+
+        expect(scrollTo).not.toHaveBeenCalled();
     });
 });
 

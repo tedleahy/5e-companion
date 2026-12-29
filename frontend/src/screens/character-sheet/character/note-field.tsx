@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { use, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
     Platform,
     StyleSheet,
@@ -6,6 +6,7 @@ import {
     TextInput,
     useWindowDimensions,
     View,
+    type LayoutChangeEvent,
     type TextInputInstance,
     type ViewInstance,
 } from 'react-native';
@@ -13,6 +14,8 @@ import {
 import { InsetPressable } from '@/components/inset-pressable';
 import { scaleText } from '@/hooks/use-text-scale';
 import { colors, fonts } from '@/theme';
+
+import { SectionMoverContext } from '../section-mover';
 
 /** The note's text at normal text size, and the space around it, in points. */
 const TEXT_SIZE = { fontSize: 13, lineHeight: 19 };
@@ -31,6 +34,7 @@ type NoteFieldProps = {
     startsOpen: boolean;
     onChangeText: (text: string) => void;
     onBlur: () => void;
+    above?: ReactNode;
     action?: ReactNode;
     children?: ReactNode;
 };
@@ -43,9 +47,11 @@ type NoteFieldProps = {
  * @param props.label - The field's name for screen readers.
  * @param props.placeholder - What an empty field says.
  * @param props.value - The text as typed, with its line breaks.
- * @param props.startsOpen - Whether a long note is open to begin with.
+ * @param props.startsOpen - Whether a long note is open to begin with. Only the first value counts.
  * @param props.onChangeText - Runs on every change.
  * @param props.onBlur - Runs when the field loses focus.
+ * @param props.above - What goes over the field. If it comes or grows while the player is typing, the
+ *   section scrolls with it, so the line being typed stays where it is.
  * @param props.action - A button to go beside Show all, whose hit area reaches at most 6 points up.
  * @param props.children - The text under the field.
  */
@@ -56,6 +62,7 @@ export function NoteField({
     startsOpen,
     onChangeText,
     onBlur,
+    above,
     action,
     children,
 }: NoteFieldProps) {
@@ -65,11 +72,25 @@ export function NoteField({
     const [focused, setFocused] = useState(false);
     const inputRef = useRef<TextInputInstance>(null);
     const toggleRef = useRef<ViewInstance>(null);
+    const moveSection = use(SectionMoverContext);
+    // The size of what's over the field. Null when nothing is.
+    const aboveSize = useRef<{ width: number; height: number } | null>(null);
 
     // Opening the note pushes the button down, so follow it when the keyboard is on it.
     useEffect(() => {
         if (Platform.OS === 'web') keepFocusInView(toggleRef.current as unknown as Element | null);
     }, [open]);
+
+    useEffect(() => {
+        if (!above) aboveSize.current = null;
+    }, [above]);
+
+    const followAbove = ({ nativeEvent: { layout } }: LayoutChangeEvent) => {
+        const { width, height } = aboveSize.current ?? { width: layout.width, height: 0 };
+        aboveSize.current = layout;
+        // At a new width all of the text wraps again, and the sheet keeps its own place.
+        if (focused && width === layout.width) moveSection(layout.height - height);
+    };
 
     const text = scaleText(TEXT_SIZE, fontScale);
     // Android rounds line heights up to whole pixels, so the text comes out a little over a whole
@@ -85,6 +106,11 @@ export function NoteField({
 
     return (
         <>
+            {above && (
+                <View testID="note-above" onLayout={followAbove}>
+                    {above}
+                </View>
+            )}
             <View testID="note" style={[styles.box, { height }, focused && styles.focused]}>
                 {/* A browser's text area doesn't grow with its text, so this copy measures it. */}
                 <View aria-hidden style={styles.measure}>
@@ -109,6 +135,8 @@ export function NoteField({
                     scrollEnabled={false}
                     allowFontScaling={false}
                     textBreakStrategy="simple"
+                    // In landscape, Android would cover the sheet and the note's buttons with its own.
+                    disableFullscreenUI
                     aria-label={label}
                     placeholder={placeholder}
                     placeholderTextColor={colors.dim}
