@@ -51,7 +51,7 @@ class Api::V1::CharacterMoneyTest < ActionDispatch::IntegrationTest
     malformed = {
       "no version" => { kind: "gain", coin: "gold", amount: 5 },
       "a version that isn't a number" => { lock_version: "1", kind: "gain", coin: "gold", amount: 5 },
-      "fields in the address but not in the body" => { lock_version: saved },
+      "fields in the address but not in the body" => { lock_version: saved, amount: 5 },
       "unknown kind" => { lock_version: 0, kind: "set", coin: "gold", amount: 5 },
       "missing kind" => { lock_version: 0, coin: "gold", amount: 5 },
       "unknown coin" => { lock_version: 0, kind: "gain", coin: "gp", amount: 5 },
