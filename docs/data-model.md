@@ -972,6 +972,9 @@ active Wild Shape does not end it. These are application events, not database
 triggers. A rest or round counter that deletes the anchor runs the same
 transaction, so dependent rows never outlive it.
 
+Until casting can put effects on other characters, the application removes only
+the caster's own rows.
+
 ## CharacterGrantSuppressions
 
 - `character_id`: references Characters

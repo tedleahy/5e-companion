@@ -54,15 +54,4 @@ class SheetContractTest < ActiveSupport::TestCase
 
     assert_equal "brenna", prepare_example(example).body.fetch("notes")
   end
-
-  private
-
-  # Compares only the parts that differ, so a failure shows nothing else.
-  def assert_sheet(expected, character, message)
-    actual = JSON.parse(CharacterSheet.new(Character.find(character.id)).to_h.to_json)
-    expected, actual = [ expected, actual ].map { |sheet| normalize_sheet(sheet) }
-    changed = expected.keys.reject { |key| expected[key] == actual[key] }
-
-    assert_equal expected.slice(*changed), actual.slice(*changed), message
-  end
 end
