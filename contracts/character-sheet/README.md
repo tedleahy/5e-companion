@@ -54,8 +54,10 @@ Checked in this order. The first that applies is the answer, as `{ "error": { "c
 An amount of 0 is malformed for money, damage and healing. For `set_temporary` it clears the temporary hit
 points.
 
-The one exception is text that isn't valid Unicode, such as half an emoji. Rails refuses it with its own 400 before any
-of these checks. The app shouldn't send it.
+Text that isn't valid Unicode is refused in one of two ways, and the app shouldn't send it. The first half of an emoji,
+as the JSON escape `"\ud83d"`, is a malformed body and gets the 422 above, "That change couldn't be read. Reload the sheet
+and try again." The second half on its own, such as `"\udc09"`, and bytes that aren't UTF-8 get Rails' own 400, before any
+of these checks.
 
 A 422 also has a `message`, one sentence the app can show the player. A 401 has one for developers.
 
