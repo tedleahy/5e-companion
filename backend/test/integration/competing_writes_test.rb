@@ -4,6 +4,8 @@ class CompetingWritesTest < ActionDispatch::IntegrationTest
   # Each request needs a connection of its own, or neither would wait for the other.
   self.use_transactional_tests = false
 
+  HEADERS = { "Authorization" => "Bearer dev-character-list-token" }.freeze
+
   setup { capture_io { load Rails.root.join("db/seeds.rb") } }
 
   # Nothing rolls the seeds back, and other tests expect an empty catalog. Fixtures reload by themselves.
@@ -15,34 +17,42 @@ class CompetingWritesTest < ActionDispatch::IntegrationTest
   test "of two overlapping requests with the same version, one is saved and the other is stale" do
     character = Character.find_by!(name: "Thorn Grimsby")
     path = "/api/v1/characters/#{character.id}"
-    headers = { "Authorization" => "Bearer dev-character-list-token" }
-    # Also loads the routes. Rails does that on the first request here, and two at once would race to.
-    get path, headers: headers
-    version = response.parsed_body.fetch("lock_version")
-    requests = []
-
-    # Holding the character's row makes both requests start before either can finish.
-    character.with_lock do
-      requests = [ "From the phone", "From the tablet" ].map do |notes|
-        browser = open_session
-        Thread.new do
-          browser.patch "#{path}/notes", params: { lock_version: version, notes: notes }, headers: headers, as: :json
-          { status: browser.response.status, body: browser.response.parsed_body, sent: notes }
-        end
-      end
-      wait_for_blocked_requests(2)
+    version, replies = compete(character, [ "From the phone", "From the tablet" ]) do |browser, notes, lock_version|
+      browser.patch "#{path}/notes", params: { lock_version: lock_version, notes: notes }, headers: HEADERS, as: :json
+      { sent: notes }
     end
-    replies = requests.map(&:value).sort_by { |reply| reply[:status] }
 
     assert_equal [ 200, 409 ], replies.pluck(:status)
 
     assert_equal({ "error" => { "code" => "stale_version" } }, replies.last[:body])
 
-    get path, headers: headers
+    get path, headers: HEADERS
 
     assert_equal replies.first[:body], response.parsed_body
 
     assert_equal replies.first[:sent], response.parsed_body.fetch("notes")
+
+    assert_equal version + 1, response.parsed_body.fetch("lock_version")
+  end
+
+  test "of two overlapping money spends with the same version, only one spends" do
+    character = Character.find_by!(name: "Brenna Duskhollow")
+    path = "/api/v1/characters/#{character.id}"
+    version, replies = compete(character, [ 60, 60 ]) do |browser, amount, lock_version|
+      browser.post "#{path}/money",
+        params: { lock_version: lock_version, kind: "spend", coin: "gold", amount: amount },
+        headers: HEADERS, as: :json
+    end
+
+    assert_equal [ 200, 409 ], replies.pluck(:status)
+
+    assert_equal({ "error" => { "code" => "stale_version" } }, replies.last[:body])
+
+    get path, headers: HEADERS
+
+    assert_equal replies.first[:body], response.parsed_body
+
+    assert_equal 52, response.parsed_body.dig("money", "gold")
 
     assert_equal version + 1, response.parsed_body.fetch("lock_version")
   end
@@ -54,7 +64,7 @@ class CompetingWritesTest < ActionDispatch::IntegrationTest
     ActiveSupport::Notifications.subscribed(record, "sql.active_record") do
       patch "/api/v1/characters/#{character.id}/notes",
         params: { lock_version: character.lock_version, notes: "The bridge is out." },
-        headers: { "Authorization" => "Bearer dev-character-list-token" }, as: :json
+        headers: HEADERS, as: :json
     end
 
     assert_response :ok
@@ -64,6 +74,27 @@ class CompetingWritesTest < ActionDispatch::IntegrationTest
   end
 
   private
+
+  # Holds the character's row so both requests start before either can finish.
+  def compete(character, inputs)
+    # Also loads the routes. Rails does that on the first request here, and two at once would race to.
+    get "/api/v1/characters/#{character.id}", headers: HEADERS
+    version = response.parsed_body.fetch("lock_version")
+    requests = []
+
+    character.with_lock do
+      requests = inputs.map do |input|
+        browser = open_session
+        Thread.new do
+          extra = yield(browser, input, version)
+          reply = { status: browser.response.status, body: browser.response.parsed_body }
+          extra.is_a?(Hash) ? reply.merge(extra) : reply
+        end
+      end
+      wait_for_blocked_requests(inputs.length)
+    end
+    [ version, requests.map(&:value).sort_by { |reply| reply[:status] } ]
+  end
 
   def wait_for_blocked_requests(count)
     connection = ActiveRecord::Base.connection
