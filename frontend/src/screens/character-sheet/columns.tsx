@@ -3,6 +3,8 @@ import {
     Platform,
     ScrollView,
     StyleSheet,
+    useWindowDimensions,
+    View,
     type ScrollViewInstance,
     type ViewStyle,
 } from 'react-native';
@@ -10,7 +12,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { CharacterSheet } from '@/api/character-sheet';
 import { hasSpellAccess, sheetSections, type SheetTab } from '@/components/sheet-tabs';
-import type { Breakpoint } from '@/hooks/use-breakpoint';
+import { SHEET_MAX_WIDTH } from '@/components/sheet-plate/plate-frame';
+import { coveredProps } from '@/components/side-panel';
+import { breakpointForWidth, type Breakpoint } from '@/hooks/use-breakpoint';
+import { useSidePadding } from '@/hooks/use-side-padding';
 
 import { SectionMoverContext } from './section-mover';
 import { useSectionScroll, type ScrollPositions } from './section-scroll';
@@ -24,6 +29,7 @@ type SheetColumnsProps = {
     panelId: string;
     pageRef: RefObject<ScrollViewInstance | null>;
     positionsRef: ScrollPositions;
+    covered: boolean;
 };
 
 /**
@@ -40,6 +46,7 @@ type SheetColumnsProps = {
  * @param props.panelId - The id for the selected tab's section, which the tab's `aria-controls` names.
  * @param props.pageRef - The phone's scroller, which moves its one section.
  * @param props.positionsRef - Where each section is scrolled to, which the phone's scroller shares.
+ * @param props.covered - Whether a side panel is over the last column.
  */
 export function SheetColumns({
     sheet,
@@ -48,6 +55,7 @@ export function SheetColumns({
     panelId,
     pageRef,
     positionsRef,
+    covered,
 }: SheetColumnsProps) {
     const { permanent, tabs } = sheetSections(layout, hasSpellAccess(sheet));
     const sections = [...permanent, ...tabs.filter(({ key }) => key === tab)];
@@ -65,6 +73,7 @@ export function SheetColumns({
                 scrolls={scrolls}
                 pageRef={pageRef}
                 positionsRef={positionsRef}
+                covered={covered && key === tab}
             >
                 {/* Play never leaves a wide screen, so a tab switch can't hide them here. */}
                 {scrolls && key === 'play' && <Warnings warnings={sheet.warnings} />}
@@ -81,6 +90,7 @@ type ColumnProps = {
     scrolls: boolean;
     pageRef: RefObject<ScrollViewInstance | null>;
     positionsRef: ScrollPositions;
+    covered: boolean;
     children: ReactNode;
 };
 
@@ -94,6 +104,7 @@ type ColumnProps = {
  * @param props.scrolls - Whether it scrolls on its own, rather than with the page.
  * @param props.pageRef - What scrolls it otherwise.
  * @param props.positionsRef - Where each section is scrolled to.
+ * @param props.covered - Whether a side panel is over it.
  * @param props.children - The section's blocks.
  */
 function Column({
@@ -103,10 +114,15 @@ function Column({
     scrolls,
     pageRef,
     positionsRef,
+    covered,
     children,
 }: ColumnProps) {
     const scrollRef = useRef<ScrollViewInstance>(null);
-    const scroll = useSectionScroll({ scrollRef, positionsRef, section, active: scrolls });
+    // Android and iOS leave a covered column nothing to scroll, which moves it to the top. Its scroller
+    // then has to find its place again, as after a resize.
+    const active = scrolls && (Platform.OS === 'web' || !covered);
+    const scroll = useSectionScroll({ scrollRef, positionsRef, section, active });
+    const { style: coveredStyle, ...coveredWebProps } = coveredProps(covered);
 
     const moveBy = (distance: number) => {
         const scroller = (scrolls ? scrollRef : pageRef).current;
@@ -133,13 +149,15 @@ function Column({
                 scrolls ? styles.column : styles.page,
                 Platform.OS === 'web' && (scrolls ? webColumn : webPage),
             ]}
-            contentContainerStyle={scrolls ? sheetBodyStyle : styles.pageContent}
+            contentContainerStyle={scrolls && sheetBodyStyle}
             keyboardShouldPersistTaps="handled"
             // A browser scrolls the page instead when nothing overflows, and turning this off there
             // would stop a finger from scrolling at all.
             scrollEnabled={scrolls || Platform.OS === 'web'}
         >
-            <SectionMoverContext value={moveBy}>{children}</SectionMoverContext>
+            <View {...coveredWebProps} style={[styles.blocks, coveredStyle]}>
+                <SectionMoverContext value={moveBy}>{children}</SectionMoverContext>
+            </View>
             {/* Lets the end of the column scroll clear of the system navigation bar. */}
             {scrolls && <SafeAreaView testID="sheet-bottom-inset" edges={['bottom']} />}
         </ScrollView>
@@ -156,6 +174,38 @@ export const sheetBodyStyle = {
     paddingBottom: 16,
     gap: BLOCK_GAP,
 };
+
+/** The space around and between a wide sheet's columns, in points. */
+const COLUMN_ROWS = {
+    tablet: { paddingHorizontal: 16, columnGap: 16 },
+    desktop: { paddingHorizontal: 22, columnGap: 24 },
+};
+
+/** The row that holds a layout's columns. It lines them up with the strip's cells. */
+export function columnRowStyle(layout: Breakpoint) {
+    return layout === 'desktop' ? COLUMN_ROWS.desktop : COLUMN_ROWS.tablet;
+}
+
+/**
+ * Where a side panel goes to cover the last column, from the middle of the gap before it to the edge of
+ * the window. It's worked out rather than measured, because a browser doesn't report a column that
+ * moves without changing size.
+ */
+export function usePanelSpan(): { width: number; endInset: number } {
+    const { width } = useWindowDimensions();
+    const { paddingLeft, paddingRight } = useSidePadding();
+    const layout = breakpointForWidth(width);
+    const { paddingHorizontal, columnGap } = columnRowStyle(layout);
+    const count = sheetSections(layout, true).permanent.length + 1;
+
+    const available = width - paddingLeft - paddingRight;
+    const row = Math.min(available, SHEET_MAX_WIDTH);
+    const column = (row - 2 * paddingHorizontal - (count - 1) * columnGap) / count;
+    // Only the backgrounds go on past the widest row and beside a camera cutout.
+    const endInset = (available - row) / 2 + paddingRight;
+
+    return { width: Math.ceil(endInset + paddingHorizontal + column + columnGap / 2), endInset };
+}
 
 /**
  * The space a browser leaves beside a control when it scrolls to one that takes keyboard focus, in
@@ -192,7 +242,7 @@ const styles = StyleSheet.create({
         flexShrink: 0,
         width: '100%',
     },
-    pageContent: {
+    blocks: {
         gap: BLOCK_GAP,
     },
 });

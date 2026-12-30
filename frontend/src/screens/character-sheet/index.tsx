@@ -19,6 +19,7 @@ import { ApiError, MissingConfigError } from '@/api/client';
 import { SecondaryButton } from '@/components/buttons';
 import { FocusKeeper } from '@/components/focus-keeper';
 import { Paper } from '@/components/paper';
+import { SurfaceContext } from '@/components/sheet-containers/surface-context';
 import { CompactSheetPlate } from '@/components/sheet-plate/compact-sheet-plate';
 import { SHEET_MAX_WIDTH } from '@/components/sheet-plate/plate-frame';
 import { findPlateTwin } from '@/components/sheet-plate/plate-control';
@@ -45,11 +46,19 @@ import {
     SignedOutNotice,
 } from '@/screens/characters/list-messages';
 
-import { FOCUS_CLEARANCE, SheetColumns, sheetBodyStyle } from './columns';
+import {
+    columnRowStyle,
+    FOCUS_CLEARANCE,
+    SheetColumns,
+    sheetBodyStyle,
+    usePanelSpan,
+} from './columns';
 import { useFocusInView } from './focus-in-view';
 import { usePhonePlate } from './phone-plate';
 import { Plate } from './plate';
 import { useSectionScroll, type ScrollPositions } from './section-scroll';
+import { SHEET_SURFACES, type SurfaceContent } from './surfaces';
+import { useSurface } from './surfaces/use-surface';
 import { Warnings } from './warnings';
 
 /**
@@ -65,6 +74,7 @@ export function parseSheetTab(value: string | string[] | undefined): SheetTab {
 type CharacterSheetScreenProps = {
     id: string;
     initialTab?: SheetTab;
+    surfaces?: SurfaceContent;
 };
 
 /**
@@ -76,11 +86,23 @@ type CharacterSheetScreenProps = {
  * @param props.id - The character's id from the URL, which may not be a real one.
  * @param props.initialTab - The tab to show when the sheet opens. Defaults to `play`. A layout
  *   without that tab opens on its own first choice.
+ * @param props.surfaces - What the sheet's controls open. The component library has stand-ins.
  */
-export function CharacterSheetScreen({ id, initialTab = 'play' }: CharacterSheetScreenProps) {
+export function CharacterSheetScreen({
+    id,
+    initialTab = 'play',
+    surfaces = SHEET_SURFACES,
+}: CharacterSheetScreenProps) {
     // Another character or tab link starts afresh: on its first tab, scrolled to the top, with the
     // tall plate. Resizing the window or refreshing the same sheet keeps all of that.
-    return <SheetView key={`${id}:${initialTab}`} id={id} initialTab={initialTab} />;
+    return (
+        <SheetView
+            key={`${id}:${initialTab}`}
+            id={id}
+            initialTab={initialTab}
+            surfaces={surfaces}
+        />
+    );
 }
 
 /**
@@ -89,8 +111,9 @@ export function CharacterSheetScreen({ id, initialTab = 'play' }: CharacterSheet
  *
  * @param props.id - The character's id from the URL.
  * @param props.initialTab - The tab asked for when it mounts.
+ * @param props.surfaces - What its controls open.
  */
-function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
+function SheetView({ id, initialTab, surfaces }: Required<CharacterSheetScreenProps>) {
     const { data, error, refetch } = useCharacterSheet(id);
     const breakpoint = useBreakpoint();
     const wide = breakpoint !== 'phone';
@@ -102,6 +125,7 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
     );
     const panelId = useId();
     const [headerHeight, setHeaderHeight] = useState(0);
+    const [plateHeight, setPlateHeight] = useState(0);
     const bodyRef = useRef<ViewInstance>(null);
     const scrollRef = useRef<ScrollViewInstance>(null);
     const headerRef = useRef<ViewInstance>(null);
@@ -124,6 +148,17 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
         plateHeights: phonePlate.plateHeights,
         minCompactScroll: phonePlate.minCompactScroll,
     });
+    const { opened, open, close, openerRef, returnFocusTo } = useSurface({
+        sheet: data,
+        content: surfaces,
+        bodyRef,
+    });
+    const panelSpan = usePanelSpan();
+    const isCovered = opened !== null && wide;
+    // On desktop the panel takes over the tabs' end of the strip. On a tablet they stay in reach.
+    const coversTabs = isCovered && breakpoint === 'desktop';
+    const panelTop = breakpoint === 'desktop' ? plateHeight : headerHeight + STRIP_SHADOW;
+    const Surface = opened && surfaces[opened.surface];
     // The tab a sheet opens on stays selected in other layouts. A refresh that drops the last spell
     // moves Spells to the layout's first choice, which stays selected if spells come back. So does a
     // Spells link for a character without spells.
@@ -153,6 +188,7 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
     };
 
     const selectTab = (next: SheetTab) => {
+        close();
         setRequested(next);
         phonePlate.expand();
         if (next !== tab) positionsRef.current[next] = 0;
@@ -162,6 +198,11 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
     const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
         scroll.onScroll(event);
         phonePlate.onScroll(event);
+    };
+
+    const handlePlateLayout = (event: LayoutChangeEvent) => {
+        phonePlate.onPlateLayout(event);
+        setPlateHeight(event.nativeEvent.layout.height);
     };
 
     const handleScrollLayout = (event: LayoutChangeEvent) => {
@@ -185,7 +226,7 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
             style={[styles.header, separateHeader && styles.overlay]}
         >
             {/* The plate shown while loading has a Back link too, so it's kept in here with the rest. */}
-            <View ref={plateRef} testID="sheet-plate-slot" onLayout={phonePlate.onPlateLayout}>
+            <View ref={plateRef} testID="sheet-plate-slot" onLayout={handlePlateLayout}>
                 <FocusKeeper within={plateRef} onFocusRemoved={followPlateControl}>
                     {!data ? (
                         <Plate title="Character" />
@@ -205,94 +246,129 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
                     includeSpells={hasSpells}
                     layout={breakpoint}
                     panelId={panelId}
+                    covered={coversTabs}
                 />
             )}
         </View>
     );
 
     return (
-        <Paper>
-            {/* An edge-to-edge app isn't resized for the keyboard, which would cover the notes. */}
-            <KeyboardAvoidingView
-                testID="sheet-keyboard-space"
-                behavior="padding"
-                style={styles.safeArea}
-            >
-                <SafeAreaView
-                    // The plate and strip reach the sides of the window, so they and the body pad themselves.
-                    edges={['top']}
-                    mode={separateHeader ? 'margin' : 'padding'}
+        <SurfaceContext
+            value={{
+                opened,
+                open,
+                openerRef,
+                returnFocusTo,
+                panel: { ...panelSpan, top: panelTop },
+            }}
+        >
+            <Paper>
+                {/* An edge-to-edge app isn't resized for the keyboard, which would cover the notes. */}
+                <KeyboardAvoidingView
+                    testID="sheet-keyboard-space"
+                    behavior="padding"
                     style={styles.safeArea}
                 >
-                    {separateHeader && header}
-                    <ScrollView
-                        ref={scrollRef}
-                        testID="sheet-scroll"
-                        style={[
-                            styles.scroll,
-                            Platform.OS === 'web' && webScrollStyle(headerHeight),
-                        ]}
-                        contentContainerStyle={[
-                            columns ? styles.exactHeight : styles.grow,
-                            separateHeader && { paddingTop: headerHeight },
-                        ]}
-                        keyboardShouldPersistTaps="handled"
-                        stickyHeaderIndices={separateHeader ? undefined : [0]}
-                        // The columns do the scrolling on a wide sheet. A browser has nothing to scroll
-                        // here then, and turning it off would also turn off pinch zoom.
-                        scrollEnabled={!columns || Platform.OS === 'web'}
-                        onScroll={data && !wide ? handleScroll : undefined}
-                        scrollEventThrottle={16}
-                        onLayout={handleScrollLayout}
-                        onContentSizeChange={handleContentSizeChange}
-                        onTouchStart={scroll.onTouchStart}
+                    <SafeAreaView
+                        // The plate and strip reach the sides of the window, so they and the body pad themselves.
+                        edges={['top']}
+                        mode={separateHeader ? 'margin' : 'padding'}
+                        style={styles.safeArea}
                     >
-                        {!separateHeader && header}
-                        <View style={[columns ? styles.columnsArea : styles.grow, sidePadding]}>
-                            <View
-                                ref={bodyRef}
-                                testID="sheet-body"
-                                tabIndex={-1}
+                        {/* The panel's place is measured from here, below the status bar. */}
+                        <View style={styles.safeArea}>
+                            {separateHeader && header}
+                            <ScrollView
+                                ref={scrollRef}
+                                testID="sheet-scroll"
                                 style={[
-                                    styles.body,
-                                    columns ? styles.columns : [sheetBodyStyle, styles.grow],
-                                    columns && breakpoint === 'desktop' && styles.desktopColumns,
-                                    !data && wide && styles.wideMessage,
-                                    !data && breakpoint === 'desktop' && styles.desktopMessage,
+                                    styles.scroll,
+                                    Platform.OS === 'web' && webScrollStyle(headerHeight),
                                 ]}
+                                contentContainerStyle={[
+                                    columns ? styles.exactHeight : styles.grow,
+                                    separateHeader && { paddingTop: headerHeight },
+                                ]}
+                                keyboardShouldPersistTaps="handled"
+                                stickyHeaderIndices={separateHeader ? undefined : [0]}
+                                // The columns do the scrolling on a wide sheet. A browser has nothing to scroll
+                                // here then, and turning it off would also turn off pinch zoom.
+                                scrollEnabled={!columns || Platform.OS === 'web'}
+                                onScroll={data && !wide ? handleScroll : undefined}
+                                scrollEventThrottle={16}
+                                onLayout={handleScrollLayout}
+                                onContentSizeChange={handleContentSizeChange}
+                                onTouchStart={scroll.onTouchStart}
                             >
-                                {data ? (
-                                    <FocusKeeper
-                                        within={bodyRef}
-                                        onFocusRemoved={followBodyControl}
+                                {!separateHeader && header}
+                                <View
+                                    style={[
+                                        columns ? styles.columnsArea : styles.grow,
+                                        sidePadding,
+                                    ]}
+                                >
+                                    <View
+                                        ref={bodyRef}
+                                        testID="sheet-body"
+                                        tabIndex={-1}
+                                        style={[
+                                            styles.body,
+                                            columns
+                                                ? [styles.columns, columnRowStyle(breakpoint)]
+                                                : [sheetBodyStyle, styles.grow],
+                                            !data && wide && styles.wideMessage,
+                                            !data &&
+                                                breakpoint === 'desktop' &&
+                                                styles.desktopMessage,
+                                        ]}
                                     >
-                                        {!wide && <Warnings warnings={data.warnings} />}
-                                        <SheetColumns
-                                            sheet={data}
-                                            layout={breakpoint}
-                                            tab={tab}
-                                            panelId={panelId}
-                                            pageRef={scrollRef}
-                                            positionsRef={positionsRef}
-                                        />
-                                    </FocusKeeper>
-                                ) : (
-                                    <CardScaleProvider wide={wide}>
-                                        <MissingSheet error={error} onRetry={retry} />
-                                    </CardScaleProvider>
+                                        {data ? (
+                                            <FocusKeeper
+                                                within={bodyRef}
+                                                onFocusRemoved={followBodyControl}
+                                            >
+                                                {!wide && <Warnings warnings={data.warnings} />}
+                                                <SheetColumns
+                                                    sheet={data}
+                                                    layout={breakpoint}
+                                                    tab={tab}
+                                                    panelId={panelId}
+                                                    pageRef={scrollRef}
+                                                    positionsRef={positionsRef}
+                                                    covered={isCovered}
+                                                />
+                                            </FocusKeeper>
+                                        ) : (
+                                            <CardScaleProvider wide={wide}>
+                                                <MissingSheet error={error} onRetry={retry} />
+                                            </CardScaleProvider>
+                                        )}
+                                    </View>
+                                </View>
+                                {/* Lets the end of the page scroll clear of the system navigation bar. */}
+                                {!columns && (
+                                    <SafeAreaView testID="sheet-bottom-inset" edges={['bottom']} />
                                 )}
-                            </View>
+                            </ScrollView>
+                            {data && Surface && (
+                                // Another surface is another component, so that its panel takes focus.
+                                <Surface
+                                    key={opened.surface}
+                                    sheet={data}
+                                    control={opened.control}
+                                    onClose={close}
+                                />
+                            )}
                         </View>
-                        {/* Lets the end of the page scroll clear of the system navigation bar. */}
-                        {!columns && (
-                            <SafeAreaView testID="sheet-bottom-inset" edges={['bottom']} />
-                        )}
-                    </ScrollView>
-                </SafeAreaView>
-            </KeyboardAvoidingView>
-        </Paper>
+                    </SafeAreaView>
+                </KeyboardAvoidingView>
+            </Paper>
+        </SurfaceContext>
     );
 }
+
+/** How far the strip's shadow falls below it, in points. A panel under the strip leaves it showing. */
+const STRIP_SHADOW = 5;
 
 /** Finds an element inside a view, on the web. */
 function findWithin(view: ViewInstance | null, selector: string): Element | null {
@@ -409,20 +485,13 @@ const styles = StyleSheet.create({
         flexGrow: 1,
         height: 0,
     },
-    // Lines the blocks up with the strip's cells, which are 12 points further in on each side. It
-    // grows from no height too.
+    // Grows from no height too.
     columns: {
         flexDirection: 'row',
         flexGrow: 1,
         height: 0,
         maxWidth: SHEET_MAX_WIDTH,
         alignSelf: 'center',
-        paddingHorizontal: 16,
-        columnGap: 16,
-    },
-    desktopColumns: {
-        paddingHorizontal: 22,
-        columnGap: 24,
     },
     // A message in place of the sheet, as wide as the contents of the plate above it.
     wideMessage: {

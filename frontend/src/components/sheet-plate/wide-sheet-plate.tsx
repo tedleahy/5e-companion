@@ -90,7 +90,6 @@ export function WideSheetPlate(props: WideSheetPlateProps) {
                         <StatusMarks
                             sheet={sheet}
                             onConcentrationPress={props.onConcentrationPress}
-                            onStatusPress={props.onStatusPress}
                             style={styles.marks}
                         />
                     </>
@@ -101,17 +100,14 @@ export function WideSheetPlate(props: WideSheetPlateProps) {
             <CompactStatusMark
                 sheet={sheet}
                 onConcentrationPress={props.onConcentrationPress}
-                onStatusPress={props.onStatusPress}
-                whenNone={
-                    <ConditionButton onPress={props.onStatusPress} style={styles.condition} />
-                }
+                whenNone={<ConditionButton style={styles.condition} />}
             />
         ),
         vitals: (
             <VitalsCutout
                 hitPoints={sheet.hit_points}
                 size={compact ? 'compact' : 'default'}
-                onPress={props.onVitalsPress}
+
                 style={
                     layout === 'desktop'
                         ? { flexGrow: 0, width: width < SHEET_MAX_WIDTH ? 370 : 420 }
@@ -129,7 +125,7 @@ export function WideSheetPlate(props: WideSheetPlateProps) {
                 tileStyle={[styles.tile, compact && styles.compactTile]}
             />
         ),
-        rest: <RestButton onPress={props.onRestPress} />,
+        rest: <RestButton />,
         menu: <MenuButton onPress={props.onMenuPress} />,
         rowBreak: <View testID="plate-row-break" style={styles.rowBreak} />,
     };

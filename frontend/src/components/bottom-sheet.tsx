@@ -1,11 +1,13 @@
-import { useContext, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useContext, type ReactNode, type RefObject } from 'react';
+import { ScrollView, StyleSheet, Text, View, type ViewInstance } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 import { InsetPressable } from '@/components/inset-pressable';
 import { colors, fonts } from '@/theme';
 
+import { useReturnFocus } from './sheet-containers/focus';
 import { ModalPortal } from './sheet-containers/modal-portal';
+import type { SurfaceFooter } from './sheet-containers/surface-page';
 
 /** Space left showing above a tall bottom sheet so the dimmed page stays visible, in points. */
 const SHEET_TOP_CLEARANCE = 96;
@@ -17,7 +19,8 @@ type BottomSheetProps = {
     onClose: () => void;
     title: string;
     subtitle?: string;
-    footer?: ReactNode;
+    footer?: SurfaceFooter;
+    returnFocusTo?: RefObject<ViewInstance | null>;
     children: ReactNode;
 };
 
@@ -29,7 +32,9 @@ type BottomSheetProps = {
  * @param props.onClose - Called when the player dismisses the sheet.
  * @param props.title - The dialog's name, also shown when there's no `subtitle`.
  * @param props.subtitle - The character's name, shown in the dim title line.
- * @param props.footer - An action row pinned above Close.
+ * @param props.footer - An action row pinned above Close, or a function that gets what closes the sheet.
+ * @param props.returnFocusTo - What gets focus on closing when the browser can't find the opener, such
+ *   as after the plate it was on has changed. On Android and iOS it always does.
  * @param props.children - The scrolling body.
  */
 export function BottomSheet({ open, ...props }: BottomSheetProps) {
@@ -41,13 +46,15 @@ function OpenBottomSheet({
     title,
     subtitle,
     footer,
+    returnFocusTo,
     children,
 }: Omit<BottomSheetProps, 'open'>) {
+    const dismiss = useReturnFocus(returnFocusTo, onClose);
     // Read here because the native modal's window has no safe area provider.
     const bottom = useContext(SafeAreaInsetsContext)?.bottom ?? 0;
 
     return (
-        <ModalPortal label={title} onDismiss={onClose}>
+        <ModalPortal label={title} onDismiss={dismiss}>
             <View pointerEvents="box-none" style={styles.overlay}>
                 <View
                     testID="bottom-sheet"
@@ -62,8 +69,12 @@ function OpenBottomSheet({
                     >
                         {children}
                     </ScrollView>
-                    {footer != null && <View style={styles.footer}>{footer}</View>}
-                    <InsetPressable aria-label="Close" onPress={onClose} style={styles.closeButton}>
+                    {footer != null && (
+                        <View style={styles.footer}>
+                            {typeof footer === 'function' ? footer(dismiss) : footer}
+                        </View>
+                    )}
+                    <InsetPressable aria-label="Close" onPress={dismiss} style={styles.closeButton}>
                         <Text style={styles.closeLabel}>Close</Text>
                     </InsetPressable>
                 </View>

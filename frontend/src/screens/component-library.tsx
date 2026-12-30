@@ -1,3 +1,4 @@
+import { Link } from 'expo-router';
 import { useRef, useState, type ReactNode } from 'react';
 import {
     Pressable,
@@ -66,7 +67,10 @@ import { WarningIcon } from '@/components/warning-icon';
 import { WarningStrip } from '@/components/warning-strip';
 import { useBreakpoint, type Breakpoint } from '@/hooks/use-breakpoint';
 import { usePressFeedback } from '@/hooks/use-press-feedback';
+import { usePanelSpan } from '@/screens/character-sheet/columns';
 import { colors, offsetShadow, typography } from '@/theme';
+
+import { SurfaceExercise } from './component-library-surfaces';
 
 type DemoSheets = {
     brenna: CharacterSheet;
@@ -592,7 +596,7 @@ const ENTRIES: Entry[] = [
                             label="Poisoned"
                             tone="bad"
                             aria-label="Poisoned, open status"
-                            opensDialog
+                            plateControl="status"
                         />
                         <MarkButton
                             label="Concentrating: Hex"
@@ -603,7 +607,7 @@ const ENTRIES: Entry[] = [
                             label="Inspired"
                             tone="ok"
                             aria-label="Inspired, open status"
-                            opensDialog
+                            plateControl="status"
                         />
                         <ConditionButton />
                     </Row>
@@ -1054,6 +1058,17 @@ const ENTRIES: Entry[] = [
         fullWidth: true,
         demo: () => <SidePanelDemos />,
     },
+    {
+        name: 'SheetSurface',
+        path: 'src/components/sheet-containers/sheet-surface.tsx',
+        description:
+            'Picks the container for a pad on the sheet. The example is a whole sheet with stand-in pads for hit points, Status and Rest.',
+        demo: () => (
+            <Link href="/component-library?section=SheetSurface:live" asChild>
+                <SecondaryButton size="medium" role="link" label="Open the example sheet" />
+            </Link>
+        ),
+    },
 ];
 
 /**
@@ -1385,6 +1400,7 @@ function PanelOpenerButton({
 function SidePanelDemos() {
     const breakpoint = useBreakpoint();
     const { height } = useWindowDimensions();
+    const { width } = usePanelSpan();
     const [active, setActive] = useState<SheetDemoKind | null>(null);
     const [neighborTaps, setNeighborTaps] = useState(0);
     const [coveredTaps, setCoveredTaps] = useState(0);
@@ -1467,6 +1483,7 @@ function SidePanelDemos() {
                     subtitle={meta.subtitle}
                     closeLabel={`Close ${meta.title.toLowerCase()}`}
                     headingLevel={3}
+                    width={width}
                     returnFocusTo={activeOpenerRef}
                     headerExtra={
                         active === 'footer' ? (
@@ -1563,6 +1580,7 @@ function PlateStory({ label, children }: { label: string; children: ReactNode })
 function SidePanelViewportPreview({ kind }: { kind: SheetDemoKind }) {
     const isDesktop = useBreakpoint() === 'desktop';
     const { height } = useWindowDimensions();
+    const { width } = usePanelSpan();
     const [open, setOpen] = useState(true);
     const openerRef = useRef<ViewInstance>(null);
     const meta = SHEET_DEMO_META[kind];
@@ -1603,6 +1621,7 @@ function SidePanelViewportPreview({ kind }: { kind: SheetDemoKind }) {
                 title={meta.title}
                 subtitle={meta.subtitle}
                 closeLabel={`Close ${meta.title.toLowerCase()}`}
+                width={width}
                 returnFocusTo={openerRef}
                 headerExtra={
                     kind === 'footer' ? (
@@ -1642,11 +1661,15 @@ function parseContainerPreview(
  * before a screen uses them.
  *
  * @param props.section - One component name from `ENTRIES`, a comma-separated list of names, or a
- *   `BottomSheet:<kind>` / `SidePanel:<kind>` preview token. Shows all when unset.
+ *   `BottomSheet:<kind>` / `SidePanel:<kind>` preview token. `SheetSurface:live` is a whole sheet with
+ *   stand-in pads. Shows all when unset.
  */
 export function ComponentLibrary({ section }: { section?: string }) {
     const isPhone = useBreakpoint() === 'phone';
     const preview = parseContainerPreview(section);
+    if (section === 'SheetSurface:live' && DEMO_SHEETS) {
+        return <SurfaceExercise sheet={DEMO_SHEETS.brenna} />;
+    }
     if (preview) {
         return (
             <Paper>

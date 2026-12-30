@@ -6,6 +6,7 @@ import { colors, typography } from '@/theme';
 
 import { focusRings } from './focus-ring';
 import { HitArea } from './hit-area';
+import { useOpener } from './sheet-containers/surface-context';
 import {
     plateControlProps,
     type PlateControl,
@@ -63,7 +64,7 @@ type MarkButtonProps = {
     label: string;
     tone?: MarkTone;
     'aria-label': string;
-    opensDialog?: boolean;
+    standsForAll?: boolean;
     onPlate?: boolean;
     plateControl?: PlateControl;
     plateStatus?: PlateStatus;
@@ -78,13 +79,14 @@ type MarkButtonProps = {
  * @param props.label - Short visible status text.
  * @param props.tone - Ink role for border, text, and pressed inset ring. Defaults to `ok`.
  * @param props['aria-label'] - Accessible name including the visible text and what pressing opens.
- * @param props.opensDialog - Whether pressing opens a modal sheet (sets `aria-haspopup="dialog"`).
+ * @param props.standsForAll - Whether it's the plate's only way to Status, as `useOpener` takes it.
  * @param props.onPlate - Whether the mark sits on the structural plate and needs a light focus ring.
  * @param props.plateControl - Which header plate control the mark is, so focus can follow it when the
- *   plates swap. Leave unset off the plates.
+ *   plates swap. A `status` mark opens the sheet's Status. Leave unset off the plates.
  * @param props.plateStatus - Which status a `status` mark on a plate shows, as `plateControlProps`
  *   takes it.
- * @param props.onPress - Runs when pressed. Leave unset until status/detail screens exist.
+ * @param props.onPress - Runs when a mark that doesn't open Status is pressed. Leave unset until detail
+ *   screens exist.
  * @param props.style - Optional layout overrides, such as `maxWidth` and `flexShrink` on the
  *   compact plate.
  */
@@ -92,7 +94,7 @@ export function MarkButton({
     label,
     tone = 'ok',
     'aria-label': ariaLabel,
-    opensDialog = false,
+    standsForAll,
     onPlate = true,
     plateControl,
     plateStatus,
@@ -100,6 +102,8 @@ export function MarkButton({
     style,
 }: MarkButtonProps) {
     const { pressed, focusVisible, handlers } = usePressFeedback();
+    const opensStatus = plateControl === 'status';
+    const { expanded, openerProps } = useOpener('status', plateStatus, standsForAll);
     const { border, ink } = TONE_COLORS[tone];
 
     return (
@@ -107,16 +111,14 @@ export function MarkButton({
             {...handlers}
             role="button"
             aria-label={ariaLabel}
-            aria-haspopup={opensDialog ? 'dialog' : undefined}
-            aria-expanded={opensDialog ? false : undefined}
             {...plateControlProps(plateControl, plateStatus)}
             hitSlop={MARK_BUTTON_HIT_SLOP}
-            onPress={onPress}
+            {...(opensStatus ? openerProps : { onPress })}
             style={[
                 styles.mark,
                 styles.markButton,
                 { borderColor: border },
-                pressed && { boxShadow: `inset 0 0 0 2px ${ink}` },
+                (pressed || (opensStatus && expanded)) && { boxShadow: `inset 0 0 0 2px ${ink}` },
                 focusVisible && (onPlate ? focusRings.plate : focusRings.card),
                 style,
             ]}

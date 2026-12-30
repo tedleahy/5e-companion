@@ -4,6 +4,7 @@ import { Platform } from 'react-native';
 import { activeCondition } from '@/test-utils/active-condition';
 import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
 import { setFontScale } from '@/test-utils/window';
+import { withSurfaces } from '@/test-utils/with-surfaces';
 import { colors, dropShadow } from '@/theme';
 
 import { CompactSheetPlate } from './compact-sheet-plate';
@@ -42,16 +43,18 @@ describe('CompactSheetPlate', () => {
     it('renders Back to /, first name, concentration mark, compact HP with temp, and compact AC', async () => {
         const brenna = loadSheetFixture('brenna');
         const onConcentrationPress = jest.fn();
-        const onVitalsPress = jest.fn();
+        const openSurface = jest.fn();
         const onArmorPress = jest.fn();
 
         await render(
-            <CompactSheetPlate
-                sheet={brenna}
-                onConcentrationPress={onConcentrationPress}
-                onVitalsPress={onVitalsPress}
-                onArmorPress={onArmorPress}
-            />,
+            withSurfaces(
+                <CompactSheetPlate
+                    sheet={brenna}
+                    onConcentrationPress={onConcentrationPress}
+                    onArmorPress={onArmorPress}
+                />,
+                openSurface,
+            ),
         );
 
         const back = screen.getByRole('link', { name: 'Back to characters' });
@@ -86,7 +89,7 @@ describe('CompactSheetPlate', () => {
 
         await fireEvent.press(hp);
 
-        expect(onVitalsPress).toHaveBeenCalledTimes(1);
+        expect(openSurface.mock.calls).toEqual([['hit-points', undefined]]);
 
         const ac = screen.getByRole('button', { name: '13 AC, armor class' });
 

@@ -9,6 +9,9 @@ export type ModalPortalProps = {
     children: ReactNode;
 };
 
+/** Lets the player turn an iPhone with a sheet open. It's kept upright otherwise. */
+const ORIENTATIONS = ['portrait' as const, 'landscape' as const];
+
 /**
  * The scrim and full-screen layer a modal sheet opens in, as a native window without animation.
  *
@@ -23,6 +26,7 @@ export function ModalPortal({ label, onDismiss, children }: ModalPortalProps) {
             transparent
             animationType="none"
             statusBarTranslucent
+            supportedOrientations={ORIENTATIONS}
             onRequestClose={onDismiss}
         >
             <View role="dialog" aria-label={label} aria-modal style={styles.layer}>

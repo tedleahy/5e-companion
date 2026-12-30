@@ -915,7 +915,7 @@ describe('loaded sheet shell', () => {
         expect(header).toHaveStyle({ position: 'absolute' });
 
         // Padding alone leaves an absolute header underneath the Android status bar.
-        expect(header.parent).toHaveProp('mode', 'margin');
+        expect(header.parent?.parent).toHaveProp('mode', 'margin');
 
         for (const height of [304, 112]) {
             await fireEvent(header, 'layout', { nativeEvent: { layout: { height } } });

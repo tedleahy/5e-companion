@@ -1,0 +1,402 @@
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { BackHandler, Platform, ScrollView } from 'react-native';
+
+import { SurfaceExercise } from '@/screens/component-library-surfaces';
+import { activeCondition } from '@/test-utils/active-condition';
+import { renderWithQuery } from '@/test-utils/render-with-query';
+import { settle, startSheetApi, stopSheetApi } from '@/test-utils/sheet-api';
+import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
+import { SIDE_INSETS, withSideInsets } from '@/test-utils/side-insets';
+import { mockWebPage, type WebPage } from '@/test-utils/web-page';
+import { setWindow } from '@/test-utils/window';
+
+import { CharacterSheetScreen } from '..';
+
+const BRENNA = {
+    ...loadSheetFixture('brenna'),
+    conditions: [activeCondition('poisoned', 'Poisoned')],
+    exhaustion_level: 1,
+};
+const CONDITION = /^Condition\. Open status/;
+
+beforeEach(async () => {
+    startSheetApi();
+    await setWindow({ width: 820, height: 1180, fontScale: 1 });
+});
+
+afterEach(stopSheetApi);
+
+async function open(width: number, sheet = BRENNA) {
+    await setWindow({ width });
+    await render(<SurfaceExercise sheet={sheet} />);
+    await settle();
+}
+
+const button = (name: string | RegExp) => screen.getByRole('button', { name });
+const press = async (name: string | RegExp) => fireEvent.press(button(name));
+/** The open surfaces that can be reached, innermost last. */
+const dialogs = () =>
+    screen
+        .queryAllByLabelText(/^(Hit points|Status|Add condition|Rest|Roll)$/)
+        .filter(({ props }) => props.role === 'dialog');
+const surfaces = () => dialogs().map(({ props }) => props['aria-label']);
+const isExpanded = (name: string | RegExp) => button(name).props.accessibilityState.expanded;
+
+/** Scrolls a phone's page far enough for the compact plate. */
+const shrinkPlate = () =>
+    fireEvent.scroll(screen.getByTestId('sheet-scroll'), {
+        nativeEvent: {
+            contentOffset: { y: 200 },
+            contentSize: { height: 2000 },
+            layoutMeasurement: { height: 812 },
+        },
+    });
+
+describe('opening a surface', () => {
+    it.each([
+        ['tall', 390, 812],
+        ['compact', 390, 812],
+        ['wide', 820, 1180],
+        ['short wide', 844, 390],
+    ])('works from the %s plate, and rings the control', async (plate, width, height) => {
+        await setWindow({ height });
+        await open(width);
+        if (plate === 'compact') await shrinkPlate();
+        const openers: [string | RegExp, string][] = [
+            [/^31\/44/, 'Hit points'],
+            ...(plate === 'tall' || plate === 'wide'
+                ? ([
+                      ['Poisoned, open status', 'Status'],
+                      ['Exhaustion 1, open status', 'Status'],
+                      ['Inspired, open status', 'Status'],
+                      [CONDITION, 'Status'],
+                  ] as [string | RegExp, string][])
+                : ([[/^Poisoned \+1/, 'Status']] as [RegExp, string][])),
+            ...(plate === 'compact' ? [] : ([['Rest', 'Rest']] as [string, string][])),
+        ];
+
+        for (const [opener, title] of openers) {
+            expect(isExpanded(opener)).toBe(false);
+
+            await press(opener);
+
+            expect(surfaces()).toEqual([title]);
+
+            // The modal hides the plate from this query, which is right for the player too.
+            const control = screen.getByRole('button', {
+                name: opener,
+                includeHiddenElements: true,
+            });
+
+            expect(control.props.accessibilityState.expanded).toBe(true);
+
+            expect(control).toHaveStyle({ boxShadow: expect.stringMatching(/^inset/) });
+
+            await fireEvent.press(screen.getByRole('button', { name: /^(Close|Back)$/ }));
+
+            expect(surfaces()).toEqual([]);
+
+            expect(isExpanded(opener)).toBe(false);
+        }
+    });
+
+    it('leaves the concentration mark for spell detail', async () => {
+        await open(820);
+        await press(/^Concentrating: Hex/);
+
+        expect(surfaces()).toEqual([]);
+    });
+
+    it('does nothing in the player app until a pad is registered', async () => {
+        await setWindow({ width: 390 });
+        await renderWithQuery(<CharacterSheetScreen id="brenna" />);
+        await settle();
+        for (const name of [/^31\/44/, 'Rest', CONDITION]) await press(name);
+
+        expect(surfaces()).toEqual([]);
+    });
+
+    it.each([
+        [390, 'Rest', 'pushed-screen'],
+        [390, /^31\/44/, 'bottom-sheet'],
+    ])('uses the container a phone pad asks for, at %i', async (width, opener, container) => {
+        await open(width);
+        await press(opener);
+
+        expect(screen.getByTestId(container)).toBeOnTheScreen();
+    });
+});
+
+describe('the side panel', () => {
+    // Half the gap before the last column, that column, and what's right of it.
+    it.each([
+        [720, 360, 0],
+        [820, 410, 0],
+        [1024, 512, 0],
+        [1280, 430, 0],
+        [1440, 484, 0],
+        [1920, 724, 240],
+    ])('covers the last column at %i', async (width, expected, endInset) => {
+        await open(width);
+        await press('Rest');
+
+        expect(dialogs()[0]).toHaveStyle({ width: expected });
+
+        // Past the widest row only the backgrounds go on.
+        expect(screen.getByTestId('surface-footer')).toHaveStyle({ marginRight: endInset });
+    });
+
+    it('keeps its contents clear of a camera cutout', async () => {
+        await setWindow({ width: 844, height: 390 });
+        await render(withSideInsets(<SurfaceExercise sheet={BRENNA} />));
+        await settle();
+        await press('Rest');
+        const column = (844 - SIDE_INSETS.left - SIDE_INSETS.right - 3 * 16) / 2;
+
+        expect(dialogs()[0]).toHaveStyle({
+            width: SIDE_INSETS.right + 16 + column + 8,
+        });
+
+        expect(screen.getByTestId('surface-footer')).toHaveStyle({
+            marginRight: SIDE_INSETS.right,
+        });
+    });
+
+    it.each([
+        ['below the strip on a tablet', 820, 165],
+        ['over the tabs on desktop', 1440, 100],
+    ])('starts %s', async (_place, width, top) => {
+        await open(width);
+        for (const [id, height] of [
+            ['sheet-plate-slot', 100],
+            ['sheet-header', 160],
+        ] as const) {
+            await fireEvent(screen.getByTestId(id), 'layout', {
+                nativeEvent: { layout: { height } },
+            });
+        }
+        await press('Rest');
+
+        expect(dialogs()[0]).toHaveStyle({ top });
+
+        expect(screen.queryAllByRole('tab')).toHaveLength(width === 820 ? 4 : 0);
+    });
+
+    it('covers the last column and no other', async () => {
+        const reachable = () =>
+            ['play', 'stats', 'spells'].filter(
+                (section) =>
+                    within(screen.getByTestId(`sheet-column-${section}`)).queryAllByRole('heading')
+                        .length > 0,
+            );
+        await open(1440);
+
+        expect(reachable()).toEqual(['play', 'stats', 'spells']);
+
+        await press('Rest');
+
+        expect(reachable()).toEqual(['play', 'stats']);
+
+        await press('Close');
+
+        expect(reachable()).toEqual(['play', 'stats', 'spells']);
+    });
+
+    it('closes when a tab is chosen', async () => {
+        await open(820);
+        await press('Rest');
+        await fireEvent.press(screen.getByRole('tab', { name: 'Gear' }));
+
+        expect(surfaces()).toEqual([]);
+
+        expect(screen.getByRole('tab', { name: 'Gear' })).toBeSelected();
+    });
+
+    it('is replaced by what another control opens', async () => {
+        await open(820);
+        await press('Rest');
+        await press(/^31\/44/);
+
+        expect(surfaces()).toEqual(['Hit points']);
+
+        expect(isExpanded('Rest')).toBe(false);
+    });
+
+    it("goes back to a covered column's place on Android, which lost it", async () => {
+        const platform = jest.replaceProperty(Platform, 'OS', 'android');
+        const scrollTo = jest.spyOn(ScrollView.prototype as any, 'scrollTo').mockImplementation();
+        await open(820);
+        const column = screen.getByTestId('sheet-column-spells');
+        const scroll = (y: number, height: number) =>
+            fireEvent.scroll(column, {
+                nativeEvent: {
+                    contentOffset: { y },
+                    contentSize: { width: 386, height },
+                    layoutMeasurement: { width: 386, height: 900 },
+                },
+            });
+        await scroll(300, 2000);
+        await press('Rest');
+        await scroll(0, 33);
+        await press('Close');
+        scrollTo.mockClear();
+        await fireEvent(column, 'contentSizeChange', 386, 2000);
+
+        expect(scrollTo).toHaveBeenCalledWith({ y: 300, animated: false });
+
+        scrollTo.mockRestore();
+        platform.restore();
+    });
+});
+
+describe('a resize with a surface open', () => {
+    it('keeps what was typed, the tab and a nested surface in every container', async () => {
+        await open(390);
+        await fireEvent.press(screen.getByRole('tab', { name: 'Gear' }));
+        await press(/^31\/44/);
+        await fireEvent.changeText(screen.getByLabelText('Amount'), '7');
+
+        for (const width of [820, 1024, 1280, 820, 390]) {
+            await setWindow({ width });
+
+            expect(surfaces()).toEqual(['Hit points']);
+
+            expect(screen.getByLabelText('Amount')).toHaveDisplayValue('7');
+        }
+
+        await press('Close');
+
+        expect(screen.getByRole('tab', { name: 'Gear' })).toBeSelected();
+
+        await press(CONDITION);
+        await press('Custom');
+        await fireEvent.changeText(screen.getByLabelText('Name'), 'Slowed');
+        await setWindow({ width: 820 });
+
+        expect(surfaces()).toEqual(['Add condition']);
+
+        expect(screen.getByLabelText('Name')).toHaveDisplayValue('Slowed');
+    });
+});
+
+describe('a nested surface', () => {
+    it.each([390, 820])('goes back to the first one as it was, at %i', async (width) => {
+        await open(width);
+        await press('Rest');
+        await press('Roll 2d8');
+
+        expect(surfaces().at(-1)).toBe('Roll');
+
+        // A phone's modals hide each other natively, and a covered panel hides itself.
+        expect(surfaces()).toHaveLength(width === 390 ? 2 : 1);
+
+        await press('Use this roll');
+
+        expect(surfaces()).toEqual(['Rest']);
+
+        expect(screen.getByText('Rolled 11')).toBeOnTheScreen();
+    });
+
+    it('closes first for Android Back', async () => {
+        const platform = jest.replaceProperty(Platform, 'OS', 'android');
+        const handlers: (() => boolean)[] = [];
+        const listen = jest
+            .spyOn(BackHandler, 'addEventListener')
+            .mockImplementation((_event, handler) => {
+                handlers.push(handler as () => boolean);
+                return {
+                    remove: () => handlers.splice(handlers.indexOf(handler as any), 1),
+                } as any;
+            });
+        // Android asks the newest one first.
+        const goBack = () => act(async () => void handlers.at(-1)?.());
+        await open(820);
+        await press('Rest');
+        await press('Roll 2d8');
+        await goBack();
+
+        expect(surfaces()).toEqual(['Rest']);
+
+        await goBack();
+
+        expect(surfaces()).toEqual([]);
+
+        listen.mockRestore();
+        platform.restore();
+    });
+});
+
+describe('focus on the web', () => {
+    let page: WebPage;
+    beforeEach(() => {
+        page = mockWebPage();
+    });
+    afterEach(() => page.restore());
+
+    const control = () => page.focusedAttribute('data-plate-control');
+    const pressFocused = async (testId: string, name: string | RegExp) => {
+        page.focusOn(testId);
+        await press(name);
+    };
+
+    it('goes to the same control on whichever plate is showing at the end', async () => {
+        await open(820);
+        await pressFocused('[data-plate-control="hit-points"]', /^31\/44/);
+
+        expect(page.focusedAttribute('aria-label')).toBe('Close');
+
+        await setWindow({ height: 390 });
+        await press('Close');
+
+        expect(control()).toBe('hit-points');
+    });
+
+    it('goes to Condition when the mark that opened Status has gone', async () => {
+        await open(820);
+        await pressFocused('[data-plate-status="inspiration"]', 'Inspired, open status');
+        await press('Spend inspiration');
+        await settle();
+
+        expect(isExpanded(CONDITION)).toBe(true);
+
+        await press('Close');
+
+        expect(control()).toBe('condition');
+    });
+
+    it('stays in the sheet when nothing replaces the opener', async () => {
+        await setWindow({ height: 390 });
+        await open(844);
+        await pressFocused('[data-plate-control="status"]', /^Poisoned \+1/);
+        // The compact plate has no room for a mark at this text size.
+        await setWindow({ fontScale: 2 });
+        await press('Close');
+
+        expect(page.focusedAttribute('data-testid')).toBe('sheet-body');
+    });
+
+    it('stays on a tab that closes the panel', async () => {
+        await open(820);
+        await press('Rest');
+        page.focusOn('[data-testid="sheet-tab-gear"]');
+        await fireEvent.press(screen.getByRole('tab', { name: 'Gear' }));
+
+        expect(page.focusedAttribute('data-testid')).toBe('sheet-tab-gear');
+    });
+
+    it('goes back to what opened a nested surface, then to the first opener', async () => {
+        await open(820);
+        await pressFocused('[data-plate-control="rest"]', 'Rest');
+        await press('Roll 2d8');
+
+        await fireEvent(dialogs().at(-1)!, 'keyDown', { key: 'Escape' });
+
+        expect(surfaces()).toEqual(['Rest']);
+
+        expect(page.focusedAttribute('role')).toBe('button');
+
+        await fireEvent(dialogs()[0], 'keyDown', { key: 'Escape' });
+
+        expect(control()).toBe('rest');
+    });
+});
