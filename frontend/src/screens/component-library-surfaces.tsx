@@ -59,14 +59,18 @@ function StatusPad({ sheet, onClose }: SurfaceProps) {
             inspiration: !sheet.inspiration,
         });
 
-    const addCondition = () =>
+    const addCondition = () => {
+        const label = name.trim();
+        // A mark is told apart by its key, so the same name twice is one mark.
+        const key = label.toLowerCase();
         client.setQueryData(characterSheetQueryKey(sheet.id), {
             ...sheet,
             conditions: [
-                ...sheet.conditions,
-                { key: name.toLowerCase(), name, instances: 1, effects: [] },
+                ...sheet.conditions.filter((condition) => condition.key !== key),
+                { key, name: label, instances: 1, effects: [] },
             ],
         });
+    };
 
     return (
         <SheetSurface
@@ -125,6 +129,7 @@ function AddConditionPad({ name, onChangeName, onAdd, ...surface }: AddCondition
                 <PrimaryButton
                     label={`Add ${name}`}
                     onPress={() => {
+                        if (!name.trim()) return;
                         onAdd();
                         dismiss();
                     }}

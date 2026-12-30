@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
-import { AccessibilityInfo, BackHandler, Platform } from 'react-native';
+import { AccessibilityInfo, BackHandler, Platform, StyleSheet } from 'react-native';
 
 import { SurfaceExercise } from '@/screens/component-library-surfaces';
 import { activeCondition } from '@/test-utils/active-condition';
@@ -126,6 +126,25 @@ describe('opening a surface', () => {
         await press(opener);
 
         expect(screen.getByTestId(container)).toBeOnTheScreen();
+    });
+
+    // The browser checks see it wrap, but a browser has no text size to raise.
+    it('has no room for a switch beside the name on a short push at double text size', async () => {
+        await setWindow({ height: 450, fontScale: 2 });
+        await open(360);
+        await press('Rest');
+        const header = screen.getByTestId('surface-header');
+        const [name, extra] = header.children.map((part) => {
+            const { style } = (part as typeof header).props;
+            return Number(StyleSheet.flatten(style).minWidth);
+        });
+
+        expect(header).toHaveStyle({ flexWrap: 'wrap' });
+
+        expect(name + extra).toBeGreaterThan(360);
+
+        // Each has to fit a line of its own on the narrowest phone.
+        expect(Math.max(name, extra)).toBeLessThanOrEqual(320 - 2 * 12);
     });
 
     // A panel leaves the name showing on the plate. A push covers the plate.
@@ -357,6 +376,29 @@ describe('a nested surface', () => {
         expect(surfaces()).toEqual(['Rest']);
 
         expect(screen.getByText('Rolled 11')).toBeOnTheScreen();
+    });
+
+    it('adds one mark for each condition name, and none for a blank one', async () => {
+        await open(820);
+        const add = async (name: string) => {
+            await press(CONDITION);
+            await press('Custom');
+            await fireEvent.changeText(screen.getByLabelText('Name'), name);
+            await press(/^Add/);
+        };
+        await add('Slowed');
+        await press('Close');
+        await add('slowed');
+        await press('Close');
+
+        expect(screen.getAllByRole('button', { name: /slowed, open status/i })).toHaveLength(1);
+
+        await add('  ');
+
+        // Still there, waiting for a name.
+        expect(surfaces()).toEqual(['Add condition']);
+
+        expect(screen.getAllByRole('button', { name: /, open status$/ })).toHaveLength(4);
     });
 
     it('closes first for Android Back', async () => {

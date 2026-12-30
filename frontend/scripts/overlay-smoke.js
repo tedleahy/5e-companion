@@ -33,6 +33,7 @@ async function overlayTest(tab, origin) {
     await checkResizeKept(tab, origin);
     await checkFocusReturned(tab, origin);
     await checkNested(tab, origin);
+    await checkShortPush(tab, origin);
 }
 
 async function checkBottomSheet(tab, origin) {
@@ -386,6 +387,25 @@ async function checkFocusReturned(tab, origin) {
     );
     await closeWithEscape(tab);
     await assertFocus(tab, `document.activeElement === ${plateStatus('condition:slowed')}`);
+}
+
+/** A push has to fit the character's name beside its switch, or put the switch underneath. */
+async function checkShortPush(tab, origin) {
+    for (const width of [320, 360, 650]) {
+        await openExampleSheet(tab, origin, width, 450);
+        await openFrom(tab, plateControl('rest'), 'Rest');
+        const lines = await tab.evaluate(`(() => {
+            const header = document.querySelector('[data-testid="surface-header"]');
+            const name = document.createRange();
+            name.selectNodeContents(
+                [...header.querySelectorAll('div')].findLast(
+                    (one) => one.textContent === 'Brenna Duskhollow',
+                ),
+            );
+            return name.getClientRects().length;
+        })()`);
+        assert.equal(lines, 1, `The name must stay on one line at ${width}`);
+    }
 }
 
 /** A pad opened from a pad closes first, and leaves the one under it as it was. */

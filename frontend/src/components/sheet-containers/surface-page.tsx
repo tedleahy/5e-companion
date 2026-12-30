@@ -22,6 +22,15 @@ import { colors, dropShadow, fonts, typography } from '@/theme';
 const MIN_TALL_HEIGHT = 480;
 /** Brings the 32×32 icon button up to a 44×44 touch target. */
 const ICON_HIT_SLOP: HitSlop = 6;
+/** What Back and the gap after it take from the header's row, in points. */
+const BACK_WIDTH = 43;
+/**
+ * The least room a short push gives the character's name and an extra control, at normal text size, in
+ * points. When they don't fit side by side, the control goes underneath. A 320-wide phone still has room
+ * for each at double the text size.
+ */
+const MIN_NAME_WIDTH = 115;
+const MIN_EXTRA_WIDTH = 145;
 /** Caps title growth at Android's double text size so short-window headers stay one row. */
 const MAX_TITLE_SCALE = 1.4;
 const TITLE_TEXT = { fontSize: typography.nameDesktop.fontSize, lineHeight: 23 };
@@ -47,7 +56,7 @@ type SurfacePageProps = {
 
 /**
  * What a side panel and a full-screen push both hold: a structural header, a body that scrolls, and a
- * footer that doesn't. In a short window the header is one row, and a panel's leaves out the subtitle.
+ * footer that doesn't. In a short window a panel's header is one row without the subtitle. A push keeps it.
  *
  * @param props.icon - The header button's picture: `close` for a panel or `back` for a push.
  * @param props.closeLabel - The header button's name.
@@ -75,17 +84,33 @@ export function SurfacePage({
     footer,
     children,
 }: SurfacePageProps) {
-    const compact = useWindowDimensions().height < MIN_TALL_HEIGHT;
+    const { height, fontScale } = useWindowDimensions();
+    const compact = height < MIN_TALL_HEIGHT;
     const titleScale = useTextScale(MAX_TITLE_SCALE);
     const { pressed, focusVisible, handlers } = usePressFeedback();
     const clearOfEdge = { marginRight: endInset };
     // The plate still names the character beside a panel, but a push covers it.
     const showsSubtitle = subtitle != null && (!compact || icon === 'back');
+    const wraps = compact && showsSubtitle;
+    const growth = Math.min(fontScale, 2);
 
     return (
         <Paper style={styles.flex}>
-            <View testID="surface-header" style={[styles.header, compact && styles.headerCompact]}>
-                <View style={[styles.headerRow, compact && styles.headerRowCompact]}>
+            <View
+                testID="surface-header"
+                style={[
+                    styles.header,
+                    compact && styles.headerCompact,
+                    wraps && styles.headerWraps,
+                ]}
+            >
+                <View
+                    style={[
+                        styles.headerRow,
+                        compact && styles.headerRowCompact,
+                        wraps && { minWidth: BACK_WIDTH + MIN_NAME_WIDTH * growth },
+                    ]}
+                >
                     <Pressable
                         ref={closeRef}
                         role="button"
@@ -124,7 +149,13 @@ export function SurfacePage({
                     </View>
                 </View>
                 {headerExtra != null && (
-                    <View style={[compact && styles.headerExtraCompact, clearOfEdge]}>
+                    <View
+                        style={[
+                            compact && styles.headerExtraCompact,
+                            wraps && { minWidth: MIN_EXTRA_WIDTH * growth },
+                            clearOfEdge,
+                        ]}
+                    >
                         {headerExtra}
                     </View>
                 )}
@@ -169,6 +200,7 @@ const styles = StyleSheet.create({
         paddingHorizontal: 12,
         gap: 10,
     },
+    headerWraps: { flexWrap: 'wrap' },
     headerRow: { flexDirection: 'row', alignItems: 'center', gap: 11 },
     headerRowCompact: { flex: 1, minWidth: 0 },
     closeButton: {
