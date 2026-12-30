@@ -177,6 +177,12 @@ async function capture(tab, { origin, api, entry }) {
 
     await showEntry(tab, origin, entry);
     for (const action of actions) await act(tab, action);
+    if (actions.length > 0) {
+        // A blinking cursor would make two pictures differ, and a pad can focus its field by itself.
+        await tab.evaluate(
+            `document.head.insertAdjacentHTML('beforeend', '<style>* { caret-color: transparent !important; }</style>')`,
+        );
+    }
     await tab.evaluate(
         'document.fonts.ready.then(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))',
     );
@@ -234,8 +240,6 @@ async function act(tab, { press, random = [], type, into, shows }) {
         await tab.evaluate(`(() => {
             const { activeElement: field } = document;
             field.setSelectionRange(field.value.length, field.value.length);
-            // A blinking cursor would make two pictures differ.
-            field.style.caretColor = 'transparent';
         })()`);
         await tab.send('Input.insertText', { text: type });
     }

@@ -190,7 +190,8 @@ An entry with a `route` also needs `shows`, which is text on the finished page. 
 and fails without it. `data` is `fixtures` or `seeded`. Leave it out for `/component-library`, which calls
 no API. `state` is optional: `compact`, `skills`, `loading`, `failed` or `unauthorized`. `tab` is optional
 too, and names the sheet tab to press. The capture refuses any other `data`, `state` or `tab` before it
-builds the app.
+builds the app. For a state that takes a press or some typing, such as an open pad or a failed save, add
+`actions` and `save`.
 [The front end's README](../../frontend/README.md#web-screenshots) says what each value does and describes
 the other fields.
 

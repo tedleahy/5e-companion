@@ -84,7 +84,36 @@ EXPO_PUBLIC_FIXTURES=true ./scripts/shoot.sh '/characters/brenna?tab=spells'
 - `shows` is text on the finished page, which the script waits for. Every entry with a `route` needs it. If it never appears, the run fails.
 - `tab` is optional: `play`, `stats`, `spells`, `gear` or `character`. The script presses that tab with the mouse unless the sheet opened on it, then waits for `shows` in that tab's section alone.
 - `state` is optional: `compact` scrolls until the phone plate collapses, `skills` scrolls a wide sheet's Stats to Skills with the mouse wheel, `loading` never answers the request, `failed` drops the connection, and `unauthorized` answers 401.
+- `actions` is optional, and lists what the player does once the page is in its `state`. See below.
+- `save` is how the faked API answers any change those actions make. `held` never answers, `failed` is a 500, `stale` is refused because the sheet has changed since, and `saved` works. `sheet` gives the fields of the newer or saved sheet, such as `{"notes": "…"}`.
 - `change` is what the step changes about an existing frame. Run `bin/compare-frames <id> --before` on the original code to keep the picture it's compared with.
+
+An entry with `actions` pictures what they lead to:
+
+```json
+{
+  "frame": "63",
+  "mockup": "character-sheet",
+  "route": "/characters/brenna?tab=character",
+  "viewport": "390x812",
+  "shows": "About Brenna",
+  "save": "failed",
+  "actions": [
+    { "press": "Show all", "shows": "Show less" },
+    {
+      "type": " Ask Tamsin.",
+      "into": "Notes about Brenna",
+      "shows": "Not saved. Your text is kept here."
+    }
+  ]
+}
+```
+
+- `press` clicks the middle of a control with the mouse. `type` adds text at the end of the field in `into`. Both are found by the exact name a screen reader gives them. The run fails if there's no such control, or more than one.
+- `shows` is what the action leads to: the whole of a text or of a control's name, with a line break counted as a space. Every action needs it, and it can't be there already. The last one is scrolled into view for the picture.
+- `random`, on a `press`, is what `Math.random` returns next, in order. `[0.7, 0.6]` rolls 6 and 5 on two d8s.
+
+Actions work on the fixtures and the component library. On `seeded` data the run stops, because a saved change would show in every seeded picture after it. Each entry starts from a fresh page and the original fixtures.
 
 One Chromium takes the mockups first, with reduced motion so that dice and spinners look the same every time, then the app. A step with any `seeded` entry runs the tests from `check:smoke` against Rails before its app pictures, and takes none of those if they fail.
 

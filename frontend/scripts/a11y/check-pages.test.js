@@ -465,7 +465,7 @@ it('answers an API request with the reply status and body before checking the pa
         { shows: 'Sign in to continue', reply },
     );
 
-    expect(reply).toHaveBeenCalledWith(new URL('/api/characters?sort=name', origin));
+    expect(reply).toHaveBeenCalledWith(new URL('/api/characters?sort=name', origin), 'GET');
 
     expect(violations).toEqual([]);
 });
@@ -487,7 +487,7 @@ it('leaves the API request pending when the reply is null', async () => {
         { shows: 'Still loading', reply },
     );
 
-    expect(reply).toHaveBeenCalledWith(new URL('/api/characters', origin));
+    expect(reply).toHaveBeenCalledWith(new URL('/api/characters', origin), 'GET');
 
     expect(violations).toEqual([]);
 });
