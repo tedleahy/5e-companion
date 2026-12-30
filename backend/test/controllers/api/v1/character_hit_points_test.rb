@@ -120,7 +120,7 @@ class Api::V1::CharacterHitPointsTest < ActionDispatch::IntegrationTest
 
     {
       "no version" => { kind: "damage", amount: 5 },
-      "fields in the address but not in the body" => { lock_version: version },
+      "kind in the address but not in the body" => { lock_version: version, amount: 5 },
       "unknown kind" => { lock_version: 0, kind: "destroy", amount: 5 },
       "missing amount" => { lock_version: 0, kind: "damage" },
       "damage of 0" => { lock_version: 0, kind: "damage", amount: 0 },
@@ -130,7 +130,7 @@ class Api::V1::CharacterHitPointsTest < ActionDispatch::IntegrationTest
       "fractional amount" => { lock_version: 0, kind: "damage", amount: 1.5 },
       "string amount" => { lock_version: 0, kind: "damage", amount: "5" },
     }.each do |problem, body|
-      send_change(body.to_json, query: "?kind=damage&amount=5")
+      send_change(body.to_json, query: "?kind=damage")
 
       assert_response :unprocessable_content, problem
 
