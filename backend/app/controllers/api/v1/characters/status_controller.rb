@@ -82,7 +82,7 @@ module Api
         # The end choice in the body, as an effect stores it. Every column is there, so it replaces another choice.
         def end_attributes
           ends = body_params[:ends]
-          refuse_malformed unless ends.is_a?(Hash)
+          refuse_malformed unless ends.is_a?(Hash) && ends.key?(:rounds)
 
           kind, rounds = ends.values_at(:kind, :rounds)
           if kind == "rounds" && rounds.is_a?(Integer) && (1..MAX_INTEGER).cover?(rounds)
@@ -114,11 +114,9 @@ module Api
         def change_condition
           id = effect_id
           write_sheet do |character, rows|
-            # Looked up in what the sheet shows, so the player can change exactly the conditions it calls theirs.
-            # Exhaustion and the spell being concentrated on aren't in there.
-            shown = SheetConditions.new(character).conditions.flat_map { |entry| entry[:effects] }.find { |row| row[:id] == id }
-            case shown&.fetch(:source)
-            when "player" then yield character.character_effects.find(id), rows, EffectExpiry.new(character)
+            effect, source = SheetConditions.new(character).find(id)
+            case source
+            when "player" then yield effect, rows, EffectExpiry.new(character)
             when "zero_hit_points"
               raise CharacterWrite::Invalid, "Unconscious stays until hit points rise above 0."
             when "other" then raise CharacterWrite::Invalid, "Only conditions you added can be changed here."

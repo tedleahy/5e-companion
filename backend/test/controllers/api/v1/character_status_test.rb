@@ -54,7 +54,9 @@ class Api::V1::CharacterStatusTest < ActionDispatch::IntegrationTest
       "no end choice" => nil,
       "an end choice that isn't an object" => "by_hand",
       "an unknown end choice" => { kind: "automatic", rounds: nil },
-      "no round count" => { kind: "rounds" },
+      "no round count" => { kind: "rounds", rounds: nil },
+      # The contract sends null here, so leaving it out is a missing field.
+      "rounds left out" => { kind: "long_rest" },
       "no rounds left" => { kind: "rounds", rounds: 0 },
       "part of a round" => { kind: "rounds", rounds: 1.5 },
       "more rounds than the column holds" => { kind: "rounds", rounds: 2_147_483_648 },
@@ -70,6 +72,7 @@ class Api::V1::CharacterStatusTest < ActionDispatch::IntegrationTest
       "level that isn't a whole number" => { lock_version: 0, kind: "set_exhaustion", level: "2" },
       "no condition key" => { lock_version: 0, kind: "add_condition", ends: BY_HAND },
       "unknown condition" => { lock_version: 0, kind: "add_condition", key: "slowed", ends: BY_HAND },
+      "a condition's name for its key" => { lock_version: 0, kind: "add_condition", key: "Poisoned", ends: BY_HAND },
       "homebrew condition" => { lock_version: 0, kind: "add_condition", key: homebrew.external_key, ends: BY_HAND },
       "exhaustion as a condition" => { lock_version: 0, kind: "add_condition", key: "exhaustion", ends: BY_HAND },
       "no custom name" => { lock_version: 0, kind: "add_custom_condition", ends: BY_HAND },
@@ -114,21 +117,24 @@ class Api::V1::CharacterStatusTest < ActionDispatch::IntegrationTest
     assert_equal({ "error" => { "code" => "stale_version" } }, response.parsed_body)
   end
 
-  test "exhaustion changes level in place, reaches 6 and goes at 0" do
+  test "exhaustion changes level in place, reaches 6 and goes at 0, and nothing else changes" do
+    before = get_sheet(@brenna)
     # Repeating a level adds no version.
     [ [ 1, 1 ], [ 6, 1 ], [ 6, 0 ], [ 3, 1 ], [ 0, 1 ], [ 0, 0 ] ].each do |level, versions|
       assert_versions_added(versions) { change(kind: "set_exhaustion", level: level) }
 
-      assert_equal level, response.parsed_body["exhaustion_level"]
+      assert_equal before.merge("exhaustion_level" => level, "lock_version" => @brenna.lock_version), response.parsed_body
 
       assert_equal level.zero? ? [] : [ { "level" => level } ], effects.without(@hex).map(&:state)
     end
-
-    assert_includes effects, @hex
   end
 
-  test "setting inspiration to what it is adds no version" do
-    assert_versions_added(0) { assert change(kind: "set_inspiration", inspiration: true)["inspiration"] }
+  test "inspiration is spent and granted, and setting it to what it is adds no version" do
+    [ [ true, 0 ], [ false, 1 ], [ false, 0 ], [ true, 1 ] ].each do |inspiration, versions|
+      assert_versions_added(versions) { change(kind: "set_inspiration", inspiration: inspiration) }
+
+      assert_equal inspiration, get_sheet(@brenna)["inspiration"]
+    end
   end
 
   test "all 14 conditions can be added, each as an effect of its own" do

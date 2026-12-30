@@ -28,6 +28,15 @@ class SheetConditions
     end
   end
 
+  # Finds only what the sheet lists as a condition, so not exhaustion or the spell being concentrated on.
+  #
+  # @param id [String] - An effect's id, exactly as the sheet sends it.
+  # @return [Array(CharacterEffect, String), nil] - The effect and the source the sheet shows for it.
+  def find(id)
+    effect = active_effects.find { |row| row.id.to_s == id }
+    [ effect, source(effect) ] if effect
+  end
+
   private
 
   # Exhaustion and forms carry state. An unlinked effect is a condition only if the player added it, so
