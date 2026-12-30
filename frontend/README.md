@@ -111,7 +111,7 @@ An entry with `actions` pictures what they lead to:
 
 - `press` clicks the middle of a control with the mouse. `type` adds text at the end of the field in `into`. Both are found by the exact name a screen reader gives them. The run fails if there's no such control, or more than one.
 - `shows` is what the action leads to: the whole of a text or of a control's name, with a line break counted as a space. Every action needs it, and it can't be there already. The last one is scrolled into view for the picture.
-- `random`, on a `press`, is what `Math.random` returns next, in order. `[0.7, 0.6]` rolls 6 and 5 on two d8s.
+- `random`, on a `press`, is what `Math.random` returns next, in order, each from 0 to under 1. `[0.7, 0.6]` rolls 6 and 5 on two d8s.
 
 Actions work on the fixtures and the component library. On `seeded` data the run stops, because a saved change would show in every seeded picture after it. Each entry starts from a fresh page and the original fixtures.
 

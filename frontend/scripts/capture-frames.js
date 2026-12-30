@@ -159,7 +159,7 @@ function checkActions({ frame, route, data, save, sheet, actions = [] }) {
         throw new Error(`Frame ${frame}: ${problem}`);
     };
     if (!Array.isArray(actions)) refuse('actions must be a list');
-    if (save !== undefined && !Object.hasOwn(SAVE_REPLIES, save)) {
+    if (save !== undefined && !Object.keys(SAVE_REPLIES).includes(save)) {
         refuse(`unknown save "${save}", not ${Object.keys(SAVE_REPLIES).join(', ')}`);
     }
     if (!route && (save || actions.length > 0)) refuse('actions and save need a route');
@@ -167,15 +167,23 @@ function checkActions({ frame, route, data, save, sheet, actions = [] }) {
     // A change saved to Rails would show in every seeded frame after it.
     if (actions.length > 0 && data === 'seeded') refuse('actions need fixtures, not seeded data');
     if (!actions.every(isAction)) {
-        refuse('each action needs "shows", and "press" or both "type" and "into"');
+        refuse(
+            'each action needs "shows", and "press" or both "type" and "into". Only a press can have "random", a list of numbers from 0 to under 1',
+        );
     }
 }
 
 /** Whether an action is a press, with or without a list of random numbers, or some typing. */
-function isAction({ press, random = [], type, into, shows }) {
-    const isPress = press && !type && !into && Array.isArray(random);
-    const isTyping = !press && type && into && random.length === 0;
-    return Boolean(shows && (isPress || isTyping));
+function isAction(action) {
+    const { press, random, type, into, shows } = action ?? {};
+    const areText = (...values) => values.every((one) => one && typeof one === 'string');
+    if (press === undefined) return areText(type, into, shows) && random === undefined;
+
+    // Math.random never gets as far as 1, which would roll past a die's last face.
+    const isRandom = (one) => typeof one === 'number' && one >= 0 && one < 1;
+    const fixesRandom = Array.isArray(random) && random.every(isRandom);
+    const onlyPresses = type === undefined && into === undefined;
+    return areText(press, shows) && onlyPresses && (random === undefined || fixesRandom);
 }
 
 /** Loads an entry's route in its state, and resolves to the screenshot in base64. */

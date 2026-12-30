@@ -515,6 +515,11 @@ describe('actions', () => {
             { actions: [{ ...press, ...type('Rolled') }] },
             'each action needs',
         ],
+        ['a name that is no text', { actions: [{ ...press, press: 12 }] }, 'each action needs'],
+        ['an empty action', { actions: [null] }, 'each action needs'],
+        ['a random number over 1', { actions: [{ ...press, random: [1.2] }] }, 'each action needs'],
+        ['random typing', { actions: [{ ...type('Rolled'), random: null }] }, 'each action needs'],
+        ['a list of saves', { save: ['saved'], actions: [press] }, 'unknown save "saved"'],
         ['one random number', { actions: [{ ...press, random: 0.7 }] }, 'each action needs'],
         ['actions that are no list', { actions: null }, 'actions must be a list'],
         [
