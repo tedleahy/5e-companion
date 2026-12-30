@@ -60,7 +60,11 @@ class Api::V1::CharacterHitPointsTest < ActionDispatch::IntegrationTest
 
   test "only healing above 0 wakes the character and clears the save counts" do
     change("damage", 40)
-    add_effect("Unconscious", condition: Condition.find_by!(external_key: "unconscious"))
+    kept = [
+      add_effect("Unconscious", condition: Condition.find_by!(external_key: "unconscious")),
+      add_effect("Poisoned", source_kind: "external", expiry_triggers: %w[short_rest long_rest]),
+    ]
+    add_effect("Bleeding", source_kind: "external", expiry_triggers: %w[hit_points_regained])
     @brenna.reload.update!(death_save_successes: 1, death_save_failures: 2)
 
     sheet = change("set_temporary", 5)
@@ -75,13 +79,11 @@ class Api::V1::CharacterHitPointsTest < ActionDispatch::IntegrationTest
 
     assert_equal({ "successes" => 0, "failures" => 0 }, sheet.fetch("death_saves"))
 
-    assert_equal [ [ "unconscious", %w[player] ] ], condition_sources(sheet)
-
-    assert_nil sheet.fetch("concentration")
+    assert_equal kept, @brenna.character_effects.order(:id)
   end
 
   # Brenna's 5 temporary hit points would absorb all of the damage.
-  test "unknown current hit points refuse damage and healing but not temporary hit points" do
+  test "unknown hit points refuse damage and healing but not temporary hit points" do
     @brenna.update!(current_hit_points: nil)
 
     { "damage" => "Damage", "heal" => "Healing" }.each do |kind, action|
@@ -91,13 +93,22 @@ class Api::V1::CharacterHitPointsTest < ActionDispatch::IntegrationTest
       assert_equal({ "code" => "invalid_input", "message" => message }, error)
     end
 
-    assert_equal({ "current" => nil, "maximum" => 44, "temporary" => 9 }, change("set_temporary", 9).fetch("hit_points"))
+    @brenna.reload.update!(maximum_hit_points: nil)
+
+    assert_equal({ "current" => nil, "maximum" => nil, "temporary" => 999_999 },
+      change("set_temporary", 999_999).fetch("hit_points"))
   end
 
+  # The second request has nothing right about it, which shows that the token is checked first.
   test "requires bearer authentication" do
-    send_change({ lock_version: @brenna.lock_version, kind: "damage", amount: 7 }.to_json, token: nil)
+    valid = { lock_version: @brenna.lock_version, kind: "damage", amount: 7 }.to_json
+    { @brenna.id => valid, 0 => "{" }.each do |id, body|
+      send_change(body, id: id, token: nil)
 
-    assert_response :unauthorized
+      assert_response :unauthorized
+
+      assert_equal "unauthorized", response.parsed_body.dig("error", "code")
+    end
 
     assert_equal 31, @brenna.reload.current_hit_points
   end
@@ -129,8 +140,9 @@ class Api::V1::CharacterHitPointsTest < ActionDispatch::IntegrationTest
       "amount over 999,999" => { lock_version: 0, kind: "set_temporary", amount: 1_000_000 },
       "fractional amount" => { lock_version: 0, kind: "damage", amount: 1.5 },
       "string amount" => { lock_version: 0, kind: "damage", amount: "5" },
+      "JSON cut short" => "{",
     }.each do |problem, body|
-      send_change(body.to_json, query: "?kind=damage")
+      send_change(body.is_a?(String) ? body : body.to_json, query: "?kind=damage")
 
       assert_response :unprocessable_content, problem
 
