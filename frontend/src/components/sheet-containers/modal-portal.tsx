@@ -1,0 +1,45 @@
+import type { ReactNode } from 'react';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
+
+import { colors } from '@/theme';
+
+export type ModalPortalProps = {
+    label: string;
+    onDismiss: () => void;
+    children: ReactNode;
+};
+
+/**
+ * The scrim and full-screen layer a modal sheet opens in, as a native window without animation.
+ *
+ * @param props.label - The dialog's name for screen readers.
+ * @param props.onDismiss - Called for Android Back, Escape on the web, or a tap on the scrim.
+ * @param props.children - The sheet. Its empty space has to let taps through to the scrim.
+ */
+export function ModalPortal({ label, onDismiss, children }: ModalPortalProps) {
+    return (
+        <Modal
+            visible
+            transparent
+            animationType="none"
+            statusBarTranslucent
+            onRequestClose={onDismiss}
+        >
+            <View role="dialog" aria-label={label} aria-modal style={styles.layer}>
+                <Pressable
+                    testID="modal-scrim"
+                    accessible={false}
+                    aria-hidden
+                    onPress={onDismiss}
+                    style={[StyleSheet.absoluteFill, styles.scrim]}
+                />
+                {children}
+            </View>
+        </Modal>
+    );
+}
+
+const styles = StyleSheet.create({
+    layer: { flex: 1 },
+    scrim: { backgroundColor: colors.scrim },
+});

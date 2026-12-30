@@ -1,0 +1,15 @@
+{
+  "3.2c": [
+    {"frame": "67", "mockup": "character-sheet", "route": "/component-library?section=BottomSheet:short", "viewport": "390x812", "shows": "Brenna Duskhollow"},
+    {"frame": "69", "mockup": "character-sheet", "route": "/component-library?section=BottomSheet:overflow", "viewport": "390x812", "shows": "Mudge Tealeaf"},
+    {"frame": "72", "mockup": "character-sheet"},
+    {"frame": "d63", "mockup": "character-sheet", "route": "/component-library?section=SidePanel:short", "viewport": "1440x900", "shows": "Brenna Duskhollow"},
+    {"frame": "t72", "mockup": "character-sheet", "route": "/component-library?section=SidePanel:short", "viewport": "820x1180", "shows": "Brenna Duskhollow"},
+    {"frame": "d65", "mockup": "character-sheet", "route": "/component-library?section=SidePanel:overflow", "viewport": "1440x900", "shows": "Mudge Tealeaf"},
+    {"frame": "t74", "mockup": "character-sheet", "route": "/component-library?section=SidePanel:overflow", "viewport": "820x1180", "shows": "Mudge Tealeaf"},
+    {"frame": "d67", "mockup": "character-sheet", "route": "/component-library?section=SidePanel:footer", "viewport": "1440x900", "shows": "Take a short rest"},
+    {"frame": "t79", "mockup": "character-sheet", "route": "/component-library?section=SidePanel:footer", "viewport": "1180x820", "shows": "Take a short rest"},
+    {"frame": "t77", "mockup": "character-sheet", "route": "/component-library?section=SidePanel:overflow", "viewport": "844x390", "shows": "Status"},
+    {"frame": "t78", "mockup": "character-sheet", "route": "/component-library?section=SidePanel:footer", "viewport": "844x390", "shows": "Take a short rest"}
+  ]
+}

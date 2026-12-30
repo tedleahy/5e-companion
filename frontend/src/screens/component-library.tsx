@@ -1,5 +1,14 @@
-import { useState, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRef, useState, type ReactNode } from 'react';
+import {
+    Pressable,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TextInput,
+    useWindowDimensions,
+    View,
+    type ViewInstance,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { Attack, CharacterSheet, Item, ResetOn } from '@/api/character-sheet';
@@ -13,9 +22,11 @@ import {
     resourceSummary,
     savingThrowRows,
 } from '@/characters/display';
+import { BottomSheet } from '@/components/bottom-sheet';
 import { PrimaryButton, SecondaryButton } from '@/components/buttons';
 import { CharacterToken } from '@/components/character-token';
 import { ClearIcon } from '@/components/clear-icon';
+import { focusRings } from '@/components/focus-ring';
 import { Heading } from '@/components/heading';
 import { HitPoints } from '@/components/hit-points';
 import { LevelBlock } from '@/components/level-block';
@@ -48,11 +59,13 @@ import {
     SheetTabs,
     type SheetTab,
 } from '@/components/sheet-tabs';
+import { coveredProps, SidePanel } from '@/components/side-panel';
 import { Spinner } from '@/components/spinner';
 import { VisuallyHidden } from '@/components/visually-hidden';
 import { WarningIcon } from '@/components/warning-icon';
 import { WarningStrip } from '@/components/warning-strip';
 import { useBreakpoint, type Breakpoint } from '@/hooks/use-breakpoint';
+import { usePressFeedback } from '@/hooks/use-press-feedback';
 import { colors, offsetShadow, typography } from '@/theme';
 
 type DemoSheets = {
@@ -1026,6 +1039,21 @@ const ENTRIES: Entry[] = [
             </Paper>
         ),
     },
+    {
+        name: 'BottomSheet',
+        path: 'src/components/bottom-sheet.tsx',
+        description:
+            'Static modal sheet for phones. Appears immediately along the bottom edge over a scrim with a pinned title, scrolling body, optional footer and Close.',
+        demo: () => <BottomSheetDemos />,
+    },
+    {
+        name: 'SidePanel',
+        path: 'src/components/side-panel.tsx',
+        description:
+            'Non-modal side panel for tablets and desktops. Covers the last column while keeping neighboring columns usable.',
+        fullWidth: true,
+        demo: () => <SidePanelDemos />,
+    },
 ];
 
 /**
@@ -1229,11 +1257,295 @@ function WidePlateDemos({ sheets }: { sheets: DemoSheets }) {
 }
 
 /** What a phone shows instead of a demo that only wide windows use. */
-function WideOnlyNote({ part }: { part: 'plate' | 'strip' }) {
+function WideOnlyNote({ part }: { part: 'plate' | 'strip' | 'panel' }) {
     return (
         <Text style={[typography.subtitle, styles.label]}>
             {`Phones don't use this ${part}. Open the library in a window at least 720 points wide.`}
         </Text>
+    );
+}
+
+/** Sample condition rows used by the BottomSheet and SidePanel demos (15 rows overflow at 390×812). */
+const OVERFLOW_ITEMS = [
+    { label: 'Blinded', value: 'Cannot see, fails sight checks' },
+    { label: 'Charmed', value: 'Cannot attack the charmer' },
+    { label: 'Deafened', value: 'Cannot hear, fails hearing checks' },
+    { label: 'Frightened', value: 'Disadvantage while source is in sight' },
+    { label: 'Grappled', value: 'Speed becomes 0 until released' },
+    { label: 'Incapacitated', value: 'No actions or reactions, ends concentration' },
+    { label: 'Invisible', value: 'Impossible to see without magic or a special sense' },
+    { label: 'Paralyzed', value: 'Incapacitated, cannot move or speak' },
+    { label: 'Petrified', value: 'Transformed into a solid inanimate substance' },
+    { label: 'Poisoned', value: 'Giant spider, until a long rest' },
+    { label: 'Prone', value: 'Can only crawl unless standing up' },
+    { label: 'Restrained', value: 'Speed becomes 0, attacks have disadvantage' },
+    { label: 'Stunned', value: 'Incapacitated, cannot move, speaks falteringly' },
+    { label: 'Unconscious', value: 'Stays until hit points rise above 0' },
+    { label: 'Slowed', value: 'Custom condition, 2 rounds left' },
+];
+
+type SheetDemoKind = 'short' | 'overflow' | 'footer';
+
+const SHEET_DEMO_KINDS: readonly SheetDemoKind[] = ['short', 'overflow', 'footer'];
+
+const SHEET_DEMO_META: Record<
+    SheetDemoKind,
+    {
+        title: string;
+        subtitle: string;
+        sheetButton: string;
+        panelButton: string;
+    }
+> = {
+    short: {
+        title: 'Hit points',
+        subtitle: 'Brenna Duskhollow',
+        sheetButton: 'Open short sheet',
+        panelButton: 'Open short panel',
+    },
+    overflow: {
+        title: 'Status',
+        subtitle: 'Mudge Tealeaf',
+        sheetButton: 'Open overflowing sheet',
+        panelButton: 'Open overflowing panel',
+    },
+    footer: {
+        title: 'Rest',
+        subtitle: 'Vesper Quill',
+        sheetButton: 'Open sheet with footer',
+        panelButton: 'Open panel with footer',
+    },
+};
+
+/** Buttons that open each `BottomSheet` example. */
+function BottomSheetDemos({ initialActive = null }: { initialActive?: SheetDemoKind | null }) {
+    const [active, setActive] = useState<SheetDemoKind | null>(initialActive);
+    const meta = SHEET_DEMO_META[active ?? 'short'];
+
+    return (
+        <View testID="bottom-sheet-demos" style={styles.stack}>
+            <Row>
+                {SHEET_DEMO_KINDS.map((kind) => (
+                    <SecondaryButton
+                        key={kind}
+                        size="medium"
+                        label={SHEET_DEMO_META[kind].sheetButton}
+                        onPress={() => setActive(kind)}
+                    />
+                ))}
+            </Row>
+
+            <BottomSheet
+                open={active !== null}
+                onClose={() => setActive(null)}
+                title={meta.title}
+                subtitle={meta.subtitle}
+                footer={
+                    active === 'footer' ? (
+                        <PrimaryButton label="Take a short rest" onPress={() => setActive(null)} />
+                    ) : undefined
+                }
+            >
+                <ContainerBodyContent kind={active ?? 'short'} />
+            </BottomSheet>
+        </View>
+    );
+}
+
+function PanelOpenerButton({
+    buttonRef,
+    testID,
+    label,
+    onPress,
+}: {
+    buttonRef: (node: ViewInstance | null) => void;
+    testID: string;
+    label: string;
+    onPress: () => void;
+}) {
+    const { focusVisible, handlers } = usePressFeedback();
+    return (
+        <Pressable
+            ref={buttonRef}
+            testID={testID}
+            role="button"
+            hitSlop={4}
+            onPress={onPress}
+            {...handlers}
+            style={[styles.demoOpener, focusVisible && focusRings.card]}
+        >
+            <Text numberOfLines={1} style={[typography.buttonSecondary, styles.structural]}>
+                {label}
+            </Text>
+        </Pressable>
+    );
+}
+
+/** Buttons that open each `SidePanel` example over a stage with live columns. */
+function SidePanelDemos() {
+    const breakpoint = useBreakpoint();
+    const { height } = useWindowDimensions();
+    const [active, setActive] = useState<SheetDemoKind | null>(null);
+    const [neighborTaps, setNeighborTaps] = useState(0);
+    const [coveredTaps, setCoveredTaps] = useState(0);
+    const openerRefs = useRef<Partial<Record<SheetDemoKind, ViewInstance | null>>>({});
+    const activeOpenerRef = useRef<ViewInstance | null>(null);
+
+    if (breakpoint === 'phone') return <WideOnlyNote part="panel" />;
+
+    const isDesktop = breakpoint === 'desktop';
+    const isShortWindow = height < 480;
+    const panelOpen = active !== null;
+    const meta = SHEET_DEMO_META[active ?? 'short'];
+    const openPanel = (kind: SheetDemoKind) => {
+        activeOpenerRef.current = openerRefs.current[kind] ?? null;
+        setActive(kind);
+    };
+
+    return (
+        <View testID="side-panel-demos" style={styles.wideDemos}>
+            <PanelStage
+                label="Interactive panel over live columns"
+                testID="side-panel-interactive"
+                stageHeight={isShortWindow ? Math.max(240, height - 96) : 500}
+            >
+                <View style={styles.panelColumns}>
+                    <ScrollView
+                        testID="side-panel-live-column"
+                        nestedScrollEnabled
+                        keyboardShouldPersistTaps="handled"
+                        style={styles.panelColumn}
+                        contentContainerStyle={styles.panelColumnContent}
+                    >
+                        <Block title="Play" note="Stays live" headingLevel={3}>
+                            <View style={styles.stack}>
+                                {SHEET_DEMO_KINDS.map((kind) => (
+                                    <PanelOpenerButton
+                                        key={kind}
+                                        buttonRef={(node) => {
+                                            openerRefs.current[kind] = node;
+                                        }}
+                                        testID={`open-${kind}-panel`}
+                                        label={SHEET_DEMO_META[kind].panelButton}
+                                        onPress={() => openPanel(kind)}
+                                    />
+                                ))}
+                                <SecondaryButton
+                                    size="small"
+                                    label={`Neighbor taps: ${neighborTaps}`}
+                                    onPress={() => setNeighborTaps((count) => count + 1)}
+                                />
+                            </View>
+                        </Block>
+                    </ScrollView>
+                    {isDesktop && (
+                        <View style={styles.panelColumn}>
+                            <Block title="Stats" note="Stays live" headingLevel={3}>
+                                <Text style={[typography.subtitle, styles.body]}>
+                                    Play and Stats remain usable while the side panel is open.
+                                </Text>
+                            </Block>
+                        </View>
+                    )}
+                    <View testID="side-panel-covered-column" style={styles.panelColumn}>
+                        <View {...coveredProps(panelOpen)}>
+                            <Block title="Spells" note="Covered when open" headingLevel={3}>
+                                <SecondaryButton
+                                    size="small"
+                                    label={`Covered taps: ${coveredTaps}`}
+                                    onPress={() => setCoveredTaps((count) => count + 1)}
+                                />
+                            </Block>
+                        </View>
+                    </View>
+                </View>
+                <SidePanel
+                    key={active ?? 'closed'}
+                    open={panelOpen}
+                    onClose={() => setActive(null)}
+                    title={meta.title}
+                    subtitle={meta.subtitle}
+                    closeLabel={`Close ${meta.title.toLowerCase()}`}
+                    headingLevel={3}
+                    returnFocusTo={activeOpenerRef}
+                    headerExtra={
+                        active === 'footer' ? (
+                            <Text style={[typography.smallLabel, styles.onPlate]}>
+                                Short / Long
+                            </Text>
+                        ) : undefined
+                    }
+                    footer={
+                        active === 'footer'
+                            ? (dismiss) => (
+                                  <PrimaryButton label="Take a short rest" onPress={dismiss} />
+                              )
+                            : undefined
+                    }
+                >
+                    <ContainerBodyContent kind={active ?? 'short'} />
+                </SidePanel>
+            </PanelStage>
+        </View>
+    );
+}
+
+function PanelStage({
+    label,
+    stageHeight,
+    testID,
+    children,
+}: {
+    label: string;
+    stageHeight: number;
+    testID?: string;
+    children: ReactNode;
+}) {
+    return (
+        <View style={styles.plateStory}>
+            <Text style={[typography.smallLabel, styles.label, styles.stripLabel]}>{label}</Text>
+            <View testID={testID} style={[styles.panelStage, { height: stageHeight }]}>
+                {children}
+            </View>
+        </View>
+    );
+}
+
+/** Shared placeholder body content for the container demos (real pads arrive in later steps). */
+function ContainerBodyContent({ kind }: { kind: SheetDemoKind }) {
+    const [note, setNote] = useState('');
+
+    if (kind === 'short') {
+        return (
+            <View style={styles.demoBody}>
+                <Text style={[typography.rowName, styles.name]}>Brenna is at 0 hit points.</Text>
+                <Text style={[typography.body, styles.body]}>
+                    Unconscious was added, and concentration on Hex ended. Healing wakes Brenna on
+                    4/44.
+                </Text>
+                <TextInput
+                    value={note}
+                    onChangeText={setNote}
+                    placeholder="Quick note"
+                    placeholderTextColor={colors.dim}
+                    aria-label="Quick note"
+                    style={[typography.input, styles.demoInput]}
+                />
+            </View>
+        );
+    }
+
+    const items = kind === 'footer' ? OVERFLOW_ITEMS.slice(0, 8) : OVERFLOW_ITEMS;
+    return (
+        <View style={styles.demoBody}>
+            <SecondaryButton size="small" label="Remove Slowed" />
+            {items.map((item) => (
+                <View key={item.label} style={styles.demoRow}>
+                    <Text style={[typography.rowName, styles.name]}>{item.label}</Text>
+                    <Text style={[typography.subtitle, styles.path]}>{item.value}</Text>
+                </View>
+            ))}
+        </View>
     );
 }
 
@@ -1248,15 +1560,114 @@ function PlateStory({ label, children }: { label: string; children: ReactNode })
     );
 }
 
+function SidePanelViewportPreview({ kind }: { kind: SheetDemoKind }) {
+    const isDesktop = useBreakpoint() === 'desktop';
+    const { height } = useWindowDimensions();
+    const [open, setOpen] = useState(true);
+    const openerRef = useRef<ViewInstance>(null);
+    const meta = SHEET_DEMO_META[kind];
+
+    return (
+        <View style={styles.viewportPreview}>
+            <View style={styles.panelColumns}>
+                <View style={styles.panelColumn}>
+                    <Block title="Play" note="Stays live" headingLevel={2}>
+                        <Text style={[typography.subtitle, styles.body]}>
+                            Resources and actions remain usable beside the open side panel.
+                        </Text>
+                    </Block>
+                </View>
+                {isDesktop && (
+                    <View style={styles.panelColumn}>
+                        <Block title="Stats" note="Stays live" headingLevel={2}>
+                            <Text style={[typography.subtitle, styles.body]}>
+                                Ability scores and skills stay live on desktop while the panel
+                                covers column three.
+                            </Text>
+                        </Block>
+                    </View>
+                )}
+                <View style={styles.panelColumn}>
+                    <View {...coveredProps(open)}>
+                        <Block title="Spells" note="Covered when open" headingLevel={2}>
+                            <Text style={[typography.subtitle, styles.body]}>
+                                Covered column content.
+                            </Text>
+                        </Block>
+                    </View>
+                </View>
+            </View>
+            <SidePanel
+                open={open}
+                onClose={() => setOpen(false)}
+                title={meta.title}
+                subtitle={meta.subtitle}
+                closeLabel={`Close ${meta.title.toLowerCase()}`}
+                returnFocusTo={openerRef}
+                headerExtra={
+                    kind === 'footer' ? (
+                        <Text style={[typography.smallLabel, styles.onPlate]}>
+                            {height < 480 ? 'Short / Long' : 'Short rest · Long rest'}
+                        </Text>
+                    ) : undefined
+                }
+                footer={
+                    kind === 'footer'
+                        ? (dismiss) => <PrimaryButton label="Take a short rest" onPress={dismiss} />
+                        : undefined
+                }
+            >
+                <ContainerBodyContent kind={kind} />
+            </SidePanel>
+        </View>
+    );
+}
+
+function parseContainerPreview(
+    section?: string,
+): { target: 'BottomSheet' | 'SidePanel'; kind: SheetDemoKind } | null {
+    if (!section || !section.includes(':')) return null;
+    const [target, kind] = section.split(':');
+    if (
+        (target === 'BottomSheet' || target === 'SidePanel') &&
+        SHEET_DEMO_KINDS.includes(kind as SheetDemoKind)
+    ) {
+        return { target, kind: kind as SheetDemoKind };
+    }
+    return null;
+}
+
 /**
  * Every shared component, rendered live with its variants, so they can be checked in the app
  * before a screen uses them.
  *
- * @param props.section - One component name from `ENTRIES`, or a comma-separated list of names, to
- *   render only those sections. Shows all when unset.
+ * @param props.section - One component name from `ENTRIES`, a comma-separated list of names, or a
+ *   `BottomSheet:<kind>` / `SidePanel:<kind>` preview token. Shows all when unset.
  */
 export function ComponentLibrary({ section }: { section?: string }) {
     const isPhone = useBreakpoint() === 'phone';
+    const preview = parseContainerPreview(section);
+    if (preview) {
+        return (
+            <Paper>
+                <SafeAreaView style={styles.safeArea}>
+                    {preview.target === 'BottomSheet' ? (
+                        <View style={styles.contentPhone}>
+                            <Block title="Play" headingLevel={2}>
+                                <Text style={[typography.subtitle, styles.body]}>
+                                    Dimmed page content behind the open phone bottom sheet.
+                                </Text>
+                            </Block>
+                            <BottomSheetDemos initialActive={preview.kind} />
+                        </View>
+                    ) : (
+                        <SidePanelViewportPreview kind={preview.kind} />
+                    )}
+                </SafeAreaView>
+            </Paper>
+        );
+    }
+
     const selected = section ? new Set(section.split(',')) : null;
     const entries = selected ? ENTRIES.filter(({ name }) => selected.has(name)) : ENTRIES;
 
@@ -1264,6 +1675,7 @@ export function ComponentLibrary({ section }: { section?: string }) {
         <Paper>
             <SafeAreaView style={styles.safeArea}>
                 <ScrollView
+                    testID="component-library-scroll"
                     contentContainerStyle={[styles.content, isPhone && styles.contentPhone]}
                 >
                     <View style={[styles.column, styles.header]}>
@@ -1506,5 +1918,61 @@ const styles = StyleSheet.create({
     // Bleeds to the Section's inner border on phone so plate demos match the real 390-point width.
     phonePreviewBleed: {
         marginHorizontal: -18,
+    },
+    panelStage: {
+        position: 'relative',
+        backgroundColor: colors.paper,
+        borderTopWidth: 2,
+        borderBottomWidth: 2,
+        borderColor: colors.rule,
+        overflow: 'hidden',
+    },
+    viewportPreview: {
+        flex: 1,
+        position: 'relative',
+    },
+    panelColumns: {
+        flex: 1,
+        flexDirection: 'row',
+        gap: 16,
+        padding: 16,
+    },
+    panelColumn: {
+        flex: 1,
+        minWidth: 0,
+        minHeight: 0,
+    },
+    panelColumnContent: {
+        paddingBottom: 8,
+    },
+    demoBody: {
+        // Keeps the first control's touch area inside the scrolling body.
+        paddingTop: 4,
+        paddingHorizontal: 8,
+        gap: 10,
+    },
+    demoRow: {
+        paddingTop: 8,
+        borderTopWidth: 1.5,
+        borderTopColor: colors.rule,
+    },
+    demoOpener: {
+        minHeight: 44,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: colors.card,
+        borderWidth: 2,
+        borderColor: colors.structural,
+        paddingVertical: 9,
+        paddingHorizontal: 14,
+    },
+    demoInput: {
+        minHeight: 44,
+        paddingHorizontal: 11,
+        paddingVertical: 9,
+        backgroundColor: colors.wash,
+        borderWidth: 1.5,
+        borderColor: colors.rule,
+        color: colors.text,
     },
 });

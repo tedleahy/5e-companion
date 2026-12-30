@@ -58,6 +58,8 @@ describe('ComponentLibrary', () => {
             'ItemRow',
             'LabeledValues',
             'WarningStrip',
+            'BottomSheet',
+            'SidePanel',
         ]);
     });
 
@@ -325,7 +327,8 @@ describe('ComponentLibrary', () => {
             if (!section) {
                 for (const name of sections) covered.add(name);
             } else {
-                for (const name of section.split(',')) covered.add(name);
+                // `SidePanel:footer` opens one of a section's examples.
+                for (const name of section.split(',')) covered.add(name.split(':')[0]);
             }
         }
 
@@ -394,5 +397,84 @@ describe('ComponentLibrary', () => {
         }
 
         expect(loadSheetFixture).not.toHaveBeenCalled();
+    });
+
+    it('renders BottomSheet and SidePanel demos with short, overflowing, footer and short-window examples', async () => {
+        await setWindow({ width: 390, height: 812 });
+        await render(<ComponentLibrary section="BottomSheet" />);
+
+        await fireEvent.press(screen.getByRole('button', { name: 'Open short sheet' }));
+        const shortSheet = screen.getByLabelText('Hit points');
+
+        expect(shortSheet).toHaveProp('role', 'dialog');
+
+        expect(shortSheet).toHaveProp('aria-modal', true);
+
+        expect(within(shortSheet).getByText('Brenna is at 0 hit points.')).toBeOnTheScreen();
+
+        await fireEvent.press(within(shortSheet).getByRole('button', { name: 'Close' }));
+
+        expect(screen.queryByLabelText('Hit points')).toBeNull();
+
+        await fireEvent.press(screen.getByRole('button', { name: 'Open overflowing sheet' }));
+        const overflowSheet = screen.getByLabelText('Status');
+
+        expect(within(overflowSheet).getByText('Unconscious')).toBeOnTheScreen();
+
+        await fireEvent.press(within(overflowSheet).getByRole('button', { name: 'Close' }));
+
+        await fireEvent.press(screen.getByRole('button', { name: 'Open sheet with footer' }));
+        const footerSheet = screen.getByLabelText('Rest');
+
+        expect(
+            within(footerSheet).getByRole('button', { name: 'Take a short rest' }),
+        ).toBeOnTheScreen();
+
+        await fireEvent.press(within(footerSheet).getByRole('button', { name: 'Close' }));
+
+        await setWindow({ width: 1440, height: 900 });
+        await screen.rerender(<ComponentLibrary section="SidePanel" />);
+
+        expect(screen.getByTestId('full-width-demo')).toBeOnTheScreen();
+
+        expect(screen.queryByLabelText('Hit points')).toBeNull();
+
+        await fireEvent.press(screen.getByRole('button', { name: 'Open short panel' }));
+        const shortPanel = screen.getByLabelText('Hit points');
+
+        expect(shortPanel).toHaveProp('role', 'dialog');
+
+        expect(shortPanel.props['aria-modal']).toBeUndefined();
+
+        // Opening another demo replaces the panel in place.
+        await fireEvent.press(screen.getByRole('button', { name: 'Open panel with footer' }));
+        const footerPanel = screen.getByLabelText('Rest');
+
+        expect(
+            within(footerPanel).getByRole('button', { name: 'Take a short rest' }),
+        ).toBeOnTheScreen();
+
+        await fireEvent.press(within(footerPanel).getByRole('button', { name: 'Close rest' }));
+
+        expect(screen.queryByLabelText('Rest')).toBeNull();
+
+        await fireEvent.press(screen.getByRole('button', { name: 'Open overflowing panel' }));
+
+        expect(within(screen.getByLabelText('Status')).getByText('Unconscious')).toBeOnTheScreen();
+
+        // Short window shrinks the interactive stage so the footer fits inside 390 tall while the
+        // neighboring Play column scrolls independently instead of clipping Neighbor taps.
+        await setWindow({ width: 844, height: 390 });
+
+        expect(screen.getByTestId('side-panel-interactive')).toHaveStyle({ height: 294 });
+
+        expect(screen.getByTestId('side-panel-live-column')).toHaveProp(
+            'nestedScrollEnabled',
+            true,
+        );
+
+        await setWindow({ width: 390, height: 812 });
+
+        expect(screen.getByText(/^Phones don't use this panel\./)).toBeOnTheScreen();
     });
 });

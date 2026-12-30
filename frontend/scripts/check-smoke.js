@@ -1,6 +1,7 @@
 const brenna = require('../../contracts/character-sheet/brenna.json');
 const { withBrowser } = require('./a11y/check-pages');
 const { arrivalTest, notesTest, resizeTest, smokeTest } = require('./sheet-smoke');
+const { overlayTest } = require('./overlay-smoke');
 const { withWebBuild } = require('./web-build');
 
 // The smoke test opens the seeded id, so the fixture answers under it too.
@@ -31,8 +32,9 @@ function reply(url) {
 
 /**
  * Runs the whole-sheet smoke test on every frontend step, against fixture replies at phone size,
- * then holds a sheet's reply back, then resizes the sheet, then edits its notes. `bin/compare-frames`
- * runs the first and third against Rails for steps with seeded frames.
+ * then holds a sheet's reply back, then resizes the sheet, then edits its notes, then opens
+ * the component library's sheets and panels. `bin/compare-frames` runs the first and third against
+ * Rails for steps with seeded frames.
  */
 async function main() {
     await withWebBuild({ dev: true }, (origin, apiOrigin) =>
@@ -48,6 +50,7 @@ async function main() {
             await arrivalTest(tab, origin, apiOrigin, reply);
             await resizeTest(tab, origin);
             await notesTest(tab, origin, apiOrigin, reply);
+            await overlayTest(tab, origin);
             console.log('Sheet smoke test passed');
         }),
     );
