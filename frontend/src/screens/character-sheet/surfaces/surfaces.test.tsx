@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
-import { BackHandler, Platform, ScrollView } from 'react-native';
+import { BackHandler, Platform } from 'react-native';
 
 import { SurfaceExercise } from '@/screens/component-library-surfaces';
 import { activeCondition } from '@/test-utils/active-condition';
@@ -222,29 +222,21 @@ describe('the side panel', () => {
         expect(isExpanded('Rest')).toBe(false);
     });
 
-    it("goes back to a covered column's place on Android, which lost it", async () => {
+    it("keeps a covered column's length on Android, so that it stays where it's scrolled to", async () => {
         const platform = jest.replaceProperty(Platform, 'OS', 'android');
-        const scrollTo = jest.spyOn(ScrollView.prototype as any, 'scrollTo').mockImplementation();
         await open(820);
-        const column = screen.getByTestId('sheet-column-spells');
-        const scroll = (y: number, height: number) =>
-            fireEvent.scroll(column, {
-                nativeEvent: {
-                    contentOffset: { y },
-                    contentSize: { width: 386, height },
-                    layoutMeasurement: { width: 386, height: 900 },
-                },
-            });
-        await scroll(300, 2000);
+        const column = within(screen.getByTestId('sheet-column-spells'));
+        const space = () => column.getByTestId('column-space');
+        await fireEvent(space(), 'layout', { nativeEvent: { layout: { height: 1400 } } });
         await press('Rest');
-        await scroll(0, 33);
+
+        expect(space()).toHaveStyle({ height: 1400 });
+
         await press('Close');
-        scrollTo.mockClear();
-        await fireEvent(column, 'contentSizeChange', 386, 2000);
 
-        expect(scrollTo).toHaveBeenCalledWith({ y: 300, animated: false });
+        // Free to grow again.
+        expect(space()).not.toHaveStyle({ height: 1400 });
 
-        scrollTo.mockRestore();
         platform.restore();
     });
 });

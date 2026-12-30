@@ -1,4 +1,4 @@
-import { useRef, type ReactNode, type RefObject } from 'react';
+import { useRef, useState, type ReactNode, type RefObject } from 'react';
 import {
     Platform,
     ScrollView,
@@ -118,10 +118,8 @@ function Column({
     children,
 }: ColumnProps) {
     const scrollRef = useRef<ScrollViewInstance>(null);
-    // Android and iOS leave a covered column nothing to scroll, which moves it to the top. Its scroller
-    // then has to find its place again, as after a resize.
-    const active = scrolls && (Platform.OS === 'web' || !covered);
-    const scroll = useSectionScroll({ scrollRef, positionsRef, section, active });
+    const scroll = useSectionScroll({ scrollRef, positionsRef, section, active: scrolls });
+    const [height, setHeight] = useState<number>();
     const { style: coveredStyle, ...coveredWebProps } = coveredProps(covered);
 
     const moveBy = (distance: number) => {
@@ -155,8 +153,15 @@ function Column({
             // would stop a finger from scrolling at all.
             scrollEnabled={scrolls || Platform.OS === 'web'}
         >
-            <View {...coveredWebProps} style={[styles.blocks, coveredStyle]}>
-                <SectionMoverContext value={moveBy}>{children}</SectionMoverContext>
+            {/* Hidden blocks take no space on Android and iOS, which would move the column to the top. */}
+            <View
+                testID="column-space"
+                onLayout={({ nativeEvent }) => setHeight(nativeEvent.layout.height)}
+                style={coveredStyle && { height }}
+            >
+                <View {...coveredWebProps} style={[styles.blocks, coveredStyle]}>
+                    <SectionMoverContext value={moveBy}>{children}</SectionMoverContext>
+                </View>
             </View>
             {/* Lets the end of the column scroll clear of the system navigation bar. */}
             {scrolls && <SafeAreaView testID="sheet-bottom-inset" edges={['bottom']} />}
