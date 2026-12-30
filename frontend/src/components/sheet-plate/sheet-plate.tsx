@@ -80,11 +80,7 @@ export function SheetPlate({
                 <MenuButton onPress={onMenuPress} />
             </View>
 
-            <VitalsCutout
-                hitPoints={sheet.hit_points}
-
-                style={styles.vitalsWrap}
-            />
+            <VitalsCutout hitPoints={sheet.hit_points} style={styles.vitalsWrap} />
 
             <StatRail
                 sheet={sheet}

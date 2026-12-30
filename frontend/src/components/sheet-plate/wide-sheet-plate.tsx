@@ -107,7 +107,6 @@ export function WideSheetPlate(props: WideSheetPlateProps) {
             <VitalsCutout
                 hitPoints={sheet.hit_points}
                 size={compact ? 'compact' : 'default'}
-
                 style={
                     layout === 'desktop'
                         ? { flexGrow: 0, width: width < SHEET_MAX_WIDTH ? 370 : 420 }
