@@ -1,4 +1,4 @@
-import { use, type ReactNode, type RefObject } from 'react';
+import { use, useState, type ReactNode, type RefObject } from 'react';
 import { Platform, type ViewInstance } from 'react-native';
 
 import { BottomSheet } from '@/components/bottom-sheet';
@@ -6,7 +6,7 @@ import { SidePanel } from '@/components/side-panel';
 import { useBreakpoint } from '@/hooks/use-breakpoint';
 
 import { PushedScreen } from './pushed-screen';
-import { SurfaceContext } from './surface-context';
+import { ModalTurnContext, SurfaceContext } from './surface-context';
 import type { SurfaceFooter } from './surface-page';
 
 type SheetSurfaceProps = {
@@ -52,40 +52,45 @@ export function SheetSurface({
     const { panel, returnFocusTo: opener } = use(SurfaceContext);
     const props = { ...shared, returnFocusTo: returnFocusTo ?? opener };
     const wide = useBreakpoint() !== 'phone';
+    const { canShow } = use(ModalTurnContext);
+    const [isShown, setIsShown] = useState(false);
     // iOS can only present a modal from inside the one that's open. Elsewhere it goes alongside, which
-    // keeps it mounted across 720 points and opens the two in the right order there.
+    // keeps it mounted across 720 points.
     const isInside = Platform.OS === 'ios' && !wide;
+    const nestedPad = <ModalTurnContext value={{ canShow: isShown }}>{nested}</ModalTurnContext>;
     const body = (
         <>
             {children}
-            {isInside && nested}
+            {isInside && nestedPad}
         </>
     );
 
     return (
         <>
-            {wide ? (
-                <SidePanel
-                    open
-                    {...props}
-                    headerExtra={headerExtra}
-                    width={panel.width}
-                    topOffset={panel.top}
-                    endInset={panel.endInset}
-                    covered={Boolean(nested)}
-                >
-                    {body}
-                </SidePanel>
-            ) : phone === 'push' ? (
-                <PushedScreen {...props} headerExtra={headerExtra}>
-                    {body}
-                </PushedScreen>
-            ) : (
-                <BottomSheet open {...props}>
-                    {body}
-                </BottomSheet>
-            )}
-            {!isInside && nested}
+            <ModalTurnContext value={{ canShow, onShownChange: setIsShown }}>
+                {wide ? (
+                    <SidePanel
+                        open
+                        {...props}
+                        headerExtra={headerExtra}
+                        width={panel.width}
+                        topOffset={panel.top}
+                        endInset={panel.endInset}
+                        covered={Boolean(nested)}
+                    >
+                        {body}
+                    </SidePanel>
+                ) : phone === 'push' ? (
+                    <PushedScreen {...props} headerExtra={headerExtra}>
+                        {body}
+                    </PushedScreen>
+                ) : (
+                    <BottomSheet open {...props}>
+                        {body}
+                    </BottomSheet>
+                )}
+            </ModalTurnContext>
+            {!isInside && nestedPad}
         </>
     );
 }

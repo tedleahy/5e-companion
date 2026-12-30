@@ -1,7 +1,9 @@
-import type { ReactNode } from 'react';
+import { use, useEffect, type ReactNode } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 
 import { colors } from '@/theme';
+
+import { ModalTurnContext } from './surface-context';
 
 export type ModalPortalProps = {
     label: string;
@@ -20,9 +22,13 @@ const ORIENTATIONS = ['portrait' as const, 'landscape' as const];
  * @param props.children - The sheet. Its empty space has to let taps through to the scrim.
  */
 export function ModalPortal({ label, onDismiss, children }: ModalPortalProps) {
+    const { canShow, onShownChange } = use(ModalTurnContext);
+    useEffect(() => () => onShownChange?.(false), [onShownChange]);
+
     return (
         <Modal
-            visible
+            visible={canShow}
+            onShow={() => onShownChange?.(true)}
             transparent
             animationType="none"
             statusBarTranslucent

@@ -37,6 +37,15 @@ export const SurfaceContext = createContext<SurfaceContextValue>({
 });
 
 /**
+ * Makes a modal wait for the one under it. After a resize both can open at once, and Android puts
+ * whichever it happens to create last on top. A browser always opens them in order.
+ */
+export const ModalTurnContext = createContext<{
+    canShow: boolean;
+    onShownChange?: (isShown: boolean) => void;
+}>({ canShow: true });
+
+/**
  * Makes a control open a surface. While that surface is open, draw the control as pressed. It gets
  * focus back when the surface closes, and so does any control that replaces it with the same names.
  *

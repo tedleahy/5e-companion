@@ -40,6 +40,8 @@ const dialogs = () =>
         .queryAllByLabelText(/^(Hit points|Status|Add condition|Rest|Roll)$/)
         .filter(({ props }) => props.role === 'dialog');
 const surfaces = () => dialogs().map(({ props }) => props['aria-label']);
+/** Reports that the phone's modal on top has opened, as Android and iOS do. */
+const showModal = () => fireEvent(dialogs().at(-1)!, 'show');
 const isExpanded = (name: string | RegExp) => button(name).props.accessibilityState.expanded;
 
 /** Scrolls a phone's page far enough for the compact plate. */
@@ -261,11 +263,23 @@ describe('a resize with a surface open', () => {
         expect(screen.getByRole('tab', { name: 'Gear' })).toBeSelected();
 
         await press(CONDITION);
+        await showModal();
         await press('Custom');
         await fireEvent.changeText(screen.getByLabelText('Name'), 'Slowed');
         await setWindow({ width: 820 });
 
         expect(surfaces()).toEqual(['Add condition']);
+
+        expect(screen.getByLabelText('Name')).toHaveDisplayValue('Slowed');
+
+        // Opening both at once could put the first pad on top.
+        await setWindow({ width: 390 });
+
+        expect(surfaces()).toEqual(['Status']);
+
+        await showModal();
+
+        expect(surfaces()).toEqual(['Status', 'Add condition']);
 
         expect(screen.getByLabelText('Name')).toHaveDisplayValue('Slowed');
     });
@@ -275,6 +289,7 @@ describe('a nested surface', () => {
     it.each([390, 820])('goes back to the first one as it was, at %i', async (width) => {
         await open(width);
         await press('Rest');
+        await showModal();
         await press('Roll 2d8');
 
         expect(surfaces().at(-1)).toBe('Roll');
@@ -341,6 +356,18 @@ describe('focus on the web', () => {
         await press('Close');
 
         expect(control()).toBe('hit-points');
+    });
+
+    it('goes to the opener after a plate that had no room for it', async () => {
+        await setWindow({ height: 812 });
+        await open(390, loadSheetFixture('brenna'));
+        await pressFocused('[data-plate-control="condition"]', CONDITION);
+        // Turned to landscape, where the only mark is for concentration, and back.
+        await setWindow({ width: 844, height: 390 });
+        await setWindow({ width: 390, height: 812 });
+        await press('Close');
+
+        expect(control()).toBe('condition');
     });
 
     it('goes to Condition when the mark that opened Status has gone', async () => {
