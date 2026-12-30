@@ -172,13 +172,10 @@ function checkActions({ frame, route, data, save, sheet, actions = [] }) {
 }
 
 /** Whether an action is a press, with or without a list of random numbers, or some typing. */
-function isAction({ press, random, type, into, shows }) {
-    const isText = (value) => typeof value === 'string' && value !== '';
-    if (!isText(shows)) return false;
-    if (press === undefined) return isText(type) && isText(into) && random === undefined;
-
-    const onlyPresses = isText(press) && type === undefined && into === undefined;
-    return onlyPresses && (random === undefined || Array.isArray(random));
+function isAction({ press, random = [], type, into, shows }) {
+    const isPress = press && !type && !into && Array.isArray(random);
+    const isTyping = !press && type && into && random.length === 0;
+    return Boolean(shows && (isPress || isTyping));
 }
 
 /** Loads an entry's route in its state, and resolves to the screenshot in base64. */
