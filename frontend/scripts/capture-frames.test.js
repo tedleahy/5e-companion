@@ -140,7 +140,6 @@ const NOTES = (api) => `<!doctype html>
             const face = () => Math.floor(Math.random() * 8) + 1;
             if (isTrusted) show('#newer', 'Rolled ' + face() + ' and ' + face());
         });
-        keep.addEventListener('click', () => { keep.textContent = 'Kept'; });
         note.addEventListener('input', async ({ isTrusted }) => {
             if (!isTrusted) return;
             show('#typed', note.value.split('\\n').at(-1));
@@ -419,7 +418,10 @@ describe('actions', () => {
                 frame: '2',
                 save: 'stale',
                 sheet: { notes: 'Newer.' },
-                actions: [type('Keep my draft'), { press: 'Keep my draft', shows: 'Kept' }],
+                actions: [
+                    { press: 'Roll', random: [0, 0], shows: 'Rolled 1 and 1' },
+                    type('Keep my draft'),
+                ],
             },
         ]);
 

@@ -265,14 +265,14 @@ async function findControl(tab, name) {
     return { backendNodeId: controls[0].backendDOMNodeId };
 }
 
-/** Everything a screen reader finds with exactly this name, text included, so nothing behind a dialog. */
+/** Everything a screen reader finds with exactly this name, text included. Chromium leaves out what's hidden. */
 async function findNamed(tab, accessibleName) {
     const { root } = await tab.send('DOM.getDocument', { depth: 0 });
     const { nodes } = await tab.send('Accessibility.queryAXTree', {
         backendNodeId: root.backendNodeId,
         accessibleName,
     });
-    return nodes.filter(({ ignored }) => !ignored);
+    return nodes;
 }
 
 /** Captures one step for `bin/compare-frames`, given the output folder, step id and manifest. */
