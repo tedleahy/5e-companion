@@ -8,6 +8,7 @@ import {
     TextInput,
     useWindowDimensions,
     View,
+    type LayoutChangeEvent,
     type ViewInstance,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -67,7 +68,6 @@ import { WarningIcon } from '@/components/warning-icon';
 import { WarningStrip } from '@/components/warning-strip';
 import { useBreakpoint, type Breakpoint } from '@/hooks/use-breakpoint';
 import { usePressFeedback } from '@/hooks/use-press-feedback';
-import { usePanelSpan } from '@/screens/character-sheet/columns';
 import { colors, offsetShadow, typography } from '@/theme';
 
 import { SurfaceExercise } from './component-library-surfaces';
@@ -1396,11 +1396,24 @@ function PanelOpenerButton({
     );
 }
 
+/** The width of a panel over the last column of a demo's own row, which is wider than a sheet's. */
+function useDemoPanelWidth() {
+    const count = useBreakpoint() === 'desktop' ? 3 : 2;
+    const [row, setRow] = useState(useWindowDimensions().width);
+    const column = (row - (count + 1) * PANEL_COLUMNS_GAP) / count;
+
+    return {
+        // It starts in the middle of the gap, like the real sheet's.
+        width: column + 1.5 * PANEL_COLUMNS_GAP,
+        onRowLayout: ({ nativeEvent }: LayoutChangeEvent) => setRow(nativeEvent.layout.width),
+    };
+}
+
 /** Buttons that open each `SidePanel` example over a stage with live columns. */
 function SidePanelDemos() {
     const breakpoint = useBreakpoint();
     const { height } = useWindowDimensions();
-    const { width } = usePanelSpan();
+    const { width, onRowLayout } = useDemoPanelWidth();
     const [active, setActive] = useState<SheetDemoKind | null>(null);
     const [neighborTaps, setNeighborTaps] = useState(0);
     const [coveredTaps, setCoveredTaps] = useState(0);
@@ -1425,7 +1438,7 @@ function SidePanelDemos() {
                 testID="side-panel-interactive"
                 stageHeight={isShortWindow ? Math.max(240, height - 96) : 500}
             >
-                <View style={styles.panelColumns}>
+                <View onLayout={onRowLayout} style={styles.panelColumns}>
                     <ScrollView
                         testID="side-panel-live-column"
                         nestedScrollEnabled
@@ -1580,14 +1593,14 @@ function PlateStory({ label, children }: { label: string; children: ReactNode })
 function SidePanelViewportPreview({ kind }: { kind: SheetDemoKind }) {
     const isDesktop = useBreakpoint() === 'desktop';
     const { height } = useWindowDimensions();
-    const { width } = usePanelSpan();
+    const { width, onRowLayout } = useDemoPanelWidth();
     const [open, setOpen] = useState(true);
     const openerRef = useRef<ViewInstance>(null);
     const meta = SHEET_DEMO_META[kind];
 
     return (
         <View style={styles.viewportPreview}>
-            <View style={styles.panelColumns}>
+            <View onLayout={onRowLayout} style={styles.panelColumns}>
                 <View style={styles.panelColumn}>
                     <Block title="Play" note="Stays live" headingLevel={2}>
                         <Text style={[typography.subtitle, styles.body]}>
@@ -1794,6 +1807,9 @@ function Variant({
 /** Space around the page's contents from 720 points wide. */
 const PAGE_PADDING = 24;
 
+/** Space around and between the columns that a panel demo covers, in points. */
+const PANEL_COLUMNS_GAP = 16;
+
 const styles = StyleSheet.create({
     safeArea: {
         flex: 1,
@@ -1957,8 +1973,8 @@ const styles = StyleSheet.create({
     panelColumns: {
         flex: 1,
         flexDirection: 'row',
-        gap: 16,
-        padding: 16,
+        gap: PANEL_COLUMNS_GAP,
+        padding: PANEL_COLUMNS_GAP,
     },
     panelColumn: {
         flex: 1,

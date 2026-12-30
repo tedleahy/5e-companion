@@ -59,6 +59,15 @@ function StatusPad({ sheet, onClose }: SurfaceProps) {
             inspiration: !sheet.inspiration,
         });
 
+    const addCondition = () =>
+        client.setQueryData(characterSheetQueryKey(sheet.id), {
+            ...sheet,
+            conditions: [
+                ...sheet.conditions,
+                { key: name.toLowerCase(), name, instances: 1, effects: [] },
+            ],
+        });
+
     return (
         <SheetSurface
             phone="sheet"
@@ -71,6 +80,7 @@ function StatusPad({ sheet, onClose }: SurfaceProps) {
                         subtitle={sheet.name}
                         name={name}
                         onChangeName={setName}
+                        onAdd={addCondition}
                         returnFocusTo={customRef}
                         onClose={() => setIsAdding(false)}
                     />
@@ -99,18 +109,27 @@ type AddConditionPadProps = {
     subtitle: string;
     name: string;
     onChangeName: (name: string) => void;
+    onAdd: () => void;
     returnFocusTo: RefObject<ViewInstance | null>;
     onClose: () => void;
 };
 
 /** Its name is kept in `StatusPad`, because turning an iPhone remounts a nested pad. */
-function AddConditionPad({ name, onChangeName, ...surface }: AddConditionPadProps) {
+function AddConditionPad({ name, onChangeName, onAdd, ...surface }: AddConditionPadProps) {
     return (
         <SheetSurface
             phone="push"
             title="Add condition"
             {...surface}
-            footer={(dismiss) => <PrimaryButton label={`Add ${name}`} onPress={dismiss} />}
+            footer={(dismiss) => (
+                <PrimaryButton
+                    label={`Add ${name}`}
+                    onPress={() => {
+                        onAdd();
+                        dismiss();
+                    }}
+                />
+            )}
         >
             <Field label="Name" value={name} onChange={onChangeName} />
         </SheetSurface>

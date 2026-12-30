@@ -162,6 +162,16 @@ async function checkSidePanel(tab, origin) {
 
     await tab.evaluate(`${covered}.focus()`);
     await assertFocus(tab, `document.activeElement === ${covered}`);
+
+    // The demo's own row is wider than the real sheet's ever is.
+    const lastColumn = `document.querySelector('[data-testid="side-panel-covered-column"]')`;
+    await setSize(tab, 1920, 900);
+    await press(tab, 'Open short panel');
+    await waitUntil(
+        tab,
+        `Math.abs(${PANEL}.getBoundingClientRect().left - (${lastColumn}.getBoundingClientRect().left - 8)) <= 1`,
+        'The panel must start in the gap before the last column at 1920',
+    );
 }
 
 /** The sheet, push or panel on top, leaving out one that another covers. */
@@ -253,7 +263,25 @@ async function checkPanelPlace(tab, origin) {
         const last = `document.querySelector('[role="tabpanel"]')`;
         assert.equal(await takesFocus(controlIn(last)), false, `The covered column at ${width}`);
         assert.equal(await takesFocus(`document.querySelector('[role="tab"]')`), !desktop);
-        assert.equal(await takesFocus(controlIn(column('play'))), true, `Play at ${width}`);
+        const usable = desktop ? ['play', 'stats'] : ['play'];
+        for (const section of usable) {
+            const takes = await takesFocus(controlIn(column(section)));
+            assert.equal(takes, true, `${section} at ${width}`);
+        }
+
+        if (width !== 820 && width !== 1440) continue;
+        await tab.evaluate(
+            `addEventListener('click', ({ target }) => (window.tapped = target), true)`,
+        );
+        await touch(tab, controlIn(last));
+        await waitUntil(tab, `${TOP}.contains(window.tapped)`, 'A tap missed the panel');
+        await touch(tab, last, 200);
+        assert.equal(await tab.evaluate(`${last}.scrollTop`), 0, 'The covered column scrolled');
+        for (const section of usable) {
+            await touch(tab, column(section), 200);
+            await waitUntil(tab, `${column(section)}.scrollTop > 100`, `${section} never scrolled`);
+        }
+        await assertOpen(tab, 'Rest', 'the other columns are in use');
     }
 }
 
@@ -294,6 +322,19 @@ async function checkResizeKept(tab, origin) {
     await pressKey(tab, 'Enter');
     await waitUntil(tab, `!${TOP} && Boolean(${column('stats')})`, 'A tab never closed the panel');
     await assertFocus(tab, `document.activeElement.matches('[data-testid="sheet-tab-stats"]')`);
+
+    // An unsaved note, and Stats, whose column goes in narrower windows.
+    await openExampleSheet(tab, origin, 1440, 500);
+    await showTab(tab, 'character', 'Notes');
+    const note = `${column('character')}.querySelector('textarea')`;
+    await tab.evaluate(`${note}.focus()`);
+    await tab.send('Input.insertText', { text: 'Draft ' });
+    await tab.evaluate(`${column('stats')}.scrollTop = 150`);
+    await openFrom(tab, plateControl('hit-points'), 'Hit points');
+    for (const width of [820, 390, 1440]) await resizeOpen(tab, 'Hit points', width, 500);
+    await closeWithEscape(tab);
+    assert.ok(await tab.evaluate(`${note}.value.includes('Draft ')`), 'The note was lost');
+    await waitUntil(tab, `${column('stats')}.scrollTop === 150`, 'Stats lost its place');
 }
 
 /** Closing must focus the control that opened it, or what stands in for it now. */
@@ -320,6 +361,31 @@ async function checkFocusReturned(tab, origin) {
         await closeWithEscape(tab);
         await assertFocus(tab, `document.activeElement === ${plateControl('condition')}`);
     }
+
+    // The one mark on a compact plate stands for every other, such as Inspired.
+    await openExampleSheet(tab, origin, 820);
+    await openFrom(tab, plateControl('condition'), 'Status');
+    await press(tab, 'Custom');
+    await waitUntil(tab, `Boolean(${field('Name')})`, 'Add condition never opened');
+    await tab.evaluate(`${field('Name')}.focus()`);
+    await tab.send('Input.insertText', { text: 'Slowed' });
+    await press(tab, 'Add Slowed');
+    await waitUntil(tab, `Boolean(${plateStatus('condition:slowed')})`, 'The mark never came');
+
+    // Another of its controls opens Status afresh, and focus goes in again.
+    await openFrom(tab, plateStatus('inspiration'), 'Status');
+    await press(tab, 'Custom');
+    await assertOpen(tab, 'Add condition', 'opened from Status');
+    await openFrom(tab, plateStatus('condition:slowed'), 'Status');
+    await openFrom(tab, plateStatus('inspiration'), 'Status');
+    await resizeOpen(tab, 'Status', 844, 390);
+    await waitUntil(
+        tab,
+        `!${plateStatus('inspiration')} && ${plateStatus('condition:slowed')}.ariaExpanded === 'true'`,
+        'The compact plate must ring its one mark',
+    );
+    await closeWithEscape(tab);
+    await assertFocus(tab, `document.activeElement === ${plateStatus('condition:slowed')}`);
 }
 
 /** A pad opened from a pad closes first, and leaves the one under it as it was. */
@@ -365,6 +431,26 @@ async function checkNested(tab, origin) {
 async function press(tab, label) {
     await tab.evaluate(`${button(label)}.focus()`);
     await pressKey(tab, 'Enter');
+}
+
+/**
+ * Puts a finger on the middle of an element, and drags it up unless `distance` is 0.
+ *
+ * @param tab - The browser tab.
+ * @param element - The element, as an expression.
+ * @param distance - How far to drag, in points. Defaults to 0, for a tap.
+ */
+async function touch(tab, element, distance = 0) {
+    const { x, y } = await tab.evaluate(`(() => {
+        const box = ${element}.getBoundingClientRect();
+        return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    })()`);
+    const send = (type, touchPoints) => tab.send('Input.dispatchTouchEvent', { type, touchPoints });
+    await send('touchStart', [{ x, y }]);
+    for (let moved = 40; moved <= distance; moved += 40) {
+        await send('touchMove', [{ x, y: y - moved }]);
+    }
+    await send('touchEnd', []);
 }
 
 /** Clicks the middle of an element, `fromTop` points down it. */
