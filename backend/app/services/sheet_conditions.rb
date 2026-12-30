@@ -43,7 +43,7 @@ class SheetConditions
   # spell effects such as Bless stay out.
   def active_effects
     effects = @character.character_effects.select do |effect|
-      !effect.is_concentration && effect.state.empty? && (effect.condition || effect.source_kind == "manual")
+      !effect.is_concentration && effect.state.empty? && (effect.condition_id || effect.source_kind == "manual")
     end
     effects.sort_by(&:id)
   end
