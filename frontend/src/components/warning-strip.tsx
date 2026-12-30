@@ -10,6 +10,7 @@ type WarningStripProps = {
     detail: string;
     action?: string;
     warningId?: string;
+    inBlock?: boolean;
 };
 
 /**
@@ -21,10 +22,17 @@ type WarningStripProps = {
  *   warning with nothing to press.
  * @param props.warningId - What tells this warning from the others on the page. With it,
  *   `findWarningTwin` can find the button again after the strip is drawn somewhere else.
+ * @param props.inBlock - Whether it's inside a block, whose surface is already the card color.
  */
-export function WarningStrip({ lead, detail, action, warningId }: WarningStripProps) {
+export function WarningStrip({
+    lead,
+    detail,
+    action,
+    warningId,
+    inBlock = false,
+}: WarningStripProps) {
     return (
-        <View role="note" testID="warning-strip" style={styles.strip}>
+        <View role="note" testID="warning-strip" style={[styles.strip, inBlock && styles.inBlock]}>
             <View style={styles.icon}>
                 <WarningIcon size={16} color={colors.accentText} />
             </View>
@@ -83,6 +91,9 @@ const styles = StyleSheet.create({
         backgroundColor: colors.card,
         borderLeftWidth: 4,
         borderLeftColor: colors.accentText,
+    },
+    inBlock: {
+        backgroundColor: colors.wash,
     },
     icon: {
         marginTop: 1,

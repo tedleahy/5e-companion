@@ -1,6 +1,7 @@
 import { Link } from 'expo-router';
 import { useId, useRef, useState } from 'react';
 import {
+    KeyboardAvoidingView,
     Platform,
     ScrollView,
     StyleSheet,
@@ -211,68 +212,84 @@ function SheetView({ id, initialTab }: Required<CharacterSheetScreenProps>) {
 
     return (
         <Paper>
-            <SafeAreaView
-                // The plate and strip reach the sides of the window, so they and the body pad themselves.
-                edges={['top']}
-                mode={separateHeader ? 'margin' : 'padding'}
+            {/* An edge-to-edge app isn't resized for the keyboard, which would cover the notes. */}
+            <KeyboardAvoidingView
+                testID="sheet-keyboard-space"
+                behavior="padding"
                 style={styles.safeArea}
             >
-                {separateHeader && header}
-                <ScrollView
-                    ref={scrollRef}
-                    testID="sheet-scroll"
-                    style={[styles.scroll, Platform.OS === 'web' && webScrollStyle(headerHeight)]}
-                    contentContainerStyle={[
-                        columns ? styles.exactHeight : styles.grow,
-                        separateHeader && { paddingTop: headerHeight },
-                    ]}
-                    keyboardShouldPersistTaps="handled"
-                    stickyHeaderIndices={separateHeader ? undefined : [0]}
-                    // The columns do the scrolling on a wide sheet. A browser has nothing to scroll
-                    // here then, and turning it off would also turn off pinch zoom.
-                    scrollEnabled={!columns || Platform.OS === 'web'}
-                    onScroll={data && !wide ? handleScroll : undefined}
-                    scrollEventThrottle={16}
-                    onLayout={handleScrollLayout}
-                    onContentSizeChange={handleContentSizeChange}
-                    onTouchStart={scroll.onTouchStart}
+                <SafeAreaView
+                    // The plate and strip reach the sides of the window, so they and the body pad themselves.
+                    edges={['top']}
+                    mode={separateHeader ? 'margin' : 'padding'}
+                    style={styles.safeArea}
                 >
-                    {!separateHeader && header}
-                    <View style={[columns ? styles.columnsArea : styles.grow, sidePadding]}>
-                        <View
-                            ref={bodyRef}
-                            testID="sheet-body"
-                            tabIndex={-1}
-                            style={[
-                                styles.body,
-                                columns ? styles.columns : [sheetBodyStyle, styles.grow],
-                                columns && breakpoint === 'desktop' && styles.desktopColumns,
-                                !data && wide && styles.wideMessage,
-                                !data && breakpoint === 'desktop' && styles.desktopMessage,
-                            ]}
-                        >
-                            {data ? (
-                                <FocusKeeper within={bodyRef} onFocusRemoved={followBodyControl}>
-                                    {!wide && <Warnings warnings={data.warnings} />}
-                                    <SheetColumns
-                                        sheet={data}
-                                        layout={breakpoint}
-                                        tab={tab}
-                                        panelId={panelId}
-                                        positionsRef={positionsRef}
-                                    />
-                                </FocusKeeper>
-                            ) : (
-                                <CardScaleProvider wide={wide}>
-                                    <MissingSheet error={error} onRetry={retry} />
-                                </CardScaleProvider>
-                            )}
+                    {separateHeader && header}
+                    <ScrollView
+                        ref={scrollRef}
+                        testID="sheet-scroll"
+                        style={[
+                            styles.scroll,
+                            Platform.OS === 'web' && webScrollStyle(headerHeight),
+                        ]}
+                        contentContainerStyle={[
+                            columns ? styles.exactHeight : styles.grow,
+                            separateHeader && { paddingTop: headerHeight },
+                        ]}
+                        keyboardShouldPersistTaps="handled"
+                        stickyHeaderIndices={separateHeader ? undefined : [0]}
+                        // The columns do the scrolling on a wide sheet. A browser has nothing to scroll
+                        // here then, and turning it off would also turn off pinch zoom.
+                        scrollEnabled={!columns || Platform.OS === 'web'}
+                        onScroll={data && !wide ? handleScroll : undefined}
+                        scrollEventThrottle={16}
+                        onLayout={handleScrollLayout}
+                        onContentSizeChange={handleContentSizeChange}
+                        onTouchStart={scroll.onTouchStart}
+                    >
+                        {!separateHeader && header}
+                        <View style={[columns ? styles.columnsArea : styles.grow, sidePadding]}>
+                            <View
+                                ref={bodyRef}
+                                testID="sheet-body"
+                                tabIndex={-1}
+                                style={[
+                                    styles.body,
+                                    columns ? styles.columns : [sheetBodyStyle, styles.grow],
+                                    columns && breakpoint === 'desktop' && styles.desktopColumns,
+                                    !data && wide && styles.wideMessage,
+                                    !data && breakpoint === 'desktop' && styles.desktopMessage,
+                                ]}
+                            >
+                                {data ? (
+                                    <FocusKeeper
+                                        within={bodyRef}
+                                        onFocusRemoved={followBodyControl}
+                                    >
+                                        {!wide && <Warnings warnings={data.warnings} />}
+                                        <SheetColumns
+                                            sheet={data}
+                                            layout={breakpoint}
+                                            tab={tab}
+                                            panelId={panelId}
+                                            pageRef={scrollRef}
+                                            positionsRef={positionsRef}
+                                        />
+                                    </FocusKeeper>
+                                ) : (
+                                    <CardScaleProvider wide={wide}>
+                                        <MissingSheet error={error} onRetry={retry} />
+                                    </CardScaleProvider>
+                                )}
+                            </View>
                         </View>
-                    </View>
-                    {/* Lets the end of the page scroll clear of the system navigation bar. */}
-                    {!columns && <SafeAreaView testID="sheet-bottom-inset" edges={['bottom']} />}
-                </ScrollView>
-            </SafeAreaView>
+                        {/* Lets the end of the page scroll clear of the system navigation bar. */}
+                        {!columns && (
+                            <SafeAreaView testID="sheet-bottom-inset" edges={['bottom']} />
+                        )}
+                    </ScrollView>
+                </SafeAreaView>
+            </KeyboardAvoidingView>
         </Paper>
     );
 }

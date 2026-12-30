@@ -14,10 +14,10 @@ const MAX_LEVEL = 20;
 
 /**
  * The Character tab: leveling up, what the character can do and where it came from, who they are,
- * and the player's notes. Leaves out a block with nothing in it.
+ * and the player's notes. Leaves out a block with nothing in it, apart from the notes.
  */
 export function CharacterTab({ sheet }: { sheet: CharacterSheet }) {
-    const { classes, total_level, level_up_draft, feature_groups, notes } = sheet;
+    const { classes, total_level, level_up_draft, feature_groups } = sheet;
 
     return (
         <>
@@ -41,7 +41,7 @@ export function CharacterTab({ sheet }: { sheet: CharacterSheet }) {
             )}
             {feature_groups.length > 0 && <Features groups={feature_groups} />}
             <About sheet={sheet} />
-            {!!notes && <Notes notes={notes} />}
+            <Notes sheet={sheet} />
         </>
     );
 }

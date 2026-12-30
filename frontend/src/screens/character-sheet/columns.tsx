@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from 'react';
+import { useRef, type ReactNode, type RefObject } from 'react';
 import {
     Platform,
     ScrollView,
@@ -12,6 +12,7 @@ import type { CharacterSheet } from '@/api/character-sheet';
 import { hasSpellAccess, sheetSections, type SheetTab } from '@/components/sheet-tabs';
 import type { Breakpoint } from '@/hooks/use-breakpoint';
 
+import { SectionMoverContext } from './section-mover';
 import { useSectionScroll, type ScrollPositions } from './section-scroll';
 import { SECTION_CONTENT } from './sections';
 import { Warnings } from './warnings';
@@ -21,6 +22,7 @@ type SheetColumnsProps = {
     layout: Breakpoint;
     tab: SheetTab;
     panelId: string;
+    pageRef: RefObject<ScrollViewInstance | null>;
     positionsRef: ScrollPositions;
 };
 
@@ -36,9 +38,17 @@ type SheetColumnsProps = {
  * @param props.layout - The window's layout.
  * @param props.tab - The selected tab, from `selectedSheetTab` for the same layout.
  * @param props.panelId - The id for the selected tab's section, which the tab's `aria-controls` names.
+ * @param props.pageRef - The phone's scroller, which moves its one section.
  * @param props.positionsRef - Where each section is scrolled to, which the phone's scroller shares.
  */
-export function SheetColumns({ sheet, layout, tab, panelId, positionsRef }: SheetColumnsProps) {
+export function SheetColumns({
+    sheet,
+    layout,
+    tab,
+    panelId,
+    pageRef,
+    positionsRef,
+}: SheetColumnsProps) {
     const { permanent, tabs } = sheetSections(layout, hasSpellAccess(sheet));
     const sections = [...permanent, ...tabs.filter(({ key }) => key === tab)];
     const scrolls = layout !== 'phone';
@@ -53,6 +63,7 @@ export function SheetColumns({ sheet, layout, tab, panelId, positionsRef }: Shee
                 label={label}
                 panelId={key === tab ? panelId : undefined}
                 scrolls={scrolls}
+                pageRef={pageRef}
                 positionsRef={positionsRef}
             >
                 {/* Play never leaves a wide screen, so a tab switch can't hide them here. */}
@@ -68,6 +79,7 @@ type ColumnProps = {
     label: string;
     panelId?: string;
     scrolls: boolean;
+    pageRef: RefObject<ScrollViewInstance | null>;
     positionsRef: ScrollPositions;
     children: ReactNode;
 };
@@ -80,12 +92,31 @@ type ColumnProps = {
  * @param props.label - The section's name, for screen readers.
  * @param props.panelId - The id to give the selected tab's section. Left out for the others.
  * @param props.scrolls - Whether it scrolls on its own, rather than with the page.
+ * @param props.pageRef - What scrolls it otherwise.
  * @param props.positionsRef - Where each section is scrolled to.
  * @param props.children - The section's blocks.
  */
-function Column({ section, label, panelId, scrolls, positionsRef, children }: ColumnProps) {
+function Column({
+    section,
+    label,
+    panelId,
+    scrolls,
+    pageRef,
+    positionsRef,
+    children,
+}: ColumnProps) {
     const scrollRef = useRef<ScrollViewInstance>(null);
     const scroll = useSectionScroll({ scrollRef, positionsRef, section, active: scrolls });
+
+    const moveBy = (distance: number) => {
+        const scroller = (scrolls ? scrollRef : pageRef).current;
+        // React Native Web reports a scroll late, so ask the browser.
+        const y =
+            Platform.OS === 'web'
+                ? ((scroller as unknown as Element | null)?.scrollTop ?? 0)
+                : (positionsRef.current[section] ?? 0);
+        scroller?.scrollTo({ y: y + distance, animated: false });
+    };
 
     return (
         <ScrollView
@@ -108,7 +139,7 @@ function Column({ section, label, panelId, scrolls, positionsRef, children }: Co
             // would stop a finger from scrolling at all.
             scrollEnabled={scrolls || Platform.OS === 'web'}
         >
-            {children}
+            <SectionMoverContext value={moveBy}>{children}</SectionMoverContext>
             {/* Lets the end of the column scroll clear of the system navigation bar. */}
             {scrolls && <SafeAreaView testID="sheet-bottom-inset" edges={['bottom']} />}
         </ScrollView>

@@ -160,7 +160,9 @@ function errorReply(status) {
  * - `widths`: the window widths to check instead of `WIDTHS`, for a state that only some layouts
  *   have or that's tightest at another width.
  * - `unset`: a setting to open the page without, such as `EXPO_PUBLIC_API_TOKEN`.
- * - `type`: types `text` into the input whose `aria-label` is `into`, then waits for `shows`.
+ * - `height`: how tall the window starts, in points, instead of 900. A phone's plate shrinks when typing
+ *   scrolls the page, then grows back at any moment as the window grows. Starting tall avoids both.
+ * - `type`: types `text` into the field whose `aria-label` is `into`, then waits for `shows`.
  * - `click`: clicks `selector`, then waits for `waitFor` (a CSS selector) or `shows` (text).
  * - `scroll`: scrolls `selector` to `y` (optionally appending a `fillHeight`-tall hidden spacer in
  *   `fillSelector` when the page is too short to scroll), waits for `waitFor`, and skips
