@@ -1,37 +1,54 @@
-import { useLayoutEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useLayoutEffect, useRef } from 'react';
+
+import { colors } from '@/theme';
 
 import type { ModalPortalProps } from './modal-portal';
 
 /**
- * Presents modal sheet content in a fixed `document.body` portal on the web, avoiding React Native
- * Web's `<Modal>` wrapper dialogs and extra focus-bracket tab stops.
+ * The web's modal layer: a `<dialog>`, because `showModal()` makes the page behind it inert, moves
+ * focus in, and gives focus back to the opener on `close()`.
  *
- * @param props.onRequestClose - Unused on the web, where `BottomSheet` handles Escape directly.
- * @param props.children - The scrim and sheet content.
+ * @param props.label - The dialog's name for screen readers.
+ * @param props.onDismiss - Called for Escape or a tap on the scrim.
+ * @param props.children - The sheet.
  */
-export function ModalPortal({ children }: ModalPortalProps) {
-    const [host] = useState<HTMLDivElement | null>(() => {
-        if (typeof document === 'undefined' || typeof document.createElement !== 'function') {
-            return null;
-        }
-        const element = document.createElement('div');
-        element.dataset.testid = 'bottom-sheet-portal';
-        Object.assign(element.style, {
-            position: 'fixed',
-            inset: '0',
-            zIndex: '1000',
-            display: 'flex',
-            flexDirection: 'column',
-        });
-        return element;
-    });
+export function ModalPortal({ label, onDismiss, children }: ModalPortalProps) {
+    const dialogRef = useRef<HTMLDialogElement>(null);
 
     useLayoutEffect(() => {
-        if (!host || !document.body) return;
-        document.body.appendChild(host);
-        return () => host.remove();
-    }, [host]);
+        const dialog = dialogRef.current;
+        dialog?.showModal();
+        // Removing an open dialog drops focus to the page. Closing it first returns it to the opener.
+        return () => dialog?.close();
+    }, []);
 
-    return host ? createPortal(children, host) : null;
+    return (
+        <dialog
+            ref={dialogRef}
+            aria-label={label}
+            onCancel={(event) => {
+                event.preventDefault();
+                onDismiss();
+            }}
+            // A tap that reaches the dialog itself missed the sheet, so it was on the scrim.
+            onClick={(event) => {
+                if (event.target === event.currentTarget) onDismiss();
+            }}
+            style={{
+                display: 'flex',
+                flexDirection: 'column',
+                boxSizing: 'border-box',
+                width: '100%',
+                height: '100%',
+                maxWidth: 'none',
+                maxHeight: 'none',
+                margin: 0,
+                padding: 0,
+                border: 0,
+                background: colors.scrim,
+            }}
+        >
+            {children}
+        </dialog>
+    );
 }

@@ -327,7 +327,8 @@ describe('ComponentLibrary', () => {
             if (!section) {
                 for (const name of sections) covered.add(name);
             } else {
-                for (const name of section.split(',')) covered.add(name);
+                // `SidePanel:footer` opens one of a section's examples.
+                for (const name of section.split(',')) covered.add(name.split(':')[0]);
             }
         }
 
@@ -436,7 +437,6 @@ describe('ComponentLibrary', () => {
 
         expect(screen.getByTestId('full-width-demo')).toBeOnTheScreen();
 
-        // Static specimens don't claim to be open dialogs; opening the interactive demo does.
         expect(screen.queryByLabelText('Hit points')).toBeNull();
 
         await fireEvent.press(screen.getByRole('button', { name: 'Open short panel' }));

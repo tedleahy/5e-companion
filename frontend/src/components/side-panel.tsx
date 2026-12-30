@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useRef, type ReactNode, type RefObject } from 'react';
 import {
+    AccessibilityInfo,
     BackHandler,
     Platform,
     Pressable,
@@ -9,10 +10,8 @@ import {
     useWindowDimensions,
     View,
     type DimensionValue,
-    type StyleProp,
     type ViewInstance,
     type ViewProps,
-    type ViewStyle,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -26,8 +25,6 @@ import { useBreakpoint, type Breakpoint } from '@/hooks/use-breakpoint';
 import { usePressFeedback } from '@/hooks/use-press-feedback';
 import { scaleText, useTextScale } from '@/hooks/use-text-scale';
 import { colors, dropShadow, fonts, typography } from '@/theme';
-
-import { useDialogFocus, useScrollableBodyFocus } from './sheet-containers/dialog-focus';
 
 /** Windows shorter than this collapse the panel header to one row, matching `WideSheetPlate`. */
 const MIN_TALL_HEIGHT = 480;
@@ -47,107 +44,88 @@ function defaultPanelWidth(breakpoint: Breakpoint, windowWidth: number): Dimensi
 }
 
 /**
- * Native props that block pointer hits and screen-reader focus from reaching a column covered by an
- * open `SidePanel`. Combine with `coveredContentStyle(open)` on an inner view inside the column
- * slot (to block Android hardware keyboard traversal without collapsing the column width) and
- * `SidePanel`'s `coveredRefs` for web `inert`.
+ * Props for a view inside a column that keep its controls out of reach while a `SidePanel` covers
+ * them. The column itself keeps its width, and its contents stay mounted.
  *
- * @param covered - Whether a side panel currently covers this column.
+ * @param covered - Whether a side panel is over the column.
  */
-export function coveredAreaProps(
-    covered: boolean,
-): Pick<
-    ViewProps,
-    | 'pointerEvents'
-    | 'importantForAccessibility'
-    | 'accessibilityElementsHidden'
-    | 'aria-hidden'
-    | 'collapsable'
-> {
-    return {
-        pointerEvents: covered ? 'none' : 'auto',
-        importantForAccessibility: covered ? 'no-hide-descendants' : 'auto',
-        accessibilityElementsHidden: covered,
-        'aria-hidden': covered || undefined,
-        // Keeps Android Fabric from flattening this host View and dropping importantForAccessibility.
-        collapsable: false,
-    };
+export function coveredProps(covered: boolean): ViewProps {
+    // The browser would lose the column's scroll position with `display: none`.
+    if (Platform.OS === 'web') return { inert: covered } as ViewProps;
+    return { style: covered && styles.covered };
 }
 
-/**
- * Style applied to an inner wrapper inside a covered column slot while `SidePanel` is open. On
- * Android and iOS, `display: 'none'` maps to `View.INVISIBLE` in Fabric, preventing hardware
- * keyboard Tab/Enter and TalkBack from reaching covered controls while the outer column slot keeps
- * its flex width and React children stay mounted. Returns `undefined` on web, where `inert` handles
- * exclusion.
- *
- * @param covered - Whether a side panel currently covers this column.
- */
-export function coveredContentStyle(covered: boolean): ViewStyle | undefined {
-    return covered && Platform.OS !== 'web' ? styles.hiddenNative : undefined;
-}
-
-type SidePanelSurfaceProps = {
+type SidePanelProps = {
+    open: boolean;
+    onClose: () => void;
     title: string;
     subtitle?: string;
     headerExtra?: ReactNode;
     closeLabel?: string;
     headingLevel?: HeadingLevel;
-    compact?: boolean;
-    onClose?: () => void;
+    width?: DimensionValue;
+    topOffset?: number;
+    returnFocusTo: RefObject<ViewInstance | null>;
     footer?: ReactNode;
-    closeButtonRef?: RefObject<ViewInstance | null>;
-    dialogRef?: RefObject<ViewInstance | null>;
-    dialogProps?: ViewProps;
-    safeBottom?: boolean;
-    style?: StyleProp<ViewStyle>;
     children: ReactNode;
 };
 
 /**
- * The visual chrome of a wide side panel: structural header with Close (`×`), title, optional
- * subtitle and extra control, scrolling body on `Paper`, and optional pinned footer. Carries no
- * dialog role on its own so static library specimens are not open dialogs.
+ * Side panel over the last column from 720 points. It isn't modal, so the other columns stay in use.
+ * Give each logical panel its own `key`, so that replacing one moves focus into the next.
  *
- * @param props.title - Heading text shown in the header plate.
- * @param props.subtitle - Optional character name shown under the title in tall windows.
- * @param props.headerExtra - Optional header control, under the title normally or beside it when compact.
- * @param props.closeLabel - Accessible name for the Close icon button. Defaults to `'Close'`.
- * @param props.headingLevel - Semantic heading depth for `title`. Defaults to `2`.
- * @param props.compact - Collapses the header to one row without subtitle. Defaults to `height < 480`.
- * @param props.onClose - Called when Close is pressed.
- * @param props.footer - Optional non-scrolling footer pinned below the body.
- * @param props.closeButtonRef - Optional ref attached to the Close icon button.
- * @param props.dialogRef - Optional ref attached to the outer panel container when rendered live.
- * @param props.dialogProps - Optional dialog semantics passed by `SidePanel`.
- * @param props.safeBottom - Whether to add bottom safe-area spacing for live full-height panels.
- * @param props.style - Optional positioning styles on the outer panel frame.
- * @param props.children - The scrolling body content.
+ * @param props.open - Whether the panel is open.
+ * @param props.onClose - Called when the player closes the panel.
+ * @param props.title - The heading, and the dialog's name for screen readers.
+ * @param props.subtitle - The character's name under the title, dropped in short windows.
+ * @param props.headerExtra - An extra header control, such as Rest's short and long switch.
+ * @param props.closeLabel - The Close button's name. Defaults to `'Close'`.
+ * @param props.headingLevel - The heading's level. Defaults to 2.
+ * @param props.width - Overrides the width worked out from the window.
+ * @param props.topOffset - Space left above the panel, in points. Defaults to 0.
+ * @param props.returnFocusTo - What gets focus when the panel closes, usually its opener.
+ * @param props.footer - An action row pinned below the body.
+ * @param props.children - The scrolling body.
  */
-export function SidePanelSurface({
+export function SidePanel({ open, ...props }: SidePanelProps) {
+    return open ? <OpenSidePanel {...props} /> : null;
+}
+
+function OpenSidePanel({
+    onClose,
     title,
     subtitle,
     headerExtra,
     closeLabel = 'Close',
     headingLevel = 2,
-    compact: compactProp,
-    onClose,
+    width,
+    topOffset = 0,
+    returnFocusTo,
     footer,
-    closeButtonRef,
-    dialogRef,
-    dialogProps,
-    safeBottom = false,
-    style,
     children,
-}: SidePanelSurfaceProps) {
-    const { height } = useWindowDimensions();
-    const compact = compactProp ?? height < MIN_TALL_HEIGHT;
+}: Omit<SidePanelProps, 'open'>) {
+    const window = useWindowDimensions();
+    const breakpoint = useBreakpoint();
+    const compact = window.height < MIN_TALL_HEIGHT;
     const titleScale = useTextScale(MAX_TITLE_SCALE);
     const { pressed, focusVisible, handlers } = usePressFeedback();
-    const { scrollProps, focusRingStyle } = useScrollableBodyFocus(true);
+    const closeRef = useRef<ViewInstance>(null);
+    const dismiss = usePanelFocus({ closeRef, returnFocusTo, onClose });
+
+    const handleKeyDown = (event: { key: string; defaultPrevented: boolean }) => {
+        if (event.key === 'Escape' && !event.defaultPrevented) dismiss();
+    };
 
     return (
-        <View ref={dialogRef} {...dialogProps} style={[styles.frame, style]}>
+        <View
+            role="dialog"
+            aria-label={title}
+            style={[
+                styles.frame,
+                { width: width ?? defaultPanelWidth(breakpoint, window.width), top: topOffset },
+            ]}
+            {...(Platform.OS === 'web' && ({ tabIndex: -1, onKeyDown: handleKeyDown } as object))}
+        >
             <Paper style={styles.flex}>
                 <View
                     testID="side-panel-header"
@@ -155,11 +133,11 @@ export function SidePanelSurface({
                 >
                     <View style={[styles.headerRow, compact && styles.headerRowCompact]}>
                         <Pressable
-                            ref={closeButtonRef}
+                            ref={closeRef}
                             role="button"
                             aria-label={closeLabel}
                             hitSlop={CLOSE_HIT_SLOP}
-                            onPress={onClose}
+                            onPress={dismiss}
                             {...handlers}
                             style={[
                                 styles.closeButton,
@@ -202,8 +180,7 @@ export function SidePanelSurface({
 
                 <ScrollView
                     testID="side-panel-body"
-                    {...scrollProps}
-                    style={[styles.body, focusRingStyle]}
+                    style={styles.body}
                     contentContainerStyle={styles.bodyContent}
                     keyboardShouldPersistTaps="handled"
                 >
@@ -219,130 +196,80 @@ export function SidePanelSurface({
                     </View>
                 )}
             </Paper>
-            {safeBottom && <SafeAreaView edges={['bottom']} style={styles.safeBottom} />}
+            <SafeAreaView edges={['bottom']} style={styles.safeBottom} />
         </View>
     );
 }
 
-type SidePanelProps = {
-    open: boolean;
-    onClose: () => void;
-    title: string;
-    subtitle?: string;
-    headerExtra?: ReactNode;
-    closeLabel?: string;
-    headingLevel?: HeadingLevel;
-    compact?: boolean;
-    width?: DimensionValue;
-    topOffset?: number;
-    coveredRefs?: readonly RefObject<ViewInstance | null>[];
-    returnFocusTo?: RefObject<ViewInstance | null>;
-    footer?: ReactNode;
-    testID?: string;
-    children: ReactNode;
-};
-
 /**
- * Non-modal side panel for tablets and desktops (`720` points and up). Covers the last column
- * without a scrim or focus trap so neighboring columns stay usable, while marking `coveredRefs`
- * inert on the web.
- *
- * Caller contract for focus and replacement:
- * - Pass a distinct React `key` per logical panel when another opener replaces the contents so
- *   focus enters the new panel and dismissal returns focus to that newer opener.
- * - Pass `returnFocusTo` pointing at the opening control to support native hardware-keyboard and
- *   screen-reader focus return on Close or Android Back.
- * - Closing the panel externally (such as choosing a tab) leaves focus on that external control.
- * - Apply `coveredAreaProps(open)` and `coveredContentStyle(open)` to an inner view inside each
- *   covered column slot on native, and pass the column refs in `coveredRefs` for web `inert`.
- *
- * @param props.open - Whether the panel is open.
- * @param props.onClose - Called when the player closes the panel.
- * @param props.title - Accessible dialog name (`aria-label`) and header heading text.
- * @param props.subtitle - Optional character name under the title (hidden below `480` tall).
- * @param props.headerExtra - Optional extra header control (such as Rest's short/long switch).
- * @param props.closeLabel - Accessible name for the Close icon button. Defaults to `'Close'`.
- * @param props.headingLevel - Semantic heading depth for `title`. Defaults to `2`.
- * @param props.compact - Overrides the short-window one-row header. Defaults to `height < 480`.
- * @param props.width - Optional width override for aligning to measured column bounds.
- * @param props.topOffset - Optional top offset in points (such as below a tablet strip). Defaults to `0`.
- * @param props.coveredRefs - Refs to covered DOM regions marked `inert` on web while open.
- * @param props.returnFocusTo - Optional opener ref to focus on Close, Escape, or Android Back.
- * @param props.footer - Optional non-scrolling footer pinned below the body.
- * @param props.testID - Optional test identifier on the dialog container.
- * @param props.children - The scrolling body content.
+ * Moves focus to Close when the panel opens and back when it closes, and closes it for Android Back.
+ * Returns the function that closes it.
  */
-export function SidePanel({
-    open,
-    onClose,
-    title,
-    width,
-    topOffset = 0,
-    coveredRefs,
+function usePanelFocus({
+    closeRef,
     returnFocusTo,
-    testID,
-    ...surfaceProps
-}: SidePanelProps) {
-    const breakpoint = useBreakpoint();
-    const { width: windowWidth } = useWindowDimensions();
-    const panelRef = useRef<ViewInstance>(null);
-    const closeButtonRef = useRef<ViewInstance>(null);
-    const handleClose = useEffectEvent(onClose);
-    const markDismissed = useDialogFocus({
-        open,
-        modal: false,
-        containerRef: panelRef,
-        nativeFocusRef: closeButtonRef,
-        returnFocusTo,
-        coveredRefs,
-        onClose,
-    });
-
+    onClose,
+}: {
+    closeRef: RefObject<ViewInstance | null>;
+    returnFocusTo: RefObject<ViewInstance | null>;
+    onClose: () => void;
+}) {
+    const dismissedRef = useRef(false);
     const dismiss = () => {
-        markDismissed();
+        dismissedRef.current = true;
         onClose();
     };
+    const handleBack = useEffectEvent(() => {
+        dismiss();
+        return true;
+    });
 
     useEffect(() => {
-        if (!open || Platform.OS !== 'android') return;
-        const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-            markDismissed();
-            handleClose();
-            return true;
-        });
-        return () => subscription.remove();
-    }, [open, markDismissed]);
+        dismissedRef.current = false;
+        focusView(closeRef.current);
+        const back =
+            Platform.OS === 'android'
+                ? BackHandler.addEventListener('hardwareBackPress', () => handleBack())
+                : null;
+        return () => {
+            back?.remove();
+            // Choosing a tab closes the panel too, and focus should stay on the tab then. A browser
+            // shows that by still having something focused.
+            const returns =
+                Platform.OS === 'web'
+                    ? document.activeElement === document.body
+                    : dismissedRef.current;
+            // eslint-disable-next-line react-hooks/exhaustive-deps -- wants the opener as it is now
+            if (returns) focusView(returnFocusTo.current);
+        };
+    }, [closeRef, returnFocusTo]);
 
-    if (!open) return null;
+    return dismiss;
+}
 
-    const resolvedWidth = width ?? defaultPanelWidth(breakpoint, windowWidth);
-    const webPanelProps = Platform.OS === 'web' ? ({ tabIndex: -1 } as object) : undefined;
-
-    return (
-        <SidePanelSurface
-            {...surfaceProps}
-            title={title}
-            onClose={dismiss}
-            closeButtonRef={closeButtonRef}
-            dialogRef={panelRef}
-            safeBottom
-            style={[styles.dialogPosition, { width: resolvedWidth, top: topOffset }]}
-            dialogProps={{
-                testID,
-                role: 'dialog',
-                'aria-label': title,
-                ...webPanelProps,
-            }}
-        />
-    );
+/** Gives a view keyboard and screen reader focus. */
+function focusView(view: ViewInstance | null) {
+    if (!view) return;
+    if (Platform.OS === 'web') {
+        (view as unknown as HTMLElement).focus({ preventScroll: true });
+        return;
+    }
+    requestAnimationFrame(() => {
+        // RN 0.88 ignores focus() on a View in Expo Go, but Android focuses one that gains this prop.
+        view.setNativeProps({ hasTVPreferredFocus: true });
+        requestAnimationFrame(() => view.setNativeProps({ hasTVPreferredFocus: false }));
+        AccessibilityInfo.sendAccessibilityEvent(view, 'focus');
+    });
 }
 
 const styles = StyleSheet.create({
     flex: { flex: 1 },
-    hiddenNative: { display: 'none' },
-    dialogPosition: { position: 'absolute', right: 0, bottom: 0, zIndex: 4 },
+    covered: { display: 'none' },
     frame: {
-        flex: 1,
+        position: 'absolute',
+        right: 0,
+        bottom: 0,
+        zIndex: 4,
         backgroundColor: colors.paper,
         borderLeftWidth: 2,
         borderLeftColor: colors.structural,

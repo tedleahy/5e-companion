@@ -1090,7 +1090,7 @@ async function wheel(tab, element, deltaY) {
 }
 
 /** The key codes DevTools needs to act on each key the tests press. */
-const KEY_CODES = { Tab: 9, Enter: 13, ArrowRight: 39 };
+const KEY_CODES = { Tab: 9, Enter: 13, Escape: 27, ArrowRight: 39 };
 
 /** Presses and releases a key in `KEY_CODES`, with modifiers such as `SHIFT` held down. */
 async function pressKey(tab, key, modifiers = 0) {
@@ -1173,4 +1173,9 @@ module.exports = {
     showTab,
     scrollToSkills,
     collapsePlate,
+    setSize,
+    pressKey,
+    waitUntil,
+    assertFocus,
+    SHIFT,
 };
