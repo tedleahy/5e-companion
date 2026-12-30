@@ -14,12 +14,7 @@ import {
 import { mockWebPage, type WebPage } from '@/test-utils/web-page';
 import { setWindow } from '@/test-utils/window';
 
-import { coveredProps, SidePanel, useSidePanelDismiss } from './side-panel';
-
-function BodyDismissAction() {
-    const dismiss = useSidePanelDismiss();
-    return <Pressable testID="body-action" onPress={() => dismiss?.()} />;
-}
+import { coveredProps, SidePanel } from './side-panel';
 
 /** Two controls that open panels, and a tab that closes them. */
 function Sheet() {
@@ -54,7 +49,6 @@ function Sheet() {
                 footer={(dismiss) => <Pressable testID="footer" onPress={dismiss} />}
             >
                 <Text>Body</Text>
-                <BodyDismissAction />
             </SidePanel>
         </View>
     );
@@ -201,14 +195,6 @@ describe('SidePanel', () => {
             await open('Rest');
             focus.mockClear();
             await fireEvent.press(screen.getByTestId('footer'));
-
-            expect(screen.queryByLabelText('Rest')).toBeNull();
-
-            expect(focused()?.testID).toBe('open-Rest');
-
-            await open('Rest');
-            focus.mockClear();
-            await fireEvent.press(screen.getByTestId('body-action'));
 
             expect(screen.queryByLabelText('Rest')).toBeNull();
 

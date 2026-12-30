@@ -64,17 +64,27 @@ async function checkBottomSheet(tab, origin) {
     await pressKey(tab, 'Escape');
     await assertClosed('Escape');
 
-    // A tap on the sheet or a drag from Quick note onto the scrim leaves it open and keeps text.
+    // A tap on the sheet or a cross-edge drag either way leaves it open and keeps the draft.
     await open();
     await tab.send('Input.insertText', { text: 'Keep me' });
     await clickAt(tab, `document.querySelector('[data-testid="bottom-sheet"]')`, 5);
     assert.ok(await tab.evaluate(`Boolean(${DIALOG})`), 'A tap on the sheet must leave it open');
-    await dragBetween(tab, noteInput, DIALOG, 5);
+    await dragBetween(tab, { element: noteInput }, { element: DIALOG, fromTop: 5 });
     assert.ok(await tab.evaluate(`Boolean(${DIALOG})`), 'Dragging to the scrim must leave it open');
     assert.equal(
         await tab.evaluate(`${noteInput}.value`),
         'Keep me',
         'Dragging to the scrim must preserve the draft',
+    );
+    await dragBetween(tab, { element: DIALOG, fromTop: 5 }, { element: noteInput });
+    assert.ok(
+        await tab.evaluate(`Boolean(${DIALOG})`),
+        'Dragging from the scrim onto the sheet must leave it open',
+    );
+    assert.equal(
+        await tab.evaluate(`${noteInput}.value`),
+        'Keep me',
+        'Dragging from the scrim onto the sheet must preserve the draft',
     );
     await clickAt(tab, DIALOG, 5);
     await assertClosed('The scrim');
@@ -158,16 +168,14 @@ async function clickAt(tab, element, fromTop) {
     }
 }
 
-/** Presses inside `fromElement`, drags to `toFromTop` points down `toElement`, and releases. */
-async function dragBetween(tab, fromElement, toElement, toFromTop) {
-    const { from, to } = await tab.evaluate(`(() => {
-        const a = ${fromElement}.getBoundingClientRect();
-        const b = ${toElement}.getBoundingClientRect();
-        return {
-            from: { x: a.x + a.width / 2, y: a.y + a.height / 2 },
-            to: { x: b.x + b.width / 2, y: b.y + ${toFromTop} },
-        };
-    })()`);
+/** Presses at `start` (center, or `fromTop` points down), drags to `end`, and releases. */
+async function dragBetween(tab, start, end) {
+    const point = ({ element, fromTop }) =>
+        `(() => {
+            const box = ${element}.getBoundingClientRect();
+            return { x: box.x + box.width / 2, y: ${fromTop == null ? 'box.y + box.height / 2' : `box.y + ${fromTop}`} };
+        })()`;
+    const { from, to } = await tab.evaluate(`({ from: ${point(start)}, to: ${point(end)} })`);
     await tab.send('Input.dispatchMouseEvent', {
         type: 'mousePressed',
         x: from.x,

@@ -1,12 +1,4 @@
-import {
-    createContext,
-    useContext,
-    useEffect,
-    useEffectEvent,
-    useRef,
-    type ReactNode,
-    type RefObject,
-} from 'react';
+import { useEffect, useEffectEvent, useRef, type ReactNode, type RefObject } from 'react';
 import {
     AccessibilityInfo,
     BackHandler,
@@ -61,17 +53,6 @@ export function coveredProps(covered: boolean): ViewProps {
     // The browser would lose the column's scroll position with `display: none`.
     if (Platform.OS === 'web') return { inert: covered } as ViewProps;
     return { style: covered && styles.covered };
-}
-
-const SidePanelDismissContext = createContext<(() => void) | null>(null);
-
-/**
- * Returns the enclosing `SidePanel`'s dismissal callback so an action inside its body or footer
- * closes the panel through the same path as Close and Back, returning focus to `returnFocusTo` on
- * native as well as web.
- */
-export function useSidePanelDismiss(): (() => void) | null {
-    return useContext(SidePanelDismissContext);
 }
 
 type SidePanelProps = {
@@ -136,90 +117,87 @@ function OpenSidePanel({
     };
 
     return (
-        <SidePanelDismissContext.Provider value={dismiss}>
-            <View
-                role="dialog"
-                aria-label={title}
-                style={[
-                    styles.frame,
-                    { width: width ?? defaultPanelWidth(breakpoint, window.width), top: topOffset },
-                ]}
-                {...(Platform.OS === 'web' &&
-                    ({ tabIndex: -1, onKeyDown: handleKeyDown } as object))}
-            >
-                <Paper style={styles.flex}>
-                    <View
-                        testID="side-panel-header"
-                        style={[styles.header, compact && styles.headerCompact]}
-                    >
-                        <View style={[styles.headerRow, compact && styles.headerRowCompact]}>
-                            <Pressable
-                                ref={closeRef}
-                                role="button"
-                                aria-label={closeLabel}
-                                hitSlop={CLOSE_HIT_SLOP}
-                                onPress={dismiss}
-                                {...handlers}
-                                style={[
-                                    styles.closeButton,
-                                    pressed && styles.closeButtonPressed,
-                                    focusVisible && focusRings.plate,
-                                ]}
-                            >
-                                <HitArea hitSlop={CLOSE_HIT_SLOP} />
-                                <Svg
-                                    aria-hidden
-                                    width={16}
-                                    height={16}
-                                    viewBox="0 0 16 16"
-                                    fill="none"
-                                    strokeWidth={1.8}
-                                >
-                                    <Path d="M4 4l8 8M12 4l-8 8" stroke={colors.onStructural} />
-                                </Svg>
-                            </Pressable>
-                            <View style={styles.identity}>
-                                <Heading
-                                    level={headingLevel}
-                                    numberOfLines={1}
-                                    allowFontScaling={false}
-                                    style={[styles.title, scaleText(TITLE_TEXT, titleScale)]}
-                                >
-                                    {title}
-                                </Heading>
-                                {!compact && subtitle != null && (
-                                    <Text style={styles.subtitle}>{subtitle}</Text>
-                                )}
-                            </View>
-                        </View>
-                        {headerExtra != null && (
-                            <View style={compact ? styles.headerExtraCompact : styles.headerExtra}>
-                                {headerExtra}
-                            </View>
-                        )}
-                    </View>
-
-                    <ScrollView
-                        testID="side-panel-body"
-                        style={styles.body}
-                        contentContainerStyle={styles.bodyContent}
-                        keyboardShouldPersistTaps="handled"
-                    >
-                        {children}
-                    </ScrollView>
-
-                    {footer != null && (
-                        <View
-                            testID="side-panel-footer"
-                            style={[styles.footer, compact && styles.footerCompact]}
+        <View
+            role="dialog"
+            aria-label={title}
+            style={[
+                styles.frame,
+                { width: width ?? defaultPanelWidth(breakpoint, window.width), top: topOffset },
+            ]}
+            {...(Platform.OS === 'web' && ({ tabIndex: -1, onKeyDown: handleKeyDown } as object))}
+        >
+            <Paper style={styles.flex}>
+                <View
+                    testID="side-panel-header"
+                    style={[styles.header, compact && styles.headerCompact]}
+                >
+                    <View style={[styles.headerRow, compact && styles.headerRowCompact]}>
+                        <Pressable
+                            ref={closeRef}
+                            role="button"
+                            aria-label={closeLabel}
+                            hitSlop={CLOSE_HIT_SLOP}
+                            onPress={dismiss}
+                            {...handlers}
+                            style={[
+                                styles.closeButton,
+                                pressed && styles.closeButtonPressed,
+                                focusVisible && focusRings.plate,
+                            ]}
                         >
-                            {typeof footer === 'function' ? footer(dismiss) : footer}
+                            <HitArea hitSlop={CLOSE_HIT_SLOP} />
+                            <Svg
+                                aria-hidden
+                                width={16}
+                                height={16}
+                                viewBox="0 0 16 16"
+                                fill="none"
+                                strokeWidth={1.8}
+                            >
+                                <Path d="M4 4l8 8M12 4l-8 8" stroke={colors.onStructural} />
+                            </Svg>
+                        </Pressable>
+                        <View style={styles.identity}>
+                            <Heading
+                                level={headingLevel}
+                                numberOfLines={1}
+                                allowFontScaling={false}
+                                style={[styles.title, scaleText(TITLE_TEXT, titleScale)]}
+                            >
+                                {title}
+                            </Heading>
+                            {!compact && subtitle != null && (
+                                <Text style={styles.subtitle}>{subtitle}</Text>
+                            )}
+                        </View>
+                    </View>
+                    {headerExtra != null && (
+                        <View style={compact ? styles.headerExtraCompact : styles.headerExtra}>
+                            {headerExtra}
                         </View>
                     )}
-                </Paper>
-                <SafeAreaView edges={['bottom']} style={styles.safeBottom} />
-            </View>
-        </SidePanelDismissContext.Provider>
+                </View>
+
+                <ScrollView
+                    testID="side-panel-body"
+                    style={styles.body}
+                    contentContainerStyle={styles.bodyContent}
+                    keyboardShouldPersistTaps="handled"
+                >
+                    {children}
+                </ScrollView>
+
+                {footer != null && (
+                    <View
+                        testID="side-panel-footer"
+                        style={[styles.footer, compact && styles.footerCompact]}
+                    >
+                        {typeof footer === 'function' ? footer(dismiss) : footer}
+                    </View>
+                )}
+            </Paper>
+            <SafeAreaView edges={['bottom']} style={styles.safeBottom} />
+        </View>
     );
 }
 

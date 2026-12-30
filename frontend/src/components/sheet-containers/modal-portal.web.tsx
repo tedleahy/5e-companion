@@ -17,7 +17,6 @@ const CLEAR_BACKDROP_CSS = 'dialog[data-sheet-modal]::backdrop { background: non
  */
 export function ModalPortal({ label, onDismiss, children }: ModalPortalProps) {
     const dialogRef = useRef<HTMLDialogElement>(null);
-    const pointerDownOnScrimRef = useRef(false);
 
     useLayoutEffect(() => {
         const dialog = dialogRef.current;
@@ -37,15 +36,6 @@ export function ModalPortal({ label, onDismiss, children }: ModalPortalProps) {
                     event.preventDefault();
                     onDismiss();
                 }}
-                onPointerDown={(event) => {
-                    pointerDownOnScrimRef.current = event.target === event.currentTarget;
-                }}
-                // Only dismiss when the gesture both starts and finishes on the scrim, not a drag out of the sheet.
-                onClick={(event) => {
-                    const startedOnScrim = pointerDownOnScrimRef.current;
-                    pointerDownOnScrimRef.current = false;
-                    if (startedOnScrim && event.target === event.currentTarget) onDismiss();
-                }}
                 style={{
                     display: 'flex',
                     flexDirection: 'column',
@@ -57,9 +47,24 @@ export function ModalPortal({ label, onDismiss, children }: ModalPortalProps) {
                     margin: 0,
                     padding: 0,
                     border: 0,
-                    background: colors.scrim,
+                    background: 'none',
                 }}
             >
+                <div
+                    data-testid="modal-scrim"
+                    aria-hidden="true"
+                    // Separate hit surface so cross-edge drags resolve click on <dialog>, and
+                    // elementFromPoint guards touch pointer capture when releasing over the sheet.
+                    onClick={(event) => {
+                        if (
+                            document.elementFromPoint(event.clientX, event.clientY) ===
+                            event.currentTarget
+                        ) {
+                            onDismiss();
+                        }
+                    }}
+                    style={{ position: 'absolute', inset: 0, background: colors.scrim }}
+                />
                 {children}
             </dialog>
         </>
