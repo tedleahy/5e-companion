@@ -981,15 +981,7 @@ async function showTab(tab, section, shows) {
             const box = document.querySelector('${selector}').getBoundingClientRect();
             return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
         })()`);
-        for (const type of ['mousePressed', 'mouseReleased']) {
-            await tab.send('Input.dispatchMouseEvent', {
-                type,
-                x,
-                y,
-                button: 'left',
-                clickCount: 1,
-            });
-        }
+        await clickAt(tab, { x, y });
     }
 
     await waitUntil(
@@ -1000,6 +992,13 @@ async function showTab(tab, section, shows) {
         })()`,
         `"${shows}" never appeared in the ${section} tab`,
     );
+}
+
+/** Presses and releases the mouse at a point in the window. */
+async function clickAt(tab, { x, y }) {
+    for (const type of ['mousePressed', 'mouseReleased']) {
+        await tab.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+    }
 }
 
 /** Scrolls Stats to Skills with the mouse wheel, failing if Play moves too. */
@@ -1170,6 +1169,7 @@ module.exports = {
     resizeTest,
     notesTest,
     openPage,
+    clickAt,
     showTab,
     scrollToSkills,
     collapsePlate,

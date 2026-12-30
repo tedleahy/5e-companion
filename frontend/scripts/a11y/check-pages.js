@@ -261,7 +261,7 @@ async function openTab(browser, { isolated = false } = {}) {
          * `disableApi` / `Fetch.disable` lets them through.
          *
          * @param origin - The API's origin, which can differ from the page's.
-         * @param reply - Given the request's `URL`, returns `{ status, body }`, or
+         * @param reply - Given the request's `URL` and method, returns `{ status, body }`, or
          *   `{ networkError }` with a DevTools `Network.ErrorReason`, or null to never answer. It can
          *   also return a promise of one of those, to answer later.
          */
@@ -290,7 +290,7 @@ async function openTab(browser, { isolated = false } = {}) {
                         return;
                     }
 
-                    const answer = await reply(new URL(request.url));
+                    const answer = await reply(new URL(request.url), request.method);
                     if (!answer) return;
 
                     const sent = answer.networkError

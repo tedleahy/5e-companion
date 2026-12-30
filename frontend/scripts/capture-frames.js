@@ -1,5 +1,6 @@
 const { writeFileSync } = require('node:fs');
 const path = require('node:path');
+const { setTimeout: sleep } = require('node:timers/promises');
 
 const alarra = require('../../contracts/character-sheet/alarra.json');
 const brenna = require('../../contracts/character-sheet/brenna.json');
@@ -14,6 +15,7 @@ const {
     withCaptureBrowser,
 } = require('./mockup-frames');
 const {
+    clickAt,
     collapsePlate,
     openPage,
     resizeTest,
@@ -23,6 +25,8 @@ const {
 } = require('./sheet-smoke');
 const { withWebBuild } = require('./web-build');
 
+/** How long an action has to lead to its text, in milliseconds. */
+const SHOWS_TIMEOUT = 10000;
 const CHARACTERS = '/api/v1/characters';
 /** Highest level first, then by name, as the API sorts them by default. */
 const SHEETS = [thorn, alarra, vesper, brenna];
@@ -32,6 +36,13 @@ const STATE_REPLIES = {
     loading: () => null,
     failed: () => ({ networkError: 'ConnectionRefused' }),
     unauthorized: () => error(401, 'unauthorized'),
+};
+/** How the faked API answers each kind of `save`, given the sheet with the entry's changes. */
+const SAVE_REPLIES = {
+    held: () => null,
+    failed: () => error(500, 'server_error'),
+    stale: () => error(409, 'stale_version'),
+    saved: (sheet) => ({ status: 200, body: sheet }),
 };
 const STATES = ['compact', 'skills', ...Object.keys(STATE_REPLIES)];
 const TABS = ['play', 'stats', 'spells', 'gear', 'character'];
@@ -44,6 +55,25 @@ function fixtureReply({ pathname }) {
 
     const sheet = SHEETS.find(({ id }) => pathname === `${CHARACTERS}/${id}`);
     return sheet ? { status: 200, body: sheet } : error(404, 'not_found');
+}
+
+/**
+ * Answers an entry's requests from the fixtures, and any change as its `save` says. After one, reads get
+ * the sheet with the entry's changes. Nothing outlives the entry, so the next one starts clean.
+ */
+function savingReply({ save, sheet: changes }) {
+    let current;
+    return (url, method) => {
+        const [id] = url.pathname.slice(CHARACTERS.length + 1).split('/');
+        const original = SHEETS.find((one) => one.id === id);
+        if (!original) return fixtureReply(url);
+        if (method === 'GET') return { status: 200, body: current ?? original };
+
+        if (changes) {
+            current = { ...original, ...changes, lock_version: original.lock_version + 1 };
+        }
+        return SAVE_REPLIES[save](current);
+    };
 }
 
 function error(status, code) {
@@ -65,7 +95,7 @@ async function captureFrames({ entries, output, api, mockups }) {
     for (const entry of entries) findFrame(entry, mockups);
 
     const appEntries = entries.filter(({ route }) => route);
-    for (const { frame, shows, tab, state, data } of appEntries) {
+    for (const { frame, shows, tab, state, data, save, actions = [] } of appEntries) {
         if (!shows) throw new Error(`Frame ${frame}: add "shows", text that's on the loaded page`);
         if (state !== undefined && !STATES.includes(state)) {
             throw new Error(`Frame ${frame}: unknown state "${state}", not ${STATES.join(', ')}`);
@@ -78,6 +108,21 @@ async function captureFrames({ entries, output, api, mockups }) {
             throw new Error(
                 `Frame ${frame}: unknown data "${data}", not ${DATA_SOURCES.join(', ')}`,
             );
+        }
+        if (save !== undefined && !Object.hasOwn(SAVE_REPLIES, save)) {
+            const known = Object.keys(SAVE_REPLIES).join(', ');
+            throw new Error(`Frame ${frame}: unknown save "${save}", not ${known}`);
+        }
+        // A change saved to Rails would show in every seeded frame after it.
+        if (actions.length > 0 && data === 'seeded') {
+            throw new Error(`Frame ${frame}: actions need fixtures, not seeded data`);
+        }
+        for (const { press, type, into, shows: result } of actions) {
+            if (!result || !(press || (type && into))) {
+                throw new Error(
+                    `Frame ${frame}: each action needs "press", or "type" and "into", and "shows"`,
+                );
+            }
         }
     }
 
@@ -122,14 +167,16 @@ async function captureFrames({ entries, output, api, mockups }) {
 
 /** Loads an entry's route in its state, and resolves to the screenshot in base64. */
 async function capture(tab, { origin, api, entry }) {
-    const { frame, viewport, data, state } = entry;
+    const { frame, viewport, data, state, save, actions = [] } = entry;
     console.log('Capturing frame', frame);
     await resize(tab, viewport);
-    const reply = STATE_REPLIES[state] ?? (data === 'seeded' ? null : fixtureReply);
+    const fixtures = save ? savingReply(entry) : fixtureReply;
+    const reply = STATE_REPLIES[state] ?? (data === 'seeded' ? null : fixtures);
     if (reply) await tab.answerApi(api, reply);
     else await tab.send('Fetch.disable');
 
     await showEntry(tab, origin, entry);
+    for (const action of actions) await act(tab, action);
     await tab.evaluate(
         'document.fonts.ready.then(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))',
     );
@@ -149,6 +196,79 @@ async function showEntry(tab, origin, { route, shows, tab: section, state }) {
         await tab.evaluate(`document.querySelector('[data-testid="sheet-scroll"]').scrollTop = 17`);
     }
     if (state === 'skills') await scrollToSkills(tab);
+}
+
+/**
+ * Presses a control or types in a field, then waits for what that leads to and brings it into view.
+ *
+ * @param tab - The browser tab, showing the page.
+ * @param action.press - The accessible name of the control to press with the mouse.
+ * @param action.random - What `Math.random` returns next, in order, so that a press rolls chosen faces:
+ *   0.7 is a 6 on a d8. The real one takes over afterwards.
+ * @param action.type - The text to add at the end of a field.
+ * @param action.into - The field's accessible name.
+ * @param action.shows - The whole of a text or an accessible name that the action leads to.
+ */
+async function act(tab, { press, random = [], type, into, shows }) {
+    // Waiting for something that's already there would let an action that does nothing pass.
+    if ((await findNamed(tab, shows)).length > 0) {
+        throw new Error(
+            `"${shows}" was there before ${press ? 'pressing' : 'typing in'} "${press ?? into}"`,
+        );
+    }
+    const control = await findControl(tab, press ?? into);
+    if (press) {
+        await tab.send('DOM.scrollIntoViewIfNeeded', control);
+        const { model } = await tab.send('DOM.getBoxModel', control);
+        const [left, top, , , right, bottom] = model.border;
+        await tab.evaluate(`(() => {
+            const next = ${JSON.stringify(random)};
+            const { random } = Math;
+            Math.random = () => next.shift() ?? random();
+        })()`);
+        await clickAt(tab, { x: (left + right) / 2, y: (top + bottom) / 2 });
+        // Off the page, so that nothing is drawn as hovered.
+        await tab.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: -1, y: -1 });
+    } else {
+        await tab.send('DOM.focus', control);
+        await tab.evaluate(`(() => {
+            const { activeElement: field } = document;
+            field.setSelectionRange(field.value.length, field.value.length);
+            // A blinking cursor would make two pictures differ.
+            field.style.caretColor = 'transparent';
+        })()`);
+        await tab.send('Input.insertText', { text: type });
+    }
+
+    const deadline = Date.now() + SHOWS_TIMEOUT;
+    let found;
+    while (!found) {
+        if (Date.now() > deadline) throw new Error(`"${shows}" never appeared`);
+        await sleep(50);
+        [found] = await findNamed(tab, shows);
+    }
+    await tab.send('DOM.scrollIntoViewIfNeeded', { backendNodeId: found.backendDOMNodeId });
+}
+
+/** The one control with this accessible name. */
+async function findControl(tab, name) {
+    const controls = (await findNamed(tab, name)).filter(({ properties }) =>
+        properties?.some((one) => one.name === 'focusable' && one.value.value),
+    );
+    if (controls.length === 0) throw new Error(`No control named "${name}"`);
+    if (controls.length > 1) throw new Error(`${controls.length} controls named "${name}"`);
+
+    return { backendNodeId: controls[0].backendDOMNodeId };
+}
+
+/** Everything a screen reader finds with exactly this name, text included, so nothing behind a dialog. */
+async function findNamed(tab, accessibleName) {
+    const { root } = await tab.send('DOM.getDocument', { depth: 0 });
+    const { nodes } = await tab.send('Accessibility.queryAXTree', {
+        backendNodeId: root.backendNodeId,
+        accessibleName,
+    });
+    return nodes.filter(({ ignored }) => !ignored);
 }
 
 /** Captures one step for `bin/compare-frames`, given the output folder, step id and manifest. */
