@@ -34,8 +34,7 @@ module Api
             effect = character.character_effects.find { |row| row.state.key?("level") }
             if level.positive?
               effect ||= new_effect(character, name: "Exhaustion", condition: Condition.srd("exhaustion"))
-              # A text key, as Postgres returns it. A symbol would count as a change every time.
-              effect.state = { "level" => level }
+              effect.state = { level: level }
               rows.save(effect)
             elsif effect
               EffectExpiry.new(character).end_effects(rows, [ effect ])
@@ -74,7 +73,10 @@ module Api
 
         def set_condition_end
           ends = end_attributes
-          change_condition { |effect, rows| rows.save(effect.tap { effect.assign_attributes(ends) }) }
+          change_condition do |effect, rows|
+            effect.assign_attributes(ends)
+            rows.save(effect)
+          end
         end
 
         # The end choice in the body, as an effect stores it. Every column is there, so it replaces another choice.
@@ -107,11 +109,8 @@ module Api
           change_condition { |effect, rows, expiry| expiry.end_effects(rows, [ effect ]) }
         end
 
-        # Changes the condition the body names, if it's the player's own.
-        #
-        # @yieldparam effect [CharacterEffect] - The effect to change or end.
-        # @yieldparam rows [CharacterWrite] - The write that saves or removes it.
-        # @yieldparam expiry [EffectExpiry] - Ends it.
+        # Changes the condition the body names, if it's the player's own. The block gets the effect, the
+        # CharacterWrite that saves it and the EffectExpiry that ends it.
         def change_condition
           id = effect_id
           write_sheet do |character, rows|
