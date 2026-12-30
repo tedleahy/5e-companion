@@ -12,6 +12,8 @@ export type SheetApi = {
     sheets: Record<string, CharacterSheet>;
     /** How a request for a sheet that exists is answered: a status, or null to never answer. */
     sheetStatus: number | null;
+    /** The error that every change is refused with. 500 by default. */
+    saveStatus: number;
     /** The path of every request sent, oldest first. */
     paths: string[];
     /**
@@ -46,6 +48,7 @@ export function startSheetApi(): SheetApi {
     const api: SheetApi = {
         sheets: Object.fromEntries(fixtures.map((sheet) => [sheet.id, sheet])),
         sheetStatus: 200,
+        saveStatus: 500,
         paths: [],
         holdSheet: () => {
             let release = () => {};
@@ -59,9 +62,10 @@ export function startSheetApi(): SheetApi {
     let held = Promise.resolve();
     const list = { characters: [loadSheetFixture('brenna')], drafts: [] };
 
-    globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
+    globalThis.fetch = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const { pathname } = new URL(String(input));
         api.paths.push(pathname);
+        if (init?.method === 'PATCH') return respond(api.saveStatus, null);
         if (pathname === '/api/v1/characters') return respond(200, list);
 
         const sheet = api.sheets[pathname.replace('/api/v1/characters/', '')];

@@ -1,8 +1,10 @@
-import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { fireEvent, screen, within } from '@testing-library/react-native';
 import { Platform } from 'react-native';
 
 import type { CharacterSheet } from '@/api/character-sheet';
+import { characterSheetQueryKey } from '@/api/characters';
 import * as Buttons from '@/components/buttons';
+import { createTestQueryClient, renderWithQuery } from '@/test-utils/render-with-query';
 import { blocks, headings, texts } from '@/test-utils/sheet-queries';
 import { loadSheetFixture, type SheetFixtureName } from '@/test-utils/sheet-fixtures';
 import { setFontScale } from '@/test-utils/window';
@@ -18,7 +20,12 @@ afterEach(() => {
 
 /** Renders a fixture's Character tab with some of its sheet replaced. */
 async function renderTab(name: SheetFixtureName, changes: Partial<CharacterSheet> = {}) {
-    await render(<CharacterTab sheet={{ ...loadSheetFixture(name), ...changes }} />);
+    const sheet = { ...loadSheetFixture(name), ...changes };
+    const client = createTestQueryClient();
+    // Without a time limit, which would leave a timer running after the test.
+    client.setQueryDefaults(characterSheetQueryKey(name), { gcTime: Infinity });
+    client.setQueryData(characterSheetQueryKey(name), sheet);
+    await renderWithQuery(<CharacterTab sheet={sheet} />, client);
 }
 
 const EMPTY_PROFILE: CharacterSheet['profile'] = {
@@ -90,7 +97,7 @@ describe('CharacterTab', () => {
         expect(blocks()['About Brenna']).toEqual(expectedProfile);
 
         const { notes } = loadSheetFixture('brenna');
-        expect(blocks().Notes).toEqual(['Saves as you type', notes]);
+        expect(screen.getByLabelText('Notes about Brenna')).toHaveProp('value', notes);
     });
 
     it("shows Alarra's features as the mockup's template does", async () => {
@@ -288,7 +295,10 @@ describe('CharacterTab', () => {
         it('leaves out what the player has not written', async () => {
             await renderTab('thorn');
 
-            expect(headings().slice(-1)).toEqual([['About Thorn', 2]]);
+            expect(headings().slice(-2)).toEqual([
+                ['About Thorn', 2],
+                ['Notes', 2],
+            ]);
 
             expect(blocks()['About Thorn']).toEqual([
                 ...['Alignment', 'Lawful neutral'],
@@ -327,10 +337,12 @@ describe('CharacterTab', () => {
     it.each([
         ['unset', EMPTY_PROFILE, null],
         ['empty text', { ...EMPTY_PROFILE, age: '', ideals: '' }, ''],
-    ])('draws no block when everything in it is %s', async (_, profile, notes) => {
+    ])('draws only an empty note when everything is %s', async (_, profile, notes) => {
         await renderTab('thorn', { alignment: null, feature_groups: [], profile, notes });
 
-        expect(blocks()).toEqual({});
+        expect(Object.keys(blocks())).toEqual(['Notes']);
+
+        expect(screen.getByLabelText('Notes about Thorn')).toHaveProp('value', '');
 
         expect(screen.getByTestId('level-up-card')).toBeOnTheScreen();
     });

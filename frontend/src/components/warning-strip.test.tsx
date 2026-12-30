@@ -39,3 +39,9 @@ describe('WarningStrip', () => {
         expect(screen.getByText('Fix')).toHaveStyle({ color: colors.accentText });
     });
 });
+
+it('takes the wash background inside a block, whose own surface is the card color', async () => {
+    await render(<WarningStrip lead="Lead." detail="Detail." inBlock />);
+
+    expect(screen.getByTestId('warning-strip')).toHaveStyle({ backgroundColor: colors.wash });
+});
