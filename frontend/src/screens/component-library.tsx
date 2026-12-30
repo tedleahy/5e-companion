@@ -1476,12 +1476,11 @@ function SidePanelDemos() {
                         ) : undefined
                     }
                     footer={
-                        active === 'footer' ? (
-                            <PrimaryButton
-                                label="Take a short rest"
-                                onPress={() => setActive(null)}
-                            />
-                        ) : undefined
+                        active === 'footer'
+                            ? (dismiss) => (
+                                  <PrimaryButton label="Take a short rest" onPress={dismiss} />
+                              )
+                            : undefined
                     }
                 >
                     <ContainerBodyContent kind={active ?? 'short'} />
@@ -1613,9 +1612,9 @@ function SidePanelViewportPreview({ kind }: { kind: SheetDemoKind }) {
                     ) : undefined
                 }
                 footer={
-                    kind === 'footer' ? (
-                        <PrimaryButton label="Take a short rest" onPress={() => setOpen(false)} />
-                    ) : undefined
+                    kind === 'footer'
+                        ? (dismiss) => <PrimaryButton label="Take a short rest" onPress={dismiss} />
+                        : undefined
                 }
             >
                 <ContainerBodyContent kind={kind} />

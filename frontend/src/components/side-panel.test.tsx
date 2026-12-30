@@ -14,7 +14,12 @@ import {
 import { mockWebPage, type WebPage } from '@/test-utils/web-page';
 import { setWindow } from '@/test-utils/window';
 
-import { coveredProps, SidePanel } from './side-panel';
+import { coveredProps, SidePanel, useSidePanelDismiss } from './side-panel';
+
+function BodyDismissAction() {
+    const dismiss = useSidePanelDismiss();
+    return <Pressable testID="body-action" onPress={() => dismiss?.()} />;
+}
 
 /** Two controls that open panels, and a tab that closes them. */
 function Sheet() {
@@ -46,9 +51,10 @@ function Sheet() {
                 subtitle="Vesper Quill"
                 returnFocusTo={openerRef}
                 headerExtra={<Text>Short / Long</Text>}
-                footer={<Pressable testID="footer" onPress={() => setActive(null)} />}
+                footer={(dismiss) => <Pressable testID="footer" onPress={dismiss} />}
             >
                 <Text>Body</Text>
+                <BodyDismissAction />
             </SidePanel>
         </View>
     );
@@ -166,7 +172,7 @@ describe('SidePanel', () => {
         });
     });
 
-    it('moves screen reader focus in on Android, and back for Back but not for a tab', async () => {
+    it('moves screen reader focus in on Android, and back for Back and footer actions but not for a tab', async () => {
         const platform = jest.replaceProperty(Platform, 'OS', 'android');
         const frame = jest.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((run) => {
             run(0);
@@ -187,6 +193,22 @@ describe('SidePanel', () => {
             await act(async () => {
                 (back.mock.lastCall?.[1] as () => void)();
             });
+
+            expect(screen.queryByLabelText('Rest')).toBeNull();
+
+            expect(focused()?.testID).toBe('open-Rest');
+
+            await open('Rest');
+            focus.mockClear();
+            await fireEvent.press(screen.getByTestId('footer'));
+
+            expect(screen.queryByLabelText('Rest')).toBeNull();
+
+            expect(focused()?.testID).toBe('open-Rest');
+
+            await open('Rest');
+            focus.mockClear();
+            await fireEvent.press(screen.getByTestId('body-action'));
 
             expect(screen.queryByLabelText('Rest')).toBeNull();
 

@@ -24,6 +24,7 @@ async function overlayTest(tab, origin) {
 
 async function checkBottomSheet(tab, origin) {
     const opener = button('Open short sheet');
+    const noteInput = `document.querySelector('[aria-label="Quick note"]')`;
     const open = async () => {
         await press(tab, 'Open short sheet');
         await waitUntil(tab, `${DIALOG}?.matches(':modal')`, 'The sheet never opened');
@@ -38,6 +39,13 @@ async function checkBottomSheet(tab, origin) {
     await waitUntil(tab, `Boolean(${opener})`, 'The sheet examples never showed');
     await open();
     await assertFocus(tab, `document.activeElement.matches('[aria-label="Quick note"]')`);
+
+    // Only the theme scrim dims the page; the browser's default ::backdrop must stay unpainted.
+    assert.equal(
+        await tab.evaluate(`getComputedStyle(${DIALOG}, '::backdrop').backgroundColor`),
+        'rgba(0, 0, 0, 0)',
+        'Dialog ::backdrop must not paint a second dim layer',
+    );
 
     await tab.evaluate(`${opener}.focus()`);
     await assertFocus(tab, `${DIALOG}.contains(document.activeElement)`);
@@ -56,17 +64,36 @@ async function checkBottomSheet(tab, origin) {
     await pressKey(tab, 'Escape');
     await assertClosed('Escape');
 
+    // A tap on the sheet or a drag from Quick note onto the scrim leaves it open and keeps text.
     await open();
+    await tab.send('Input.insertText', { text: 'Keep me' });
     await clickAt(tab, `document.querySelector('[data-testid="bottom-sheet"]')`, 5);
     assert.ok(await tab.evaluate(`Boolean(${DIALOG})`), 'A tap on the sheet must leave it open');
+    await dragBetween(tab, noteInput, DIALOG, 5);
+    assert.ok(await tab.evaluate(`Boolean(${DIALOG})`), 'Dragging to the scrim must leave it open');
+    assert.equal(
+        await tab.evaluate(`${noteInput}.value`),
+        'Keep me',
+        'Dragging to the scrim must preserve the draft',
+    );
     await clickAt(tab, DIALOG, 5);
     await assertClosed('The scrim');
 
-    // Focus is on the page by then, where a panel or menu would miss the key.
+    // Focus drops to the page when the input goes; Escape still works and Tab still reaches Close.
     await open();
     await tab.evaluate('document.activeElement.remove()');
     await pressKey(tab, 'Escape');
     await assertClosed('Escape, once the focused control had gone,');
+
+    await open();
+    await tab.evaluate('document.activeElement.remove()');
+    await pressKey(tab, 'Tab');
+    await assertFocus(
+        tab,
+        `document.activeElement === ${DIALOG}.querySelector('[aria-label="Close"]')`,
+    );
+    await pressKey(tab, 'Escape');
+    await assertClosed('Escape after Tabbing to Close');
 }
 
 async function checkSidePanel(tab, origin) {
@@ -86,6 +113,14 @@ async function checkSidePanel(tab, origin) {
     await press(tab, 'Neighbor taps: 0');
     await waitUntil(tab, `Boolean(${button('Neighbor taps: 1')})`, 'The next column did nothing');
     assert.ok(await tab.evaluate(`Boolean(${PANEL})`), 'Using the next column must not close it');
+
+    // Escape only closes the panel while focus is inside it.
+    await pressKey(tab, 'Escape');
+    assert.ok(
+        await tab.evaluate(`Boolean(${PANEL})`),
+        'Escape with focus on the neighbor must leave the panel open',
+    );
+    await assertFocus(tab, `document.activeElement === ${button('Neighbor taps: 1')}`);
 
     await press(tab, 'Open panel with footer');
     await waitUntil(tab, closeFocused('rest'), 'The second panel never took focus');
@@ -121,6 +156,39 @@ async function clickAt(tab, element, fromTop) {
     for (const type of ['mousePressed', 'mouseReleased']) {
         await tab.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
     }
+}
+
+/** Presses inside `fromElement`, drags to `toFromTop` points down `toElement`, and releases. */
+async function dragBetween(tab, fromElement, toElement, toFromTop) {
+    const { from, to } = await tab.evaluate(`(() => {
+        const a = ${fromElement}.getBoundingClientRect();
+        const b = ${toElement}.getBoundingClientRect();
+        return {
+            from: { x: a.x + a.width / 2, y: a.y + a.height / 2 },
+            to: { x: b.x + b.width / 2, y: b.y + ${toFromTop} },
+        };
+    })()`);
+    await tab.send('Input.dispatchMouseEvent', {
+        type: 'mousePressed',
+        x: from.x,
+        y: from.y,
+        button: 'left',
+        clickCount: 1,
+    });
+    await tab.send('Input.dispatchMouseEvent', {
+        type: 'mouseMoved',
+        x: to.x,
+        y: to.y,
+        button: 'left',
+        buttons: 1,
+    });
+    await tab.send('Input.dispatchMouseEvent', {
+        type: 'mouseReleased',
+        x: to.x,
+        y: to.y,
+        button: 'left',
+        clickCount: 1,
+    });
 }
 
 module.exports = { overlayTest };
