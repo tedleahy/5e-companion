@@ -1371,10 +1371,6 @@ describe('loaded sheet shell', () => {
     it('ends the page above the keyboard while it is up, so typing stays in view', async () => {
         await open('/characters/brenna?tab=character');
         const space = screen.getByTestId('sheet-keyboard-space');
-        await fireEvent(space, 'layout', {
-            nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 844 } },
-            persist: () => {},
-        });
 
         await act(async () => {
             DeviceEventEmitter.emit('keyboardWillShow', {
@@ -1384,6 +1380,20 @@ describe('loaded sheet shell', () => {
         });
 
         expect(space).toHaveStyle({ paddingBottom: 300 });
+
+        // Turning the phone moves the keyboard before it resizes the window.
+        await act(async () => {
+            DeviceEventEmitter.emit('keyboardWillShow', {
+                duration: 0,
+                endCoordinates: { screenX: 0, screenY: 150, width: 844, height: 240 },
+            });
+        });
+
+        expect(space).toHaveStyle({ paddingBottom: 0 });
+
+        await setWindow({ width: 844, height: 390 });
+
+        expect(space).toHaveStyle({ paddingBottom: 240 });
 
         await act(async () => {
             DeviceEventEmitter.emit('keyboardWillHide', null);

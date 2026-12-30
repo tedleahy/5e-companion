@@ -1,11 +1,13 @@
 import { Link } from 'expo-router';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
-    KeyboardAvoidingView,
+    Keyboard,
     Platform,
     ScrollView,
     StyleSheet,
+    useWindowDimensions,
     View,
+    type KeyboardMetrics,
     type LayoutChangeEvent,
     type NativeScrollEvent,
     type NativeSyntheticEvent,
@@ -118,6 +120,7 @@ function SheetView({ id, initialTab, surfaces }: Required<CharacterSheetScreenPr
     const breakpoint = useBreakpoint();
     const wide = breakpoint !== 'phone';
     const sidePadding = useSidePadding();
+    const keyboardSpace = useKeyboardSpace();
     // Every sheet that isn't asked for anything else asks for Play, which a wide one always shows. So
     // Play isn't a choice until the sheet opens, and what opens beside it is.
     const [requested, setRequested] = useState<SheetTab | undefined>(
@@ -264,10 +267,9 @@ function SheetView({ id, initialTab, surfaces }: Required<CharacterSheetScreenPr
         >
             <Paper>
                 {/* An edge-to-edge app isn't resized for the keyboard, which would cover the notes. */}
-                <KeyboardAvoidingView
+                <View
                     testID="sheet-keyboard-space"
-                    behavior="padding"
-                    style={styles.safeArea}
+                    style={[styles.safeArea, { paddingBottom: keyboardSpace }]}
                 >
                     <SafeAreaView
                         // The plate and strip reach the sides of the window, so they and the body pad themselves.
@@ -361,10 +363,37 @@ function SheetView({ id, initialTab, surfaces }: Required<CharacterSheetScreenPr
                             )}
                         </View>
                     </SafeAreaView>
-                </KeyboardAvoidingView>
+                </View>
             </Paper>
         </SurfaceContext>
     );
+}
+
+/**
+ * How much of the window the keyboard covers, in points. `KeyboardAvoidingView` gets this wrong as a
+ * phone turns: Android gives the keyboard's new place before the window's new size. Together they left
+ * the sheet no height, and Android takes focus from a field in a scroller with none.
+ */
+function useKeyboardSpace() {
+    const { width, height } = useWindowDimensions();
+    const [keyboard, setKeyboard] = useState<KeyboardMetrics | null>(null);
+
+    useEffect(() => {
+        // Android only sends the later pair.
+        const [show, hide] =
+            Platform.OS === 'ios'
+                ? (['keyboardWillShow', 'keyboardWillHide'] as const)
+                : (['keyboardDidShow', 'keyboardDidHide'] as const);
+        const listeners = [
+            Keyboard.addListener(show, ({ endCoordinates }) => setKeyboard(endCoordinates)),
+            Keyboard.addListener(hide, () => setKeyboard(null)),
+        ];
+        return () => listeners.forEach((listener) => listener.remove());
+    }, []);
+
+    // One that's wider than the window is for the size the window is about to have.
+    if (!keyboard || keyboard.width > width) return 0;
+    return Math.max(height - keyboard.screenY, 0);
 }
 
 /** How far the strip's shadow falls below it, in points. A panel under the strip leaves it showing. */
