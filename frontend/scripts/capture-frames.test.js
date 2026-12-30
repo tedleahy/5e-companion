@@ -37,11 +37,13 @@ jest.setTimeout(30000);
 
 /**
  * Stands in for the app. Requests the character in its path, or the list at `/`, and writes the names
- * it got, along with the window it was given. Scrolling collapses its plate at the same offset as the real one.
+ * it got, along with the window it was given. Scrolling collapses its plate at the same offset as the real one,
+ * and only the collapsed plate has a button for Status.
  */
 const APP = (api) => `<!doctype html>
     <div data-testid="sheet-scroll" style="height: 100vh; overflow-y: auto">
         <div data-testid="sheet-plate-tall">Plate</div>
+        <button hidden id="status" style="position: fixed; top: 40px">Add condition</button>
         <p id="result">Loading</p>
         <div style="height: 3000px"></div>
     </div>
@@ -52,6 +54,10 @@ const APP = (api) => `<!doctype html>
             scroller.firstElementChild.dataset.testid =
                 compact ? 'sheet-plate-compact' : 'sheet-plate-tall';
             document.body.style.background = compact ? 'black' : 'white';
+            document.getElementById('status').hidden = !compact;
+        });
+        document.getElementById('status').addEventListener('click', ({ target }) => {
+            target.textContent = 'Conditions';
         });
         const write = (text) => {
             const scrollbar = scroller.offsetWidth - scroller.clientWidth;
@@ -110,8 +116,8 @@ const WIDE_SHEET = `<!doctype html>
     </script>`;
 
 /**
- * Stands in for Brenna's notes and a die roll. The note saves as it's typed, and a refused save fetches the
- * sheet again. Its buttons only answer a real press, and turn black under the mouse.
+ * Stands in for Brenna's notes and a die roll. The note saves as it's typed, and any save, even one
+ * that's dropped, fetches the sheet again. Its buttons only answer a real press, and turn black under the mouse.
  */
 const NOTES = (api) => `<!doctype html>
     <style>button:hover { background: black; }</style>
@@ -121,6 +127,7 @@ const NOTES = (api) => `<!doctype html>
     <button>Edit</button>
     <button>Edit</button>
     <button hidden>Gone</button>
+    <div aria-hidden="true"><button aria-label="Rolled 1 and 1"></button></div>
     <textarea aria-label="Notes about Brenna"></textarea>
     <p role="status"></p>
     <p id="typed"></p>
@@ -148,15 +155,17 @@ const NOTES = (api) => `<!doctype html>
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ notes: note.value }),
-            });
+            }).catch(load);
             const body = await response.json();
-            const { code } = body.error ?? {};
-            show('[role="status"]', code ? 'Not saved: ' + code : 'Saved ' + body.lock_version);
-            if (response.ok) show('#newer', 'Now: ' + body.notes);
-            if (response.status !== 409) return;
-            const newer = await load();
-            show('#newer', newer.lock_version + ': ' + newer.notes);
-            keep.hidden = false;
+            const failure = 'Not saved: ' + response.status + ' ' + body.error?.code;
+            show('[role="status"]', response.ok ? 'Saved ' + body.lock_version : failure);
+            const read = await load();
+            show('#newer', read.lock_version + ': ' + read.notes);
+            keep.hidden = response.status !== 409;
+            const other = new URLSearchParams(location.search).get('then');
+            if (!other) return;
+            const { lock_version, name } = await (await fetch(url.replace('brenna', other))).json();
+            show('#newer', lock_version + ': ' + name);
         });
     </script>`;
 
@@ -171,15 +180,16 @@ beforeEach(async () => {
     railsRequests = [];
     const rails = await listen((request, response) => {
         response.setHeader('Access-Control-Allow-Origin', '*');
-        response.setHeader('Access-Control-Allow-Headers', 'Authorization');
-        if (request.method === 'GET') railsRequests.push(request.url);
+        response.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+        response.setHeader('Access-Control-Allow-Methods', 'GET, PATCH');
+        if (request.method !== 'OPTIONS') railsRequests.push(`${request.method} ${request.url}`);
         response.end(JSON.stringify({ name: 'Seeded' }));
     });
     api = rails.origin;
     const app = await listen((request, response) => {
         response.setHeader('Content-Type', 'text/html');
         if (request.url.startsWith('/wide')) response.end(WIDE_SHEET);
-        else response.end(request.url === '/notes' ? NOTES(api) : APP(api));
+        else response.end(request.url.startsWith('/notes') ? NOTES(api) : APP(api));
     });
     servers = [rails.server, app.server];
     jest.spyOn(console, 'log').mockImplementation(() => {});
@@ -257,9 +267,7 @@ it('gives each entry its own data and request state, and clears it for the next'
         seeded('9'),
     ]);
 
-    // The held request goes through once the next entry clears its state, after its page has gone.
-    const reached = railsRequests.map((url) => url.at(-1)).filter((id) => id !== '1');
-    expect(reached).toEqual(['2', '4', '6', '9']);
+    expect(railsRequests.map((request) => request.at(-1))).toEqual(['2', '4', '6', '9']);
 });
 
 it('collapses the plate for a compact entry alone', async () => {
@@ -364,16 +372,64 @@ describe('actions', () => {
     });
 
     it.each([
-        ['held', undefined, 'Saving'],
-        ['failed', undefined, 'Not saved: server_error'],
+        ['failed', undefined, 'Not saved: 500 server_error'],
         ['saved', { notes: 'Kept.' }, 'Saved 1'],
-        ['saved', { notes: 'Kept.' }, 'Now: Kept.'],
-        ['stale', { notes: 'From the tablet.' }, 'Not saved: stale_version'],
+        ['saved', { notes: 'Kept.' }, '1: Kept.'],
+        ['stale', { notes: 'From the tablet.' }, 'Not saved: 409 stale_version'],
         ['stale', { notes: 'From the tablet.' }, '1: From the tablet.'],
     ])('answers a save as %s, with %j, so the page shows "%s"', async (save, changes, shows) => {
         await capture([{ ...notes, frame: '63', save, sheet: changes, actions: [type(shows)] }]);
 
         expect(railsRequests).toEqual([]);
+    });
+
+    it('holds a save until its page has gone, and never sends it to Rails', async () => {
+        const seen = [];
+        smokeTest.mockImplementation(async (tab) => {
+            const { send } = tab;
+            tab.send = async (method, params) => {
+                if (method === 'Page.captureScreenshot') {
+                    seen.push(
+                        await tab.evaluate(
+                            `document.querySelector('[role="status"]')?.textContent`,
+                        ),
+                    );
+                }
+                return send(method, params);
+            };
+        });
+        const roll = { press: 'Roll', random: [0, 0], shows: 'Rolled 1 and 1' };
+        await capture([
+            { ...notes, frame: '1', save: 'held', actions: [type('Saving'), roll] },
+            { ...sheet, frame: '2' },
+        ]);
+
+        expect(seen).toEqual(['Saving', undefined]);
+
+        expect(railsRequests).toEqual(['GET /api/v1/characters/4']);
+    });
+
+    it("leaves other characters' sheets alone after a save", async () => {
+        await capture([
+            {
+                ...notes,
+                frame: '1',
+                route: '/notes?then=alarra',
+                save: 'saved',
+                sheet: { notes: 'Kept.' },
+                actions: [type('0: Alarra Vane')],
+            },
+        ]);
+    });
+
+    it("acts once the page is in its entry's state", async () => {
+        const action = { press: 'Add condition', shows: 'Conditions' };
+        const app = { ...sheet, data: 'fixtures', route: '/characters/brenna', shows: 'Brenna' };
+        await capture([{ ...app, frame: '1', state: 'compact', actions: [action] }]);
+
+        await expect(capture([{ ...app, frame: '2', actions: [action] }])).rejects.toThrow(
+            'Frame 2: No control named "Add condition"',
+        );
     });
 
     it('starts the next entry clean after an edit, without the mouse over anything', async () => {
@@ -454,6 +510,19 @@ describe('actions', () => {
             { actions: [{ type: '15', shows: 'Spend 15' }] },
             'each action needs',
         ],
+        [
+            'both press and type',
+            { actions: [{ ...press, ...type('Rolled') }] },
+            'each action needs',
+        ],
+        ['one random number', { actions: [{ ...press, random: 0.7 }] }, 'each action needs'],
+        ['actions that are no list', { actions: null }, 'actions must be a list'],
+        [
+            'actions but no route',
+            { route: undefined, actions: [press] },
+            'actions and save need a route',
+        ],
+        ['no sheet to save', { save: 'saved', actions: [press] }, 'save "saved" needs "sheet"'],
         ['actions on seeded data', { data: 'seeded', actions: [press] }, 'actions need fixtures'],
         [
             'an unknown save',

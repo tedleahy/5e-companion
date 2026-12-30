@@ -226,6 +226,8 @@ async function openTab(browser, { isolated = false } = {}) {
         rejectTab = reject;
     });
     tabFailed.catch(() => {});
+    /** Requests that never got an answer. They outlive their page. */
+    const unanswered = [];
     const failTab = (error) => {
         if (tabError) return;
         tabError = error;
@@ -258,7 +260,7 @@ async function openTab(browser, { isolated = false } = {}) {
         },
         /**
          * Answers the page's API requests from `reply`, until the next page sets its own or
-         * `disableApi` / `Fetch.disable` lets them through.
+         * `disableApi` lets them through.
          *
          * @param origin - The API's origin, which can differ from the page's.
          * @param reply - Given the request's `URL` and method, returns `{ status, body }`, or
@@ -291,7 +293,10 @@ async function openTab(browser, { isolated = false } = {}) {
                     }
 
                     const answer = await reply(new URL(request.url), request.method);
-                    if (!answer) return;
+                    if (!answer) {
+                        unanswered.push(requestId);
+                        return;
+                    }
 
                     const sent = answer.networkError
                         ? send('Fetch.failRequest', { requestId, errorReason: answer.networkError })
@@ -317,9 +322,18 @@ async function openTab(browser, { isolated = false } = {}) {
             });
             await send('Fetch.enable', { patterns: [{ urlPattern: `${origin}/api/*` }] });
         },
-        /** Turns off API interception on this tab and drops its handler. */
+        /**
+         * Turns off API interception on this tab and drops its handler. Also drops the requests it never
+         * answered, which Chromium would otherwise send on to the real API.
+         */
         async disableApi() {
             browser.clearRequestHandler(sessionId);
+            for (const requestId of unanswered.splice(0)) {
+                // The page can have given up on it already.
+                await send('Fetch.failRequest', { requestId, errorReason: 'Aborted' }).catch(
+                    () => {},
+                );
+            }
             await send('Fetch.disable');
         },
     };

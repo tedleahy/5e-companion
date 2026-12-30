@@ -85,7 +85,7 @@ EXPO_PUBLIC_FIXTURES=true ./scripts/shoot.sh '/characters/brenna?tab=spells'
 - `tab` is optional: `play`, `stats`, `spells`, `gear` or `character`. The script presses that tab with the mouse unless the sheet opened on it, then waits for `shows` in that tab's section alone.
 - `state` is optional: `compact` scrolls until the phone plate collapses, `skills` scrolls a wide sheet's Stats to Skills with the mouse wheel, `loading` never answers the request, `failed` drops the connection, and `unauthorized` answers 401.
 - `actions` is optional, and lists what the player does once the page is in its `state`. See below.
-- `save` is how the faked API answers any change those actions make. `held` never answers, `failed` is a 500, `stale` is refused because the sheet has changed since, and `saved` works. `sheet` gives the fields of the newer or saved sheet, such as `{"notes": "…"}`.
+- `save` is how the faked API answers any change those actions make. `held` never answers, `failed` is a 500, `stale` is refused because the sheet has changed since, and `saved` works. The last two need `sheet`, with the fields that the newer or saved sheet has instead, such as `{"notes": "…"}`.
 - `change` is what the step changes about an existing frame. Run `bin/compare-frames <id> --before` on the original code to keep the picture it's compared with.
 
 An entry with `actions` pictures what they lead to:

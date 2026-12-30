@@ -22,6 +22,7 @@ const {
     scrollToSkills,
     showTab,
     smokeTest,
+    waitUntil,
 } = require('./sheet-smoke');
 const { withWebBuild } = require('./web-build');
 
@@ -67,7 +68,7 @@ function savingReply({ save, sheet: changes }) {
         const [id] = url.pathname.slice(CHARACTERS.length + 1).split('/');
         const original = SHEETS.find((one) => one.id === id);
         if (!original) return fixtureReply(url);
-        if (method === 'GET') return { status: 200, body: current ?? original };
+        if (method === 'GET') return { status: 200, body: current?.id === id ? current : original };
 
         if (changes) {
             current = { ...original, ...changes, lock_version: original.lock_version + 1 };
@@ -94,8 +95,10 @@ function error(status, code) {
 async function captureFrames({ entries, output, api, mockups }) {
     for (const entry of entries) findFrame(entry, mockups);
 
+    for (const entry of entries) checkActions(entry);
+
     const appEntries = entries.filter(({ route }) => route);
-    for (const { frame, shows, tab, state, data, save, actions = [] } of appEntries) {
+    for (const { frame, shows, tab, state, data } of appEntries) {
         if (!shows) throw new Error(`Frame ${frame}: add "shows", text that's on the loaded page`);
         if (state !== undefined && !STATES.includes(state)) {
             throw new Error(`Frame ${frame}: unknown state "${state}", not ${STATES.join(', ')}`);
@@ -108,21 +111,6 @@ async function captureFrames({ entries, output, api, mockups }) {
             throw new Error(
                 `Frame ${frame}: unknown data "${data}", not ${DATA_SOURCES.join(', ')}`,
             );
-        }
-        if (save !== undefined && !Object.hasOwn(SAVE_REPLIES, save)) {
-            const known = Object.keys(SAVE_REPLIES).join(', ');
-            throw new Error(`Frame ${frame}: unknown save "${save}", not ${known}`);
-        }
-        // A change saved to Rails would show in every seeded frame after it.
-        if (actions.length > 0 && data === 'seeded') {
-            throw new Error(`Frame ${frame}: actions need fixtures, not seeded data`);
-        }
-        for (const { press, type, into, shows: result } of actions) {
-            if (!result || !(press || (type && into))) {
-                throw new Error(
-                    `Frame ${frame}: each action needs "press", or "type" and "into", and "shows"`,
-                );
-            }
         }
     }
 
@@ -165,6 +153,34 @@ async function captureFrames({ entries, output, api, mockups }) {
     });
 }
 
+/** Refuses an entry whose actions or save the capture can't do, before anything is built. */
+function checkActions({ frame, route, data, save, sheet, actions = [] }) {
+    const refuse = (problem) => {
+        throw new Error(`Frame ${frame}: ${problem}`);
+    };
+    if (!Array.isArray(actions)) refuse('actions must be a list');
+    if (save !== undefined && !Object.hasOwn(SAVE_REPLIES, save)) {
+        refuse(`unknown save "${save}", not ${Object.keys(SAVE_REPLIES).join(', ')}`);
+    }
+    if (!route && (save || actions.length > 0)) refuse('actions and save need a route');
+    if (['stale', 'saved'].includes(save) && !sheet) refuse(`save "${save}" needs "sheet"`);
+    // A change saved to Rails would show in every seeded frame after it.
+    if (actions.length > 0 && data === 'seeded') refuse('actions need fixtures, not seeded data');
+    if (!actions.every(isAction)) {
+        refuse('each action needs "shows", and "press" or both "type" and "into"');
+    }
+}
+
+/** Whether an action is a press, with or without a list of random numbers, or some typing. */
+function isAction({ press, random, type, into, shows }) {
+    const isText = (value) => typeof value === 'string' && value !== '';
+    if (!isText(shows)) return false;
+    if (press === undefined) return isText(type) && isText(into) && random === undefined;
+
+    const onlyPresses = isText(press) && type === undefined && into === undefined;
+    return onlyPresses && (random === undefined || Array.isArray(random));
+}
+
 /** Loads an entry's route in its state, and resolves to the screenshot in base64. */
 async function capture(tab, { origin, api, entry }) {
     const { frame, viewport, data, state, save, actions = [] } = entry;
@@ -173,7 +189,12 @@ async function capture(tab, { origin, api, entry }) {
     const fixtures = save ? savingReply(entry) : fixtureReply;
     const reply = STATE_REPLIES[state] ?? (data === 'seeded' ? null : fixtures);
     if (reply) await tab.answerApi(api, reply);
-    else await tab.send('Fetch.disable');
+    else {
+        // The last page can still have a change to save, which must never reach Rails.
+        await openPage(tab, 'about:blank');
+        await waitUntil(tab, `location.href === 'about:blank'`, 'The last page never closed');
+        await tab.disableApi();
+    }
 
     await showEntry(tab, origin, entry);
     for (const action of actions) await act(tab, action);
@@ -265,14 +286,14 @@ async function findControl(tab, name) {
     return { backendNodeId: controls[0].backendDOMNodeId };
 }
 
-/** Everything a screen reader finds with exactly this name, text included. Chromium leaves out what's hidden. */
+/** Everything a screen reader finds with exactly this name, text included. */
 async function findNamed(tab, accessibleName) {
     const { root } = await tab.send('DOM.getDocument', { depth: 0 });
     const { nodes } = await tab.send('Accessibility.queryAXTree', {
         backendNodeId: root.backendNodeId,
         accessibleName,
     });
-    return nodes;
+    return nodes.filter(({ ignored }) => !ignored);
 }
 
 /** Captures one step for `bin/compare-frames`, given the output folder, step id and manifest. */
