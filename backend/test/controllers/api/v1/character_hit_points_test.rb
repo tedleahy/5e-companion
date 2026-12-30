@@ -79,6 +79,8 @@ class Api::V1::CharacterHitPointsTest < ActionDispatch::IntegrationTest
 
     assert_equal({ "successes" => 0, "failures" => 0 }, sheet.fetch("death_saves"))
 
+    assert_equal [ [ "unconscious", %w[player] ] ], condition_sources(sheet)
+
     assert_equal kept, @brenna.character_effects.order(:id)
   end
 
