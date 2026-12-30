@@ -18,13 +18,11 @@ export function useReturnFocus(
     useEffect(() => {
         dismissedRef.current = false;
         return () => {
-            // A browser shows that focus went elsewhere by still having something focused.
-            const returns =
-                Platform.OS === 'web'
-                    ? document.activeElement === document.body
-                    : dismissedRef.current;
+            // The browser gives focus back to what had it when a modal opened, which is the wrong control
+            // if that was after a resize. It's only right to leave focus alone if the player moved it.
+            const isLost = Platform.OS === 'web' && document.activeElement === document.body;
             // eslint-disable-next-line react-hooks/exhaustive-deps -- wants the opener as it is now
-            if (returns) focusView(returnFocusTo?.current ?? null);
+            if (dismissedRef.current || isLost) focusView(returnFocusTo?.current ?? null);
         };
     }, [returnFocusTo]);
 

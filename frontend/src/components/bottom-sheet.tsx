@@ -33,8 +33,8 @@ type BottomSheetProps = {
  * @param props.title - The dialog's name, also shown when there's no `subtitle`.
  * @param props.subtitle - The character's name, shown in the dim title line.
  * @param props.footer - An action row pinned above Close, or a function that gets what closes the sheet.
- * @param props.returnFocusTo - What gets focus on closing when the browser can't find the opener, such
- *   as after the plate it was on has changed. On Android and iOS it always does.
+ * @param props.returnFocusTo - What gets focus on closing. A browser remembers the opener without it,
+ *   until a resize replaces either.
  * @param props.children - The scrolling body.
  */
 export function BottomSheet({ open, ...props }: BottomSheetProps) {

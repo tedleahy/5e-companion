@@ -27,7 +27,7 @@ type PushedScreenProps = {
  * @param props.title - The heading, and the dialog's name for screen readers.
  * @param props.subtitle - The character's name, under the title.
  * @param props.headerExtra - An extra header control, such as Rest's short and long switch.
- * @param props.returnFocusTo - What gets focus when it closes, if the browser can't find the opener.
+ * @param props.returnFocusTo - What gets focus when it closes.
  * @param props.footer - The action pinned at the bottom, or a function that gets what closes the screen.
  * @param props.children - The scrolling body.
  */
