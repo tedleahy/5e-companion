@@ -13,14 +13,15 @@ type UseSurfaceOptions = {
 };
 
 /**
- * Keeps track of the sheet's one open surface and the control that gets focus when it closes.
+ * Keeps track of the sheet's one open surface and the control that gets focus when it closes. Its
+ * `opening` changes whenever a control replaces what's open, even with the same surface.
  *
  * @param options.sheet - The character, whose status marks come and go while Status is open.
  * @param options.content - The surfaces there are.
  * @param options.bodyRef - What gets focus when the opener has gone and nothing replaces it.
  */
 export function useSurface({ sheet, content, bodyRef }: UseSurfaceOptions) {
-    const [opened, setOpened] = useState<Opened | null>(null);
+    const [opened, setOpened] = useState<(Opened & { opening: number }) | null>(null);
     const isOpen = useRef(false);
     const returnFocusTo = useRef<ViewInstance | null>(null);
 
@@ -37,7 +38,7 @@ export function useSurface({ sheet, content, bodyRef }: UseSurfaceOptions) {
     const open = (surface: SurfaceName, control?: string) => {
         if (!content[surface]) return;
         isOpen.current = true;
-        setOpened({ surface, control });
+        setOpened((last) => ({ surface, control, opening: (last?.opening ?? 0) + 1 }));
     };
     const close = () => {
         isOpen.current = false;
@@ -49,7 +50,7 @@ export function useSurface({ sheet, content, bodyRef }: UseSurfaceOptions) {
         opened?.surface === 'status' && (!sheet || !hasStatus(sheet, opened.control));
 
     return {
-        opened: opened && isMarkGone ? { surface: opened.surface } : opened,
+        opened: opened && isMarkGone ? { ...opened, control: undefined } : opened,
         open,
         close,
         openerRef,

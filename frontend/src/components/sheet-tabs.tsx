@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { use, useRef, useState } from 'react';
 import {
     Platform,
     Pressable,
@@ -18,6 +18,8 @@ import { useSidePadding } from '@/hooks/use-side-padding';
 import { scaleText, useTextScale } from '@/hooks/use-text-scale';
 import { colors, dropShadow, fonts } from '@/theme';
 
+import { focusView } from './sheet-containers/focus';
+import { SurfaceContext } from './sheet-containers/surface-context';
 import { coveredProps } from './side-panel';
 import { FocusKeeper } from './focus-keeper';
 import { focusRings } from './focus-ring';
@@ -170,6 +172,13 @@ export function SheetTabs({
     const tabRefs = useRef<Partial<Record<SheetTab, ViewInstance | null>>>({});
     const headingRefs = useRef<Partial<Record<SheetTab, TextInstance | null>>>({});
     const rootRef = useRef<ViewInstance>(null);
+    const { opened } = use(SurfaceContext);
+
+    const pressTab = (tab: SheetTab) => {
+        onSelect(tab);
+        // This closes a side panel, and Android would then give its focus to a control on the plate.
+        if (opened) focusView(tabRefs.current[tab] ?? null);
+    };
 
     // Resizing swaps a section's tab for a heading or back, and a refresh can drop Spells.
     const replaceFocus = (removed: Element) => {
@@ -263,7 +272,7 @@ export function SheetTabs({
                                 tabRef={(node) => {
                                     tabRefs.current[tab.key] = node;
                                 }}
-                                onPress={() => onSelect(tab.key)}
+                                onPress={() => pressTab(tab.key)}
                                 onKeyDown={(event) => handleKeyDown(index, event)}
                             />
                         ))}

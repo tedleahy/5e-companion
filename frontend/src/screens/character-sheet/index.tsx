@@ -353,9 +353,9 @@ function SheetView({ id, initialTab, surfaces }: Required<CharacterSheetScreenPr
                                 )}
                             </ScrollView>
                             {data && Surface && (
-                                // Another surface is another component, so that its panel takes focus.
+                                // Each opening starts afresh, so that its panel takes focus.
                                 <Surface
-                                    key={opened.surface}
+                                    key={opened.opening}
                                     sheet={data}
                                     control={opened.control}
                                     onClose={close}

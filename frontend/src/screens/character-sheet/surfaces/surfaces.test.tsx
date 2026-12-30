@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
-import { BackHandler, Platform } from 'react-native';
+import { AccessibilityInfo, BackHandler, Platform } from 'react-native';
 
 import { SurfaceExercise } from '@/screens/component-library-surfaces';
 import { activeCondition } from '@/test-utils/active-condition';
@@ -127,6 +127,32 @@ describe('opening a surface', () => {
 
         expect(screen.getByTestId(container)).toBeOnTheScreen();
     });
+
+    // A panel leaves the name showing on the plate. A push covers the plate.
+    it.each([
+        [390, 812],
+        [650, 450],
+    ])('names the character on a push and keeps its footer still, at %i by %i', async (...size) => {
+        const [width, height] = size;
+        await setWindow({ height });
+        await open(width);
+        await press('Rest');
+        const header = within(screen.getByTestId('surface-header'));
+
+        expect(header.getByRole('button', { name: 'Back' })).toBeOnTheScreen();
+
+        expect(header.getByRole('heading', { name: 'Rest' })).toBeOnTheScreen();
+
+        expect(header.getByText(BRENNA.name)).toBeOnTheScreen();
+
+        const action = { name: 'Take a short rest' };
+
+        expect(
+            within(screen.getByTestId('surface-footer')).getByRole('button', action),
+        ).toBeOnTheScreen();
+
+        expect(within(screen.getByTestId('surface-body')).queryByRole('button', action)).toBeNull();
+    });
 });
 
 describe('the side panel', () => {
@@ -212,6 +238,35 @@ describe('the side panel', () => {
         expect(surfaces()).toEqual([]);
 
         expect(screen.getByRole('tab', { name: 'Gear' })).toBeSelected();
+    });
+
+    it('gives focus to a tab that closes it on Android, and only then', async () => {
+        const platform = jest.replaceProperty(Platform, 'OS', 'android');
+        const frame = jest.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((run) => {
+            run(0);
+            return 1;
+        });
+        const focus = jest
+            .spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+            .mockImplementation(() => {});
+        const pressTab = async (name: string) => fireEvent.press(screen.getByRole('tab', { name }));
+        await open(820);
+        await pressTab('Stats');
+
+        expect(focus).not.toHaveBeenCalled();
+
+        await press('Rest');
+        await pressTab('Gear');
+
+        expect(focus).toHaveBeenLastCalledWith(
+            expect.objectContaining({
+                props: expect.objectContaining({ testID: 'sheet-tab-gear' }),
+            }),
+            'focus',
+        );
+
+        for (const mock of [frame, focus]) mock.mockRestore();
+        platform.restore();
     });
 
     it('is replaced by what another control opens', async () => {
@@ -345,6 +400,7 @@ describe('focus on the web', () => {
         page.focusOn(testId);
         await press(name);
     };
+    const pressEscape = async () => fireEvent(dialogs().at(-1)!, 'keyDown', { key: 'Escape' });
 
     it('goes to the same control on whichever plate is showing at the end', async () => {
         await open(820);
@@ -383,6 +439,69 @@ describe('focus on the web', () => {
         expect(control()).toBe('condition');
     });
 
+    it('goes into Status again when another control opens it', async () => {
+        await open(820);
+        await pressFocused('[data-plate-status="inspiration"]', 'Inspired, open status');
+        await pressFocused('[data-plate-control="condition"]', CONDITION);
+
+        expect(page.focusedAttribute('aria-label')).toBe('Close');
+
+        expect(isExpanded(CONDITION)).toBe(true);
+
+        // With Add condition over it, too.
+        await press('Custom');
+        await pressFocused('[data-plate-status="exhaustion"]', 'Exhaustion 1, open status');
+
+        expect(surfaces()).toEqual(['Status']);
+
+        expect(page.focusedAttribute('aria-label')).toBe('Close');
+
+        await pressEscape();
+
+        expect(surfaces()).toEqual([]);
+
+        expect(page.focusedAttribute('data-plate-status')).toBe('exhaustion');
+    });
+
+    it('stays where it is when the opener is pressed again or its mark goes', async () => {
+        await open(820);
+        await pressFocused('[data-plate-status="inspiration"]', 'Inspired, open status');
+        await press('Custom');
+        await pressFocused('[data-plate-status="inspiration"]', 'Inspired, open status');
+
+        expect(surfaces().at(-1)).toBe('Add condition');
+
+        expect(page.focusedAttribute('data-plate-status')).toBe('inspiration');
+
+        await pressEscape();
+        page.blur();
+        await press('Spend inspiration');
+        await settle();
+
+        // Opening it again would have moved focus to Close.
+        expect(page.focusedAttribute('aria-label')).toBeNull();
+    });
+
+    it('goes to the one mark on a compact plate, whichever mark opened Status', async () => {
+        await setWindow({ height: 812 });
+        await open(390);
+        await pressFocused('[data-plate-status="exhaustion"]', 'Exhaustion 1, open status');
+        await setWindow({ width: 844, height: 390 });
+
+        expect(isExpanded(/^Poisoned \+1/)).toBe(true);
+
+        await press('Custom');
+        await press(/^Poisoned \+1/);
+
+        // It already stands for what's open.
+        expect(surfaces().at(-1)).toBe('Add condition');
+
+        await pressEscape();
+        await pressEscape();
+
+        expect(control()).toBe('status');
+    });
+
     it('stays in the sheet when nothing replaces the opener', async () => {
         await setWindow({ height: 390 });
         await open(844);
@@ -408,13 +527,13 @@ describe('focus on the web', () => {
         await pressFocused('[data-plate-control="rest"]', 'Rest');
         await press('Roll 2d8');
 
-        await fireEvent(dialogs().at(-1)!, 'keyDown', { key: 'Escape' });
+        await pressEscape();
 
         expect(surfaces()).toEqual(['Rest']);
 
         expect(page.focusedAttribute('role')).toBe('button');
 
-        await fireEvent(dialogs()[0], 'keyDown', { key: 'Escape' });
+        await pressEscape();
 
         expect(control()).toBe('rest');
     });

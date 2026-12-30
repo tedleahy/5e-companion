@@ -47,7 +47,7 @@ type SurfacePageProps = {
 
 /**
  * What a side panel and a full-screen push both hold: a structural header, a body that scrolls, and a
- * footer that doesn't. In a short window the header is one row, without the subtitle.
+ * footer that doesn't. In a short window the header is one row, and a panel's leaves out the subtitle.
  *
  * @param props.icon - The header button's picture: `close` for a panel or `back` for a push.
  * @param props.closeLabel - The header button's name.
@@ -79,6 +79,8 @@ export function SurfacePage({
     const titleScale = useTextScale(MAX_TITLE_SCALE);
     const { pressed, focusVisible, handlers } = usePressFeedback();
     const clearOfEdge = { marginRight: endInset };
+    // The plate still names the character beside a panel, but a push covers it.
+    const showsSubtitle = subtitle != null && (!compact || icon === 'back');
 
     return (
         <Paper style={styles.flex}>
@@ -118,9 +120,7 @@ export function SurfacePage({
                         >
                             {title}
                         </Heading>
-                        {!compact && subtitle != null && (
-                            <Text style={styles.subtitle}>{subtitle}</Text>
-                        )}
+                        {showsSubtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
                     </View>
                 </View>
                 {headerExtra != null && (

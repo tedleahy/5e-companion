@@ -46,8 +46,9 @@ export const ModalTurnContext = createContext<{
 }>({ canShow: true });
 
 /**
- * Makes a control open a surface. While that surface is open, draw the control as pressed. It gets
- * focus back when the surface closes, and so does any control that replaces it with the same names.
+ * Makes a control open a surface. While that surface is open, draw the control as pressed, and pressing
+ * it again does nothing. It gets focus back when the surface closes, and so does any control that
+ * replaces it with the same names.
  *
  * @param surface - What it opens.
  * @param control - Which control it is, when several open the same surface.
@@ -65,7 +66,9 @@ export function useOpener(surface: SurfaceName, control?: string, standsForAll =
             ref: expanded ? openerRef : undefined,
             'aria-haspopup': 'dialog' as const,
             'aria-expanded': expanded,
-            onPress: () => open(surface, control),
+            onPress: () => {
+                if (!expanded) open(surface, control);
+            },
         },
     };
 }
