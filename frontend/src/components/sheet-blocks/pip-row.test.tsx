@@ -20,7 +20,9 @@ const onChange = jest.fn();
 const pips = () => screen.getAllByTestId('pip', { includeHiddenElements: true });
 
 /** A touch some way from where the finger went down. */
-const at = (x = 0, y = 0) => ({ nativeEvent: { pageX: 100 + x, pageY: 100 + y } });
+const at = (x = 0, y = 0) => ({
+    nativeEvent: { pageX: 100 + x, pageY: 100 + y, locationX: 10, locationY: 11 },
+});
 
 /** Touches a pip and lifts the finger, after sliding it there. */
 async function tap(index: number, slide = at()) {
@@ -180,6 +182,11 @@ describe('PipRow', () => {
 
         expect(onChange).not.toHaveBeenCalled();
 
+        // 18 points from its center is on the next pip, which is 24 points along.
+        await tap(0, at(18));
+
+        expect(onChange).not.toHaveBeenCalled();
+
         await tap(0, at(6, 6));
 
         expect(onChange.mock.calls).toEqual([[2]]);
@@ -188,6 +195,23 @@ describe('PipRow', () => {
         await fireEvent(pips()[0], 'responderMove', at(40));
 
         expect(StyleSheet.flatten(pips()[0].props.style).boxShadow).toBeUndefined();
+    });
+
+    it('does nothing when the finger lifts off the pip without a move first', async () => {
+        await render(<PipRow onChange={onChange} label="Ring" current={3} maximum={5} />);
+        await fireEvent(pips()[0], 'responderGrant', at());
+        await fireEvent(pips()[0], 'responderRelease', at(18));
+
+        expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it('still counts a tap at the edge of a pip when the finger wobbles', async () => {
+        await render(<PipRow onChange={onChange} label="Ring" current={3} maximum={5} />);
+        const edge = { pageX: 100, pageY: 100, locationX: 21, locationY: 11 };
+        await fireEvent(pips()[0], 'responderGrant', { nativeEvent: edge });
+        await fireEvent(pips()[0], 'responderRelease', { nativeEvent: { ...edge, pageX: 104 } });
+
+        expect(onChange.mock.calls).toEqual([[2]]);
     });
 
     describe('from the keyboard', () => {

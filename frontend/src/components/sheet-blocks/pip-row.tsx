@@ -123,8 +123,8 @@ const FILLED_PRESS_RING = `${PRESS_RING}, inset 0 0 0 4px ${colors.card}`;
 /** Reaches 44 from the pip's 22 points. */
 const FULL_SLOP = 11;
 
-/** How far a finger can move, in points, before it has slid off the pip and lifting it does nothing. */
-const SLIDE_LIMIT = 22;
+/** How far a finger wobbles during a tap, in points, as Android counts it. */
+const TAP_WOBBLE = 8;
 
 /**
  * One box in a pip row. A plain view rather than a pressable, which would take focus from the row.
@@ -148,7 +148,12 @@ function Pip({
 }) {
     const [pressed, setPressed] = useState(false);
     /** Where the touch began, or null once it has ended or slid off. */
-    const start = useRef<{ pageX: number; pageY: number } | null>(null);
+    const start = useRef<{
+        pageX: number;
+        pageY: number;
+        locationX: number;
+        locationY: number;
+    } | null>(null);
     const side = alone ? FULL_SLOP : PIP_GAP / 2;
     const hitSlop = { top: FULL_SLOP, bottom: FULL_SLOP, left: side, right: side };
 
@@ -157,11 +162,18 @@ function Pip({
         setPressed(false);
     };
 
+    /** Ends the touch once it's outside the pip's hit area. A tap that wobbles over the edge still counts. */
     const slide = ({ nativeEvent }: GestureResponderEvent) => {
         if (!start.current) return;
-        const { pageX, pageY } = start.current;
-        const distance = Math.hypot(nativeEvent.pageX - pageX, nativeEvent.pageY - pageY);
-        if (distance > SLIDE_LIMIT) endTouch();
+        const { pageX, pageY, locationX, locationY } = start.current;
+        const moved = { x: nativeEvent.pageX - pageX, y: nativeEvent.pageY - pageY };
+        if (Math.hypot(moved.x, moved.y) <= TAP_WOBBLE) return;
+
+        const x = locationX + moved.x;
+        const y = locationY + moved.y;
+        const inside =
+            x >= -side && x <= width + side && y >= -FULL_SLOP && y <= PIP_SIZE + FULL_SLOP;
+        if (!inside) endTouch();
     };
 
     return (
@@ -169,12 +181,13 @@ function Pip({
             testID="pip"
             hitSlop={hitSlop}
             onStartShouldSetResponder={() => true}
-            onResponderGrant={({ nativeEvent: { pageX, pageY } }) => {
-                start.current = { pageX, pageY };
+            onResponderGrant={({ nativeEvent: { pageX, pageY, locationX, locationY } }) => {
+                start.current = { pageX, pageY, locationX, locationY };
                 setPressed(true);
             }}
             onResponderMove={slide}
-            onResponderRelease={() => {
+            onResponderRelease={(event) => {
+                slide(event);
                 if (start.current) onPress();
                 endTouch();
             }}
