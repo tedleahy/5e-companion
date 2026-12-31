@@ -9,7 +9,11 @@ import {
     type ViewInstance,
 } from 'react-native';
 
-import type { ActiveCondition, StandardConditionKey } from '@/api/character-sheet';
+import type {
+    ActiveCondition,
+    StandardCondition,
+    StandardConditionKey,
+} from '@/api/character-sheet';
 import { focusRings } from '@/components/focus-ring';
 import { SurfaceContext } from '@/components/sheet-containers/surface-context';
 import { useBreakpoint } from '@/hooks/use-breakpoint';
@@ -45,30 +49,38 @@ export function ConditionGrid({ conditions, isAdding, onToggle, buttonRef }: Con
     // At double size, two columns wouldn't fit the longest name on a phone.
     const scale = useTextScale(1.75);
     const available = (isPhone ? windowWidth : panel.width - panel.endInset) - 2 * BODY_PADDING;
-    const isNarrow = (available - 2 * GAP) / 3 < LONGEST_NAME * scale;
+    const columns = (available - 2 * GAP) / 3 < LONGEST_NAME * scale ? 2 : 3;
+    const rows = Array.from({ length: Math.ceil(STANDARD_CONDITIONS.length / columns) }, (_, row) =>
+        STANDARD_CONDITIONS.slice(row * columns, (row + 1) * columns),
+    );
+
+    const renderToggle = ({ key, name }: StandardCondition) => {
+        const effects = conditions.find((one) => one.key === key)?.effects ?? [];
+        const isLocked = effects.length > 0 && effects.every(({ source }) => source !== 'player');
+        return (
+            <ConditionToggle
+                key={key}
+                ref={(view) => buttonRef(key, view)}
+                testID={`condition-${key}`}
+                name={name}
+                scale={scale}
+                on={effects.length > 0 || isAdding(key)}
+                busy={isAdding(key)}
+                locked={isLocked}
+                onPress={() => onToggle(key)}
+            />
+        );
+    };
 
     return (
         <View role="group" aria-label="Conditions" style={styles.grid}>
-            {STANDARD_CONDITIONS.map(({ key, name }) => {
-                const effects = conditions.find((one) => one.key === key)?.effects ?? [];
-                return (
-                    <View key={key} style={[styles.cell, isNarrow && styles.wideCell]}>
-                        <ConditionToggle
-                            ref={(view) => buttonRef(key, view)}
-                            testID={`condition-${key}`}
-                            name={name}
-                            scale={scale}
-                            on={effects.length > 0 || isAdding(key)}
-                            busy={isAdding(key)}
-                            locked={
-                                effects.length > 0 &&
-                                effects.every(({ source }) => source !== 'player')
-                            }
-                            onPress={() => onToggle(key)}
-                        />
-                    </View>
-                );
-            })}
+            {rows.map((row) => (
+                <View key={row[0].key} style={styles.row}>
+                    {row.map(renderToggle)}
+                    {/* Keeps the last row's buttons as wide as the others. */}
+                    {row.length < columns && <View style={{ flex: columns - row.length }} />}
+                </View>
+            ))}
         </View>
     );
 }
@@ -136,11 +148,9 @@ const GAP = 6;
 const LONGEST_NAME = 93;
 
 const styles = StyleSheet.create({
-    // The cells carry the gaps, so that their widths can be plain fractions of the row.
-    grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -GAP / 2, marginTop: 3 },
-    cell: { width: '33.333%', padding: GAP / 2 },
-    wideCell: { width: '50%' },
-    toggle: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+    grid: { gap: GAP },
+    row: { flexDirection: 'row', gap: GAP },
+    toggle: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
     name: { fontFamily: fonts.semiBold, textAlign: 'center' },
     nameOn: { fontFamily: fonts.bold },
 });

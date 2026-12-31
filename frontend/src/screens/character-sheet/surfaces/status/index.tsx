@@ -70,11 +70,12 @@ export function StatusPad({ sheet, onClose }: SurfaceProps) {
             ? rows[0]
             : null;
 
-    const endChoices = (name: string, { id, ends }: ConditionEffect) => (
+    const endChoices = (name: string, { id, ends }: ConditionEffect, isInset = false) => (
         <EndChoices
             name={name}
             // Only something other than the player's own ends automatically.
             ends={ends as EndChoice}
+            inset={isInset}
             onChange={(next) => status.setEnd(id, next)}
         />
     );
@@ -96,7 +97,7 @@ export function StatusPad({ sheet, onClose }: SurfaceProps) {
     return (
         <SheetSurface phone="sheet" title="Status" subtitle={sheet.name} onClose={onClose}>
             <FocusKeeper within={bodyRef} onFocusRemoved={() => leaveControl()}>
-                <View ref={bodyRef} style={styles.body}>
+                <View ref={bodyRef} style={[styles.body, isPhone && styles.phoneBody]}>
                     <View style={inset}>
                         <InspirationRow
                             checked={status.inspiration}
@@ -113,8 +114,10 @@ export function StatusPad({ sheet, onClose }: SurfaceProps) {
                     />
                     {single ? (
                         <View style={styles.single}>
-                            {endChoices(single.name, single.effect)}
-                            {countDown(single.key, single.name, single.effect)}
+                            {endChoices(single.name, single.effect, isPhone)}
+                            <View style={inset}>
+                                {countDown(single.key, single.name, single.effect)}
+                            </View>
                         </View>
                     ) : (
                         rows.length > 0 && (
@@ -171,6 +174,7 @@ export function StatusPad({ sheet, onClose }: SurfaceProps) {
                         max={MAX_EXHAUSTION}
                         lowerLabel="Lower exhaustion"
                         raiseLabel="Raise exhaustion"
+                        inset={isPhone}
                         suffix={`of ${MAX_EXHAUSTION}`}
                         lowerRef={(view) => {
                             lowerRef.current = view;
@@ -188,6 +192,7 @@ export function StatusPad({ sheet, onClose }: SurfaceProps) {
 
 const styles = StyleSheet.create({
     body: { gap: 12 },
+    phoneBody: { gap: 9 },
     // A phone's rows are set in from the edges of the grid. In a panel they line up with it.
     inset: { paddingHorizontal: 8 },
     single: { gap: 11 },

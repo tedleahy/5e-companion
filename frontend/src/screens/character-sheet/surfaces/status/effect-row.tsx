@@ -39,15 +39,13 @@ export function EffectRow({
     children,
 }: EffectRowProps) {
     const stacked = useStackedRows();
-    const line = effectLine(effect);
-    const text = <RowText name={name} summary={line} />;
+    const text = <RowText name={name} summary={effectLine(effect)} />;
 
     return (
         <View testID="condition-effect" style={[styles.effect, ruled && styles.ruled]}>
             {effect.source === 'player' ? (
                 <View style={[styles.top, stacked && styles.topStacked]}>
                     <InsetPressable
-                        aria-label={`${name}, ${line}`}
                         aria-expanded={expanded}
                         onPress={onToggle}
                         style={[styles.heading, !stacked && styles.fill]}

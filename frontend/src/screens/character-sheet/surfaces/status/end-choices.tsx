@@ -16,6 +16,7 @@ const CHOICES = [
 type EndChoicesProps = {
     name: string;
     ends: EndChoice;
+    inset?: boolean;
     onChange: (ends: EndChoice) => void;
 };
 
@@ -24,9 +25,11 @@ type EndChoicesProps = {
  *
  * @param props.name - The condition's name.
  * @param props.ends - The choice now.
+ * @param props.inset - Whether to set the text in from the edges of the choices, as a phone's rows are.
+ *   Defaults to false.
  * @param props.onChange - Called with a different choice, or a different number of rounds.
  */
-export function EndChoices({ name, ends, onChange }: EndChoicesProps) {
+export function EndChoices({ name, ends, inset = false, onChange }: EndChoicesProps) {
     const choose = (kind: EndChoice['kind']) => {
         if (kind === ends.kind) return;
         onChange(kind === 'rounds' ? { kind, rounds: 1 } : { kind, rounds: null });
@@ -34,7 +37,7 @@ export function EndChoices({ name, ends, onChange }: EndChoicesProps) {
 
     return (
         <View>
-            <Text aria-hidden style={[typography.groupLabel, styles.label]}>
+            <Text aria-hidden style={[typography.groupLabel, styles.label, inset && styles.inset]}>
                 {name} ends
             </Text>
             <PadSwitch
@@ -52,6 +55,7 @@ export function EndChoices({ name, ends, onChange }: EndChoicesProps) {
                         value={ends.rounds}
                         min={1}
                         max={Infinity}
+                        inset={inset}
                         lowerLabel="One round less"
                         raiseLabel="One round more"
                         onChange={(rounds) => onChange({ kind: 'rounds', rounds })}
@@ -64,5 +68,6 @@ export function EndChoices({ name, ends, onChange }: EndChoicesProps) {
 
 const styles = StyleSheet.create({
     label: { marginBottom: 6, color: colors.dim },
+    inset: { paddingHorizontal: 8 },
     rounds: { marginTop: 10 },
 });

@@ -6,8 +6,6 @@ import { RowText } from '@/components/sheet-blocks/row-text';
 import { usePressFeedback } from '@/hooks/use-press-feedback';
 import { colors } from '@/theme';
 
-const HINT = 'Spend it for advantage on an attack, save or check';
-
 type InspirationRowProps = { checked: boolean; onChange: (checked: boolean) => void };
 
 /**
@@ -23,7 +21,6 @@ export function InspirationRow({ checked, onChange }: InspirationRowProps) {
             {...handlers}
             role="checkbox"
             aria-checked={checked}
-            aria-label={`Inspiration. ${HINT}`}
             onPress={() => onChange(!checked)}
             style={styles.row}
         >
@@ -49,7 +46,10 @@ export function InspirationRow({ checked, onChange }: InspirationRowProps) {
                     </Svg>
                 )}
             </View>
-            <RowText name="Inspiration" summary={HINT} />
+            <RowText
+                name="Inspiration"
+                summary="Spend it for advantage on an attack, save or check"
+            />
         </Pressable>
     );
 }

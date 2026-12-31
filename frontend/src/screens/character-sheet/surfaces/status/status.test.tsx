@@ -115,7 +115,7 @@ describe('what Status shows', () => {
             .getAllByRole(/^(button|checkbox)$/ as never)
             .map((control) => control.props.accessibilityLabel ?? texts(control).join(' '));
         const expected = [
-            'Inspiration. Spend it for advantage on an attack, save or check',
+            'Inspiration Spend it for advantage on an attack, save or check',
             ...conditions.map(({ name }) => name),
             'End concentration',
             'Lower exhaustion',
@@ -305,11 +305,11 @@ describe('the grid', () => {
         expect(endChoices()).toEqual(['When Prone ends']);
 
         // One row at a time.
-        await press(/^Poisoned, /);
+        await press(/^Poisoned /);
 
         expect(endChoices()).toEqual(['When Poisoned ends']);
 
-        await press(/^Poisoned, /);
+        await press(/^Poisoned /);
 
         expect(endChoices()).toEqual([]);
     });
@@ -403,7 +403,7 @@ describe('when a condition ends', () => {
     it('gives a custom condition the same controls, and removes it from its row', async () => {
         const slowed = ending(activeCondition('91', 'Slowed'), rounds(3));
         await openStatus({ conditions: [slowed] });
-        await press(/^Slowed, /);
+        await press(/^Slowed /);
 
         expect(screen.getByRole('radio', { checked: true })).toHaveAccessibleName('Rounds');
 
@@ -454,7 +454,7 @@ describe('focus on the web', () => {
         const page = mockWebPage();
         await openStatus(changes);
         if (name.startsWith('Remove')) {
-            await press(new RegExp(`^${name.slice('Remove '.length)}, `));
+            await press(new RegExp(`^${name.slice('Remove '.length)} `));
         }
         await press(name);
 

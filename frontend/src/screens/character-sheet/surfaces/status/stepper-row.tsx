@@ -14,6 +14,7 @@ type StepperRowProps = {
     lowerLabel: string;
     raiseLabel: string;
     suffix?: string;
+    inset?: boolean;
     raiseRef?: (view: ViewInstance | null) => void;
     lowerRef?: (view: ViewInstance | null) => void;
     onChange: (value: number) => void;
@@ -30,6 +31,8 @@ type StepperRowProps = {
  * @param props.lowerLabel - The minus button's name for screen readers, such as `One round less`.
  * @param props.raiseLabel - The plus button's name.
  * @param props.suffix - What follows the number, such as `of 6`.
+ * @param props.inset - Whether to set it in from the ends of its rule, as a phone's rows are. Defaults to
+ *   false.
  * @param props.raiseRef - Called with the plus button, to give it focus.
  * @param props.lowerRef - Called with the minus button, to give it focus.
  * @param props.onChange - Called with the new number.
@@ -42,6 +45,7 @@ export function StepperRow({
     lowerLabel,
     raiseLabel,
     suffix,
+    inset = false,
     raiseRef,
     lowerRef,
     onChange,
@@ -58,7 +62,7 @@ export function StepperRow({
     };
 
     return (
-        <View role="group" aria-label={label} style={styles.row}>
+        <View role="group" aria-label={label} style={[styles.row, inset && styles.inset]}>
             <Text style={[typography.rowName, styles.label]}>{label}</Text>
             <View style={styles.controls}>
                 <StepButton
@@ -137,6 +141,7 @@ const styles = StyleSheet.create({
         borderTopWidth: 1.5,
         borderTopColor: colors.rule,
     },
+    inset: { paddingHorizontal: 8 },
     label: { flexGrow: 1, color: colors.text },
     controls: { flexDirection: 'row', alignItems: 'center', gap: 10, marginLeft: 'auto' },
     value: { minWidth: 30, fontFamily: fonts.bold, textAlign: 'center', color: colors.structural },
