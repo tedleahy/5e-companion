@@ -42,6 +42,15 @@ module Api
           raise CharacterWrite::Invalid, MALFORMED
         end
 
+        # Postgres can't store the NUL character, which pasted text could contain.
+        #
+        # @param text [String] - Text the player typed or pasted.
+        def refuse_hidden_character(text)
+          return unless text.include?("\0")
+
+          raise CharacterWrite::Invalid, "Paste that as plain text, because it has a hidden character that can't be saved."
+        end
+
         # @param message [String] - One sentence to show the player.
         def render_invalid(message)
           render json: { error: { code: "invalid_input", message: message } }, status: :unprocessable_content

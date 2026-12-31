@@ -99,6 +99,14 @@ class SheetConditionsTest < ActiveSupport::TestCase
     assert_no_queries { assert_equal "poisoned", SheetConditions.new(character).conditions.sole[:key] }
   end
 
+  test "finding one effect doesn't read the others' conditions from the catalog" do
+    add("Venom", condition: @poisoned)
+    own = add("Slowed")
+    @character.reload.character_effects.load
+
+    assert_no_queries { assert_equal [ own, "player" ], SheetConditions.new(@character).find(own.id.to_s) }
+  end
+
   private
 
   def add(name, **attributes)
