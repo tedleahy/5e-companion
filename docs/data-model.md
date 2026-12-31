@@ -683,6 +683,11 @@ Recovery must not set `current` above the effective maximum. A full refill sets
 maximum. Direct edits can still leave `current` above the maximum, as an
 overridable warning, but rest and dawn recovery never do.
 
+A short rest heals by the hit dice spent on it. Each spend adds the Constitution
+modifier once per die and never heals less than 0 in total, because several dice
+can be entered as one sum. An estimate uses the average of the dice, rounded
+down, and can't be saved. Changing `current` for hit dice by hand never heals.
+
 `state` contains small resource-specific values such as a spell-slot level or
 hit-die size. Normal spell slots, Pact Magic, Mystic Arcanum uses, hit dice,
 Rage, Ki, Wild Shape uses, and Arcane Recovery all use this table.
