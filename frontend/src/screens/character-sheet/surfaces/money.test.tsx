@@ -271,7 +271,7 @@ describe('when a change is not saved', () => {
         await answer(1, 200, sheetWith({ gold: 14 }, 5));
 
         expect(alerts()).toEqual([
-            "15 gold wasn't spent. The sheet had changed, so check the balance first.",
+            '15 gold may not have been spent. The sheet had changed. There is 14 gold now, so check before trying again.',
         ]);
 
         expect(note('Only 14 gold to spend.')).toBeOnTheScreen();
@@ -322,7 +322,7 @@ describe('when a change is not saved', () => {
         expect(requests).toHaveLength(3);
 
         expect(alerts()).toEqual([
-            "15 gold wasn't spent. The sheet had changed, so check the balance first.",
+            '15 gold may not have been spent. The sheet had changed. There is 97 gold now, so check before trying again.',
         ]);
     });
 

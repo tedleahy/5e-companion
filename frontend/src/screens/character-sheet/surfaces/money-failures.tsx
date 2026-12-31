@@ -48,10 +48,12 @@ function failureText({ reason, error, body }: WriteFailure, { money }: Character
                 lead: lost,
                 detail: 'The connection dropped, so the balance here may be out of date.',
             };
+        // A browser can send a request again by itself when the connection drops. Rails refuses the
+        // second one as stale, although the first was saved.
         case 'stale':
             return {
-                lead: notMade,
-                detail: 'The sheet had changed, so check the balance first.',
+                lead: `${amount} ${coin} may not have been ${change}.`,
+                detail: `The sheet had changed. There is ${money[coin]} ${coin} now, so check before trying again.`,
             };
         case 'refused':
             return { lead: notMade, detail: refusalText(error) };
