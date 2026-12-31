@@ -265,10 +265,10 @@ describe('ComponentLibrary', () => {
 
         expect(screen.getByText(brenna.profile.appearance as string)).toBeOnTheScreen();
 
-        // Frame 6's two actionable warnings.
+        // A counter that didn't save, then frame 6's two actionable warnings.
         const strips = screen.getAllByTestId('warning-strip');
 
-        expect(strips).toHaveLength(2);
+        expect(strips).toHaveLength(3);
 
         expect(
             strips.map((strip) =>
@@ -276,11 +276,13 @@ describe('ComponentLibrary', () => {
                     .queryAllByRole('button')
                     .map((button) => within(button).getByText(/./).props.children),
             ),
-        ).toEqual([['Fix'], ['Open']]);
+        ).toEqual([['Try again'], ['Fix'], ['Open']]);
 
-        expect(strips[0]).toHaveTextContent(/^Three slots marked spent/);
+        expect(strips[0]).toHaveTextContent(/^That use wasn't saved as spent/);
 
-        expect(strips[1]).toHaveTextContent(/^Hunger of Hadar/);
+        expect(strips[1]).toHaveTextContent(/^Three slots marked spent/);
+
+        expect(strips[2]).toHaveTextContent(/^Hunger of Hadar/);
     });
 
     it('shows one section alone when the route names it', async () => {

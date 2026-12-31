@@ -164,6 +164,9 @@ function loadDemoSheets(): DemoSheets | null {
 
 const DEMO_SHEETS = loadDemoSheets();
 
+/** The counters here have no character to save to. */
+const unsaved = () => {};
+
 /** One for each way uses come back. Frame 62's Lay on hands is too big for pips. */
 const NO_SUMMARY_RESOURCES: { name: string; reset_on: ResetOn; uses: number }[] = [
     { name: 'Lay on hands', reset_on: 'long_rest', uses: 15 },
@@ -763,6 +766,7 @@ const ENTRIES: Entry[] = [
                 ].map(({ current, maximum }) => (
                     <Variant key={maximum} label={`${current} of ${maximum}`}>
                         <PipRow
+                            onChange={unsaved}
                             label={`Example with ${maximum}`}
                             current={current}
                             maximum={maximum}
@@ -783,6 +787,7 @@ const ENTRIES: Entry[] = [
                     {({ resources: [resource] }) =>
                         NO_SUMMARY_RESOURCES.map(({ name, reset_on, uses }, index) => (
                             <ResourceRow
+                                onChange={unsaved}
                                 key={name}
                                 name={name}
                                 summary={resourceSummary({ ...resource, summary: null, reset_on })}
@@ -796,17 +801,34 @@ const ENTRIES: Entry[] = [
                 <View style={styles.blocks}>
                     <Block title="No known maximum" headingLevel={3}>
                         <ResourceRow
+                            onChange={unsaved}
                             name="Spell slots"
                             summary="1st level, long rest"
                             current={2}
                             maximum={null}
                         />
                         <ResourceRow
+                            onChange={unsaved}
                             name="Rage"
                             summary="At level 20, long rest"
                             current={6}
                             maximum={null}
                             unlimited
+                            ruled
+                        />
+                        <ResourceRow
+                            onChange={unsaved}
+                            name="Font of magic"
+                            summary="Full, so there's nothing to restore"
+                            current={15}
+                            maximum={15}
+                            failure={{
+                                lead: "That use wasn't saved as spent.",
+                                detail: '15 of 15 are still left.',
+                                action: 'Try again',
+                                onAction: () => {},
+                                announced: false,
+                            }}
                             ruled
                         />
                     </Block>
@@ -815,6 +837,7 @@ const ENTRIES: Entry[] = [
                     {({ resources }) =>
                         resources.map((resource, index) => (
                             <ResourceRow
+                                onChange={unsaved}
                                 key={resource.id}
                                 name={resource.name}
                                 summary={resourceSummary(resource)}

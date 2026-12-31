@@ -1,17 +1,13 @@
 import { Fragment } from 'react';
 
 import type { CharacterSheet, Resource, SheetAction } from '@/api/character-sheet';
-import {
-    ACTION_TYPE_LABELS,
-    ordinal,
-    resourceSummary,
-    visibleResources,
-} from '@/characters/display';
+import { ACTION_TYPE_LABELS, ordinal, resourceSummary } from '@/characters/display';
 import { ActionRow } from '@/components/sheet-blocks/action-row';
 import { AttackTable } from '@/components/sheet-blocks/attack-table';
 import { Block, GroupLabel } from '@/components/sheet-blocks/block';
 import { ResourceRow } from '@/components/sheet-blocks/resource-row';
 import { hasPips } from '@/components/sheet-blocks/resource-uses';
+import { useCounters, type Counter } from '@/hooks/use-counters';
 import { usePressVerb } from '@/hooks/use-press-verb';
 
 import { SlotGrid } from './slot-grid';
@@ -19,7 +15,7 @@ import { SlotGrid } from './slot-grid';
 /** The Play tab: what a character can spend, attack with and do. Leaves out a block with no rows. */
 export function PlayTab({ sheet }: { sheet: CharacterSheet }) {
     const { attacks, actions } = sheet;
-    const resources = visibleResources(sheet);
+    const resources = useCounters(sheet);
     return (
         <>
             {resources.length > 0 && <Resources resources={resources} />}
@@ -33,7 +29,7 @@ export function PlayTab({ sheet }: { sheet: CharacterSheet }) {
     );
 }
 
-function Resources({ resources }: { resources: Resource[] }) {
+function Resources({ resources }: { resources: Counter[] }) {
     const slots = resources.filter(({ kind }) => kind === 'spell_slots');
     const hasBoxes = resources.some(hasPips);
     const pressVerb = usePressVerb();
@@ -55,6 +51,8 @@ function Resources({ resources }: { resources: Resource[] }) {
                         current={resource.current}
                         maximum={resource.maximum}
                         unlimited={resource.unlimited}
+                        onChange={resource.onChange}
+                        failure={resource.failure}
                         ruled={index > 0}
                     />
                 );
