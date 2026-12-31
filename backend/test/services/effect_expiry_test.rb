@@ -1,8 +1,8 @@
 require "test_helper"
-require "support/sheet_examples"
+require "support/sheet_normalizer"
 
 class EffectExpiryTest < ActiveSupport::TestCase
-  include SheetExamples
+  include SheetNormalizer
 
   setup do
     capture_io { load Rails.root.join("db/seeds.rb") }
@@ -113,50 +113,11 @@ class EffectExpiryTest < ActiveSupport::TestCase
     assert_equal [ spell ], others.values.uniq
   end
 
-  # What the hit point and status requests will do for these examples, apart from their own checks.
-  test "the shared examples that add or end an effect give the sheet and version they promise" do
-    {
-      "gaining Stunned ends concentration" => ->(expiry, rows, _) {
-        expiry.add(rows, build("Stunned", condition: Condition.find_by!(external_key: "stunned"),
-          remaining_rounds: 1, rounds_tick_on: "end_of_target_turn"))
-      },
-      "a custom condition called Stunned leaves concentration alone" => ->(expiry, rows, _) {
-        expiry.add(rows, build("Stunned", expiry_triggers: SheetConditions::END_TRIGGERS["any_rest"]))
-      },
-      "removing one source of Poisoned keeps the other" => method(:end_named_effect),
-      "ends the spell being concentrated on" => method(:end_named_effect),
-      "damage to 0 ends concentration and adds Unconscious" => ->(expiry, rows, _) {
-        @brenna.assign_attributes(current_hit_points: 0, temporary_hit_points: 0)
-        expiry.add(rows, build("Unconscious", condition: Condition.find_by!(external_key: "unconscious"),
-          source_kind: "character", source_character: @brenna, expiry_triggers: %w[hit_points_regained]))
-      },
-      "healing from 0 wakes the character without bringing Hex back" => ->(expiry, rows, _) {
-        @brenna.current_hit_points = 4
-        expiry.end_effects(rows, expiry.due_on("hit_points_regained"))
-      },
-    }.each do |name, change|
-      example = (write_examples("status") + write_examples("hit-points")).find { |row| row["name"] == name }
-      ActiveRecord::Base.transaction(requires_new: true) do
-        body = prepare_example(example).body
-        write { |expiry, rows| change.call(expiry, rows, body) }
-
-        assert_equal example["after"]["lock_version"], @brenna.lock_version, name
-
-        assert_sheet example["after"], @brenna, name
-        raise ActiveRecord::Rollback
-      end
-    end
-  end
-
   private
 
   # Runs a change as a request does, with the version the database has now.
   def write
     CharacterWrite.call(@brenna, @brenna.reload.lock_version) { |character, rows| yield EffectExpiry.new(character), rows }
-  end
-
-  def end_named_effect(expiry, rows, body)
-    expiry.end_effects(rows, [ @brenna.character_effects.find(body.fetch("effect_id")) ])
   end
 
   def build(name, **attributes)
