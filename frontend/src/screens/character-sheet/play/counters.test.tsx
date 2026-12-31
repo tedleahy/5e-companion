@@ -1,3 +1,4 @@
+import type { QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { AccessibilityInfo, Platform } from 'react-native';
 
@@ -32,6 +33,9 @@ afterEach(() => {
 
 const RING = 'Ring of spell storing';
 const NOT_SAVED_SPENT = "That slot wasn't saved as spent. 1 of 2 is still left.";
+/** The ring's strip once another device has changed its count to 1. */
+const MAY_INCLUDE_IT =
+    'That use may already be saved as spent. 1 of 5 is left now, which may include it.Dismiss';
 
 type OpenTabs = { id: string; tabs: ('play' | 'spells')[] };
 
@@ -103,6 +107,12 @@ async function fail(sheet: CharacterSheet, status = 500) {
     await answer(status, { error: { code: 'error' } });
     await answer(200, sheet);
 }
+
+/** Has an ordinary refresh bring Brenna with counts that another device changed. */
+const refresh = (client: QueryClient, counts: Record<string, number>) =>
+    act(() => {
+        client.setQueryData(characterSheetQueryKey('brenna'), sheetWith('brenna', counts, 1));
+    });
 
 /** What each save so far asked for. */
 const saves = () =>
@@ -330,13 +340,14 @@ describe('a count that is not saved', () => {
         );
     });
 
-    it('counts on from what another device left, and never undoes it', async () => {
-        await open('brenna');
+    it('counts on from what another device left after a refusal, and never undoes it', async () => {
+        const { client } = await open('brenna');
         await tap(RING);
-        await fail(sheetWith('brenna', { [RING]: 1 }, 1), 409);
+        await answer(401, { error: { code: 'unauthorized', message: 'No token.' } });
+        await refresh(client, { [RING]: 1 });
 
         expect(strips()).toEqual([
-            'That use may not be saved as spent. The sheet had just changed. 1 of 5 is left now.Try again',
+            "That use wasn't saved as spent. You're not signed in. 1 of 5 is still left.Try again",
         ]);
 
         await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
@@ -344,6 +355,66 @@ describe('a count that is not saved', () => {
         expect(saves().at(-1)).toEqual([
             'brenna/resources/brenna-res-ring',
             { lock_version: 1, current: 0 },
+        ]);
+    });
+
+    it('can only be dismissed after a refusal once another device has spent the last use', async () => {
+        const { client } = await open('brenna');
+        await tap(RING);
+        await answer(401, { error: { code: 'unauthorized', message: 'No token.' } });
+        await refresh(client, { [RING]: 0 });
+
+        expect(strips()).toEqual([
+            "That use wasn't saved as spent. You're not signed in. 0 of 5 are still left.Dismiss",
+        ]);
+    });
+
+    it('is never spent twice when a lost reply is followed by a change from another device', async () => {
+        await open('brenna');
+        await tap(RING);
+        await lose();
+        await lose();
+        await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+        // Rails had saved the 2, and then a tablet spent one more.
+        await answer(200, sheetWith('brenna', { [RING]: 1 }, 2));
+
+        expect(uses(RING)).toBe('1 of 5 left');
+
+        expect(strips()).toEqual([MAY_INCLUDE_IT]);
+
+        await fireEvent.press(screen.getByRole('button', { name: 'Dismiss' }));
+
+        expect(strips()).toEqual([]);
+
+        expect(saves()).toHaveLength(1);
+    });
+
+    it('stops offering another try once an ordinary refresh moves the count', async () => {
+        const { client } = await open('brenna');
+        await tap(RING);
+        await lose();
+        await lose();
+        await refresh(client, { [RING]: 1 });
+
+        expect(strips()).toEqual([MAY_INCLUDE_IT]);
+    });
+
+    it.each([409, 500])('may be in a count that has moved after a %i', async (status) => {
+        await open('brenna');
+        await tap(RING);
+        await fail(sheetWith('brenna', { [RING]: 1 }, 2), status);
+
+        expect(strips()).toEqual([MAY_INCLUDE_IT]);
+    });
+
+    it('may be in a count that has moved after several taps', async () => {
+        await open('brenna');
+        await tap('Hit dice');
+        await tap('Hit dice');
+        await fail(sheetWith('brenna', { 'Hit dice': 1 }, 2), 409);
+
+        expect(strips()).toEqual([
+            'Those two hit dice may already be saved as spent. 1 of 6 is left now, which may include them.Dismiss',
         ]);
     });
 
@@ -363,24 +434,8 @@ describe('a count that is not saved', () => {
         await fail(sheetWith('brenna', {}, 1), 409);
 
         expect(strips()).toEqual([
-            "That slot wasn't saved as spent. The sheet had just changed. 1 of 2 is left now.Try again",
+            "That slot wasn't saved as spent. The sheet had just changed. 1 of 2 is still left.Try again",
         ]);
-    });
-
-    it('can only be dismissed once another device has spent the last use', async () => {
-        await open('brenna');
-        await tap(RING);
-        await fail(sheetWith('brenna', { [RING]: 0 }, 1), 409);
-
-        expect(strips()).toEqual([
-            'That use may not be saved as spent. The sheet had just changed. 0 of 5 are left now.Dismiss',
-        ]);
-
-        await fireEvent.press(screen.getByRole('button', { name: 'Dismiss' }));
-
-        expect(strips()).toEqual([]);
-
-        expect(saves()).toHaveLength(1);
     });
 
     it('says so when the app could not check, and finds a save whose reply was lost', async () => {
@@ -441,14 +496,14 @@ describe('a count that is not saved', () => {
         expect(page.focusedAttribute('aria-label')).toBe('2nd-level slots');
     });
 
-    it('gives keyboard focus to its counter when a restore with no room is dismissed', async () => {
+    it('gives keyboard focus to its counter when a restore that may be saved is dismissed', async () => {
         page = mockWebPage();
         await open('brenna');
         await tap(RING, 4);
         await fail(sheetWith('brenna', { [RING]: 5 }, 1), 409);
 
         expect(strips()).toEqual([
-            'That use may not be saved as restored. The sheet had just changed. 5 of 5 are left now.Dismiss',
+            'That use may already be saved as restored. 5 of 5 are left now, which may include it.Dismiss',
         ]);
 
         await fireEvent.press(screen.getByRole('button', { name: 'Dismiss' }));

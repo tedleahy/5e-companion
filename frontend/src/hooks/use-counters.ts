@@ -13,7 +13,7 @@ import { useCharacterWriter } from './use-character-writer';
 export type CounterFailure = {
     lead: string;
     detail: string;
-    /** The button's label, which is Dismiss when the change can't be made any more. */
+    /** The button's label, which is Dismiss when the change mustn't or can't be made again. */
     action: 'Try again' | 'Dismiss';
     onAction: () => void;
     /** Whether screen readers hear it here. False when Play shows it too, and says it. */
@@ -66,9 +66,11 @@ export function useCounters(sheet: CharacterSheet, { besidePlay = false } = {}):
             failure: described && {
                 lead: described.lead,
                 detail: described.detail,
-                action: described.possible ? 'Try again' : 'Dismiss',
+                action: described.next === null ? 'Dismiss' : 'Try again',
                 onAction: () =>
-                    described.possible ? onChange(described.next) : writer.dismissFailure(path),
+                    described.next === null
+                        ? writer.dismissFailure(path)
+                        : onChange(described.next),
                 announced: !besidePlay,
             },
         };
@@ -76,16 +78,18 @@ export function useCounters(sheet: CharacterSheet, { besidePlay = false } = {}):
 }
 
 /**
- * What to say about a failed change, with the count that making it again would lead to. That counts from
+ * What to say about a failed change, and the count that making it again would lead to. That counts from
  * the uses there are now, which another device can have changed since.
  *
  * @param resource - The resource as the server last sent it.
  * @param failure - What the player asked for, and why it wasn't saved.
- * @returns Null when the player had already put the use back, so there's nothing to make again.
+ * @returns Null when the player had already put the use back, so there's nothing to make again. `next`
+ *   is null when the change mustn't or can't be made again.
  */
 function describeFailure(resource: Resource, { reason, error, from, body }: WriteFailure) {
     const { current, maximum } = resource;
-    const change = (body as { current: number }).current - (from ?? current);
+    const start = from ?? current;
+    const change = (body as { current: number }).current - start;
     if (change === 0) return null;
 
     const one = Math.abs(change) === 1;
@@ -93,26 +97,29 @@ function describeFailure(resource: Resource, { reason, error, from, body }: Writ
         ? `That ${nounFor(resource)}`
         : `Those ${numberWord(Math.abs(change))} ${nounFor(resource, true)}`;
     const verb = change < 0 ? 'spent' : 'restored';
-    const next = current + change;
-    const possible = next >= 0 && (maximum === null || next <= maximum);
+    const count = `${current}${maximum === null ? '' : ` of ${maximum}`} ${current === 1 ? 'is' : 'are'}`;
 
-    // Only a refusal, or a count that's as it was, proves that nothing was saved.
-    const certain = reason === 'refused' || (reason !== 'unreachable' && current === from);
-    const wasNot = one ? "wasn't" : "weren't";
-    const lead = `${subject} ${certain ? wasNot : 'may not be'} saved as ${verb}.`;
-    if (reason === 'unreachable') {
-        return { lead, detail: "The app couldn't check.", next, possible };
+    // Rails may have saved it before the count moved again. Made again, it could count twice.
+    if (reason !== 'refused' && current !== start) {
+        return {
+            lead: `${subject} may already be saved as ${verb}.`,
+            detail: `${count} left now, which may include ${one ? 'it' : 'them'}.`,
+            next: null,
+        };
     }
 
-    const count = `${current}${maximum === null ? '' : ` of ${maximum}`} ${current === 1 ? 'is' : 'are'}`;
+    const changed = current + change;
+    const next = changed >= 0 && (maximum === null || changed <= maximum) ? changed : null;
+    if (reason === 'unreachable') {
+        const lead = `${subject} may not be saved as ${verb}.`;
+        return { lead, detail: "The app couldn't check.", next };
+    }
+
+    const why = reason === 'stale' ? 'The sheet had just changed. ' : refusal(error);
     return {
-        lead,
-        detail:
-            reason === 'stale'
-                ? `The sheet had just changed. ${count} left now.`
-                : `${refusal(error)}${count} still left.`,
+        lead: `${subject} ${one ? "wasn't" : "weren't"} saved as ${verb}.`,
+        detail: `${why}${count} still left.`,
         next,
-        possible,
     };
 }
 
