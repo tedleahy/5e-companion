@@ -1,0 +1,40 @@
+name: PR size
+
+# This needs to be on a pull request's base branch as well as `main`, because GitHub runs the version in the
+# pull request merged with its base. `pull_request_target` would avoid that, but GitHub blocks it in public
+# repositories by default.
+on:
+  pull_request:
+    # `edited` covers a new base branch, and tools such as bin/step-next replacing the whole description.
+    # The script's own edit doesn't start another run, because GitHub ignores edits made with its token.
+    types: [opened, reopened, synchronize, edited]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: pr-size-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  size:
+    name: Update the size table
+    # GitHub never lets a pull request from a fork edit its own description this way.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: frontend/scripts/pr-size.js
+          sparse-checkout-cone-mode: false
+
+      - name: Update the description
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: node frontend/scripts/pr-size.js "$PR_NUMBER"
