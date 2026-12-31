@@ -187,6 +187,17 @@ describe('taking turns', () => {
             expect(failure()).toMatchObject({ from: 3, body: { current: 1 } });
         });
 
+        it('keeps that count when another device changes it between the taps', async () => {
+            setRing(2);
+            await flush();
+            client.setQueryData(characterSheetQueryKey('brenna'), ringAt(2, 1));
+            setRing(1);
+            await respond(409, STALE);
+            await respond(200, ringAt(2, 1));
+
+            expect(failure()).toMatchObject({ reason: 'stale', from: 3, body: { current: 1 } });
+        });
+
         it('starts from the count that an earlier tap saved', async () => {
             setRing(2);
             setRing(1);
