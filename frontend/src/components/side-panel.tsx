@@ -39,6 +39,7 @@ type SidePanelProps = {
     topOffset?: number;
     endInset?: number;
     covered?: boolean;
+    aboveKeyboard?: boolean;
     returnFocusTo: RefObject<ViewInstance | null>;
     footer?: SurfaceFooter;
     children: ReactNode;
@@ -60,6 +61,8 @@ type SidePanelProps = {
  * @param props.endInset - Space to keep clear at the right of its contents, in points. Defaults to 0.
  * @param props.covered - Whether another panel is over this one, which can't be reached then. Defaults
  *   to false.
+ * @param props.aboveKeyboard - Whether its parent already ends above the keyboard. The bottom safe area,
+ *   which grows by the keyboard on Android, is left out then. Defaults to false.
  * @param props.returnFocusTo - What gets focus when the panel closes, usually its opener.
  * @param props.footer - An action row pinned below the body, or a render function receiving `dismiss`.
  * @param props.children - The scrolling body.
@@ -74,6 +77,7 @@ function OpenSidePanel({
     width,
     topOffset = 0,
     covered = false,
+    aboveKeyboard = false,
     returnFocusTo,
     ...page
 }: Omit<SidePanelProps, 'open'>) {
@@ -121,7 +125,11 @@ function OpenSidePanel({
                 closeRef={closeRef}
                 dismiss={dismiss}
             />
-            <SafeAreaView edges={['bottom']} style={styles.safeBottom} />
+            <SafeAreaView
+                testID="panel-bottom-inset"
+                edges={aboveKeyboard ? [] : ['bottom']}
+                style={styles.safeBottom}
+            />
         </View>
     );
 }

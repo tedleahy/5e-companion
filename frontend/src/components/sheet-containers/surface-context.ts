@@ -15,6 +15,8 @@ export type PanelPlace = {
     top: number;
     /** What to keep clear at the right of its contents, such as a camera cutout. */
     endInset: number;
+    /** Whether the sheet already ends above the keyboard. Unset means it doesn't. */
+    aboveKeyboard?: boolean;
 };
 
 type SurfaceContextValue = {

@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
-import { AccessibilityInfo, Platform } from 'react-native';
+import { AccessibilityInfo, DeviceEventEmitter, Platform } from 'react-native';
 
 import type { CharacterSheet, Money } from '@/api/character-sheet';
 import { characterSheetQueryKey } from '@/api/characters';
@@ -153,6 +153,22 @@ describe('opening the money pad', () => {
 
         expect(requests).toEqual([]);
     });
+});
+
+it("doesn't leave room for the keyboard twice", async () => {
+    await openPad(820);
+    const bottomInset = () => screen.getByTestId('panel-bottom-inset').props.edges.bottom;
+
+    expect(bottomInset()).not.toBe('off');
+
+    await act(async () => {
+        DeviceEventEmitter.emit('keyboardWillShow', {
+            duration: 0,
+            endCoordinates: { screenX: 0, screenY: 500, width: 820, height: 400 },
+        });
+    });
+
+    expect(bottomInset()).toBe('off');
 });
 
 describe('before anything is sent', () => {
