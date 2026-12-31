@@ -1,9 +1,8 @@
 # What both lengths of rest share: the pools that refill, the effects that end and what stays as it was. Use a
 # subclass inside CharacterWrite.call, so nothing else changes the character while it's worked out.
 #
-# A subclass lists the reset_on values it refills in REFILLED_BY, says what a stay at the same level of exhaustion
-# means in EXHAUSTION_LINE, and defines `preview` and `take`. Both work from the methods here, so a preview can't
-# promise something else.
+# A subclass lists the reset_on values it refills in REFILLED_BY, words the exhaustion row in EXHAUSTION_LINE, and
+# defines `preview` and `take`. Both work from the methods here, so a preview can't promise something else.
 class Rest
   # When a pool comes back, by its reset_on. One refilled by hand has a line of its own.
   REFILLS = {
