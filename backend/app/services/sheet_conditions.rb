@@ -28,13 +28,22 @@ class SheetConditions
     end
   end
 
+  # Finds only what the sheet lists as a condition, so not exhaustion or the spell being concentrated on.
+  #
+  # @param id [String] - An effect's id, exactly as the sheet sends it.
+  # @return [Array(CharacterEffect, String), nil] - The effect and the source the sheet shows for it.
+  def find(id)
+    effect = active_effects.find { |row| row.id.to_s == id }
+    [ effect, source(effect) ] if effect
+  end
+
   private
 
   # Exhaustion and forms carry state. An unlinked effect is a condition only if the player added it, so
   # spell effects such as Bless stay out.
   def active_effects
     effects = @character.character_effects.select do |effect|
-      !effect.is_concentration && effect.state.empty? && (effect.condition || effect.source_kind == "manual")
+      !effect.is_concentration && effect.state.empty? && (effect.condition_id || effect.source_kind == "manual")
     end
     effects.sort_by(&:id)
   end
