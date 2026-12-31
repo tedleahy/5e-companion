@@ -9,7 +9,6 @@ import { ConditionButton } from './condition-button';
 type StatusMarksProps = {
     sheet: CharacterSheet;
     onConcentrationPress?: () => void;
-    onStatusPress?: () => void;
     style?: StyleProp<ViewStyle>;
     children?: ReactNode;
 };
@@ -21,17 +20,10 @@ type StatusMarksProps = {
  * @param props.sheet - The character whose conditions, exhaustion, concentration and inspiration to
  *   show.
  * @param props.onConcentrationPress - Runs when the concentration mark is pressed.
- * @param props.onStatusPress - Runs when any other mark or the Condition button is pressed.
  * @param props.style - Where the marks go on their plate.
  * @param props.children - Anything that follows the Condition button in the same row.
  */
-export function StatusMarks({
-    sheet,
-    onConcentrationPress,
-    onStatusPress,
-    style,
-    children,
-}: StatusMarksProps) {
+export function StatusMarks({ sheet, onConcentrationPress, style, children }: StatusMarksProps) {
     return (
         <View style={[styles.marks, style]}>
             {sheet.conditions.map((condition) => (
@@ -40,10 +32,8 @@ export function StatusMarks({
                     label={condition.name}
                     tone="bad"
                     aria-label={`${condition.name}, open status`}
-                    opensDialog
                     plateControl="status"
                     plateStatus={`condition:${condition.key}`}
-                    onPress={onStatusPress}
                     style={styles.typedName}
                 />
             ))}
@@ -52,10 +42,8 @@ export function StatusMarks({
                     label={`Exhaustion ${sheet.exhaustion_level}`}
                     tone="bad"
                     aria-label={`Exhaustion ${sheet.exhaustion_level}, open status`}
-                    opensDialog
                     plateControl="status"
                     plateStatus="exhaustion"
-                    onPress={onStatusPress}
                 />
             ) : null}
             {sheet.concentration ? (
@@ -73,13 +61,11 @@ export function StatusMarks({
                     label="Inspired"
                     tone="ok"
                     aria-label="Inspired, open status"
-                    opensDialog
                     plateControl="status"
                     plateStatus="inspiration"
-                    onPress={onStatusPress}
                 />
             ) : null}
-            <ConditionButton onPress={onStatusPress} />
+            <ConditionButton />
             {children}
         </View>
     );

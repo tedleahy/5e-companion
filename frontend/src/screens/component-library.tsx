@@ -1,3 +1,4 @@
+import { Link } from 'expo-router';
 import { useRef, useState, type ReactNode } from 'react';
 import {
     Pressable,
@@ -7,6 +8,7 @@ import {
     TextInput,
     useWindowDimensions,
     View,
+    type LayoutChangeEvent,
     type ViewInstance,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -67,6 +69,8 @@ import { WarningStrip } from '@/components/warning-strip';
 import { useBreakpoint, type Breakpoint } from '@/hooks/use-breakpoint';
 import { usePressFeedback } from '@/hooks/use-press-feedback';
 import { colors, offsetShadow, typography } from '@/theme';
+
+import { SurfaceExercise } from './component-library-surfaces';
 
 type DemoSheets = {
     brenna: CharacterSheet;
@@ -592,7 +596,7 @@ const ENTRIES: Entry[] = [
                             label="Poisoned"
                             tone="bad"
                             aria-label="Poisoned, open status"
-                            opensDialog
+                            plateControl="status"
                         />
                         <MarkButton
                             label="Concentrating: Hex"
@@ -603,7 +607,7 @@ const ENTRIES: Entry[] = [
                             label="Inspired"
                             tone="ok"
                             aria-label="Inspired, open status"
-                            opensDialog
+                            plateControl="status"
                         />
                         <ConditionButton />
                     </Row>
@@ -1054,6 +1058,17 @@ const ENTRIES: Entry[] = [
         fullWidth: true,
         demo: () => <SidePanelDemos />,
     },
+    {
+        name: 'SheetSurface',
+        path: 'src/components/sheet-containers/sheet-surface.tsx',
+        description:
+            'Picks the container for a pad on the sheet. The example is a whole sheet with stand-in pads for hit points, Status and Rest.',
+        demo: () => (
+            <Link href="/component-library?section=SheetSurface:live" asChild>
+                <SecondaryButton size="medium" role="link" label="Open the example sheet" />
+            </Link>
+        ),
+    },
 ];
 
 /**
@@ -1381,10 +1396,24 @@ function PanelOpenerButton({
     );
 }
 
+/** The width of a panel over the last column of a demo's own row, which is wider than a sheet's. */
+function useDemoPanelWidth() {
+    const count = useBreakpoint() === 'desktop' ? 3 : 2;
+    const [row, setRow] = useState(useWindowDimensions().width);
+    const column = (row - (count + 1) * PANEL_COLUMNS_GAP) / count;
+
+    return {
+        // It starts in the middle of the gap, like the real sheet's.
+        width: column + 1.5 * PANEL_COLUMNS_GAP,
+        onRowLayout: ({ nativeEvent }: LayoutChangeEvent) => setRow(nativeEvent.layout.width),
+    };
+}
+
 /** Buttons that open each `SidePanel` example over a stage with live columns. */
 function SidePanelDemos() {
     const breakpoint = useBreakpoint();
     const { height } = useWindowDimensions();
+    const { width, onRowLayout } = useDemoPanelWidth();
     const [active, setActive] = useState<SheetDemoKind | null>(null);
     const [neighborTaps, setNeighborTaps] = useState(0);
     const [coveredTaps, setCoveredTaps] = useState(0);
@@ -1409,7 +1438,7 @@ function SidePanelDemos() {
                 testID="side-panel-interactive"
                 stageHeight={isShortWindow ? Math.max(240, height - 96) : 500}
             >
-                <View style={styles.panelColumns}>
+                <View onLayout={onRowLayout} style={styles.panelColumns}>
                     <ScrollView
                         testID="side-panel-live-column"
                         nestedScrollEnabled
@@ -1467,6 +1496,7 @@ function SidePanelDemos() {
                     subtitle={meta.subtitle}
                     closeLabel={`Close ${meta.title.toLowerCase()}`}
                     headingLevel={3}
+                    width={width}
                     returnFocusTo={activeOpenerRef}
                     headerExtra={
                         active === 'footer' ? (
@@ -1563,13 +1593,14 @@ function PlateStory({ label, children }: { label: string; children: ReactNode })
 function SidePanelViewportPreview({ kind }: { kind: SheetDemoKind }) {
     const isDesktop = useBreakpoint() === 'desktop';
     const { height } = useWindowDimensions();
+    const { width, onRowLayout } = useDemoPanelWidth();
     const [open, setOpen] = useState(true);
     const openerRef = useRef<ViewInstance>(null);
     const meta = SHEET_DEMO_META[kind];
 
     return (
         <View style={styles.viewportPreview}>
-            <View style={styles.panelColumns}>
+            <View onLayout={onRowLayout} style={styles.panelColumns}>
                 <View style={styles.panelColumn}>
                     <Block title="Play" note="Stays live" headingLevel={2}>
                         <Text style={[typography.subtitle, styles.body]}>
@@ -1603,6 +1634,7 @@ function SidePanelViewportPreview({ kind }: { kind: SheetDemoKind }) {
                 title={meta.title}
                 subtitle={meta.subtitle}
                 closeLabel={`Close ${meta.title.toLowerCase()}`}
+                width={width}
                 returnFocusTo={openerRef}
                 headerExtra={
                     kind === 'footer' ? (
@@ -1642,11 +1674,15 @@ function parseContainerPreview(
  * before a screen uses them.
  *
  * @param props.section - One component name from `ENTRIES`, a comma-separated list of names, or a
- *   `BottomSheet:<kind>` / `SidePanel:<kind>` preview token. Shows all when unset.
+ *   `BottomSheet:<kind>` / `SidePanel:<kind>` preview token. `SheetSurface:live` is a whole sheet with
+ *   stand-in pads. Shows all when unset.
  */
 export function ComponentLibrary({ section }: { section?: string }) {
     const isPhone = useBreakpoint() === 'phone';
     const preview = parseContainerPreview(section);
+    if (section === 'SheetSurface:live' && DEMO_SHEETS) {
+        return <SurfaceExercise sheet={DEMO_SHEETS.brenna} />;
+    }
     if (preview) {
         return (
             <Paper>
@@ -1770,6 +1806,9 @@ function Variant({
 
 /** Space around the page's contents from 720 points wide. */
 const PAGE_PADDING = 24;
+
+/** Space around and between the columns that a panel demo covers, in points. */
+const PANEL_COLUMNS_GAP = 16;
 
 const styles = StyleSheet.create({
     safeArea: {
@@ -1934,8 +1973,8 @@ const styles = StyleSheet.create({
     panelColumns: {
         flex: 1,
         flexDirection: 'row',
-        gap: 16,
-        padding: 16,
+        gap: PANEL_COLUMNS_GAP,
+        padding: PANEL_COLUMNS_GAP,
     },
     panelColumn: {
         flex: 1,

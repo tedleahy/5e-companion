@@ -1,4 +1,12 @@
-import { StyleSheet, Text, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import type { Ref } from 'react';
+import {
+    StyleSheet,
+    Text,
+    type StyleProp,
+    type TextStyle,
+    type ViewInstance,
+    type ViewStyle,
+} from 'react-native';
 
 import { colors, typography, type ShadowDepth } from '@/theme';
 
@@ -6,6 +14,7 @@ import { PrintPressable } from './print-pressable';
 
 type ButtonProps = {
     label: string;
+    ref?: Ref<ViewInstance>;
     onPress?: () => void;
     'aria-label'?: string;
     onPlate?: boolean;
@@ -21,6 +30,7 @@ type PrimaryButtonProps = ButtonProps & {
  *
  * @param props - The button content, appearance, and forwarded press options.
  * @param props.label - The visible action label.
+ * @param props.ref - Set to the button, such as for a pad it opens to give focus back to.
  * @param props.size - The button size that selects padding, text, and touch-target spacing.
  * @param props.style - Additional styles for the button surface.
  * @param props.onPress - Runs the action when pressed. Leave unset until the action exists; the
@@ -96,6 +106,7 @@ type SecondaryButtonProps = ButtonProps & {
  *
  * @param props - The button content, appearance, and forwarded press options.
  * @param props.label - The visible action label.
+ * @param props.ref - Set to the button, such as for a pad it opens to give focus back to.
  * @param props.size - The button size that selects padding, text, and touch-target spacing.
  * @param props.style - Additional styles for the button surface.
  * @param props.onPress - Runs the action when pressed. Leave unset until the action exists; the

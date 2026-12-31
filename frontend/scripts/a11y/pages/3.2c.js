@@ -61,7 +61,7 @@ module.exports = [
             pinned: {
                 height: 900,
                 selector: '[role="dialog"]',
-                waitFor: '[data-testid="side-panel-header"]',
+                waitFor: '[data-testid="surface-header"]',
             },
         }),
     ),
@@ -71,7 +71,7 @@ module.exports = [
             pinned: {
                 height: 390,
                 selector: '[role="dialog"]',
-                waitFor: '[data-testid="side-panel-footer"]',
+                waitFor: '[data-testid="surface-footer"]',
             },
         }),
         name: 'SidePanel compact short window',

@@ -12,7 +12,6 @@ const MAX_FONT_SCALE = 1.3;
 type CompactStatusMarkProps = {
     sheet: CharacterSheet;
     onConcentrationPress?: () => void;
-    onStatusPress?: () => void;
     whenNone?: ReactNode;
 };
 
@@ -23,31 +22,30 @@ type CompactStatusMarkProps = {
  * @param props.sheet - The character whose conditions, exhaustion, concentration and inspiration to
  *   choose from.
  * @param props.onConcentrationPress - Runs when the concentration mark is pressed.
- * @param props.onStatusPress - Runs when any other mark is pressed.
  * @param props.whenNone - What to show for a character with no status. Nothing by default.
  */
 export function CompactStatusMark({
     sheet,
     onConcentrationPress,
-    onStatusPress,
     whenNone = null,
 }: CompactStatusMarkProps) {
     const { fontScale } = useWindowDimensions();
     if (fontScale > MAX_FONT_SCALE) return null;
 
-    const status = pickCompactStatus(sheet, { onConcentrationPress, onStatusPress });
+    const status = pickCompactStatus(sheet);
     if (!status) return whenNone;
+    const isConcentration = status.tone === 'conc';
 
     return (
         <MarkButton
             label={status.label}
             tone={status.tone}
             aria-label={status.ariaLabel}
-            opensDialog={status.opensDialog}
-            plateControl={status.tone === 'conc' ? 'concentration' : 'status'}
+            standsForAll
+            plateControl={isConcentration ? 'concentration' : 'status'}
             plateStatus={status.plateStatus}
             style={styles.mark}
-            onPress={status.onPress}
+            onPress={onConcentrationPress}
         />
     );
 }
@@ -58,15 +56,10 @@ type CompactStatus = {
     label: string;
     tone: MarkTone;
     ariaLabel: string;
-    opensDialog: boolean;
-    onPress?: () => void;
 };
 
 /** Picks the single highest-priority status mark for a compact plate: bad, then conc, then ok. */
-function pickCompactStatus(
-    sheet: CharacterSheet,
-    handlers: { onConcentrationPress?: () => void; onStatusPress?: () => void },
-): CompactStatus | null {
+function pickCompactStatus(sheet: CharacterSheet): CompactStatus | null {
     const bad: { plateStatus: PlateStatus; label: string }[] = sheet.conditions.map(
         ({ key, name }) => ({ plateStatus: `condition:${key}`, label: name }),
     );
@@ -81,8 +74,6 @@ function pickCompactStatus(
             label,
             tone: 'bad',
             ariaLabel: `${label}, open status`,
-            opensDialog: true,
-            onPress: handlers.onStatusPress,
         };
     }
 
@@ -92,8 +83,6 @@ function pickCompactStatus(
             label,
             tone: 'bad',
             ariaLabel: `${label}. ${bad.map((status) => status.label).join(', ')}, open status`,
-            opensDialog: true,
-            onPress: handlers.onStatusPress,
         };
     }
 
@@ -103,8 +92,6 @@ function pickCompactStatus(
             label: name,
             tone: 'conc',
             ariaLabel: `Concentrating on ${name}, open ${name}`,
-            opensDialog: false,
-            onPress: handlers.onConcentrationPress,
         };
     }
 
@@ -114,8 +101,6 @@ function pickCompactStatus(
             label: 'Inspired',
             tone: 'ok',
             ariaLabel: 'Inspired, open status',
-            opensDialog: true,
-            onPress: handlers.onStatusPress,
         };
     }
 

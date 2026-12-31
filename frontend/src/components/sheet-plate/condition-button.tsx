@@ -4,13 +4,13 @@ import Svg, { Path } from 'react-native-svg';
 import { focusRings } from '@/components/focus-ring';
 import { HitArea } from '@/components/hit-area';
 import { MARK_BORDER_WIDTH, MARK_BUTTON_HIT_SLOP } from '@/components/marks';
+import { useOpener } from '@/components/sheet-containers/surface-context';
 import { usePressFeedback } from '@/hooks/use-press-feedback';
 import { colors, fonts } from '@/theme';
 
 import { plateControlProps } from './plate-control';
 
 type ConditionButtonProps = {
-    onPress?: () => void;
     style?: StyleProp<ViewStyle>;
 };
 
@@ -18,25 +18,23 @@ type ConditionButtonProps = {
  * The dashed `+ Condition` control on the header plates that opens the status sheet for
  * inspiration, conditions, and exhaustion.
  *
- * @param props.onPress - Runs when pressed. Leave unset until the status sheet exists.
  * @param props.style - Where the button goes in its row. It's at the top by default.
  */
-export function ConditionButton({ onPress, style }: ConditionButtonProps) {
+export function ConditionButton({ style }: ConditionButtonProps) {
     const { pressed, focusVisible, handlers } = usePressFeedback();
+    const { expanded, openerProps } = useOpener('status');
 
     return (
         <Pressable
             {...handlers}
+            {...openerProps}
             role="button"
             aria-label="Condition. Open status: inspiration, conditions and exhaustion"
-            aria-haspopup="dialog"
-            aria-expanded={false}
             {...plateControlProps('condition')}
             hitSlop={MARK_BUTTON_HIT_SLOP}
-            onPress={onPress}
             style={[
                 styles.condition,
-                pressed && styles.conditionPressed,
+                (pressed || expanded) && styles.conditionPressed,
                 focusVisible && focusRings.plate,
                 style,
             ]}

@@ -6,6 +6,7 @@ import { activeCondition } from '@/test-utils/active-condition';
 import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
 import type { Element } from '@/test-utils/sheet-queries';
 import { setWindow } from '@/test-utils/window';
+import { withSurfaces } from '@/test-utils/with-surfaces';
 import { colors, typography } from '@/theme';
 
 import { WideSheetPlate } from './wide-sheet-plate';
@@ -54,23 +55,23 @@ async function focus(control: Element) {
     await fireEvent(control, 'focus', { currentTarget: { matches: () => true } });
 }
 
-/** Renders Brenna's plate, presses each button in reading order, and returns the handlers that ran. */
+/** Renders Brenna's plate, presses each button in reading order, and returns what each one did. */
 async function pressEveryButton() {
     const pressed: string[] = [];
     const press = (part: string) => () => pressed.push(part);
     await render(
-        <WideSheetPlate
-            sheet={BRENNA}
-            onMenuPress={press('menu')}
-            onVitalsPress={press('vitals')}
-            onArmorPress={press('armor')}
-            onInitiativePress={press('initiative')}
-            onSpeedPress={press('speed')}
-            onFourthTilePress={press('fourth tile')}
-            onConcentrationPress={press('concentration')}
-            onStatusPress={press('status')}
-            onRestPress={press('rest')}
-        />,
+        withSurfaces(
+            <WideSheetPlate
+                sheet={BRENNA}
+                onMenuPress={press('menu')}
+                onArmorPress={press('armor')}
+                onInitiativePress={press('initiative')}
+                onSpeedPress={press('speed')}
+                onFourthTilePress={press('fourth tile')}
+                onConcentrationPress={press('concentration')}
+            />,
+            (surface) => pressed.push(surface),
+        ),
     );
     for (const button of screen.getAllByRole('button')) await fireEvent.press(button);
 
@@ -158,7 +159,7 @@ describe('WideSheetPlate', () => {
             'concentration',
             'status',
             'status',
-            'vitals',
+            'hit-points',
             'armor',
             'initiative',
             'speed',
@@ -225,13 +226,13 @@ describe('WideSheetPlate in a short window', () => {
 
     it('shows the most urgent mark alone', async () => {
         await setWindow({ height: 390 });
-        const onStatusPress = jest.fn();
+        const openSurface = jest.fn();
         const sheet: CharacterSheet = {
             ...BRENNA,
             conditions: [activeCondition('poisoned', 'Poisoned')],
             exhaustion_level: 2,
         };
-        await render(<WideSheetPlate sheet={sheet} onStatusPress={onStatusPress} />);
+        await render(withSurfaces(<WideSheetPlate sheet={sheet} />, openSurface));
 
         expect(screen.queryByText('Hex')).toBeNull();
 
@@ -239,13 +240,13 @@ describe('WideSheetPlate in a short window', () => {
 
         await fireEvent.press(screen.getByRole('button', { name: /^Poisoned \+1\./ }));
 
-        expect(onStatusPress).toHaveBeenCalledTimes(1);
+        expect(openSurface.mock.calls).toEqual([['status', undefined]]);
     });
 
     it('has the Condition button where there is no mark to show', async () => {
         await setWindow({ height: 390 });
-        const onStatusPress = jest.fn();
-        await render(<WideSheetPlate sheet={THORN} onStatusPress={onStatusPress} />);
+        const openSurface = jest.fn();
+        await render(withSurfaces(<WideSheetPlate sheet={THORN} />, openSurface));
 
         const condition = screen.getByRole('button', { name: /^Condition\./ });
 
@@ -254,7 +255,7 @@ describe('WideSheetPlate in a short window', () => {
 
         await fireEvent.press(condition);
 
-        expect(onStatusPress).toHaveBeenCalledTimes(1);
+        expect(openSurface.mock.calls).toEqual([['status', undefined]]);
     });
 
     it.each([
@@ -277,7 +278,7 @@ describe('WideSheetPlate in a short window', () => {
 
         expect(pressed).toEqual([
             'concentration',
-            'vitals',
+            'hit-points',
             'armor',
             'initiative',
             'speed',

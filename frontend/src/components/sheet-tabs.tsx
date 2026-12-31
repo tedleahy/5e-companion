@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { use, useRef, useState } from 'react';
 import {
     Platform,
     Pressable,
@@ -18,6 +18,9 @@ import { useSidePadding } from '@/hooks/use-side-padding';
 import { scaleText, useTextScale } from '@/hooks/use-text-scale';
 import { colors, dropShadow, fonts } from '@/theme';
 
+import { focusView } from './sheet-containers/focus';
+import { SurfaceContext } from './sheet-containers/surface-context';
+import { coveredProps } from './side-panel';
 import { FocusKeeper } from './focus-keeper';
 import { focusRings } from './focus-ring';
 import { Heading, type HeadingLevel } from './heading';
@@ -116,6 +119,7 @@ type SheetTabsProps = {
     layout?: Breakpoint;
     headingLevel?: HeadingLevel;
     panelId?: string;
+    covered?: boolean;
 };
 
 type WebKeyEvent = {
@@ -140,6 +144,8 @@ type WebFocusable = { focus: (options?: { preventScroll?: boolean }) => void };
  * @param props.headingLevel - The depth of the strip's headings. Defaults to 2, under the
  *   character's name.
  * @param props.panelId - The id of the selected tab's panel, which ties the two together on the web.
+ * @param props.covered - Whether a side panel is over the tabs, which can't be reached then. Defaults
+ *   to false.
  */
 export function SheetTabs({
     activeTab,
@@ -148,6 +154,7 @@ export function SheetTabs({
     layout = 'phone',
     headingLevel = 2,
     panelId,
+    covered = false,
 }: SheetTabsProps) {
     const { permanent, tabs: visibleTabs } = sheetSections(layout, includeSpells);
     const wide = layout !== 'phone';
@@ -165,6 +172,13 @@ export function SheetTabs({
     const tabRefs = useRef<Partial<Record<SheetTab, ViewInstance | null>>>({});
     const headingRefs = useRef<Partial<Record<SheetTab, TextInstance | null>>>({});
     const rootRef = useRef<ViewInstance>(null);
+    const { opened } = use(SurfaceContext);
+
+    const pressTab = (tab: SheetTab) => {
+        onSelect(tab);
+        // This closes a side panel, and Android would then give its focus to a control on the plate.
+        if (opened) focusView(tabRefs.current[tab] ?? null);
+    };
 
     // Resizing swaps a section's tab for a heading or back, and a refresh can drop Spells.
     const replaceFocus = (removed: Element) => {
@@ -222,7 +236,14 @@ export function SheetTabs({
                         role="tablist"
                         aria-label="Sheet sections"
                         onLayout={({ nativeEvent }) => setStripTabsWidth(nativeEvent.layout.width)}
-                        style={wide ? styles.stripTabs : [styles.bar, sidePadding]}
+                        style={
+                            wide
+                                ? [
+                                      styles.stripTabs,
+                                      layout === 'desktop' && styles.stripTabsDesktop,
+                                  ]
+                                : [styles.bar, sidePadding]
+                        }
                     >
                         {visibleTabs.map((tab, index) => (
                             <TabButton
@@ -247,10 +268,11 @@ export function SheetTabs({
                                 selected={tab.key === activeTab}
                                 focusable={tab.key === rovingTab}
                                 panelId={tab.key === activeTab ? panelId : undefined}
+                                covered={covered}
                                 tabRef={(node) => {
                                     tabRefs.current[tab.key] = node;
                                 }}
-                                onPress={() => onSelect(tab.key)}
+                                onPress={() => pressTab(tab.key)}
                                 onKeyDown={(event) => handleKeyDown(index, event)}
                             />
                         ))}
@@ -361,6 +383,7 @@ type TabButtonProps = {
     selected: boolean;
     focusable: boolean;
     panelId?: string;
+    covered: boolean;
     tabRef: (node: ViewInstance | null) => void;
     onPress: () => void;
     onKeyDown: (event: WebKeyEvent) => void;
@@ -375,6 +398,7 @@ function TabButton({
     selected,
     focusable,
     panelId,
+    covered,
     tabRef,
     onPress,
     onKeyDown,
@@ -383,6 +407,7 @@ function TabButton({
     const hitSlop = layout === 'desktop' ? DESKTOP_TAB_HIT_SLOP : undefined;
     const { pressed, focusVisible, handlers } = usePressFeedback();
     const ink = selected ? colors.structural : colors.onStructural;
+    const { style: coveredStyle, ...coveredWebProps } = coveredProps(covered);
     // Roving tabIndex is web-only: on Android React Native maps tabIndex=-1 to focusable=false,
     // which clears the click listener and blocks TalkBack activation.
     const webProps =
@@ -414,8 +439,10 @@ function TabButton({
                 selected ? styles.tabSelected : styles.tabIdle,
                 pressed && { boxShadow: `inset 0 0 0 2px ${ink}` },
                 focusVisible && focusRings.plate,
+                coveredStyle,
             ]}
             {...webProps}
+            {...coveredWebProps}
         >
             {hitSlop && <HitArea hitSlop={hitSlop} />}
             <TabIcon tab={tab.key} color={ink} />
@@ -542,6 +569,10 @@ const styles = StyleSheet.create({
         width: 0,
         minWidth: 0,
         gap: TAB_GAP,
+    },
+    // Holds the strip's height while a side panel hides the tabs.
+    stripTabsDesktop: {
+        minHeight: 40,
     },
     tab: {
         flexGrow: 1,

@@ -124,7 +124,19 @@
           <div class="decision">
             <h3>Only “Take a short rest” spends hit dice and heals</h3>
             <p>Accepting a roll returns to Rest with the result in the preview. Leaving Rest
-              discards it. Update the roll's “Restore” wording so players know when it takes effect.</p>
+              discards it, after <a href="#unsaved">the alert</a> once 3.4e adds it. Update the roll's “Restore” wording so players know when it takes effect.</p>
+          </div>
+          <div class="decision" id="unsaved">
+            <h3>Losing unsaved changes takes a second choice</h3>
+            <p>Decided on 31 December 2026. When closing something or navigating away would lose
+              text the player entered, or another change that takes effort to repeat, an alert
+              says their unsaved changes will be lost. They choose Discard changes or Cancel.
+              The alert is drawn in the app's own style, never the system's. Later screens that
+              take input follow the same rule.</p>
+            <p>The browser's Back button may leave the sheet instead of closing the open surface.
+              <a href="#step-3-4e">3.4e</a> adds the alert there and everywhere else. Until it
+              merges, closing or leaving discards without asking, so earlier steps don't wait
+              for it.</p>
           </div>
           <h3>Recovery and counter rules</h3>
           <ul>
@@ -254,7 +266,8 @@
             <li><b>Return.</b> Move focus into the open surface. Closing returns to the opener,
               its equivalent after resize, or Condition if a mark disappeared. A tab change keeps
               focus on the chosen tab. Preserve scroll, selection, typed values and dice across
-              rotation. Back closes the innermost surface first.</li>
+              rotation. The visible Back and Android Back close the innermost surface first. The
+              browser's Back <a href="#unsaved">leaves the sheet</a>.</li>
             <li><b>Short windows.</b> Make long contents scroll and keep actions reachable with the
               keyboard up or text doubled. The compact phone plate has no Rest. The compact wide
               plate does. Provide a way to reach Status even when its single mark shows Hex or
@@ -340,15 +353,16 @@
               <a href="#step-3-3g">3.3g Custom condition<small>ThinkPad · After 3.3f</small></a>
             </li>
             <li>
-              <h3 id="stage-5">Stage 5 · Rests and hit dice</h3>
+              <h3 id="stage-5">Stage 5 · Rests, hit dice and unsaved changes</h3>
               <a href="#step-3-4a">3.4a Short rest API<small>ted-tsm · After 3.2a, 3.3c and 3.3d</small></a>
               <a href="#step-3-4b">3.4b Long rest API<small>ted-tsm · After 3.4a</small></a>
               <a href="#step-3-4c">3.4c Rest screen<small>ThinkPad · After 3.3a, 3.3b and 3.4a</small></a>
               <a href="#step-3-4d">3.4d Roll and stage dice<small>ThinkPad · After 3.4b and 3.4c</small></a>
+              <a href="#step-3-4e">3.4e Unsaved changes<small>ThinkPad · After 3.3e, 3.3g and 3.4d</small></a>
             </li>
             <li>
               <h3 id="stage-6">Stage 6 · Integration and verification</h3>
-              <a href="#step-3-5">3.5 Integration<small>ThinkPad · After 3.3a, 3.3e, 3.3g, 3.4d and the simplification review</small></a>
+              <a href="#step-3-5">3.5 Integration<small>ThinkPad · After 3.3a, 3.3e, 3.3g, 3.4e and the simplification review</small></a>
             </li>
           </ol>
           <p>Prioritise the contract, the shared write path and the surface that hosts the pads.
@@ -769,6 +783,39 @@
               <a href="#step-3-4b">Vesper allocation checks</a> through the screen against Rails.</li>
           </ul>
 
+          <h3 id="step-3-4e">3.4e Ask before discarding unsaved changes</h3>
+          <p>Build <a href="#unsaved">the alert</a> once and use it in every pad. Draw it first in
+            the <a href="../../mockups/character-sheet.html">gallery</a> and the
+            <a href="../design-system.html#sheets">design system</a> for phone, tablet and desktop,
+            and add the frames to the <a href="#frames">table</a>. Give it the two actions
+            Discard changes and Cancel.</p>
+          <ul>
+            <li><b>When to ask.</b> Cover Close, the scrim, Escape, the visible Back and Android
+              Back, plus choosing a tab or another opener beside a side panel. Cover leaving the
+              sheet too, including with the browser's Back.</li>
+            <li><b>What counts.</b> Typed text and amounts, entered dice, an accepted roll and an
+              adjusted recovery split. Changes that save as they're made don't, and neither does
+              a choice that takes one tap to repeat. List what counts for each pad in the brief.
+              Notes keep an unsaved draft when the player leaves the sheet, so they need no alert
+              while the app stays open.</li>
+            <li><b>Afterwards.</b> Cancel leaves the surface, its input, the tab and focus as they
+              were. Discard changes carries on with what the player asked for. Taking the pad's own
+              action, such as Add or accepting a roll, never asks.</li>
+            <li><b>Reloading or closing the browser tab.</b> Only the browser can ask here, in its
+              own style. Use its prompt for the same unsaved changes, and for a note draft
+              that hasn't saved.</li>
+          </ul>
+          <p>Try the browser's Back first, because it's the least certain part. If it can't be held
+            until the player answers, bring the options to the plan owner.</p>
+          <ul class="checks">
+            <li>Type an amount in Money and leave each way listed above. Cancel keeps the amount
+              and focus. Discard changes finishes the close, tab change, replacement or
+              navigation. Open each pad and leave without a change, and no alert appears.</li>
+            <li>Enter dice in Roll and go back. The alert covers the roll, and Rest keeps its earlier
+              choices. Leave the sheet from there, and one alert covers both. Turn the
+              device with the alert open. Check screen reader focus and double text size.</li>
+          </ul>
+
           <h3 id="step-3-5">3.5 Integration and verification</h3>
           <p>First follow the <a href="chain.md#finishing-a-milestone">simplification review</a>
             on the complete diff. Record accepted changes and deferrals. Merge the agreed
@@ -804,6 +851,8 @@
               Either control can end concentration. A short rest can heal from zero.
               Preview and confirmation agree for both lengths. Accepted rolls only affect
               a preview until the rest is confirmed.</li>
+            <li>Closing a surface or leaving the sheet never loses
+              <a href="#unsaved">unsaved changes</a> without asking first.</li>
             <li>Version checks protect every write. A failed or stale operation leaves no partial
               change, no lost draft and no false success. The list and all counters agree.</li>
             <li>The <a href="#frames">frame comparisons</a> cover the three presentations.

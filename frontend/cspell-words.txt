@@ -53,6 +53,7 @@ sdkmanager
 waterskin
 warhammer
 handaxe
+haspopup
 Dwarvish
 quarterstaffs
 Agathys

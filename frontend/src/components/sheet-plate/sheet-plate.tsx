@@ -19,14 +19,11 @@ export type SheetPlateProps = {
     attached?: boolean;
     testID?: string;
     onMenuPress?: () => void;
-    onVitalsPress?: () => void;
     onArmorPress?: () => void;
     onInitiativePress?: () => void;
     onSpeedPress?: () => void;
     onFourthTilePress?: () => void;
     onConcentrationPress?: () => void;
-    onStatusPress?: () => void;
-    onRestPress?: () => void;
 };
 
 /**
@@ -39,15 +36,11 @@ export type SheetPlateProps = {
  *   Defaults to `true`.
  * @param props.testID - Optional test identifier on the outer plate container.
  * @param props.onMenuPress - Runs when the sheet menu button is pressed.
- * @param props.onVitalsPress - Runs when the vitals cutout is pressed.
  * @param props.onArmorPress - Runs when the armor class ring is pressed.
  * @param props.onInitiativePress - Runs when the Initiative rail tile is pressed.
  * @param props.onSpeedPress - Runs when the Speed rail tile is pressed.
  * @param props.onFourthTilePress - Runs when the Spell save or Proficiency tile is pressed.
  * @param props.onConcentrationPress - Runs when the concentration mark is pressed.
- * @param props.onStatusPress - Runs when any condition, exhaustion, inspiration, or Condition
- *   button is pressed.
- * @param props.onRestPress - Runs when the Rest button is pressed.
  */
 export function SheetPlate({
     sheet,
@@ -55,14 +48,11 @@ export function SheetPlate({
     attached = true,
     testID,
     onMenuPress,
-    onVitalsPress,
     onArmorPress,
     onInitiativePress,
     onSpeedPress,
     onFourthTilePress,
     onConcentrationPress,
-    onStatusPress,
-    onRestPress,
 }: SheetPlateProps) {
     const sub = sheetSubtitle(sheet);
     const sidePadding = useSidePadding(14);
@@ -90,11 +80,7 @@ export function SheetPlate({
                 <MenuButton onPress={onMenuPress} />
             </View>
 
-            <VitalsCutout
-                hitPoints={sheet.hit_points}
-                onPress={onVitalsPress}
-                style={styles.vitalsWrap}
-            />
+            <VitalsCutout hitPoints={sheet.hit_points} style={styles.vitalsWrap} />
 
             <StatRail
                 sheet={sheet}
@@ -108,10 +94,9 @@ export function SheetPlate({
             <StatusMarks
                 sheet={sheet}
                 onConcentrationPress={onConcentrationPress}
-                onStatusPress={onStatusPress}
                 style={styles.marks}
             >
-                <RestButton onPress={onRestPress} style={styles.rest} />
+                <RestButton style={styles.rest} />
             </StatusMarks>
         </View>
     );

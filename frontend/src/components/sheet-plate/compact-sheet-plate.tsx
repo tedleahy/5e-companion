@@ -20,8 +20,6 @@ export type CompactSheetPlateProps = {
     attached?: boolean;
     testID?: string;
     onConcentrationPress?: () => void;
-    onStatusPress?: () => void;
-    onVitalsPress?: () => void;
     onArmorPress?: () => void;
 };
 
@@ -37,8 +35,6 @@ export type CompactSheetPlateProps = {
  *   Defaults to `true`.
  * @param props.testID - Optional test identifier on the outer plate container.
  * @param props.onConcentrationPress - Runs when a concentration status mark is pressed.
- * @param props.onStatusPress - Runs when a condition, exhaustion, or inspiration mark is pressed.
- * @param props.onVitalsPress - Runs when the compact hit points button is pressed.
  * @param props.onArmorPress - Runs when the compact armor class ring is pressed.
  */
 export function CompactSheetPlate({
@@ -47,8 +43,6 @@ export function CompactSheetPlate({
     attached = true,
     testID,
     onConcentrationPress,
-    onStatusPress,
-    onVitalsPress,
     onArmorPress,
 }: CompactSheetPlateProps) {
     const sidePadding = useSidePadding(12);
@@ -71,12 +65,8 @@ export function CompactSheetPlate({
             >
                 {firstName(sheet.name)}
             </Heading>
-            <CompactStatusMark
-                sheet={sheet}
-                onConcentrationPress={onConcentrationPress}
-                onStatusPress={onStatusPress}
-            />
-            <VitalsCutout hitPoints={sheet.hit_points} size="compact" onPress={onVitalsPress} />
+            <CompactStatusMark sheet={sheet} onConcentrationPress={onConcentrationPress} />
+            <VitalsCutout hitPoints={sheet.hit_points} size="compact" />
             <ArmorRing
                 value={sheet.armor_class.value}
                 overridden={sheet.armor_class.override !== null}

@@ -1,13 +1,18 @@
-import type { ReactNode } from 'react';
+import { use, useEffect, type ReactNode } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 
 import { colors } from '@/theme';
+
+import { ModalTurnContext } from './surface-context';
 
 export type ModalPortalProps = {
     label: string;
     onDismiss: () => void;
     children: ReactNode;
 };
+
+/** Lets the player turn an iPhone with a sheet open. It's kept upright otherwise. */
+const ORIENTATIONS = ['portrait' as const, 'landscape' as const];
 
 /**
  * The scrim and full-screen layer a modal sheet opens in, as a native window without animation.
@@ -17,12 +22,17 @@ export type ModalPortalProps = {
  * @param props.children - The sheet. Its empty space has to let taps through to the scrim.
  */
 export function ModalPortal({ label, onDismiss, children }: ModalPortalProps) {
+    const { canShow, onShownChange } = use(ModalTurnContext);
+    useEffect(() => () => onShownChange?.(false), [onShownChange]);
+
     return (
         <Modal
-            visible
+            visible={canShow}
+            onShow={() => onShownChange?.(true)}
             transparent
             animationType="none"
             statusBarTranslucent
+            supportedOrientations={ORIENTATIONS}
             onRequestClose={onDismiss}
         >
             <View role="dialog" aria-label={label} aria-modal style={styles.layer}>

@@ -157,7 +157,8 @@ function storeFont(quote = '') {
 
 it('draws with the fonts stored beside the mockup', async () => {
     const [plain] = await capture([{ frame: '1' }]);
-    storeFont();
+    // CSS allows spaces inside `url( )`, which are no part of the file's name.
+    storeFont(' ');
     const [first, second] = await capture([{ frame: '1' }, { frame: '1' }]);
 
     expect(first.png.equals(plain.png)).toBe(false);
