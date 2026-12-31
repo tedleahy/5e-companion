@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
-import { AccessibilityInfo, DeviceEventEmitter, Platform } from 'react-native';
+import { AccessibilityInfo, DeviceEventEmitter, Platform, ScrollView } from 'react-native';
 
 import type { CharacterSheet, Money } from '@/api/character-sheet';
 import { characterSheetQueryKey } from '@/api/characters';
@@ -462,5 +462,33 @@ describe('giving focus back', () => {
             }),
             'focus',
         );
+    });
+
+    // React Native would scroll all of Gear into view, not the coin, which moves the coin away.
+    it.each([
+        [390, 'Back'],
+        [820, 'Close'],
+    ])('holds the page still meanwhile on Android, at %i', async (width, close) => {
+        jest.replaceProperty(Platform, 'OS', 'android');
+        await openPad(width);
+        // A side panel takes focus as it opens.
+        await act(() => jest.advanceTimersByTimeAsync(50));
+        // Jest's views all share this one.
+        const { setNativeProps } = ScrollView.prototype as unknown as { setNativeProps: jest.Mock };
+        setNativeProps.mockClear();
+        await press(close);
+        await act(() => jest.advanceTimersByTimeAsync(50));
+
+        const changes = setNativeProps.mock.calls.map(([change], index) => [
+            setNativeProps.mock.contexts[index].props.testID,
+            change,
+        ]);
+
+        expect(changes).toEqual([
+            ['sheet-scroll', { scrollsChildToFocus: false }],
+            ['coin-gold', { hasTVPreferredFocus: true }],
+            ['coin-gold', { hasTVPreferredFocus: false }],
+            ['sheet-scroll', { scrollsChildToFocus: true }],
+        ]);
     });
 });

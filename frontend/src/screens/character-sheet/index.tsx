@@ -262,6 +262,7 @@ function SheetView({ id, initialTab, surfaces }: Required<CharacterSheetScreenPr
                 open,
                 openerRef,
                 returnFocusTo,
+                pageRef: scrollRef,
                 panel: { ...panelSpan, top: panelTop, aboveKeyboard: keyboardSpace > 0 },
             }}
         >

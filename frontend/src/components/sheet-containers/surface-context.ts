@@ -1,5 +1,5 @@
 import { createContext, use, type RefObject } from 'react';
-import type { ViewInstance } from 'react-native';
+import type { ScrollViewInstance, ViewInstance } from 'react-native';
 
 /** What a control on the sheet can open. */
 export type SurfaceName = 'hit-points' | 'money' | 'rest' | 'status';
@@ -26,6 +26,8 @@ type SurfaceContextValue = {
     openerRef: (view: ViewInstance | null) => void;
     /** The control to focus when the surface closes. */
     returnFocusTo: RefObject<ViewInstance | null>;
+    /** The scroller around the sheet's sections, which stays still as that control gets focus. */
+    pageRef?: RefObject<ScrollViewInstance | null>;
     panel: PanelPlace;
 };
 
