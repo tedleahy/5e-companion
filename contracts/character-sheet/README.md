@@ -81,4 +81,5 @@ replaces what was there.
 
 `loadWriteExamples` in the app's tests and `SheetExamples` in Rails' tests do this work. The Rails one also puts
 a seeded character in the starting state and swaps the readable ids for real ones. `assert_write_examples` in
-`backend/test/support/write_assertions.rb` then sends each request and checks the reply and a fresh `GET`.
+`backend/test/support/write_assertions.rb` then sends each request and checks the reply and a fresh `GET`. It sends an
+example with a `preview` to `rest/preview` first, and checks that nothing was saved.

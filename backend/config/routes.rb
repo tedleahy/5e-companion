@@ -17,6 +17,8 @@ Rails.application.routes.draw do
           post "money", to: "money#create"
           post "hit_points", to: "hit_points#create"
           patch "status", to: "status#update"
+          post "rest/preview", to: "rests#preview"
+          post "rest", to: "rests#create"
         end
       end
     end
