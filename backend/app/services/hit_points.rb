@@ -42,9 +42,7 @@ class HitPoints
 
   # SheetConditions#source recognises this source and trigger as the automatic one.
   def unconscious
-    # The source too, because a homebrew condition can share the SRD's key.
-    condition = Condition.joins(:content_source)
-      .find_by!(external_key: "unconscious", content_source: { reference_key: SrdImporter::SOURCE_KEY })
+    condition = Condition.srd("unconscious")
     CharacterEffect.new(character: @character, condition: condition, name: condition.name, effect_key: SecureRandom.uuid,
       source_kind: "character", source_character: @character, expiry_triggers: %w[hit_points_regained])
   end
