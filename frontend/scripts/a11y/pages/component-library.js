@@ -55,6 +55,8 @@ const BATCHES = [
             'RankShape',
             'SkillRows',
             'CoinTiles',
+            'PadSwitch',
+            'AmountPad',
             'NumberTiles',
             'ItemRow',
             'LabeledValues',
