@@ -208,7 +208,7 @@ function createCharacterWriter(client: QueryClient, id: string) {
             if (!refreshDue) listedHitPoints = currentHitPoints();
 
             let failure = change.path === 'notes' ? await saveNote() : await saveChange(change);
-            if (failure && foundSaved(change)) {
+            if (failure && foundSaved(change.path, change.body)) {
                 failure = null;
                 change.reply = currentSheet()!;
             }
@@ -241,22 +241,18 @@ function createCharacterWriter(client: QueryClient, id: string) {
      * Whether the sheet has the count a change asked for, after a reply about that count was lost. The
      * change was saved then, and making it again would spend twice.
      */
-    function foundSaved({ path, body }: Change): boolean {
-        const lost = lostCounts.get(path);
-        return (
-            lost !== undefined &&
-            lost === currentCount(path) &&
-            'current' in body &&
-            body.current === lost
-        );
+    function foundSaved(path: WritePath, body: SheetWrites[WritePath]): boolean {
+        if (!('current' in body)) return false;
+        return body.current === lostCounts.get(path) && body.current === currentCount(path);
     }
 
     // An ordinary refresh can find a lost change saved too.
     client.getQueryCache().subscribe(() => {
         for (const path of lostCounts.keys()) {
-            const failure = state.failures[path as `resources/${string}`];
-            if (failure && lostCounts.get(path) === currentCount(path)) {
-                update({ failures: without(state.failures, path as WriteTarget) });
+            const target = path as `resources/${string}`;
+            const failure = state.failures[target];
+            if (failure && foundSaved(path, failure.body)) {
+                update({ failures: without(state.failures, target) });
             }
         }
     });

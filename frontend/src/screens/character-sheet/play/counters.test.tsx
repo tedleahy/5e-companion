@@ -31,7 +31,7 @@ afterEach(() => {
 });
 
 const RING = 'Ring of spell storing';
-const WASNT_SPENT = "That slot wasn't saved as spent. 1 of 2 is still left.";
+const NOT_SAVED_SPENT = "That slot wasn't saved as spent. 1 of 2 is still left.";
 
 type OpenTabs = { id: string; tabs: ('play' | 'spells')[] };
 
@@ -190,7 +190,7 @@ describe('a count that is not saved', () => {
         const [row] = screen.getAllByTestId('resource-row');
         expect(within(row).getByTestId('warning-strip')).toBeOnTheScreen();
 
-        expect(strips()).toEqual([`${WASNT_SPENT}Try again`]);
+        expect(strips()).toEqual([`${NOT_SAVED_SPENT}Try again`]);
 
         expect(alerts()).toEqual(strips());
 
@@ -202,7 +202,7 @@ describe('a count that is not saved', () => {
 
         await fail(loadSheetFixture('brenna'));
 
-        expect(strips()).toEqual([`${WASNT_SPENT}Try again`]);
+        expect(strips()).toEqual([`${NOT_SAVED_SPENT}Try again`]);
 
         await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
         await answer(200, sheetWith('brenna', { 'Pact magic': 0 }, 1));
@@ -221,14 +221,14 @@ describe('a count that is not saved', () => {
 
         const [card] = screen.getAllByTestId('casting-card');
         expect(within(card).getByTestId('warning-strip')).toHaveTextContent(
-            `${WASNT_SPENT}Try again`,
+            `${NOT_SAVED_SPENT}Try again`,
         );
 
         expect(strips()).toHaveLength(2);
 
         expect(alerts()).toHaveLength(1);
 
-        expect(announce.mock.calls).toEqual([[WASNT_SPENT]]);
+        expect(announce.mock.calls).toEqual([[NOT_SAVED_SPENT]]);
     });
 
     it('says why on a phone in whichever tab is open, and is heard there', async () => {
@@ -238,7 +238,7 @@ describe('a count that is not saved', () => {
         await fail(loadSheetFixture('brenna'));
         await show(['spells']);
 
-        expect(alerts()).toEqual([`${WASNT_SPENT}Try again`]);
+        expect(alerts()).toEqual([`${NOT_SAVED_SPENT}Try again`]);
     });
 
     it('is under the slot grid, naming its level', async () => {

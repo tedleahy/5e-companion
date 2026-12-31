@@ -246,6 +246,19 @@ describe('taking turns', () => {
             expect(failure()).toBeUndefined();
         });
 
+        it('does not take a lost count for a later one that failed', async () => {
+            setRing(2);
+            await flush();
+            await last().drop();
+            await last().drop();
+            setRing(1);
+            await respond(200, ringAt(3, 0));
+            await respond(422, {});
+            client.setQueryData(characterSheetQueryKey('brenna'), ringAt(2, 1));
+
+            expect(failure()).toMatchObject({ reason: 'refused', body: { current: 1 } });
+        });
+
         it('does not take the same count from another device for its own', async () => {
             // The reply to the first 2 is lost, but the next save settles what the ring has.
             setRing(2);

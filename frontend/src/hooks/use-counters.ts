@@ -56,76 +56,61 @@ export function useCounters(sheet: CharacterSheet, { besidePlay = false } = {}):
             void writer.submit(path, { lock_version: latest.lock_version, current });
         };
 
+        // Beside Play, only a change made here is explained here too.
+        const shown = failure && (!besidePlay || changedHere.includes(resource.id));
+        const described = shown ? describeFailure(resource, failure) : null;
+
         return {
             ...resource,
             current: saving[path]?.current ?? resource.current,
             onChange,
-            failure:
-                failure && (!besidePlay || changedHere.includes(resource.id))
-                    ? counterFailure(resource, failure, {
-                          onChange,
-                          dismiss: () => writer.dismissFailure(path),
-                          announced: !besidePlay,
-                      })
-                    : null,
+            failure: described && {
+                lead: described.lead,
+                detail: described.detail,
+                action: described.possible ? 'Try again' : 'Dismiss',
+                onAction: () =>
+                    described.possible ? onChange(described.next) : writer.dismissFailure(path),
+                announced: !besidePlay,
+            },
         };
     });
 }
 
 /**
- * What to say about a failed change, and how to make it again. That counts from the uses there are
- * now, which another device can have changed since.
+ * What to say about a failed change, with the count that making it again would lead to. That counts from
+ * the uses there are now, which another device can have changed since.
  *
  * @param resource - The resource as the server last sent it.
  * @param failure - What the player asked for, and why it wasn't saved.
- * @param options.onChange - Saves a new count.
- * @param options.dismiss - Forgets the failure.
- * @param options.announced - Whether screen readers hear it here.
  * @returns Null when the player had already put the use back, so there's nothing to make again.
  */
-function counterFailure(
-    resource: Resource,
-    { reason, error, from, body }: WriteFailure,
-    {
-        onChange,
-        dismiss,
-        announced,
-    }: { onChange: Counter['onChange']; dismiss: () => void; announced: boolean },
-): CounterFailure | null {
+function describeFailure(resource: Resource, { reason, error, from, body }: WriteFailure) {
     const { current, maximum } = resource;
     const change = (body as { current: number }).current - (from ?? current);
     if (change === 0) return null;
 
-    const uses = Math.abs(change);
-    const subject =
-        uses === 1
-            ? `That ${nounFor(resource)}`
-            : `Those ${numberWord(uses)} ${nounFor(resource, true)}`;
+    const one = Math.abs(change) === 1;
+    const subject = one
+        ? `That ${nounFor(resource)}`
+        : `Those ${numberWord(Math.abs(change))} ${nounFor(resource, true)}`;
     const verb = change < 0 ? 'spent' : 'restored';
     const next = current + change;
     const possible = next >= 0 && (maximum === null || next <= maximum);
-    const button = possible
-        ? { action: 'Try again' as const, onAction: () => onChange(next) }
-        : { action: 'Dismiss' as const, onAction: dismiss };
 
     if (reason === 'unreachable') {
-        return {
-            lead: `${subject} may not be saved as ${verb}.`,
-            detail: "The app couldn't check.",
-            ...button,
-            announced,
-        };
+        const lead = `${subject} may not be saved as ${verb}.`;
+        return { lead, detail: "The app couldn't check.", next, possible };
     }
 
     const count = `${current}${maximum === null ? '' : ` of ${maximum}`} ${current === 1 ? 'is' : 'are'}`;
     return {
-        lead: `${subject} ${uses === 1 ? "wasn't" : "weren't"} saved as ${verb}.`,
+        lead: `${subject} ${one ? "wasn't" : "weren't"} saved as ${verb}.`,
         detail:
             reason === 'stale'
                 ? `The sheet had just changed. ${count} left now.`
                 : `${refusal(error)}${count} still left.`,
-        ...button,
-        announced,
+        next,
+        possible,
     };
 }
 

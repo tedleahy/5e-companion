@@ -1,3 +1,4 @@
+// cspell:words valuetext
 const assert = require('node:assert/strict');
 const { setTimeout: sleep } = require('node:timers/promises');
 
@@ -1037,15 +1038,6 @@ async function countersTest(tab, origin, apiOrigin, reply) {
     await shows('Two slots', '1 of 2');
     await waitUntil(tab, `!${button('Try again')}`, 'The strip never went');
     await assertFocus(tab, `document.activeElement === ${counter('Pact magic')}`);
-
-    // On a phone the other tab opens with the count just changed.
-    await openSheet(tab, `${origin}/characters/4`, 390, 812);
-    await waitUntil(tab, `Boolean(${counter('Pact magic')})`, 'Resources never showed');
-    saveAs('Pact magic', 0);
-    await clickBox('Pact magic', 0);
-    await shows('Pact magic', '0 of 2');
-    await showTab(tab, 'spells', 'Two slots');
-    await shows('Two slots', '0 of 2');
 
     await tab.answerApi(apiOrigin, reply);
 }

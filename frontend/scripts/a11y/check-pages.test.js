@@ -539,7 +539,7 @@ it('clicks a matching control and checks the revealed state', async () => {
 
 it("presses a key on a control that a script's click doesn't change", async () => {
     const violations = await check(
-        `<div role="spinbutton" tabindex="0" aria-label="Slots" aria-valuenow="2" id="slots">2</div>
+        `<div role="spinbutton" tabindex="0" aria-label="Slots" id="slots">2</div>
         <div id="result"></div>
         <script>
             document.getElementById('slots').addEventListener('keydown', ({ key, isTrusted }) => {
