@@ -1,7 +1,7 @@
 {
   "3.3b": [
-    {"frame": "27", "mockup": "character-sheet", "route": "/characters/brenna?tab=gear", "data": "fixtures", "viewport": "390x812", "shows": "Platinum", "actions": [{"press": "112 Gold", "shows": "Brenna has 112 gold."}, {"press": "10 more", "shows": "Spend 10 gold"}, {"press": "5 more", "shows": "Spend 15 gold"}]},
-    {"frame": "d24", "mockup": "character-sheet", "route": "/characters/brenna?tab=gear", "data": "fixtures", "viewport": "1440x900", "shows": "Platinum", "actions": [{"press": "112 Gold", "shows": "Brenna has 112 gold."}, {"type": "15", "into": "Gold amount", "shows": "Spend 15 gold"}]},
-    {"frame": "t27", "mockup": "character-sheet", "route": "/characters/brenna?tab=gear", "data": "fixtures", "viewport": "1180x820", "shows": "Platinum", "actions": [{"press": "112 Gold", "shows": "Brenna has 112 gold."}, {"type": "15", "into": "Gold amount", "shows": "Spend 15 gold"}]}
+    {"frame": "27", "mockup": "character-sheet", "route": "/characters/brenna?tab=gear", "data": "fixtures", "viewport": "390x812", "shows": "Platinum", "actions": [{"press": "112 Gold", "shows": "Enter an amount"}, {"press": "10 more", "shows": "Spend 10 gold"}, {"press": "5 more", "shows": "Spend 15 gold"}]},
+    {"frame": "d24", "mockup": "character-sheet", "route": "/characters/brenna?tab=gear", "data": "fixtures", "viewport": "1440x900", "shows": "Platinum", "actions": [{"press": "112 Gold", "shows": "Enter an amount"}, {"type": "15", "into": "Gold amount", "shows": "Spend 15 gold"}]},
+    {"frame": "t27", "mockup": "character-sheet", "route": "/characters/brenna?tab=gear", "data": "fixtures", "viewport": "1180x820", "shows": "Platinum", "actions": [{"press": "112 Gold", "shows": "Enter an amount"}, {"type": "15", "into": "Gold amount", "shows": "Spend 15 gold"}]}
   ]
 }
