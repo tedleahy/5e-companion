@@ -41,12 +41,6 @@ const RULES = [
  */
 function main() {
     const [number, option] = process.argv.slice(2);
-    if (!/^\d+$/.test(number ?? '') || (option !== undefined && option !== '--print')) {
-        process.stderr.write('Usage: pr-size.js <pull request number> [--print]\n');
-        process.exitCode = 1;
-        return;
-    }
-
     // gh fills in {owner} and {repo} from GH_REPO or the folder's remote.
     const pullRequest = `repos/{owner}/{repo}/pulls/${number}`;
     const pages = JSON.parse(gh(['api', '--paginate', '--slurp', `${pullRequest}/files`]));
@@ -66,7 +60,6 @@ function main() {
     }
 
     const updated = withSizeTable(body ?? '', table);
-    if (updated === body) return;
     gh(
         ['api', '--method', 'PATCH', pullRequest, '--input', '-'],
         JSON.stringify({ body: updated }),
@@ -114,8 +107,6 @@ function sizeTable(files) {
         const cells = [name, `+${additions}`, `−${deletions}`];
         return `| ${cells.map((cell) => (name === APP ? `**${cell}**` : cell)).join(' | ')} |`;
     });
-    if (rows.length === 0) return heading;
-
     return [heading, '', '| | Added | Removed |', '|---|--:|--:|', ...rows].join('\n');
 }
 
@@ -135,8 +126,7 @@ function lineCounts({ additions, deletions }) {
 function withSizeTable(body, table) {
     const rest = body.replace(new RegExp(`${START}[^]*?${END}`, 'g'), '').trimStart();
     // The blank line after the start marker lets GitHub read what follows as Markdown.
-    const block = `${START}\n\n${table}\n\n${END}`;
-    return rest === '' ? block : `${block}\n\n${rest}`;
+    return `${START}\n\n${table}\n\n${END}\n\n${rest}`;
 }
 
 if (require.main === module) main();
