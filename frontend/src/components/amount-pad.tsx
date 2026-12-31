@@ -39,14 +39,15 @@ type AmountPadProps = {
 /**
  * The controls for entering an amount and applying it: a stepper, quick amounts that add up, a line
  * saying what will happen, and the action. From 720 points wide the amount is also a field, where Enter
- * applies it. An amount that `readAmount` can't read is never applied.
+ * applies it. An amount that `readAmount` can't read is never applied. Stepping down to 0 clears it.
  *
  * @param props.label - The field's name for screen readers, such as `Gold amount`.
  * @param props.text - The amount as entered. Keep it above `SheetSurface`, so that it survives a resize.
  * @param props.onChangeText - Called with the new text.
  * @param props.quickAmounts - What each quick button adds.
  * @param props.note - What applying the amount will do.
- * @param props.problem - Why this amount can't be applied, shown in place of the note.
+ * @param props.problem - Why this amount can't be applied, shown in place of the note. Give a reason for
+ *   an amount that `readAmount` can't read too, since the lowest amount depends on what it's for.
  * @param props.action - The button's label, naming the action and amount.
  * @param props.onApply - Applies the amount, or null while that isn't possible.
  * @param props.children - Shown above the button, such as why the last try failed.
@@ -65,11 +66,10 @@ export function AmountPad({
     const breakpoint = useBreakpoint();
     const amount = readAmount(text);
     const apply = amount === null ? null : onApply;
-    const shownProblem = amount === null ? 'Enter a whole number from 1 to 999,999.' : problem;
 
     const add = (more: number) => {
         const next = Math.min(Math.max((amount ?? 0) + more, 0), MAX_AMOUNT);
-        onChangeText(String(next));
+        onChangeText(next === 0 ? '' : String(next));
     };
 
     return (
@@ -98,8 +98,8 @@ export function AmountPad({
                 ))}
             </View>
             {/* Read out as it changes, since the amount itself isn't. */}
-            <Text aria-live="polite" style={[styles.note, shownProblem ? styles.problem : null]}>
-                {shownProblem ?? note}
+            <Text aria-live="polite" style={[styles.note, problem ? styles.problem : null]}>
+                {problem ?? note}
             </Text>
             {breakpoint === 'desktop' && (
                 <Text style={styles.hint}>

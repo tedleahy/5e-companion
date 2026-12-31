@@ -1153,6 +1153,7 @@ function AmountPadDemo() {
             onChangeText={setText}
             quickAmounts={[1, 2, 5, 10]}
             note="Nothing is saved from here."
+            problem={amount === null ? 'Enter a whole number.' : null}
             action={amount ? `Apply ${amount}` : 'Enter an amount'}
             onApply={amount ? () => setText('') : null}
         />

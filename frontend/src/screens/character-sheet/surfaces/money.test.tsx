@@ -89,6 +89,8 @@ describe('opening the money pad', () => {
 
         expect(surface.getByRole('heading', { name: 'Silver' })).toBeOnTheScreen();
 
+        expect(surface.getByText('Brenna Duskhollow')).toBeOnTheScreen();
+
         expect(surface.getByRole('tab', { selected: true })).toHaveAccessibleName('Silver');
 
         expect(surface.getByRole('radio', { checked: true })).toHaveAccessibleName('Spend');
@@ -120,8 +122,9 @@ describe('opening the money pad', () => {
         expect(requests).toEqual([]);
     });
 
-    it('keeps the coin, the choice and the amounts across 720', async () => {
+    it('keeps the coin, the choice and every amount across 720 and back', async () => {
         await openPad();
+        await press('5 more');
         await chooseCoin('Platinum');
         await choose('Gain');
         await press('10 more');
@@ -130,6 +133,14 @@ describe('opening the money pad', () => {
         expect(field('Platinum')).toHaveProp('value', '10');
 
         expect(button('Gain 10 platinum')).toBeEnabled();
+
+        await setWindow({ width: 390 });
+
+        expect(button('Gain 10 platinum')).toBeEnabled();
+
+        await chooseCoin('Gold');
+
+        expect(button('Gain 5 gold')).toBeEnabled();
     });
 
     it('closes without sending anything, and leaves the tile it came from as it was', async () => {
@@ -184,6 +195,23 @@ describe('before anything is sent', () => {
         expect(note('112 gold becomes 127. The other coins stay as they are.')).toBeOnTheScreen();
     });
 
+    it('has buttons for 1, 5, 10 and 50, which add up', async () => {
+        await openPad();
+        const names = screen.getAllByRole('button', { name: /^\d+ more$/ });
+
+        expect(names.map(({ props }) => props.accessibilityLabel)).toEqual([
+            '1 more',
+            '5 more',
+            '10 more',
+            '50 more',
+        ]);
+
+        await press('50 more');
+        await press('10 more');
+
+        expect(button('Spend 60 gold')).toBeEnabled();
+    });
+
     it('stops an overspend but not a gain, and spends exactly everything', async () => {
         await openPad(820);
         await fireEvent.changeText(field('Gold'), '113');
@@ -205,16 +233,31 @@ describe('before anything is sent', () => {
         expect(requests).toEqual([]);
     });
 
-    it.each(['', '0', '2.5'])('does not send "%s"', async (text) => {
+    it.each([
+        ['', 'Brenna has 112 gold.'],
+        ['0', 'Enter a whole number from 1 to 999,999.'],
+        ['2.5', 'Enter a whole number from 1 to 999,999.'],
+    ])('does not send "%s", and says "%s"', async (text, message) => {
         await openPad(820);
         await fireEvent.changeText(field('Gold'), text);
         await fireEvent(field('Gold'), 'submitEditing');
 
         expect(button('Enter an amount')).toBeDisabled();
 
+        expect(note(message)).toBeOnTheScreen();
+
         expect(field('Gold')).toHaveProp('value', text);
 
         expect(requests).toEqual([]);
+    });
+
+    it('goes back to the balance when stepped down to nothing', async () => {
+        await openPad();
+        await press('One more');
+        await press('One less');
+        await press('One less');
+
+        expect(note('Brenna has 112 gold.')).toBeOnTheScreen();
     });
 });
 

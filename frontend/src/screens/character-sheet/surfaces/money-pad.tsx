@@ -51,6 +51,7 @@ export function MoneyPad({ sheet, control, onClose }: SurfaceProps) {
     const amount = readAmount(text);
     const balance = sheet.money[coin];
     const isSaving = saving[`money/${coin}`] !== undefined;
+    const isOutOfRange = amount === null || (amount === 0 && text !== '');
     const isOverspend = kind === 'spend' && amount !== null && amount > balance;
     const [, coinLabel] = COINS.find(([key]) => key === coin)!;
     const verb = kind === 'gain' ? 'Gain' : 'Spend';
@@ -111,7 +112,13 @@ export function MoneyPad({ sheet, control, onClose }: SurfaceProps) {
                             </>
                         )
                     }
-                    problem={isOverspend ? `Only ${balance} ${coin} to spend.` : null}
+                    problem={
+                        isOutOfRange
+                            ? 'Enter a whole number from 1 to 999,999.'
+                            : isOverspend
+                              ? `Only ${balance} ${coin} to spend.`
+                              : null
+                    }
                     action={
                         isSaving
                             ? 'Saving'

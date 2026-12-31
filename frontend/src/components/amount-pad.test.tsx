@@ -22,6 +22,7 @@ function DamagePad({ start = '', applies = true }: { start?: string; applies?: b
             onChangeText={setText}
             quickAmounts={[1, 2, 5]}
             note={<Text>31 becomes less.</Text>}
+            problem={readAmount(text) === null ? 'Damage is a whole number.' : null}
             action={`Apply ${readAmount(text)} damage`}
             onApply={applies ? () => onApply(readAmount(text)) : null}
         />
@@ -99,7 +100,7 @@ describe('AmountPad', () => {
         await fireEvent.changeText(field(), '2.5');
         await fireEvent(field(), 'submitEditing');
 
-        expect(screen.getByText('Enter a whole number from 1 to 999,999.')).toBeOnTheScreen();
+        expect(screen.getByText('Damage is a whole number.')).toBeOnTheScreen();
 
         expect(screen.queryByText('31 becomes less.')).toBeNull();
 
