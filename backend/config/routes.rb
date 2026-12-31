@@ -15,6 +15,7 @@ Rails.application.routes.draw do
           patch "resources/:resource_id", to: "resources#update", format: false,
             constraints: { resource_id: %r{[^/]+} }
           post "money", to: "money#create"
+          patch "status", to: "status#update"
         end
       end
     end
