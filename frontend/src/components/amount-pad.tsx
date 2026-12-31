@@ -143,26 +143,24 @@ function Amount({ label, text, onChangeText, onSubmit }: AmountProps) {
     }
 
     return (
-        <TextInput
-            aria-label={label}
-            value={text}
-            onChangeText={onChangeText}
-            onSubmitEditing={onSubmit}
-            // Escape only closes a side panel while focus is in it.
-            blurOnSubmit={Platform.OS !== 'web'}
-            onFocus={() => setFocused(true)}
-            onBlur={() => setFocused(false)}
-            inputMode="numeric"
-            placeholder="0"
-            placeholderTextColor={colors.dim}
-            allowFontScaling={false}
-            style={[
-                styles.number,
-                styles.field,
-                { fontSize },
-                focused && { boxShadow: `inset 0 0 0 2px ${colors.structural}` },
-            ]}
-        />
+        // Android brings back its own padding when an input's shadow changes, so the box draws it.
+        <View style={[styles.field, focused && styles.fieldFocused]}>
+            <TextInput
+                aria-label={label}
+                value={text}
+                onChangeText={onChangeText}
+                onSubmitEditing={onSubmit}
+                // Escape only closes a side panel while focus is in it.
+                blurOnSubmit={Platform.OS !== 'web'}
+                onFocus={() => setFocused(true)}
+                onBlur={() => setFocused(false)}
+                inputMode="numeric"
+                placeholder="0"
+                placeholderTextColor={colors.dim}
+                allowFontScaling={false}
+                style={[styles.number, styles.input, { fontSize }]}
+            />
+        </View>
     );
 }
 
@@ -210,14 +208,17 @@ const styles = StyleSheet.create({
         color: colors.structural,
     },
     field: {
-        height: 52,
-        padding: 0,
+        flex: 1,
+        minWidth: 0,
+        // Enlarged digits need more.
+        minHeight: 52,
+        justifyContent: 'center',
         backgroundColor: colors.wash,
         boxShadow: `inset 0 0 0 1.5px ${colors.rule}`,
-        // The box shadow shows focus.
-        outlineStyle: 'solid',
-        outlineWidth: 0,
     },
+    fieldFocused: { boxShadow: `inset 0 0 0 2px ${colors.structural}` },
+    // The box shows focus.
+    input: { flex: 0, padding: 0, outlineStyle: 'solid', outlineWidth: 0 },
     quick: { flexDirection: 'row', gap: 6, marginTop: 11 },
     quickButton: {
         flex: 1,
