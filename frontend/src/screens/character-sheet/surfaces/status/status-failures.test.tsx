@@ -1,0 +1,284 @@
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
+import { AccessibilityInfo } from 'react-native';
+
+import type { ActiveCondition, CharacterSheet, EndChoice } from '@/api/character-sheet';
+import { characterSheetQueryKey } from '@/api/characters';
+import { activeCondition } from '@/test-utils/active-condition';
+import { holdRequests, stopHoldingRequests, type HeldRequest } from '@/test-utils/held-requests';
+import { createTestQueryClient, renderWithQuery } from '@/test-utils/render-with-query';
+import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
+import { texts } from '@/test-utils/sheet-queries';
+import { mockWebPage } from '@/test-utils/web-page';
+import { setWindow } from '@/test-utils/window';
+
+import { CharacterSheetScreen } from '../..';
+
+/** Every request the app has sent, for the test to answer. */
+let requests: HeldRequest[];
+
+beforeEach(() => {
+    requests = holdRequests();
+});
+
+afterEach(() => {
+    stopHoldingRequests();
+    jest.restoreAllMocks();
+});
+
+const POISONED = activeCondition('poisoned', 'Poisoned');
+const PRONE = activeCondition('prone', 'Prone');
+const withRounds = (count: number): ActiveCondition => ({
+    ...POISONED,
+    effects: [
+        { ...POISONED.effects[0], ends: { kind: 'rounds', rounds: count } satisfies EndChoice },
+    ],
+});
+
+function sheetWith(changes: Partial<CharacterSheet>, lock_version = 0): CharacterSheet {
+    return { ...loadSheetFixture('brenna'), ...changes, lock_version };
+}
+
+async function openStatus(changes: Partial<CharacterSheet>) {
+    await setWindow({ width: 820, height: 900, fontScale: 1 });
+    const client = createTestQueryClient();
+    const queryKey = characterSheetQueryKey('brenna');
+    client.setQueryDefaults(queryKey, { staleTime: Infinity, gcTime: Infinity });
+    client.setQueryData(queryKey, sheetWith(changes));
+    const view = await renderWithQuery(<CharacterSheetScreen id="brenna" />, client);
+    await reopen();
+    return view;
+}
+
+const reopen = async () =>
+    fireEvent.press(screen.getByRole('button', { name: /^Condition\. Open status/ }));
+const status = () => within(screen.getByLabelText('Status', { exact: true }));
+const press = async (name: string | RegExp) =>
+    fireEvent.press(status().getByRole('button', { name }));
+const failures = () =>
+    screen.queryAllByRole('alert').map((strip) => texts(strip).join('').replace(/\s+/g, ' '));
+
+/** How a request fails, with the sheet that's fetched afterwards. */
+type Reply = 'refused' | 'stale' | 'dropped';
+const REFUSAL = 'That condition has already ended.';
+
+async function fail(index: number, reply: Reply, now?: CharacterSheet) {
+    await act(async () => {
+        if (reply === 'dropped') return requests[index].drop();
+        const [code, body] =
+            reply === 'stale'
+                ? ([409, { error: { code: 'stale_version', message: 'Stale' } }] as const)
+                : ([422, { error: { code: 'invalid_input', message: REFUSAL } }] as const);
+        await requests[index].respond(code, body);
+    });
+    if (now) await act(async () => requests.at(-1)!.respond(200, now));
+}
+
+describe('a failed change', () => {
+    it.each<
+        [
+            what: string,
+            before: Partial<CharacterSheet>,
+            button: string,
+            reply: Reply,
+            now: Partial<CharacterSheet> | null,
+            says: string,
+        ]
+    >([
+        [
+            'refused',
+            { conditions: [POISONED] },
+            'Poisoned',
+            'refused',
+            null,
+            `Poisoned wasn't removed. ${REFUSAL}Dismiss`,
+        ],
+        [
+            'not on the refreshed sheet',
+            { conditions: [] },
+            'Prone',
+            'dropped',
+            { conditions: [] },
+            'Prone may not have been added. The connection dropped.Try again',
+        ],
+        [
+            'stale, and not on the refreshed sheet',
+            { conditions: [withRounds(3)] },
+            'One round more',
+            'stale',
+            { conditions: [withRounds(3)] },
+            'Poisoned may not have been set to 4 rounds. The sheet had changed.Try again',
+        ],
+        [
+            'on a count that has moved',
+            { exhaustion_level: 1, conditions: [] },
+            'Raise exhaustion',
+            'stale',
+            { exhaustion_level: 3, conditions: [] },
+            "Exhaustion may already have been changed to 2. The sheet had changed. It's 3 now, which may include the change.Dismiss",
+        ],
+        [
+            'on rounds that have moved',
+            { conditions: [withRounds(4)] },
+            'Count down Poisoned',
+            'dropped',
+            { conditions: [withRounds(1)] },
+            'Poisoned may already have been counted down. The connection dropped. There is 1 round left now, which may include the change.Dismiss',
+        ],
+        [
+            'on a condition that has gone',
+            { conditions: [withRounds(4)] },
+            'Count down Poisoned',
+            'stale',
+            { conditions: [] },
+            "Poisoned may already have been counted down. The sheet had changed. It isn't on the sheet now.Dismiss",
+        ],
+    ])('%s', async (_what, before, button, reply, now, says) => {
+        await openStatus(before);
+        await press(button);
+        await fail(0, reply, now ? sheetWith(now, 1) : undefined);
+
+        expect(failures()).toEqual([says]);
+    });
+
+    it.each<[string, Partial<CharacterSheet>, string, Reply, Partial<CharacterSheet>]>([
+        ['adding', { conditions: [] }, 'Poisoned', 'stale', { conditions: [POISONED] }],
+        ['removing', { conditions: [POISONED] }, 'Poisoned', 'dropped', { conditions: [] }],
+        [
+            'counting down',
+            { conditions: [withRounds(3)] },
+            'Count down Poisoned',
+            'stale',
+            { conditions: [withRounds(2)] },
+        ],
+        [
+            'exhaustion',
+            { exhaustion_level: 1 },
+            'Raise exhaustion',
+            'dropped',
+            { exhaustion_level: 2 },
+        ],
+        ['a spell', {}, 'End concentration', 'dropped', { concentration: null }],
+    ])('says nothing of %s that turns out to be saved', async (_what, before, name, reply, now) => {
+        await openStatus(before);
+        await press(name);
+        await fail(0, reply, sheetWith(now, 1));
+
+        expect(failures()).toEqual([]);
+    });
+
+    it("says that the app couldn't check, until a refresh finds it saved", async () => {
+        const { client } = await openStatus({ exhaustion_level: 1 });
+        await press('Raise exhaustion');
+        await fail(0, 'dropped');
+        await act(async () => requests[1].drop());
+
+        expect(failures()).toEqual([
+            "Exhaustion may not have been changed to 2. The app couldn't check.Try again",
+        ]);
+
+        await act(async () => {
+            const now = sheetWith({ exhaustion_level: 2 }, 1);
+            client.setQueryData(characterSheetQueryKey('brenna'), now);
+            await jest.advanceTimersByTimeAsync(0);
+        });
+
+        expect(failures()).toEqual([]);
+    });
+
+    it('compares a run of taps with the sheet from before the first', async () => {
+        await openStatus({ exhaustion_level: 1 });
+        await press('Raise exhaustion');
+        await press('Raise exhaustion');
+        await fail(0, 'dropped', sheetWith({ exhaustion_level: 1 }, 0));
+        await fail(2, 'stale', sheetWith({ exhaustion_level: 2 }, 1));
+
+        // The first may be the one that was saved.
+        expect(failures()).toEqual([
+            "Exhaustion may already have been changed to 3. The sheet had changed. It's 2 now, which may include the change.Dismiss",
+        ]);
+    });
+
+    it('is made again only when the player asks, on the new version', async () => {
+        await openStatus({ conditions: [] });
+        await press('Prone');
+        await fail(0, 'stale', sheetWith({ conditions: [] }, 4));
+
+        expect(requests).toHaveLength(2);
+
+        await press('Try again');
+
+        expect(failures()).toEqual([]);
+
+        expect(requests[2].body).toEqual({
+            lock_version: 4,
+            kind: 'add_condition',
+            key: 'prone',
+            ends: { kind: 'by_hand', rounds: null },
+        });
+    });
+
+    it('shows beside its own control, and leaves the others alone', async () => {
+        await openStatus({ conditions: [withRounds(2), PRONE], exhaustion_level: 0 });
+        await press('Count down Poisoned');
+        await press('Raise exhaustion');
+        await fail(0, 'refused');
+        await fail(1, 'refused');
+
+        expect(failures()).toEqual([
+            `Poisoned wasn't counted down. ${REFUSAL}Dismiss`,
+            `Exhaustion wasn't changed to 1. ${REFUSAL}Dismiss`,
+        ]);
+
+        const [poisoned, prone] = screen.getAllByTestId('condition-effect');
+
+        expect(within(poisoned).getByRole('alert')).toBeOnTheScreen();
+
+        expect(within(prone).queryByRole('alert')).toBeNull();
+
+        await fireEvent.press(within(poisoned).getByRole('button', { name: 'Dismiss' }));
+
+        expect(failures()).toEqual([`Exhaustion wasn't changed to 1. ${REFUSAL}Dismiss`]);
+    });
+
+    it('is forgotten on closing, and kept when it comes after that', async () => {
+        await openStatus({ conditions: [] });
+        await press('Prone');
+        await fail(0, 'refused');
+        await press('Stunned');
+        await press('Close');
+        await fail(1, 'refused');
+
+        expect(failures()).toEqual([]);
+
+        await reopen();
+
+        expect(failures()).toEqual([`Stunned wasn't added. ${REFUSAL}Dismiss`]);
+    });
+
+    it('is read out on native', async () => {
+        const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+        await openStatus({ conditions: [] });
+        await press('Prone');
+        await fail(0, 'refused');
+
+        expect(announce).toHaveBeenLastCalledWith(`Prone wasn't added. ${REFUSAL}`);
+    });
+
+    it.each([
+        ['Prone', 'dropped', 'Try again', 'condition-prone'],
+        ['Prone', 'refused', 'Dismiss', 'condition-prone'],
+        ['Raise exhaustion', 'refused', 'Dismiss', 'Raise exhaustion'],
+    ] as const)('gives focus from %s, %s, to its control', async (name, reply, action, target) => {
+        const page = mockWebPage();
+        await openStatus({ conditions: [] });
+        await press(name);
+        await fail(0, reply, reply === 'dropped' ? sheetWith({ conditions: [] }) : undefined);
+        await press(action);
+
+        expect(page.focusedAttribute('aria-label') ?? page.focusedAttribute('data-testid')).toBe(
+            target,
+        );
+
+        page.restore();
+    });
+});

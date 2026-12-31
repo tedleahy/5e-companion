@@ -95,9 +95,7 @@ export function WideSheetPlate(props: WideSheetPlateProps) {
                 )}
             </View>
         ),
-        mark: (
-            <CompactStatusMark sheet={sheet} onConcentrationPress={props.onConcentrationPress} />
-        ),
+        mark: <CompactStatusMark sheet={sheet} onConcentrationPress={props.onConcentrationPress} />,
         vitals: (
             <VitalsCutout
                 hitPoints={sheet.hit_points}

@@ -11,6 +11,7 @@ import {
 
 import type {
     ActiveCondition,
+    ConditionEffect,
     StandardCondition,
     StandardConditionKey,
 } from '@/api/character-sheet';
@@ -32,8 +33,7 @@ type ConditionGridProps = {
 
 /**
  * A button for each of the 14 conditions, on while something has given the character that one. One that
- * only something else can end stays on and does nothing. It can still have focus, which goes there when
- * a control for that condition is removed.
+ * only something else can end stays on and can't be pressed.
  *
  * The last row has a cell free, which is where Custom goes.
  *
@@ -56,7 +56,6 @@ export function ConditionGrid({ conditions, isAdding, onToggle, buttonRef }: Con
 
     const renderToggle = ({ key, name }: StandardCondition) => {
         const effects = conditions.find((one) => one.key === key)?.effects ?? [];
-        const isLocked = effects.length > 0 && effects.every(({ source }) => source !== 'player');
         return (
             <ConditionToggle
                 key={key}
@@ -66,7 +65,7 @@ export function ConditionGrid({ conditions, isAdding, onToggle, buttonRef }: Con
                 scale={scale}
                 on={effects.length > 0 || isAdding(key)}
                 busy={isAdding(key)}
-                locked={isLocked}
+                held={isHeld(effects)}
                 onPress={() => onToggle(key)}
             />
         );
@@ -85,6 +84,11 @@ export function ConditionGrid({ conditions, isAdding, onToggle, buttonRef }: Con
     );
 }
 
+/** Whether a condition is active, but not from anything the player can take away. */
+export function isHeld(effects: ConditionEffect[]): boolean {
+    return effects.length > 0 && effects.every(({ source }) => source !== 'player');
+}
+
 type ConditionToggleProps = {
     ref: (view: ViewInstance | null) => void;
     testID: string;
@@ -92,7 +96,7 @@ type ConditionToggleProps = {
     scale: number;
     on: boolean;
     busy: boolean;
-    locked: boolean;
+    held: boolean;
     onPress: () => void;
 };
 
@@ -103,7 +107,7 @@ function ConditionToggle({
     scale,
     on,
     busy,
-    locked,
+    held,
     onPress,
 }: ConditionToggleProps) {
     const { pressed, focusVisible, handlers } = usePressFeedback();
@@ -122,12 +126,12 @@ function ConditionToggle({
                 ? ({ 'aria-pressed': on } as object)
                 : { 'aria-selected': on })}
             aria-busy={busy}
-            aria-disabled={locked}
-            onPress={busy || locked ? undefined : onPress}
+            disabled={held}
+            onPress={busy ? undefined : onPress}
             style={[
                 styles.toggle,
                 { backgroundColor: fill, boxShadow: `inset 0 0 0 1.5px ${colors.structural}` },
-                pressed && !locked && { boxShadow: `inset 0 0 0 3px ${ink}` },
+                pressed && { boxShadow: `inset 0 0 0 3px ${ink}` },
                 focusVisible && focusRings.card,
             ]}
         >

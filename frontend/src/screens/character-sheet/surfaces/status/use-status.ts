@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 
 import type {
     ActiveCondition,
@@ -9,9 +9,11 @@ import type {
     StandardConditionKey,
 } from '@/api/character-sheet';
 import type { StatusWrite } from '@/api/character-sheet-writes';
-import type { CharacterWriterState } from '@/api/character-writer';
+import type { CharacterWriterState, WriteFailure, WriteTarget } from '@/api/character-writer';
 import { characterSheetQueryKey } from '@/api/characters';
 import { useCharacterWriter } from '@/hooks/use-character-writer';
+
+import { describeFailure } from './describe-failure';
 
 /** One change to status, without the version that goes with it. */
 type StatusChange = StatusWrite extends infer Write
@@ -30,13 +32,22 @@ type CountedTo = Readonly<Record<string, number>>;
  */
 export function useStatus(sheet: CharacterSheet) {
     const client = useQueryClient();
-    const [{ saving }, writer] = useCharacterWriter(sheet.id);
+    const [{ saving, failures }, writer] = useCharacterWriter(sheet.id);
     const [countedTo, setCountedTo] = useState<CountedTo>({});
     // The writer finishes a save a moment before the screen gets the new sheet. Read from the cache,
     // so that the old status doesn't show in between.
     const latest = useSyncExternalStore(
         (listener) => client.getQueryCache().subscribe(listener),
         () => client.getQueryData<CharacterSheet>(characterSheetQueryKey(sheet.id)) ?? sheet,
+    );
+
+    // The player has seen them by now. One that comes later is there when Status next opens.
+    useEffect(
+        () => () => {
+            const targets = Object.keys(writer.getState().failures) as WriteTarget[];
+            targets.filter(isShown).forEach(writer.dismissFailure);
+        },
+        [writer],
     );
 
     const inspiration = saving['status/inspiration'];
@@ -64,6 +75,19 @@ export function useStatus(sheet: CharacterSheet) {
                 ? null
                 : concentration,
         conditions,
+
+        /** The changes that failed, by target, with what to say of each and what can be done about it. */
+        failures: Object.entries(failures).flatMap(([key, failure]) => {
+            const target = key as WriteTarget;
+            if (!isShown(target)) return [];
+            return {
+                target,
+                conditionKey: conditionKeyOf(failure),
+                text: describeFailure(failure, latest),
+                retry: () => void submit(failure.body as StatusWrite),
+                dismiss: () => writer.dismissFailure(target),
+            };
+        }),
 
         /** Whether a condition is being added. It has no effect to change or remove until that's saved. */
         isAdding: (key: StandardConditionKey) => saving[`status/conditions/${key}`] !== undefined,
@@ -101,6 +125,21 @@ export function useStatus(sheet: CharacterSheet) {
         endConcentration: (effect_id: string) =>
             changeEffect({ kind: 'end_concentration', effect_id }),
     };
+}
+
+/** The key of the condition a change was to, or undefined for anything else. */
+function conditionKeyOf({ body, before }: WriteFailure): string | undefined {
+    const change = body as StatusWrite;
+    if (change.kind === 'add_condition') return change.key;
+    if (!('effect_id' in change)) return undefined;
+    return before?.conditions.find(({ effects }) =>
+        effects.some(({ id }) => id === change.effect_id),
+    )?.key;
+}
+
+/** Whether a failure is Status's to show. Add condition keeps its own, with the name that was typed. */
+function isShown(target: WriteTarget) {
+    return target.startsWith('status/') && target !== 'status/custom_condition';
 }
 
 /** The sheet's conditions with the changes being saved already made to their effects. */

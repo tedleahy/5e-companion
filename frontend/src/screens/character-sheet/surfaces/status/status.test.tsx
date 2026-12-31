@@ -171,7 +171,7 @@ describe('what Status shows', () => {
         ],
         [
             { ...SPIDER_POISONED.effects[0], ends: { kind: 'automatic', rounds: null } } as const,
-            'Giant spider, ends on its own',
+            'Giant spider, until it ends on its own',
         ],
     ])('says how an effect ends (%#)', async (effect, line) => {
         await openStatus({
@@ -229,6 +229,20 @@ describe('inspiration and exhaustion', () => {
             kind: 'set_inspiration',
             inspiration: true,
         });
+    });
+
+    it('changes inspiration with Space on the web, where only a button does by itself', async () => {
+        const page = mockWebPage();
+        await openStatus();
+        const preventDefault = jest.fn();
+        await fireEvent(inspiration(), 'keyDown', { key: ' ', preventDefault });
+
+        expect(inspiration()).not.toBeChecked();
+
+        // Or the page would scroll too.
+        expect(preventDefault).toHaveBeenCalled();
+
+        page.restore();
     });
 
     it('counts on from the level being saved, and stops at 6 and 0', async () => {
@@ -448,6 +462,9 @@ describe('focus on the web', () => {
             'condition-poisoned',
         ],
         ['Remove Slowed', inRows, 'Raise exhaustion'],
+        // Their buttons in the grid can't be pressed until the spider's ends.
+        ['Poisoned', { conditions: [TWICE_POISONED] }, 'Raise exhaustion'],
+        ['Remove Poisoned', { conditions: [TWICE_POISONED] }, 'Raise exhaustion'],
         ['End concentration', {}, 'Raise exhaustion'],
         ['End concentration', { exhaustion_level: 6 }, 'Lower exhaustion'],
     ])('goes from %s to a control that stays (%#)', async (name, changes, target) => {

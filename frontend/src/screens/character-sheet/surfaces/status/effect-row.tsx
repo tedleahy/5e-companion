@@ -8,6 +8,8 @@ import { RowText } from '@/components/sheet-blocks/row-text';
 import { useStackedRows } from '@/hooks/use-text-scale';
 import { colors } from '@/theme';
 
+import { endText } from './end-text';
+
 type EffectRowProps = {
     name: string;
     effect: ConditionEffect;
@@ -15,6 +17,7 @@ type EffectRowProps = {
     expanded: boolean;
     onToggle: () => void;
     countDown: ReactNode;
+    failure: ReactNode;
     children: ReactNode;
 };
 
@@ -27,6 +30,7 @@ type EffectRowProps = {
  * @param props.expanded - Whether it's open.
  * @param props.onToggle - Opens or closes it.
  * @param props.countDown - What stays beside it while it's closed, or null.
+ * @param props.failure - What went wrong with the last change to it, or null.
  * @param props.children - What it opens to.
  */
 export function EffectRow({
@@ -36,6 +40,7 @@ export function EffectRow({
     expanded,
     onToggle,
     countDown,
+    failure,
     children,
 }: EffectRowProps) {
     const stacked = useStackedRows();
@@ -68,6 +73,7 @@ export function EffectRow({
             ) : (
                 <View style={styles.heading}>{text}</View>
             )}
+            {failure}
             {expanded && <View style={styles.editor}>{children}</View>}
         </View>
     );
@@ -79,22 +85,6 @@ function effectLine({ source, source_name, ends }: ConditionEffect): string {
     if (source === 'player' || source_name === null) return capitalized(endText(ends));
     // The player can't end it, so it doesn't say that they do.
     return ends.kind === 'by_hand' ? source_name : `${source_name}, ${endText(ends)}`;
-}
-
-/** When an effect ends, in the rest preview's words. */
-function endText({ kind, rounds }: ConditionEffect['ends']): string {
-    switch (kind) {
-        case 'rounds':
-            return `${rounds} ${rounds === 1 ? 'round' : 'rounds'} left`;
-        case 'any_rest':
-            return 'until any rest';
-        case 'long_rest':
-            return 'until a long rest';
-        case 'by_hand':
-            return 'until you end it';
-        case 'automatic':
-            return 'ends on its own';
-    }
 }
 
 function capitalized(text: string) {

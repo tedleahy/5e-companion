@@ -161,7 +161,8 @@ const styles = StyleSheet.create({
         borderWidth: 2,
         borderColor: colors.structural,
     },
-    stepDisabled: { borderColor: colors.rule },
+    // Not a border, because Android draws a border's change to a see-through color wrong.
+    stepDisabled: { borderWidth: 0, boxShadow: `inset 0 0 0 2px ${colors.rule}` },
     sign: { fontFamily: fonts.bold, color: colors.structural },
     signDisabled: { color: colors.dim },
 });
