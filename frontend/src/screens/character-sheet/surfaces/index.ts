@@ -4,6 +4,7 @@ import type { CharacterSheet } from '@/api/character-sheet';
 import type { SurfaceName } from '@/components/sheet-containers/surface-context';
 
 import { MoneyPad } from './money-pad';
+import { StatusPad } from './status';
 
 export type SurfaceProps = {
     sheet: CharacterSheet;
@@ -17,4 +18,4 @@ export type SurfaceProps = {
 export type SurfaceContent = Partial<Record<SurfaceName, ComponentType<SurfaceProps>>>;
 
 /** The player's surfaces. A control whose surface isn't here does nothing. */
-export const SHEET_SURFACES: SurfaceContent = { money: MoneyPad };
+export const SHEET_SURFACES: SurfaceContent = { money: MoneyPad, status: StatusPad };

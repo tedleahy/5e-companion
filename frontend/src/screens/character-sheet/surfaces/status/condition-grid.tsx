@@ -1,0 +1,146 @@
+import { use } from 'react';
+import {
+    Platform,
+    Pressable,
+    StyleSheet,
+    Text,
+    useWindowDimensions,
+    View,
+    type ViewInstance,
+} from 'react-native';
+
+import type { ActiveCondition, StandardConditionKey } from '@/api/character-sheet';
+import { focusRings } from '@/components/focus-ring';
+import { SurfaceContext } from '@/components/sheet-containers/surface-context';
+import { useBreakpoint } from '@/hooks/use-breakpoint';
+import { usePressFeedback } from '@/hooks/use-press-feedback';
+import { useTextScale } from '@/hooks/use-text-scale';
+import { colors, fonts } from '@/theme';
+
+import { STANDARD_CONDITIONS } from './standard-conditions';
+
+type ConditionGridProps = {
+    conditions: ActiveCondition[];
+    isAdding: (key: StandardConditionKey) => boolean;
+    onToggle: (key: StandardConditionKey) => void;
+    buttonRef: (key: StandardConditionKey, view: ViewInstance | null) => void;
+};
+
+/**
+ * A button for each of the 14 conditions, on while something has given the character that one. One that
+ * only something else can end stays on and does nothing. It can still have focus, which goes there when
+ * a control for that condition is removed.
+ *
+ * The last row has a cell free, which is where Custom goes.
+ *
+ * @param props.conditions - The active conditions.
+ * @param props.isAdding - Whether a condition is being added, which shows it as on already.
+ * @param props.onToggle - Called with the condition to add or remove.
+ * @param props.buttonRef - Called with each button as it comes and goes, to give it focus.
+ */
+export function ConditionGrid({ conditions, isAdding, onToggle, buttonRef }: ConditionGridProps) {
+    const { width: windowWidth } = useWindowDimensions();
+    const { panel } = use(SurfaceContext);
+    const isPhone = useBreakpoint() === 'phone';
+    // At double size, two columns wouldn't fit the longest name on a phone.
+    const scale = useTextScale(1.75);
+    const available = (isPhone ? windowWidth : panel.width - panel.endInset) - 2 * BODY_PADDING;
+    const isNarrow = (available - 2 * GAP) / 3 < LONGEST_NAME * scale;
+
+    return (
+        <View role="group" aria-label="Conditions" style={styles.grid}>
+            {STANDARD_CONDITIONS.map(({ key, name }) => {
+                const effects = conditions.find((one) => one.key === key)?.effects ?? [];
+                return (
+                    <View key={key} style={[styles.cell, isNarrow && styles.wideCell]}>
+                        <ConditionToggle
+                            ref={(view) => buttonRef(key, view)}
+                            testID={`condition-${key}`}
+                            name={name}
+                            scale={scale}
+                            on={effects.length > 0 || isAdding(key)}
+                            busy={isAdding(key)}
+                            locked={
+                                effects.length > 0 &&
+                                effects.every(({ source }) => source !== 'player')
+                            }
+                            onPress={() => onToggle(key)}
+                        />
+                    </View>
+                );
+            })}
+        </View>
+    );
+}
+
+type ConditionToggleProps = {
+    ref: (view: ViewInstance | null) => void;
+    testID: string;
+    name: string;
+    scale: number;
+    on: boolean;
+    busy: boolean;
+    locked: boolean;
+    onPress: () => void;
+};
+
+function ConditionToggle({
+    ref,
+    testID,
+    name,
+    scale,
+    on,
+    busy,
+    locked,
+    onPress,
+}: ConditionToggleProps) {
+    const { pressed, focusVisible, handlers } = usePressFeedback();
+    const [fill, ink] = on
+        ? ([colors.structural, colors.onStructural] as const)
+        : ([colors.card, colors.structural] as const);
+
+    return (
+        <Pressable
+            ref={ref}
+            testID={testID}
+            {...handlers}
+            role="button"
+            // Only the web has a state for a button that's on. TalkBack says that it's selected.
+            {...(Platform.OS === 'web'
+                ? ({ 'aria-pressed': on } as object)
+                : { 'aria-selected': on })}
+            aria-busy={busy}
+            aria-disabled={locked}
+            onPress={busy || locked ? undefined : onPress}
+            style={[
+                styles.toggle,
+                { backgroundColor: fill, boxShadow: `inset 0 0 0 1.5px ${colors.structural}` },
+                pressed && !locked && { boxShadow: `inset 0 0 0 3px ${ink}` },
+                focusVisible && focusRings.card,
+            ]}
+        >
+            <Text
+                allowFontScaling={false}
+                style={[styles.name, on && styles.nameOn, { fontSize: 12.5 * scale, color: ink }]}
+            >
+                {name}
+            </Text>
+        </Pressable>
+    );
+}
+
+/** Between the edge of the pad and what's in it, on each side, in points. */
+const BODY_PADDING = 12;
+const GAP = 6;
+/** The room Incapacitated needs in its bold face, with a little on each side. */
+const LONGEST_NAME = 93;
+
+const styles = StyleSheet.create({
+    // The cells carry the gaps, so that their widths can be plain fractions of the row.
+    grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -GAP / 2, marginTop: 3 },
+    cell: { width: '33.333%', padding: GAP / 2 },
+    wideCell: { width: '50%' },
+    toggle: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+    name: { fontFamily: fonts.semiBold, textAlign: 'center' },
+    nameOn: { fontFamily: fonts.bold },
+});
