@@ -86,8 +86,9 @@ export function findWarningTwin(container: Element, removed: Element): Element |
 }
 
 // The button is only its text, 14 points tall and 15 wide for "Fix", so it reaches into the space
-// around it to answer across 44. The strip's edge is 11 points to the right.
-const ACTION_HIT_SLOP = { top: 15, bottom: 15, left: 18, right: 11 };
+// around it to answer across 44. The strip's edge is 11 points to the right. It reaches further down
+// than up, to clear the boxes of a counter above the strip.
+const ACTION_HIT_SLOP = { top: 13, bottom: 17, left: 18, right: 11 };
 
 /** The least room for the icon and text beside the button, at normal text size, in points. */
 const MESSAGE_WIDTH = 160;
