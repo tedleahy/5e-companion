@@ -97,14 +97,17 @@ function describeFailure(resource: Resource, { reason, error, from, body }: Writ
     const next = current + change;
     const possible = next >= 0 && (maximum === null || next <= maximum);
 
+    // Only a refusal, or a count that's as it was, proves that nothing was saved.
+    const certain = reason === 'refused' || (reason !== 'unreachable' && current === from);
+    const wasNot = one ? "wasn't" : "weren't";
+    const lead = `${subject} ${certain ? wasNot : 'may not be'} saved as ${verb}.`;
     if (reason === 'unreachable') {
-        const lead = `${subject} may not be saved as ${verb}.`;
         return { lead, detail: "The app couldn't check.", next, possible };
     }
 
     const count = `${current}${maximum === null ? '' : ` of ${maximum}`} ${current === 1 ? 'is' : 'are'}`;
     return {
-        lead: `${subject} ${one ? "wasn't" : "weren't"} saved as ${verb}.`,
+        lead,
         detail:
             reason === 'stale'
                 ? `The sheet had just changed. ${count} left now.`

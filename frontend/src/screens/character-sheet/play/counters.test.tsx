@@ -270,7 +270,7 @@ describe('a count that is not saved', () => {
         await fail(sheetWith('brenna', { [RING]: 1 }, 1), 409);
 
         expect(strips()).toEqual([
-            "That use wasn't saved as spent. The sheet had just changed. 1 of 5 is left now.Try again",
+            'That use may not be saved as spent. The sheet had just changed. 1 of 5 is left now.Try again',
         ]);
 
         await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
@@ -281,13 +281,33 @@ describe('a count that is not saved', () => {
         ]);
     });
 
-    it('can only be dismissed once another device has spent the last use', async () => {
+    it('is taken as saved when a conflict brings the count that was asked for', async () => {
         await open('brenna');
         await tap('Pact magic');
         await fail(sheetWith('brenna', { 'Pact magic': 0 }, 1), 409);
 
+        expect(uses('Pact magic')).toBe('0 of 2 left');
+
+        expect(strips()).toEqual([]);
+    });
+
+    it('is surely not saved when a conflict leaves the count as it was', async () => {
+        await open('brenna');
+        await tap('Pact magic');
+        await fail(sheetWith('brenna', {}, 1), 409);
+
         expect(strips()).toEqual([
-            "That slot wasn't saved as spent. The sheet had just changed. 0 of 2 are left now.Dismiss",
+            "That slot wasn't saved as spent. The sheet had just changed. 1 of 2 is left now.Try again",
+        ]);
+    });
+
+    it('can only be dismissed once another device has spent the last use', async () => {
+        await open('brenna');
+        await tap(RING);
+        await fail(sheetWith('brenna', { [RING]: 0 }, 1), 409);
+
+        expect(strips()).toEqual([
+            'That use may not be saved as spent. The sheet had just changed. 0 of 5 are left now.Dismiss',
         ]);
 
         await fireEvent.press(screen.getByRole('button', { name: 'Dismiss' }));

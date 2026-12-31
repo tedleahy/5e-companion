@@ -190,10 +190,10 @@ describe('taking turns', () => {
         it('keeps that count when another device changes it between the taps', async () => {
             setRing(2);
             await flush();
-            client.setQueryData(characterSheetQueryKey('brenna'), ringAt(2, 1));
+            client.setQueryData(characterSheetQueryKey('brenna'), ringAt(4, 1));
             setRing(1);
             await respond(409, STALE);
-            await respond(200, ringAt(2, 1));
+            await respond(200, ringAt(4, 1));
 
             expect(failure()).toMatchObject({ reason: 'stale', from: 3, body: { current: 1 } });
         });
@@ -225,6 +225,15 @@ describe('taking turns', () => {
             expect(failure()).toBeUndefined();
 
             expect(await saved).toMatchObject({ lock_version: 1 });
+        });
+
+        it('is saved after all when the sheet has it after a conflict', async () => {
+            // Chromium can send a save again by itself. Rails saves the first and refuses the second.
+            setRing(2);
+            await respond(409, STALE);
+            await respond(200, ringAt(2, 1));
+
+            expect(failure()).toBeUndefined();
         });
 
         it('is not sent again when another try finds it saved', async () => {
@@ -279,11 +288,12 @@ describe('taking turns', () => {
             setRing(4);
             await respond(200, ringAt(4, 1));
 
+            // The tablet's sheet is already here, so this 2 is never sent.
+            client.setQueryData(characterSheetQueryKey('brenna'), ringAt(2, 2));
             setRing(2, 1);
-            await respond(409, STALE);
-            await respond(200, ringAt(2, 2));
+            await flush();
 
-            expect(failure()).toMatchObject({ reason: 'stale', from: 4 });
+            expect(failure()).toMatchObject({ reason: 'stale', error: null });
         });
     });
 

@@ -44,7 +44,9 @@ type TargetBody<Target extends WriteTarget> = Target extends WritePath
 export type WriteFailure = {
     /**
      * - `refused`: it wasn't made. When Rails gave a sentence for the player, `error` has it.
-     * - `stale`: it wasn't made, because the sheet had changed. The sheet is now the newer one.
+     * - `stale`: the sheet had changed, and is now the newer one. That doesn't prove the change wasn't
+     *   made. When a connection drops, a browser can send a change again by itself, and Rails answers
+     *   the second one so after saving the first.
      * - `unconfirmed`: the reply was lost. The sheet has been fetched since, so it shows whether the
      *   change was made.
      * - `unreachable`: the sheet couldn't be fetched, so neither the change nor the sheet can be
@@ -148,7 +150,7 @@ function createCharacterWriter(client: QueryClient, id: string) {
     let ownNotes = new Set<string | null>();
     /** The saved count that each counter's latest taps started from. */
     const startingCounts = new Map<WriteTarget, number | undefined>();
-    /** The count last sent for each counter whose reply was lost. It can still turn out to be saved. */
+    /** The count last sent for each counter that may have been saved, though the app wasn't told so. */
     const lostCounts = new Map<WritePath, number>();
 
     const currentSheet = () => client.getQueryData<CharacterSheet>(queryKey);
@@ -238,15 +240,15 @@ function createCharacterWriter(client: QueryClient, id: string) {
     }
 
     /**
-     * Whether the sheet has the count a change asked for, after a reply about that count was lost. The
-     * change was saved then, and making it again would spend twice.
+     * Whether the sheet has the count a change asked for, when that change may have been saved. It was
+     * then, and making it again would spend twice.
      */
     function foundSaved(path: WritePath, body: SheetWrites[WritePath]): boolean {
         if (!('current' in body)) return false;
         return body.current === lostCounts.get(path) && body.current === currentCount(path);
     }
 
-    // An ordinary refresh can find a lost change saved too.
+    // An ordinary refresh can find such a change saved too.
     client.getQueryCache().subscribe(() => {
         for (const path of lostCounts.keys()) {
             const target = path as `resources/${string}`;
@@ -362,7 +364,8 @@ function createCharacterWriter(client: QueryClient, id: string) {
                 (error instanceof ApiError && error.status < 500 && !stale);
             if (refused) return { reason: 'refused', error };
             if ('notes' in body && !stale) ownNotes.add(body.notes);
-            if ('current' in body && !stale) lostCounts.set(path, body.current);
+            // Even when it's stale. See `WriteFailure`.
+            if ('current' in body) lostCounts.set(path, body.current);
 
             refreshDue = true;
             if (await refreshIfDue()) return { reason: 'unreachable', error };
