@@ -1,28 +1,47 @@
-import { Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
+import { use } from 'react';
+import { Pressable, StyleSheet, Text } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { focusRings } from '@/components/focus-ring';
 import { HitArea } from '@/components/hit-area';
 import { MARK_BORDER_WIDTH, MARK_BUTTON_HIT_SLOP } from '@/components/marks';
-import { useOpener } from '@/components/sheet-containers/surface-context';
+import { SurfaceContext, useOpener } from '@/components/sheet-containers/surface-context';
 import { usePressFeedback } from '@/hooks/use-press-feedback';
 import { colors, fonts } from '@/theme';
 
-import { plateControlProps } from './plate-control';
+import { plateControlProps, type PlateStatus } from './plate-control';
+
+/** Brings the 28-point plus up to a 44-point touch target. */
+const ICON_HIT_SLOP = 8;
 
 type ConditionButtonProps = {
-    style?: StyleProp<ViewStyle>;
+    marks?: (PlateStatus | undefined)[];
+    look?: 'tall' | 'compact' | 'icon';
 };
 
 /**
  * The dashed `+ Condition` control on the header plates that opens the status sheet for
  * inspiration, conditions, and exhaustion.
  *
- * @param props.style - Where the button goes in its row. It's at the top by default.
+ * When Status was opened from a mark that isn't on this plate, this button is ringed for it and gets
+ * focus back. The mark can go while Status is open, or a resize can bring a plate without it.
+ *
+ * @param props.marks - The status marks beside it, which open Status themselves. Defaults to none.
+ * @param props.look - `tall` for the top of a row of marks, `compact` for the middle of a compact plate,
+ *   or `icon` for its plus alone, which doesn't grow with the text. Defaults to `tall`.
  */
-export function ConditionButton({ style }: ConditionButtonProps) {
+export function ConditionButton({ marks = [], look = 'tall' }: ConditionButtonProps) {
     const { pressed, focusVisible, handlers } = usePressFeedback();
-    const { expanded, openerProps } = useOpener('status');
+    const { opened } = use(SurfaceContext);
+    const isMarkElsewhere =
+        opened?.surface === 'status' && !marks.some((mark) => mark === opened.control);
+    const { expanded, openerProps } = useOpener(
+        'status',
+        isMarkElsewhere ? opened.control : undefined,
+    );
+    const isIcon = look === 'icon';
+    const hitSlop = isIcon ? ICON_HIT_SLOP : MARK_BUTTON_HIT_SLOP;
+    const iconSize = isIcon ? 13 : 11;
 
     return (
         <Pressable
@@ -31,28 +50,31 @@ export function ConditionButton({ style }: ConditionButtonProps) {
             role="button"
             aria-label="Condition. Open status: inspiration, conditions and exhaustion"
             {...plateControlProps('condition')}
-            hitSlop={MARK_BUTTON_HIT_SLOP}
+            hitSlop={hitSlop}
             style={[
                 styles.condition,
+                look !== 'tall' && styles.centered,
+                isIcon && styles.icon,
                 (pressed || expanded) && styles.conditionPressed,
                 focusVisible && focusRings.plate,
-                style,
             ]}
         >
-            <HitArea hitSlop={MARK_BUTTON_HIT_SLOP} borderWidth={MARK_BORDER_WIDTH} />
+            <HitArea hitSlop={hitSlop} borderWidth={MARK_BORDER_WIDTH} />
             <Svg
                 aria-hidden
-                width={11}
-                height={11}
+                width={iconSize}
+                height={iconSize}
                 viewBox="0 0 16 16"
                 fill="none"
                 strokeWidth={1.8}
             >
                 <Path testID="condition-plus" d="M8 3v10M3 8h10" stroke={colors.onStructural} />
             </Svg>
-            <Text numberOfLines={1} style={styles.conditionText}>
-                Condition
-            </Text>
+            {!isIcon && (
+                <Text numberOfLines={1} style={styles.conditionText}>
+                    Condition
+                </Text>
+            )}
         </Pressable>
     );
 }
@@ -70,6 +92,18 @@ const styles = StyleSheet.create({
         borderStyle: 'dashed',
         borderColor: colors.onStructural,
         alignSelf: 'flex-start',
+    },
+    centered: {
+        alignSelf: 'center',
+    },
+    icon: {
+        width: 28,
+        height: 28,
+        justifyContent: 'center',
+        paddingVertical: 0,
+        paddingLeft: 0,
+        paddingRight: 0,
+        flexShrink: 0,
     },
     conditionPressed: {
         boxShadow: `inset 0 0 0 2px ${colors.onStructural}`,

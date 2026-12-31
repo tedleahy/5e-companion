@@ -9,7 +9,6 @@ import { scaleText, useTextScale } from '@/hooks/use-text-scale';
 import { colors, fonts, typography } from '@/theme';
 
 import { CompactStatusMark } from './compact-status-mark';
-import { ConditionButton } from './condition-button';
 import { BackLink, MenuButton } from './icon-buttons';
 import { PlateFrame, SHEET_MAX_WIDTH } from './plate-frame';
 import { RestButton } from './rest-button';
@@ -97,11 +96,7 @@ export function WideSheetPlate(props: WideSheetPlateProps) {
             </View>
         ),
         mark: (
-            <CompactStatusMark
-                sheet={sheet}
-                onConcentrationPress={props.onConcentrationPress}
-                whenNone={<ConditionButton style={styles.condition} />}
-            />
+            <CompactStatusMark sheet={sheet} onConcentrationPress={props.onConcentrationPress} />
         ),
         vitals: (
             <VitalsCutout
@@ -171,9 +166,6 @@ const styles = StyleSheet.create({
     },
     marks: {
         marginTop: 10,
-    },
-    condition: {
-        alignSelf: 'center',
     },
     // Grows from no width, like `flex: 1`. But with `flex` or `flexBasis`, a tablet would keep
     // starting from the desktop width after a resize, which pushes the rail onto a third row.

@@ -1,9 +1,9 @@
-import type { ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions } from 'react-native';
 
 import type { CharacterSheet } from '@/api/character-sheet';
 import { MarkButton, type MarkTone } from '@/components/marks';
 
+import { ConditionButton } from './condition-button';
 import type { PlateStatus } from './plate-control';
 
 /** Above this system text size, a one-row plate has no room for a status mark. */
@@ -12,46 +12,42 @@ const MAX_FONT_SCALE = 1.3;
 type CompactStatusMarkProps = {
     sheet: CharacterSheet;
     onConcentrationPress?: () => void;
-    whenNone?: ReactNode;
 };
 
 /**
- * The one status mark on a compact plate: the most urgent that applies. Above a system text size of
- * 1.3 it's left out, and so is what would replace it.
+ * The one status mark on a compact plate, the most urgent that applies, then the way to Status. That's
+ * a plus beside a mark, and the whole Condition control without one. Above a system text size of 1.3
+ * only the plus is left, because an icon doesn't grow.
  *
  * @param props.sheet - The character whose conditions, exhaustion, concentration and inspiration to
  *   choose from.
  * @param props.onConcentrationPress - Runs when the concentration mark is pressed.
- * @param props.whenNone - What to show for a character with no status. Nothing by default.
  */
-export function CompactStatusMark({
-    sheet,
-    onConcentrationPress,
-    whenNone = null,
-}: CompactStatusMarkProps) {
+export function CompactStatusMark({ sheet, onConcentrationPress }: CompactStatusMarkProps) {
     const { fontScale } = useWindowDimensions();
-    if (fontScale > MAX_FONT_SCALE) return null;
+    if (fontScale > MAX_FONT_SCALE) return <ConditionButton look="icon" />;
 
     const status = pickCompactStatus(sheet);
-    if (!status) return whenNone;
-    const isConcentration = status.tone === 'conc';
+    if (!status) return <ConditionButton look="compact" />;
 
     return (
-        <MarkButton
-            label={status.label}
-            tone={status.tone}
-            aria-label={status.ariaLabel}
-            standsForAll
-            plateControl={isConcentration ? 'concentration' : 'status'}
-            plateStatus={status.plateStatus}
-            style={styles.mark}
-            onPress={onConcentrationPress}
-        />
+        <>
+            <MarkButton
+                label={status.label}
+                tone={status.tone}
+                aria-label={status.ariaLabel}
+                plateControl={status.tone === 'conc' ? 'concentration' : 'status'}
+                plateStatus={status.plateStatus}
+                style={styles.mark}
+                onPress={onConcentrationPress}
+            />
+            <ConditionButton marks={[status.plateStatus]} look="icon" />
+        </>
     );
 }
 
 type CompactStatus = {
-    /** Which status it is, as `plateControlProps` takes it. Left out when it stands for several. */
+    /** Which status it is, as `plateControlProps` takes it. Left out for concentration. */
     plateStatus?: PlateStatus;
     label: string;
     tone: MarkTone;
@@ -80,6 +76,7 @@ function pickCompactStatus(sheet: CharacterSheet): CompactStatus | null {
     if (bad.length > 1) {
         const label = `${bad[0].label} +${bad.length - 1}`;
         return {
+            plateStatus: 'several',
             label,
             tone: 'bad',
             ariaLabel: `${label}. ${bad.map((status) => status.label).join(', ')}, open status`,

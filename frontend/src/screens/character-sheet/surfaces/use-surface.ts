@@ -45,22 +45,11 @@ export function useSurface({ sheet, content, bodyRef }: UseSurfaceOptions) {
         setOpened(null);
     };
 
-    // Condition takes over from a status mark that has gone.
-    const isMarkGone =
-        opened?.surface === 'status' && (!sheet || !hasStatus(sheet, opened.control));
-
     return {
-        opened: opened && isMarkGone ? { ...opened, control: undefined } : opened,
+        opened,
         open,
         close,
         openerRef,
         returnFocusTo,
     };
-}
-
-/** Whether the sheet has a mark for a status, by its `PlateStatus` name. */
-function hasStatus(sheet: CharacterSheet, status: string | undefined) {
-    if (status === 'exhaustion') return sheet.exhaustion_level > 0;
-    if (status === 'inspiration') return sheet.inspiration;
-    return sheet.conditions.some(({ key }) => status === `condition:${key}`);
 }

@@ -71,9 +71,9 @@ describe('opening a surface', () => {
                       ['Poisoned, open status', 'Status'],
                       ['Exhaustion 1, open status', 'Status'],
                       ['Inspired, open status', 'Status'],
-                      [CONDITION, 'Status'],
                   ] as [string | RegExp, string][])
                 : ([[/^Poisoned \+1/, 'Status']] as [RegExp, string][])),
+            [CONDITION, 'Status'],
             ...(plate === 'compact' ? [] : ([['Rest', 'Rest']] as [string, string][])),
         ];
 
@@ -91,6 +91,10 @@ describe('opening a surface', () => {
             });
 
             expect(control.props.accessibilityState.expanded).toBe(true);
+
+            const ringed = { expanded: true, includeHiddenElements: true };
+
+            expect(screen.getAllByRole('button', ringed)).toHaveLength(1);
 
             expect(control).toHaveStyle({ boxShadow: expect.stringMatching(/^inset/) });
 
@@ -524,33 +528,29 @@ describe('focus on the web', () => {
         expect(page.focusedAttribute('aria-label')).toBeNull();
     });
 
-    it('goes to the one mark on a compact plate, whichever mark opened Status', async () => {
+    it.each([
+        ['at a normal text size, where another mark shows', 1],
+        ['at double text size, where no mark does', 2],
+    ])('goes to the plus on a compact plate without the opener, %s', async (_when, fontScale) => {
         await setWindow({ height: 812 });
         await open(390);
         await pressFocused('[data-plate-status="exhaustion"]', 'Exhaustion 1, open status');
-        await setWindow({ width: 844, height: 390 });
+        await setWindow({ width: 844, height: 390, fontScale });
 
-        expect(isExpanded(/^Poisoned \+1/)).toBe(true);
+        expect(screen.getAllByRole('button', { expanded: true })).toEqual([button(CONDITION)]);
 
-        await press('Custom');
-        await press(/^Poisoned \+1/);
+        await press('Close');
 
-        // It already stands for what's open.
-        expect(surfaces().at(-1)).toBe('Add condition');
-
-        await pressEscape();
-        await pressEscape();
-
-        expect(control()).toBe('status');
+        expect(control()).toBe('condition');
     });
 
     it('stays in the sheet when nothing replaces the opener', async () => {
-        await setWindow({ height: 390 });
-        await open(844);
-        await pressFocused('[data-plate-control="status"]', /^Poisoned \+1/);
-        // The compact plate has no room for a mark at this text size.
-        await setWindow({ fontScale: 2 });
-        await press('Close');
+        await setWindow({ height: 812 });
+        await open(390);
+        await pressFocused('[data-plate-control="rest"]', 'Rest');
+        // The phone's compact plate has no Rest.
+        await shrinkPlate();
+        await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
 
         expect(page.focusedAttribute('data-testid')).toBe('sheet-body');
     });
