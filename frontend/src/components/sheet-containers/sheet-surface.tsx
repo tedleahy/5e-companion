@@ -76,6 +76,7 @@ export function SheetSurface({
                         width={panel.width}
                         topOffset={panel.top}
                         endInset={panel.endInset}
+                        aboveKeyboard={panel.aboveKeyboard}
                         covered={Boolean(nested)}
                     >
                         {body}

@@ -570,6 +570,34 @@ it('scrolls a container into a scrolled state without growing it back out of vie
     );
 });
 
+it('makes several clicks in order, waiting for each result', async () => {
+    const violations = await check(
+        `<button id="open" style="width: 44px; height: 44px">Open</button>
+        <div id="result"></div>
+        <script>
+            const result = document.getElementById('result');
+            document.getElementById('open').addEventListener('click', () => {
+                setTimeout(() => {
+                    result.innerHTML = '<button id="save">Save</button>';
+                    document.getElementById('save').addEventListener('click', () => {
+                        result.innerHTML = '<p>Saved</p><button></button>';
+                    });
+                }, 100);
+            });
+        </script>`,
+        {
+            click: [
+                { selector: '#open', waitFor: '#save' },
+                { selector: '#save', shows: 'Saved' },
+            ],
+        },
+    );
+
+    expect(violations).toContainEqual(
+        expect.objectContaining({ page, width, rule: 'button-name' }),
+    );
+});
+
 it('names a page and width when its expected text is missing and cleans up Chromium', async () => {
     const directory = mkdtempSync(path.join(tmpdir(), 'a11y-test-'));
     const profileFile = path.join(directory, 'profile');

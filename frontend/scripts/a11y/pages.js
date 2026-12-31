@@ -178,6 +178,8 @@ function errorReply(status) {
  *   `useBreakpoint()` / `useWindowDimensions()`, so the checker loads the SPA once and resizes
  *   across widths instead of cold-reloading per width. Ignored when `click`, `type`, `scroll` or
  *   `unset` is present.
+ *
+ * `click` can also be a list, for a state that takes several clicks. Each waits before the next.
  */
 const PAGES = [
     { name: 'list', route: '/', shows: 'Corwin Pell', reply: listReply, reuseAcrossWidths: true },

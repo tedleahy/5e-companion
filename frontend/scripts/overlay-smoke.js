@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 
 const {
     assertFocus,
+    clickAt,
     openPage,
     pressKey,
     setSize,
@@ -20,11 +21,12 @@ const PANEL = `document.querySelector('[role="dialog"]')`;
 
 /**
  * Opens and closes the component library's bottom sheet and side panel in Chromium, then the pads on
- * its example sheet. The browser does much of the work, such as making the page behind inert, and Jest
- * has no browser.
+ * its example sheet and the real money pad on Brenna's. The browser does much of the work, such as
+ * making the page behind inert, and Jest has no browser.
  *
  * @param tab - The browser tab, which is left on the component library at a desktop size.
- * @param origin - The web app serving a development build, since others leave the library out.
+ * @param origin - The web app serving a development build, since others leave the library out. Its API
+ *   must serve Brenna's sheet under the id 4, and refuse changes.
  */
 async function overlayTest(tab, origin) {
     await checkBottomSheet(tab, origin);
@@ -34,6 +36,7 @@ async function overlayTest(tab, origin) {
     await checkFocusReturned(tab, origin);
     await checkNested(tab, origin);
     await checkShortPush(tab, origin);
+    await checkMoney(tab, origin);
 }
 
 async function checkBottomSheet(tab, origin) {
@@ -81,7 +84,10 @@ async function checkBottomSheet(tab, origin) {
     // A tap on the sheet or a cross-edge drag either way leaves it open and keeps the draft.
     await open();
     await tab.send('Input.insertText', { text: 'Keep me' });
-    await clickAt(tab, `document.querySelector('[data-testid="bottom-sheet"]')`, 5);
+    await clickAt(
+        tab,
+        await pointOn(tab, `document.querySelector('[data-testid="bottom-sheet"]')`, 5),
+    );
     assert.ok(await tab.evaluate(`Boolean(${DIALOG})`), 'A tap on the sheet must leave it open');
     await dragBetween(tab, { element: noteInput }, { element: DIALOG, fromTop: 5 });
     assert.ok(await tab.evaluate(`Boolean(${DIALOG})`), 'Dragging to the scrim must leave it open');
@@ -100,7 +106,7 @@ async function checkBottomSheet(tab, origin) {
         'Keep me',
         'Dragging from the scrim onto the sheet must preserve the draft',
     );
-    await clickAt(tab, DIALOG, 5);
+    await clickAt(tab, await pointOn(tab, DIALOG, 5));
     await assertClosed('The scrim');
 
     // Focus drops to the page when the input goes; Escape still works and Tab still reaches Close.
@@ -450,6 +456,58 @@ async function checkNested(tab, origin) {
     }
 }
 
+/** The money pad on the real sheet: its switch, typed amounts, and what it keeps and gives back. */
+async function checkMoney(tab, origin) {
+    const tile = (coin) =>
+        `document.querySelector('[role="tabpanel"] [data-testid="coin-${coin}"]')`;
+    const amount = field('Gold amount');
+    const action = (label) => `${TOP}.contains(${button(label)})`;
+    const open = async (width) => {
+        await setSize(tab, width, 900);
+        await openPage(tab, `${origin}/characters/4?tab=gear`);
+        await waitUntil(tab, `Boolean(${tile('gold')})`, 'Gear never showed');
+        await openFrom(tab, tile('gold'), 'Gold');
+    };
+    const chooseCoin = async (name) => {
+        const coin = `[...${TOP}.querySelectorAll('[role="tab"]')].find((one) => one.textContent === '${name}')`;
+        await clickAt(tab, await pointOn(tab, coin));
+        await assertOpen(tab, name, `${name} is chosen`);
+    };
+
+    await open(390);
+    await tab.evaluate(`${TOP}.querySelector('[role="tab"][aria-selected="true"]').focus()`);
+    await pressKey(tab, 'ArrowRight');
+    await assertOpen(tab, 'Platinum', 'the arrow key moves the coin');
+    await assertFocus(tab, `document.activeElement.textContent === 'Platinum'`);
+    await chooseCoin('Gold');
+    await tab.evaluate(`${field('5 more')}.focus()`);
+    await pressKey(tab, 'Enter');
+    for (const width of [820, 1440, 390]) {
+        await resizeOpen(tab, 'Gold', width);
+        assert.ok(await tab.evaluate(action('Spend 5 gold')), `The amount was lost at ${width}`);
+    }
+    await chooseCoin('Copper');
+    await closeWithEscape(tab);
+    await assertFocus(tab, `document.activeElement === ${tile('gold')}`);
+
+    // Enter sends a typed amount. When it's refused, the amount stays and so does focus.
+    await open(1440);
+    await tab.evaluate(`${amount}.focus()`);
+    await tab.send('Input.insertText', { text: '2.5' });
+    await pressKey(tab, 'Enter');
+    await waitUntil(tab, action('Enter an amount'), 'A fraction must not be applied');
+    await tab.evaluate(`${amount}.select()`);
+    await tab.send('Input.insertText', { text: '2' });
+    await waitUntil(tab, action('Spend 2 gold'), 'The button never named the amount');
+    assert.ok(!(await tab.evaluate(`Boolean(${TOP}.querySelector('[role="alert"]'))`)));
+    await pressKey(tab, 'Enter');
+    await waitUntil(tab, `Boolean(${TOP}.querySelector('[role="alert"]'))`, 'No failure showed');
+    assert.equal(await tab.evaluate(`${amount}.value`), '2');
+    await assertFocus(tab, `document.activeElement === ${amount}`);
+    await closeWithEscape(tab);
+    await assertFocus(tab, `document.activeElement === ${tile('gold')}`);
+}
+
 /** Presses a button from the keyboard. */
 async function press(tab, label) {
     await tab.evaluate(`${button(label)}.focus()`);
@@ -464,10 +522,7 @@ async function press(tab, label) {
  * @param distance - How far to drag, in points. Defaults to 0, for a tap.
  */
 async function touch(tab, element, distance = 0) {
-    const { x, y } = await tab.evaluate(`(() => {
-        const box = ${element}.getBoundingClientRect();
-        return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-    })()`);
+    const { x, y } = await pointOn(tab, element);
     const send = (type, touchPoints) => tab.send('Input.dispatchTouchEvent', { type, touchPoints });
     await send('touchStart', [{ x, y }]);
     for (let moved = 40; moved <= distance; moved += 40) {
@@ -476,15 +531,12 @@ async function touch(tab, element, distance = 0) {
     await send('touchEnd', []);
 }
 
-/** Clicks the middle of an element, `fromTop` points down it. */
-async function clickAt(tab, element, fromTop) {
-    const { x, y } = await tab.evaluate(`(() => {
+/** Where the middle of an element is in the window, or a point `fromTop` points down it. */
+function pointOn(tab, element, fromTop) {
+    return tab.evaluate(`(() => {
         const box = ${element}.getBoundingClientRect();
-        return { x: box.x + box.width / 2, y: box.y + ${fromTop} };
+        return { x: box.x + box.width / 2, y: box.y + (${fromTop} ?? box.height / 2) };
     })()`);
-    for (const type of ['mousePressed', 'mouseReleased']) {
-        await tab.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
-    }
 }
 
 /** Presses at `start` (center, or `fromTop` points down), drags to `end`, and releases. */
