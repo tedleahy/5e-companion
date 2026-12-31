@@ -1,0 +1,250 @@
+import { useState, type ReactNode } from 'react';
+import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+
+import { useBreakpoint } from '@/hooks/use-breakpoint';
+import { useTextScale } from '@/hooks/use-text-scale';
+import { colors, fonts, typography } from '@/theme';
+
+import { PrimaryButton } from './buttons';
+import { InsetPressable } from './inset-pressable';
+import { PrintPressable } from './print-pressable';
+
+/** The most Rails takes in one change. */
+const MAX_AMOUNT = 999_999;
+
+/**
+ * Reads the text of an amount.
+ *
+ * @param text - What the player entered.
+ * @returns The amount, 0 for no text, or null for anything but a whole number up to 999,999.
+ */
+export function readAmount(text: string): number | null {
+    const digits = text.trim();
+    if (!/^\d*$/.test(digits) || Number(digits) > MAX_AMOUNT) return null;
+    return Number(digits);
+}
+
+type AmountPadProps = {
+    label: string;
+    text: string;
+    onChangeText: (text: string) => void;
+    quickAmounts: readonly number[];
+    note: ReactNode;
+    problem?: string | null;
+    action: string;
+    onApply: (() => void) | null;
+    children?: ReactNode;
+};
+
+/**
+ * The controls for entering an amount and applying it: a stepper, quick amounts that add up, a line
+ * saying what will happen, and the action. From 720 points wide the amount is also a field, where Enter
+ * applies it. An amount that `readAmount` can't read is never applied.
+ *
+ * @param props.label - The field's name for screen readers, such as `Gold amount`.
+ * @param props.text - The amount as entered. Keep it above `SheetSurface`, so that it survives a resize.
+ * @param props.onChangeText - Called with the new text.
+ * @param props.quickAmounts - What each quick button adds.
+ * @param props.note - What applying the amount will do.
+ * @param props.problem - Why this amount can't be applied, shown in place of the note.
+ * @param props.action - The button's label, naming the action and amount.
+ * @param props.onApply - Applies the amount, or null while that isn't possible.
+ * @param props.children - Shown above the button, such as why the last try failed.
+ */
+export function AmountPad({
+    label,
+    text,
+    onChangeText,
+    quickAmounts,
+    note,
+    problem,
+    action,
+    onApply,
+    children,
+}: AmountPadProps) {
+    const breakpoint = useBreakpoint();
+    const amount = readAmount(text);
+    const apply = amount === null ? null : onApply;
+    const shownProblem = amount === null ? 'Enter a whole number from 1 to 999,999.' : problem;
+
+    const add = (more: number) => {
+        const next = Math.min(Math.max((amount ?? 0) + more, 0), MAX_AMOUNT);
+        onChangeText(String(next));
+    };
+
+    return (
+        <View>
+            <View style={styles.stepper}>
+                <StepButton sign="−" label="One less" onPress={() => add(-1)} />
+                <Amount
+                    label={label}
+                    text={text}
+                    onChangeText={onChangeText}
+                    onSubmit={() => apply?.()}
+                />
+                <StepButton sign="+" label="One more" onPress={() => add(1)} />
+            </View>
+            <View style={styles.quick}>
+                {quickAmounts.map((quick) => (
+                    <InsetPressable
+                        key={quick}
+                        aria-label={`${quick} more`}
+                        hitSlop={QUICK_HIT_SLOP}
+                        onPress={() => add(quick)}
+                        style={styles.quickButton}
+                    >
+                        <Text style={styles.quickText}>{quick}</Text>
+                    </InsetPressable>
+                ))}
+            </View>
+            {/* Read out as it changes, since the amount itself isn't. */}
+            <Text aria-live="polite" style={[styles.note, shownProblem ? styles.problem : null]}>
+                {shownProblem ?? note}
+            </Text>
+            {breakpoint === 'desktop' && (
+                <Text style={styles.hint}>
+                    Type an amount. <Text style={styles.key}>Enter</Text> applies it and{' '}
+                    <Text style={styles.key}>Esc</Text> closes the panel.
+                </Text>
+            )}
+            {children}
+            <PrimaryButton
+                label={action}
+                disabled={apply === null}
+                onPress={() => apply?.()}
+                style={styles.apply}
+            />
+        </View>
+    );
+}
+
+type AmountProps = Pick<AmountPadProps, 'label' | 'text' | 'onChangeText'> & {
+    onSubmit: () => void;
+};
+
+/** The number itself: plain text on a phone, and a field from 720 points wide. */
+function Amount({ label, text, onChangeText, onSubmit }: AmountProps) {
+    const isPhone = useBreakpoint() === 'phone';
+    const [focused, setFocused] = useState(false);
+    // Six digits still fit between the steppers on a 360-wide phone.
+    const fontSize = NUMBER_SIZE * useTextScale(1.25);
+
+    if (isPhone) {
+        return (
+            <Text
+                allowFontScaling={false}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                style={[styles.number, { fontSize }]}
+            >
+                {text || '0'}
+            </Text>
+        );
+    }
+
+    return (
+        <TextInput
+            aria-label={label}
+            value={text}
+            onChangeText={onChangeText}
+            onSubmitEditing={onSubmit}
+            // Escape only closes a side panel while focus is in it.
+            blurOnSubmit={Platform.OS !== 'web'}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            inputMode="numeric"
+            placeholder="0"
+            placeholderTextColor={colors.dim}
+            allowFontScaling={false}
+            style={[
+                styles.number,
+                styles.field,
+                { fontSize },
+                focused && { boxShadow: `inset 0 0 0 2px ${colors.structural}` },
+            ]}
+        />
+    );
+}
+
+type StepButtonProps = { sign: string; label: string; onPress: () => void };
+
+function StepButton({ sign, label, onPress }: StepButtonProps) {
+    const fontSize = STEP_SIGN_SIZE * useTextScale(1.4);
+    return (
+        <PrintPressable
+            role="button"
+            aria-label={label}
+            depth={3}
+            onPress={onPress}
+            style={styles.step}
+        >
+            <Text allowFontScaling={false} style={[styles.stepSign, { fontSize }]}>
+                {sign}
+            </Text>
+        </PrintPressable>
+    );
+}
+
+const NUMBER_SIZE = 36;
+const STEP_SIGN_SIZE = 24;
+/** Brings a 38-point quick amount up to 44, measured from inside its border on the web. */
+const QUICK_HIT_SLOP = { top: 5, bottom: 5 };
+
+const styles = StyleSheet.create({
+    stepper: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    step: {
+        width: 52,
+        height: 52,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: colors.card,
+        borderWidth: 2,
+        borderColor: colors.structural,
+    },
+    stepSign: { fontFamily: fonts.bold, color: colors.structural },
+    number: {
+        flex: 1,
+        minWidth: 0,
+        fontFamily: fonts.bold,
+        textAlign: 'center',
+        color: colors.structural,
+    },
+    field: {
+        height: 52,
+        padding: 0,
+        backgroundColor: colors.wash,
+        boxShadow: `inset 0 0 0 1.5px ${colors.rule}`,
+        // The box shadow shows focus.
+        outlineStyle: 'solid',
+        outlineWidth: 0,
+    },
+    quick: { flexDirection: 'row', gap: 6, marginTop: 11 },
+    quickButton: {
+        flex: 1,
+        minHeight: 38,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderWidth: 1.5,
+        borderColor: colors.structural,
+    },
+    quickText: { ...typography.buttonSecondary, color: colors.structural },
+    note: {
+        marginTop: 10,
+        fontFamily: fonts.medium,
+        fontSize: 11.5,
+        lineHeight: 16.5,
+        color: colors.dim,
+    },
+    problem: { fontFamily: fonts.bold, color: colors.accentText },
+    hint: { marginTop: 8, fontFamily: fonts.medium, fontSize: 11, color: colors.dim },
+    // Only the web draws a box around a word inside a sentence.
+    key: {
+        paddingVertical: 1,
+        paddingHorizontal: 5,
+        fontFamily: fonts.bold,
+        fontSize: 10.5,
+        color: colors.structural,
+        boxShadow: `inset 0 0 0 1.5px ${colors.rule}`,
+    },
+    apply: { marginTop: 11 },
+});

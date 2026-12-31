@@ -23,6 +23,7 @@ type ButtonProps = {
 
 type PrimaryButtonProps = ButtonProps & {
     size?: 'large' | 'medium';
+    disabled?: boolean;
 };
 
 /**
@@ -32,6 +33,8 @@ type PrimaryButtonProps = ButtonProps & {
  * @param props.label - The visible action label.
  * @param props.ref - Set to the button, such as for a pad it opens to give focus back to.
  * @param props.size - The button size that selects padding, text, and touch-target spacing.
+ * @param props.disabled - Whether the action can't be taken yet, which draws it flat. Say why nearby.
+ *   Defaults to false.
  * @param props.style - Additional styles for the button surface.
  * @param props.onPress - Runs the action when pressed. Leave unset until the action exists; the
  *   button still looks and responds as enabled.
@@ -39,11 +42,18 @@ type PrimaryButtonProps = ButtonProps & {
  *   the visible label.
  * @param props.onPlate - Whether the button sits on the structural plate and needs a light focus ring.
  */
-export function PrimaryButton({ label, size = 'large', style, ...props }: PrimaryButtonProps) {
+export function PrimaryButton({
+    label,
+    size = 'large',
+    disabled = false,
+    style,
+    ...props
+}: PrimaryButtonProps) {
     return (
         <PrintPressable
             {...props}
             role="button"
+            disabled={disabled}
             depth={5}
             shadowToken="structural"
             // The medium face is about 42 points tall, so its hit area reaches a little past it.
@@ -51,6 +61,7 @@ export function PrimaryButton({ label, size = 'large', style, ...props }: Primar
             style={[
                 styles.primary,
                 size === 'large' ? styles.primaryLarge : styles.primaryMedium,
+                disabled && styles.primaryDisabled,
                 style,
             ]}
         >
@@ -60,6 +71,7 @@ export function PrimaryButton({ label, size = 'large', style, ...props }: Primar
                         ? typography.buttonPrimaryLarge
                         : typography.buttonPrimaryMedium,
                     styles.primaryText,
+                    disabled && styles.primaryDisabledText,
                 ]}
             >
                 {label}
@@ -155,6 +167,13 @@ const styles = StyleSheet.create({
     },
     primaryText: {
         color: colors.onAccent,
+    },
+    primaryDisabled: {
+        backgroundColor: 'transparent',
+        boxShadow: `inset 0 0 0 2px ${colors.rule}`,
+    },
+    primaryDisabledText: {
+        color: colors.dim,
     },
     secondary: {
         alignItems: 'center',
