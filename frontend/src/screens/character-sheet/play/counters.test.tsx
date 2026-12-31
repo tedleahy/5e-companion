@@ -347,7 +347,7 @@ describe('a count that is not saved', () => {
         await refresh(client, { [RING]: 1 });
 
         expect(strips()).toEqual([
-            "That use wasn't saved as spent. You're not signed in. 1 of 5 is still left.Try again",
+            "That use wasn't saved as spent. You're not signed in. 1 of 5 is left now.Try again",
         ]);
 
         await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
@@ -365,7 +365,7 @@ describe('a count that is not saved', () => {
         await refresh(client, { [RING]: 0 });
 
         expect(strips()).toEqual([
-            "That use wasn't saved as spent. You're not signed in. 0 of 5 are still left.Dismiss",
+            "That use wasn't saved as spent. You're not signed in. 0 of 5 are left now.Dismiss",
         ]);
     });
 
@@ -405,6 +405,49 @@ describe('a count that is not saved', () => {
         await fail(sheetWith('brenna', { [RING]: 1 }, 2), status);
 
         expect(strips()).toEqual([MAY_INCLUDE_IT]);
+    });
+
+    it.each([
+        ['on its own', false],
+        ['after an earlier one that failed', true],
+    ])('can be made again when it was never sent, %s', async (_, failedBefore) => {
+        await open('brenna');
+        if (failedBefore) {
+            await tap(RING);
+            await fail(loadSheetFixture('brenna'));
+        }
+        await tap('Pact magic');
+        await tap(RING);
+        const sent = saves().length;
+        // The conflict over Pact magic brings a sheet on which another device has used the ring.
+        await fail(sheetWith('brenna', { [RING]: 1 }, 1), 409);
+
+        expect(saves()).toHaveLength(sent);
+
+        expect(strips()).toContain(
+            "That use wasn't saved as spent. The sheet had just changed. 1 of 5 is left now.Try again",
+        );
+
+        await fireEvent.press(screen.getAllByRole('button', { name: 'Try again' })[1]);
+
+        expect(saves().at(-1)).toEqual([
+            'brenna/resources/brenna-res-ring',
+            { lock_version: 1, current: 0 },
+        ]);
+    });
+
+    it('is surely not saved when the app went offline before its turn', async () => {
+        await open('brenna');
+        await tap('Pact magic');
+        await tap(RING);
+        await lose();
+        await lose();
+        await lose();
+
+        expect(strips()).toEqual([
+            "That slot may not be saved as spent. The app couldn't check.Try again",
+            "That use wasn't saved as spent. 3 of 5 are still left.Try again",
+        ]);
     });
 
     it('may be in a count that has moved after several taps', async () => {
@@ -496,14 +539,15 @@ describe('a count that is not saved', () => {
         expect(page.focusedAttribute('aria-label')).toBe('2nd-level slots');
     });
 
-    it('gives keyboard focus to its counter when a restore that may be saved is dismissed', async () => {
+    it('can only be dismissed, with focus to its counter, when a refused restore has no room', async () => {
         page = mockWebPage();
-        await open('brenna');
+        const { client } = await open('brenna');
         await tap(RING, 4);
-        await fail(sheetWith('brenna', { [RING]: 5 }, 1), 409);
+        await answer(401, { error: { code: 'unauthorized', message: 'No token.' } });
+        await refresh(client, { [RING]: 5 });
 
         expect(strips()).toEqual([
-            'That use may already be saved as restored. 5 of 5 are left now, which may include it.Dismiss',
+            "That use wasn't saved as restored. You're not signed in. 5 of 5 are left now.Dismiss",
         ]);
 
         await fireEvent.press(screen.getByRole('button', { name: 'Dismiss' }));

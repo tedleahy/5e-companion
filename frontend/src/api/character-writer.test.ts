@@ -216,6 +216,18 @@ describe('taking turns', () => {
             expect(failure()).toMatchObject({ reason: 'stale', from: 3, body: { current: 2 } });
         });
 
+        it('is surely not saved when a tap after the lost one was saved', async () => {
+            setRing(2);
+            setRing(1);
+            await respond(500, {});
+            await respond(200, ringAt(3, 0));
+            setRing(0);
+            await respond(200, ringAt(1, 1));
+            await respond(422, {});
+
+            expect(failure()).toMatchObject({ reason: 'refused', from: 1, mayBeSaved: false });
+        });
+
         it('says what made it, going by the last tap', async () => {
             for (const [current, source] of [
                 [2, 'card'],

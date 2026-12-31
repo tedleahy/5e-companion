@@ -86,8 +86,9 @@ export function useCounters(sheet: CharacterSheet, { besidePlay = false } = {}):
  * @returns Null when the player had already put the use back, so there's nothing to make again. `next`
  *   is null when the change mustn't or can't be made again.
  */
-function describeFailure(resource: Resource, { reason, error, from, body }: WriteFailure) {
+function describeFailure(resource: Resource, failure: WriteFailure) {
     const { current, maximum } = resource;
+    const { reason, error, from, mayBeSaved, body } = failure;
     const start = from ?? current;
     const change = (body as { current: number }).current - start;
     if (change === 0) return null;
@@ -100,7 +101,7 @@ function describeFailure(resource: Resource, { reason, error, from, body }: Writ
     const count = `${current}${maximum === null ? '' : ` of ${maximum}`} ${current === 1 ? 'is' : 'are'}`;
 
     // Rails may have saved it before the count moved again. Made again, it could count twice.
-    if (reason !== 'refused' && current !== start) {
+    if (mayBeSaved && current !== start) {
         return {
             lead: `${subject} may already be saved as ${verb}.`,
             detail: `${count} left now, which may include ${one ? 'it' : 'them'}.`,
@@ -110,7 +111,7 @@ function describeFailure(resource: Resource, { reason, error, from, body }: Writ
 
     const changed = current + change;
     const next = changed >= 0 && (maximum === null || changed <= maximum) ? changed : null;
-    if (reason === 'unreachable') {
+    if (mayBeSaved && reason === 'unreachable') {
         const lead = `${subject} may not be saved as ${verb}.`;
         return { lead, detail: "The app couldn't check.", next };
     }
@@ -118,7 +119,7 @@ function describeFailure(resource: Resource, { reason, error, from, body }: Writ
     const why = reason === 'stale' ? 'The sheet had just changed. ' : refusal(error);
     return {
         lead: `${subject} ${one ? "wasn't" : "weren't"} saved as ${verb}.`,
-        detail: `${why}${count} still left.`,
+        detail: `${why}${count} ${current === start ? 'still left' : 'left now'}.`,
         next,
     };
 }

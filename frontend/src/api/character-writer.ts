@@ -62,6 +62,11 @@ export type WriteFailure = {
      * from one restored. The sheet can have another count by now. Undefined for anything else.
      */
     from?: number;
+    /**
+     * For a counter, whether one of the taps that led to `body` was sent and may have been saved. It's
+     * false when they never left the app, or Rails refused them. Undefined for anything else.
+     */
+    mayBeSaved?: boolean;
     /** What made the change, as given to `submit`. */
     source?: string;
 };
@@ -103,7 +108,7 @@ type Change = {
 };
 
 /** A failure before it's matched with its change. */
-type Outcome = Omit<WriteFailure, 'body' | 'from' | 'source'>;
+type Outcome = Omit<WriteFailure, 'body' | 'from' | 'mayBeSaved' | 'source'>;
 
 export type CharacterWriter = ReturnType<typeof createCharacterWriter>;
 
@@ -184,7 +189,11 @@ function createCharacterWriter(client: QueryClient, id: string) {
 
         const target = targetOf(path, body);
         const latest = queue.findLast((change) => change.target === target);
-        if (!latest) startingCounts.set(target, currentCount(path));
+        if (!latest) {
+            startingCounts.set(target, currentCount(path));
+            // The sheet has been fetched since, so the player counts on from what became of it.
+            if (!refreshDue) lostCounts.delete(path);
+        }
 
         // The screen counts on from the value being saved, so the new one depends on that one's
         // version too. On a newer sheet it would undo what another device did in between.
@@ -232,9 +241,14 @@ function createCharacterWriter(client: QueryClient, id: string) {
             let { failures } = state;
             if (failure) {
                 const from = startingCounts.get(target);
-                failures = { ...failures, [target]: { ...failure, body, from, source } };
+                const mayBeSaved = 'current' in body ? lostCounts.has(path) : undefined;
+                failures = {
+                    ...failures,
+                    [target]: { ...failure, body, from, mayBeSaved, source },
+                };
             } else {
                 startingCounts.set(target, currentCount(path));
+                lostCounts.delete(path);
                 // A count that was refused no longer matters once a later one is saved.
                 if (replacesValue(target)) failures = without(failures, target);
             }
@@ -354,7 +368,6 @@ function createCharacterWriter(client: QueryClient, id: string) {
                 ownVersions.set(body.lock_version, sheet.lock_version);
                 lastSaved.set(path, { body, reply: sheet });
             }
-            lostCounts.delete(path);
             // Not the cached sheet, which could already have another device's later change in it.
             queue[0].reply = sheet;
             client.setQueryData(queryKey, sheet);
