@@ -62,6 +62,8 @@ export type WriteFailure = {
      * from one restored. The sheet can have another count by now. Undefined for anything else.
      */
     from?: number;
+    /** What made the change, as given to `submit`. */
+    source?: string;
 };
 
 /** What a character's controls show while changes are being saved. */
@@ -92,6 +94,7 @@ type Change = {
     path: WritePath;
     target: WriteTarget;
     body: SheetWrites[WritePath];
+    source?: string;
     /** The reply to it, once it's saved. */
     reply: CharacterSheet | null;
     /** Resolves to the reply, or to null if it wasn't saved. */
@@ -100,7 +103,7 @@ type Change = {
 };
 
 /** A failure before it's matched with its change. */
-type Outcome = Omit<WriteFailure, 'body' | 'from'>;
+type Outcome = Omit<WriteFailure, 'body' | 'from' | 'source'>;
 
 export type CharacterWriter = ReturnType<typeof createCharacterWriter>;
 
@@ -174,7 +177,7 @@ function createCharacterWriter(client: QueryClient, id: string) {
     }
 
     /** Adds a change to the queue, unless one that's already there covers it. */
-    function enqueue<Path extends WritePath>(path: Path, body: SheetWrites[Path]) {
+    function enqueue<Path extends WritePath>(path: Path, body: SheetWrites[Path], source?: string) {
         // By path, so that spending 5 gold, then silver, then 5 gold again still spends all three.
         const previous = queue.findLast((change) => change.path === path);
         if (previous && sameApartFromVersion(previous.body, body)) return previous.done;
@@ -190,6 +193,7 @@ function createCharacterWriter(client: QueryClient, id: string) {
         }
         if (latest && latest !== queue[0] && replacesValue(target)) {
             latest.body = body;
+            latest.source = source;
             update({});
             return latest.done;
         }
@@ -198,7 +202,7 @@ function createCharacterWriter(client: QueryClient, id: string) {
         const done = new Promise<CharacterSheet | null>((resolve) => {
             finish = resolve;
         });
-        queue.push({ path, target, body, reply: null, done, finish });
+        queue.push({ path, target, body, source, reply: null, done, finish });
         update({ failures: without(state.failures, target) });
         if (queue.length === 1) void saveAll();
         return done;
@@ -224,11 +228,11 @@ function createCharacterWriter(client: QueryClient, id: string) {
             }
 
             queue.shift();
-            const { path, target, body } = change;
+            const { path, target, body, source } = change;
             let { failures } = state;
             if (failure) {
                 const from = startingCounts.get(target);
-                failures = { ...failures, [target]: { ...failure, body, from } };
+                failures = { ...failures, [target]: { ...failure, body, from, source } };
             } else {
                 startingCounts.set(target, currentCount(path));
                 // A count that was refused no longer matters once a later one is saved.
@@ -418,10 +422,15 @@ function createCharacterWriter(client: QueryClient, id: string) {
          *
          * @param path - Which request to send, such as `money` or `resources/12`.
          * @param body - The change, with the version of the sheet on screen, or of the rest's preview.
+         * @param source - What made the change, if a failure has to say so.
          * @returns The sheet as this change left it, or null if it wasn't saved, which `failures` then
          *   explains. The sheet on screen can already be newer.
          */
-        submit<Path extends Exclude<WritePath, 'notes'>>(path: Path, body: SheetWrites[Path]) {
+        submit<Path extends Exclude<WritePath, 'notes'>>(
+            path: Path,
+            body: SheetWrites[Path],
+            source?: string,
+        ) {
             const waiting = queue.some((change) => change.path === path);
             const last = lastSaved.get(path);
             // From a screen that doesn't show the change yet, it's a second tap on the same button.
@@ -430,7 +439,7 @@ function createCharacterWriter(client: QueryClient, id: string) {
                 body.lock_version < last.reply.lock_version &&
                 sameApartFromVersion(last.body, body);
             if (!waiting && repeated) return Promise.resolve(last.reply);
-            return enqueue(path, body);
+            return enqueue(path, body, source);
         },
 
         /** Forgets the failure of changes to one target, such as when the player closes its pad. */

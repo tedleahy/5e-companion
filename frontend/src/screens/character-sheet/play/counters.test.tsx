@@ -121,7 +121,17 @@ describe('a count', () => {
             '0 of 1 left',
         ]);
 
-        await answer(200, sheetWith('brenna', { 'Pact magic': 0 }, 1));
+        expect(screen.getByText('Eight known, one slot left')).toBeOnTheScreen();
+
+        const saved = sheetWith('brenna', { 'Pact magic': 0 }, 1);
+        const actions = saved.actions.map((action) =>
+            action.name === 'Cast a spell'
+                ? { ...action, summary: 'Eight known, zero slots left' }
+                : action,
+        );
+        await answer(200, { ...saved, actions });
+
+        expect(screen.getByText('Eight known, zero slots left')).toBeOnTheScreen();
 
         expect(saves()).toEqual([
             ['brenna/resources/brenna-res-pact', { lock_version: 0, current: 0 }],
@@ -170,6 +180,22 @@ describe('a count', () => {
         expect(uses('3rd-level slots')).toBe('1 of 3 left');
 
         expect(screen.getByText('1 of 3 left')).toBeOnTheScreen();
+
+        await tap('3rd-level slots', 2);
+        await show(['play']);
+
+        expect(uses('3rd-level slots')).toBe('2 of 3 left');
+
+        await answer(200, sheetWith('alarra', { '3rd-level slots': 1 }, 1));
+
+        const third = loadSheetFixture('alarra').resources.find(
+            ({ slot_level }) => slot_level === 3,
+        )!;
+
+        expect(saves()).toEqual([
+            [`alarra/resources/${third.id}`, { lock_version: 0, current: 1 }],
+            [`alarra/resources/${third.id}`, { lock_version: 1, current: 2 }],
+        ]);
     });
 });
 
@@ -225,6 +251,19 @@ describe('a count that is not saved', () => {
         expect(announce.mock.calls).toEqual([[NOT_SAVED_SPENT]]);
     });
 
+    it('stays off the casting card when the change was made in Play, whatever the card did before', async () => {
+        await open('brenna');
+        await tap('Two slots');
+        await answer(200, sheetWith('brenna', { 'Pact magic': 0 }, 1));
+        await tap('Pact magic');
+        await fail(sheetWith('brenna', { 'Pact magic': 0 }, 1));
+
+        const [card] = screen.getAllByTestId('casting-card');
+        expect(within(card).queryByTestId('warning-strip')).toBeNull();
+
+        expect(strips()).toHaveLength(1);
+    });
+
     it('says why on a phone in whichever tab is open, and is heard there', async () => {
         await setWindow({ width: 390 });
         const { show } = await open('brenna', ['play']);
@@ -240,9 +279,36 @@ describe('a count that is not saved', () => {
         await tap('1st-level slots');
         await fail(loadSheetFixture('alarra'));
 
-        expect(texts(screen.getByTestId('slot-grid')).join('')).toContain(
-            "That 1st-level slot wasn't saved as spent. 3 of 4 are still left.",
+        const [cells, strip] = within(screen.getByTestId('slot-grid'))
+            .getAllByTestId(/^(slot-level|warning-strip)$/)
+            .slice(-2);
+
+        expect(cells).toHaveProp('testID', 'slot-level');
+
+        expect(strip).toHaveTextContent(
+            "That 1st-level slot wasn't saved as spent. 3 of 4 are still left.Try again",
         );
+    });
+
+    it('goes back without a maximum when that is unknown', async () => {
+        const { client } = await open('brenna');
+        const { resources, ...sheet } = loadSheetFixture('brenna');
+        const unknown = {
+            ...sheet,
+            resources: resources.map((resource) =>
+                resource.name === RING ? { ...resource, maximum: null } : resource,
+            ),
+        };
+        await act(() => client.setQueryData(characterSheetQueryKey('brenna'), unknown));
+        await fireEvent.press(screen.getByRole('button', { name: `Spend 1 from ${RING}` }));
+
+        expect(screen.getByLabelText('2 left, maximum unknown')).toBeOnTheScreen();
+
+        await fail(unknown);
+
+        expect(screen.getByLabelText('3 left, maximum unknown')).toBeOnTheScreen();
+
+        expect(strips()).toEqual(["That use wasn't saved as spent. 3 are still left.Try again"]);
     });
 
     it('has words for restoring, for several uses, and for each kind of them', async () => {
@@ -373,5 +439,26 @@ describe('a count that is not saved', () => {
         await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
 
         expect(page.focusedAttribute('aria-label')).toBe('2nd-level slots');
+    });
+
+    it('gives keyboard focus to its counter when a restore with no room is dismissed', async () => {
+        page = mockWebPage();
+        await open('brenna');
+        await tap(RING, 4);
+        await fail(sheetWith('brenna', { [RING]: 5 }, 1), 409);
+
+        expect(strips()).toEqual([
+            'That use may not be saved as restored. The sheet had just changed. 5 of 5 are left now.Dismiss',
+        ]);
+
+        await fireEvent.press(screen.getByRole('button', { name: 'Dismiss' }));
+
+        expect(strips()).toEqual([]);
+
+        expect(uses(RING)).toBe('5 of 5 left');
+
+        expect(saves()).toHaveLength(1);
+
+        expect(page.focusedAttribute('aria-label')).toBe(RING);
     });
 });

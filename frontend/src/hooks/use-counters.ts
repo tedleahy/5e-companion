@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useState, useSyncExternalStore } from 'react';
+import { useId, useSyncExternalStore } from 'react';
 
 import type { CharacterSheet, Resource } from '@/api/character-sheet';
 import type { WriteFailure } from '@/api/character-writer';
@@ -39,7 +39,7 @@ export type Counter = Resource & {
 export function useCounters(sheet: CharacterSheet, { besidePlay = false } = {}): Counter[] {
     const client = useQueryClient();
     const [{ saving, failures }, writer] = useCharacterWriter(sheet.id);
-    const [changedHere, setChangedHere] = useState<string[]>([]);
+    const here = useId();
     // The writer finishes a save a moment before the screen gets the new sheet. Read from the cache,
     // so that the old count doesn't show in between.
     const latest = useSyncExternalStore(
@@ -52,12 +52,11 @@ export function useCounters(sheet: CharacterSheet, { besidePlay = false } = {}):
         const failure = failures[path];
 
         const onChange = (current: number) => {
-            setChangedHere((ids) => [...new Set([...ids, resource.id])]);
-            void writer.submit(path, { lock_version: latest.lock_version, current });
+            void writer.submit(path, { lock_version: latest.lock_version, current }, here);
         };
 
         // Beside Play, only a change made here is explained here too.
-        const shown = failure && (!besidePlay || changedHere.includes(resource.id));
+        const shown = failure && (!besidePlay || failure.source === here);
         const described = shown ? describeFailure(resource, failure) : null;
 
         return {

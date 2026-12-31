@@ -216,6 +216,23 @@ describe('taking turns', () => {
             expect(failure()).toMatchObject({ reason: 'stale', from: 3, body: { current: 2 } });
         });
 
+        it('says what made it, going by the last tap', async () => {
+            for (const [current, source] of [
+                [2, 'card'],
+                [1, 'card'],
+                [0, 'play'],
+            ] as const) {
+                void writer.submit(RING, { lock_version: 0, current }, source);
+            }
+            await respond(422, {});
+
+            expect(failure()).toMatchObject({ source: 'card', body: { current: 2 } });
+
+            await respond(422, {});
+
+            expect(failure()).toMatchObject({ source: 'play', body: { current: 0 } });
+        });
+
         it('is saved after all when the sheet has it once its reply is lost', async () => {
             const saved = writer.submit(RING, { lock_version: 0, current: 2 });
             await flush();
