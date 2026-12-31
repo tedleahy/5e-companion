@@ -1,0 +1,6 @@
+{
+  "3.3f": [
+    {"frame": "71", "mockup": "character-sheet", "route": "/characters/brenna", "data": "fixtures", "viewport": "390x812", "state": "compact", "shows": "Pact magic", "change": "A plus beside the Hex mark opens Status. There was no way there from this plate, because Hex opens the spell."},
+    {"frame": "t76", "mockup": "character-sheet", "route": "/characters/brenna?tab=spells", "data": "fixtures", "viewport": "844x390", "shows": "Pact magic", "change": "A plus beside the Hex mark opens Status. There was no way there from this plate, because Hex opens the spell."}
+  ]
+}
