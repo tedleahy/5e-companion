@@ -37,7 +37,7 @@ const press = async (name: string | RegExp) => fireEvent.press(button(name));
 /** The open surfaces that can be reached, innermost last. */
 const dialogs = () =>
     screen
-        .queryAllByLabelText(/^(Hit points|Status|Add condition|Rest|Roll)$/)
+        .queryAllByLabelText(/^(Hit points|Status|Rest|Roll)$/)
         .filter(({ props }) => props.role === 'dialog');
 const surfaces = () => dialogs().map(({ props }) => props['aria-label']);
 /** Reports that the phone's modal on top has opened, as Android and iOS do. */
@@ -113,11 +113,11 @@ describe('opening a surface', () => {
         expect(surfaces()).toEqual([]);
     });
 
-    it('does nothing in the player app until a pad is registered', async () => {
+    it('does nothing in the player app until a control has a real pad', async () => {
         await setWindow({ width: 390 });
         await renderWithQuery(<CharacterSheetScreen id="brenna" />);
         await settle();
-        for (const name of [/^31\/44/, 'Rest', CONDITION]) await press(name);
+        for (const name of [/^31\/44/, 'Rest']) await press(name);
 
         expect(surfaces()).toEqual([]);
     });
@@ -340,26 +340,26 @@ describe('a resize with a surface open', () => {
 
         expect(screen.getByRole('tab', { name: 'Gear' })).toBeSelected();
 
-        await press(CONDITION);
+        await press('Rest');
         await showModal();
-        await press('Custom');
-        await fireEvent.changeText(screen.getByLabelText('Name'), 'Slowed');
+        await press('Roll 2d8');
+        await fireEvent.changeText(screen.getByLabelText('Total'), '9');
         await setWindow({ width: 820 });
 
-        expect(surfaces()).toEqual(['Add condition']);
+        expect(surfaces()).toEqual(['Roll']);
 
-        expect(screen.getByLabelText('Name')).toHaveDisplayValue('Slowed');
+        expect(screen.getByLabelText('Total')).toHaveDisplayValue('9');
 
         // Opening both at once could put the first pad on top.
         await setWindow({ width: 390 });
 
-        expect(surfaces()).toEqual(['Status']);
+        expect(surfaces()).toEqual(['Rest']);
 
         await showModal();
 
-        expect(surfaces()).toEqual(['Status', 'Add condition']);
+        expect(surfaces()).toEqual(['Rest', 'Roll']);
 
-        expect(screen.getByLabelText('Name')).toHaveDisplayValue('Slowed');
+        expect(screen.getByLabelText('Total')).toHaveDisplayValue('9');
     });
 });
 
@@ -380,29 +380,6 @@ describe('a nested surface', () => {
         expect(surfaces()).toEqual(['Rest']);
 
         expect(screen.getByText('Rolled 11')).toBeOnTheScreen();
-    });
-
-    it('adds one mark for each condition name, and none for a blank one', async () => {
-        await open(820);
-        const add = async (name: string) => {
-            await press(CONDITION);
-            await press('Custom');
-            await fireEvent.changeText(screen.getByLabelText('Name'), name);
-            await press(/^Add/);
-        };
-        await add('Slowed');
-        await press('Close');
-        await add('slowed');
-        await press('Close');
-
-        expect(screen.getAllByRole('button', { name: /slowed, open status/i })).toHaveLength(1);
-
-        await add('  ');
-
-        // Still there, waiting for a name.
-        expect(surfaces()).toEqual(['Add condition']);
-
-        expect(screen.getAllByRole('button', { name: /, open status$/ })).toHaveLength(4);
     });
 
     it('closes first for Android Back', async () => {
@@ -472,19 +449,6 @@ describe('focus on the web', () => {
         expect(control()).toBe('condition');
     });
 
-    it('goes to Condition when the mark that opened Status has gone', async () => {
-        await open(820);
-        await pressFocused('[data-plate-status="inspiration"]', 'Inspired, open status');
-        await press('Spend inspiration');
-        await settle();
-
-        expect(isExpanded(CONDITION)).toBe(true);
-
-        await press('Close');
-
-        expect(control()).toBe('condition');
-    });
-
     it('goes into Status again when another control opens it', async () => {
         await open(820);
         await pressFocused('[data-plate-status="inspiration"]', 'Inspired, open status');
@@ -494,13 +458,7 @@ describe('focus on the web', () => {
 
         expect(isExpanded(CONDITION)).toBe(true);
 
-        // With Add condition over it, too.
-        await press('Custom');
         await pressFocused('[data-plate-status="exhaustion"]', 'Exhaustion 1, open status');
-
-        expect(surfaces()).toEqual(['Status']);
-
-        expect(page.focusedAttribute('aria-label')).toBe('Close');
 
         await pressEscape();
 
@@ -509,23 +467,26 @@ describe('focus on the web', () => {
         expect(page.focusedAttribute('data-plate-status')).toBe('exhaustion');
     });
 
-    it('stays where it is when the opener is pressed again or its mark goes', async () => {
+    it('goes into a surface again when another control replaces it and what it opened', async () => {
         await open(820);
-        await pressFocused('[data-plate-status="inspiration"]', 'Inspired, open status');
-        await press('Custom');
-        await pressFocused('[data-plate-status="inspiration"]', 'Inspired, open status');
+        await pressFocused('[data-plate-control="rest"]', 'Rest');
+        await press('Roll 2d8');
+        await pressFocused('[data-plate-control="hit-points"]', /^31\/44/);
 
-        expect(surfaces().at(-1)).toBe('Add condition');
+        expect(surfaces()).toEqual(['Hit points']);
 
-        expect(page.focusedAttribute('data-plate-status')).toBe('inspiration');
+        expect(page.focusedAttribute('aria-label')).toBe('Close');
+    });
 
-        await pressEscape();
-        page.blur();
-        await press('Spend inspiration');
-        await settle();
+    it('stays where it is when the opener is pressed again', async () => {
+        await open(820);
+        await pressFocused('[data-plate-control="rest"]', 'Rest');
+        await press('Roll 2d8');
+        await pressFocused('[data-plate-control="rest"]', 'Rest');
 
-        // Opening it again would have moved focus to Close.
-        expect(page.focusedAttribute('aria-label')).toBeNull();
+        expect(surfaces().at(-1)).toBe('Roll');
+
+        expect(control()).toBe('rest');
     });
 
     it.each([

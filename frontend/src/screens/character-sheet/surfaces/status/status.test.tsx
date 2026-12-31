@@ -478,4 +478,27 @@ describe('focus on the web', () => {
 
         page.restore();
     });
+
+    it('goes to Condition on closing when the mark that opened Status has gone', async () => {
+        const page = mockWebPage();
+        await openStatus();
+        await press('Close');
+        await press(/^Inspired, open status/);
+        await fireEvent.press(inspiration());
+        page.blur();
+        await save(0, { inspiration: false });
+
+        // Opening it again would have moved focus to Close.
+        expect(page.focusedAttribute('aria-label')).toBeNull();
+
+        const condition = screen.getByRole('button', { name: /^Condition\. Open status/ });
+
+        expect(condition.props.accessibilityState.expanded).toBe(true);
+
+        await press('Close');
+
+        expect(page.focusedAttribute('data-plate-control')).toBe('condition');
+
+        page.restore();
+    });
 });
