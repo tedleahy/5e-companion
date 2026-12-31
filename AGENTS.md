@@ -80,6 +80,10 @@ was needed and how it helps, so someone can understand the PR without the origin
 Use `## Changes` for implementation details and the reasoning behind non-obvious decisions.
 Use `## Verification` for what you checked, the results and any gaps.
 
+A GitHub Action adds a size table above `## Context` and keeps it up to date. Don't write or edit the table
+yourself. `frontend/scripts/pr-size.js` decides which category a file counts towards, so add a rule there
+when a new folder shows up under Other.
+
 ## Agent shell
 
 The agent shell's sandbox breaks direct execution of `mise` and its shims, and doesn't put `ruby` or
