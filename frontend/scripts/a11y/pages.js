@@ -163,7 +163,8 @@ function errorReply(status) {
  * - `height`: how tall the window starts, in points, instead of 900. A phone's plate shrinks when typing
  *   scrolls the page, then grows back at any moment as the window grows. Starting tall avoids both.
  * - `type`: types `text` into the field whose `aria-label` is `into`, then waits for `shows`.
- * - `click`: clicks `selector`, then waits for `waitFor` (a CSS selector) or `shows` (text).
+ * - `click`: clicks `selector`, or focuses it and presses `key` when there is one, then waits for `waitFor`
+ *   (a CSS selector) or `shows` (text).
  * - `scroll`: scrolls `selector` to `y` (optionally appending a `fillHeight`-tall hidden spacer in
  *   `fillSelector` when the page is too short to scroll), waits for `waitFor`, and skips
  *   `growToFit`. Use a page with no controls in what scrolls. One that's scrolled out of view fails,

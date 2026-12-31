@@ -171,7 +171,8 @@ tall header and the scroll position. Then it scrolls Stats, clicks Gear and chec
 scroll again before going back to the list. Next it holds a sheet's reply back, to check that Back
 keeps keyboard focus when the sheet arrives. Then it resizes the sheet across every breakpoint and
 checks that scroll positions, keyboard focus and typed text survive, that a focused control stays in
-view, and that a tablet's tabs answer a real mouse press. Like `check:a11y`, it answers the API itself,
+view, and that a tablet's tabs answer a real mouse press. After editing the notes it spends uses with
+the mouse and the keyboard, and has a save fail. Like `check:a11y`, it answers the API itself,
 so Rails can be off. `bin/check-step` runs both.
 
 From the repository root, `bin/compare-frames` runs the same smoke test against the seeded API before
