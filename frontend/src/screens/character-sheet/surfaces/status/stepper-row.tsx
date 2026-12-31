@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useImperativeHandle, useRef, type Ref } from 'react';
 import { StyleSheet, Text, View, type ViewInstance } from 'react-native';
 
 import { PrintPressable } from '@/components/print-pressable';
@@ -7,6 +7,7 @@ import { useTextScale } from '@/hooks/use-text-scale';
 import { colors, fonts, typography } from '@/theme';
 
 type StepperRowProps = {
+    ref?: Ref<{ focus: () => void }>;
     label: string;
     value: number;
     min: number;
@@ -15,8 +16,6 @@ type StepperRowProps = {
     raiseLabel: string;
     suffix?: string;
     inset?: boolean;
-    raiseRef?: (view: ViewInstance | null) => void;
-    lowerRef?: (view: ViewInstance | null) => void;
     onChange: (value: number) => void;
 };
 
@@ -24,6 +23,7 @@ type StepperRowProps = {
  * A number that goes up and down one at a time, with its name at the left. At either end, focus goes to
  * the button that still works.
  *
+ * @param props.ref - Gives focus to whichever button can be pressed.
  * @param props.label - What the number is.
  * @param props.value - The number now.
  * @param props.min - The lowest it goes.
@@ -33,11 +33,10 @@ type StepperRowProps = {
  * @param props.suffix - What follows the number, such as `of 6`.
  * @param props.inset - Whether to set it in from the ends of its rule, as a phone's rows are. Defaults to
  *   false.
- * @param props.raiseRef - Called with the plus button, to give it focus.
- * @param props.lowerRef - Called with the minus button, to give it focus.
  * @param props.onChange - Called with the new number.
  */
 export function StepperRow({
+    ref,
     label,
     value,
     min,
@@ -46,8 +45,6 @@ export function StepperRow({
     raiseLabel,
     suffix,
     inset = false,
-    raiseRef,
-    lowerRef,
     onChange,
 }: StepperRowProps) {
     const lower = useRef<ViewInstance | null>(null);
@@ -55,10 +52,12 @@ export function StepperRow({
     // Two digits still fit between the buttons.
     const fontSize = 18 * useTextScale(1.4);
 
+    const focusAt = (count: number) => focusView(count < max ? raise.current : lower.current);
+    useImperativeHandle(ref, () => ({ focus: () => focusAt(value) }));
+
     const step = (to: number) => {
         onChange(to);
-        if (to === min) focusView(raise.current);
-        if (to === max) focusView(lower.current);
+        if (to === min || to === max) focusAt(to);
     };
 
     return (
@@ -66,10 +65,7 @@ export function StepperRow({
             <Text style={[typography.rowName, styles.label]}>{label}</Text>
             <View style={styles.controls}>
                 <StepButton
-                    ref={(view) => {
-                        lower.current = view;
-                        lowerRef?.(view);
-                    }}
+                    ref={lower}
                     sign="−"
                     label={lowerLabel}
                     disabled={value <= min}
@@ -83,10 +79,7 @@ export function StepperRow({
                     {value}
                 </Text>
                 <StepButton
-                    ref={(view) => {
-                        raise.current = view;
-                        raiseRef?.(view);
-                    }}
+                    ref={raise}
                     sign="+"
                     label={raiseLabel}
                     disabled={value >= max}
@@ -99,7 +92,7 @@ export function StepperRow({
 }
 
 type StepButtonProps = {
-    ref: (view: ViewInstance | null) => void;
+    ref: Ref<ViewInstance>;
     sign: string;
     label: string;
     disabled: boolean;

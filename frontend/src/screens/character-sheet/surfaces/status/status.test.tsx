@@ -397,19 +397,26 @@ describe('when a condition ends', () => {
         const [, ...others] = active;
         await openStatus({ conditions: active });
         await press('Count down Poisoned');
-        await press('Count down Poisoned');
 
-        // A second tap before the first is saved is the same tap.
-        expect(requests.map(({ body }) => body)).toEqual([
-            { lock_version: 0, kind: 'count_down_round', effect_id: 'effect-poisoned' },
-        ]);
+        expect(texts(screen.getByLabelText('Status', { exact: true })).join(' ')).toMatch(/\b1\b/);
 
-        await save(0, { conditions: [ending(POISONED, rounds(1)), ...others] });
+        // From what's shown, like the steppers, though the first round isn't saved yet.
         await press('Count down Poisoned');
 
         expect(isOn('Poisoned')).toBe(false);
 
+        await save(0, { conditions: [ending(POISONED, rounds(1)), ...others] });
+
+        expect(isOn('Poisoned')).toBe(false);
+
         await save(1, { conditions: others });
+
+        const effect_id = 'effect-poisoned';
+
+        expect(requests.map(({ body }) => body)).toEqual([
+            { lock_version: 0, kind: 'set_condition_end', effect_id, ends: rounds(1) },
+            { lock_version: 1, kind: 'remove_condition', effect_id },
+        ]);
 
         expect(screen.queryByRole('button', { name: 'Count down Poisoned' })).toBeNull();
     });

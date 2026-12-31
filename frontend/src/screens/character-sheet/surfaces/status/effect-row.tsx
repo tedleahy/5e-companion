@@ -8,7 +8,7 @@ import { RowText } from '@/components/sheet-blocks/row-text';
 import { useStackedRows } from '@/hooks/use-text-scale';
 import { colors } from '@/theme';
 
-import { endText } from './end-text';
+import { endText } from './effects';
 
 type EffectRowProps = {
     name: string;
@@ -82,9 +82,10 @@ export function EffectRow({
 /** Where an effect comes from, unless that's the player, and when it ends. */
 function effectLine({ source, source_name, ends }: ConditionEffect): string {
     if (source === 'zero_hit_points') return 'Stays until hit points rise above 0';
-    if (source === 'player' || source_name === null) return capitalized(endText(ends));
+    const ending = ends.kind === 'rounds' ? `${endText(ends)} left` : endText(ends);
+    if (source === 'player' || source_name === null) return capitalized(ending);
     // The player can't end it, so it doesn't say that they do.
-    return ends.kind === 'by_hand' ? source_name : `${source_name}, ${endText(ends)}`;
+    return ends.kind === 'by_hand' ? source_name : `${source_name}, ${ending}`;
 }
 
 function capitalized(text: string) {

@@ -1,96 +1,109 @@
-import type { CharacterSheet, ConditionEffect } from '@/api/character-sheet';
+import { hashKey } from '@tanstack/react-query';
+
+import type { CharacterSheet } from '@/api/character-sheet';
 import type { StatusWrite } from '@/api/character-sheet-writes';
 import type { WriteFailure } from '@/api/character-writer';
 import { ApiError } from '@/api/client';
-import { findEnds, writeOutcome } from '@/api/write-outcome';
 
-import { endText } from './end-text';
+import { effectsOf, endText, findEffect } from './effects';
 import { STANDARD_CONDITIONS } from './standard-conditions';
+
+/** The changes that Status makes. */
+type StatusPadWrite = Exclude<
+    StatusWrite,
+    { kind: 'add_custom_condition' } | { kind: 'count_down_round' }
+>;
 
 /** What to tell the player about a change that failed, or may have. */
 export type FailureText = {
     lead: string;
     detail: string;
-    /** Whether the same change can be made again without a chance of making it twice. */
+    /** Whether the change can be made again without a chance of making it twice. */
     canRetry: boolean;
 };
 
 /**
- * Says what became of a change to status. Only a refusal, or a change that was never sent, is certain
- * not to have been made.
+ * Says what became of a change to status. Only a refusal is certain not to have been made.
  *
- * @param failure - The change, and why it failed.
+ * @param failure - The change, why it failed, and the sheet from before it.
  * @param now - The sheet as it is now.
+ * @returns Null when the sheet has what the player asked for, so there's nothing to say.
  */
-export function describeFailure(failure: WriteFailure, now: CharacterSheet): FailureText {
-    const { reason, error, mayBeSaved } = failure;
-    const body = failure.body as StatusWrite;
-    const before = failure.before ?? now;
-    const [subject, change] = changeText(body, before);
-    const isUnmade = reason === 'refused' || !mayBeSaved;
-    const hasMoved = writeOutcome(body, before, now) === 'moved';
-    const isRuledOut = error instanceof ApiError && error.status === 422;
+export function describeFailure(failure: WriteFailure, now: CharacterSheet): FailureText | null {
+    const { reason, error, before = now } = failure;
+    const write = failure.body as StatusPadWrite;
+    const { value: was, subject, done } = readChange(write, before);
+    const { value, asked } = readChange(write, now);
+    if (isSame(value, asked)) return null;
 
-    const verb = isUnmade ? "wasn't" : hasMoved ? 'may already have been' : 'may not have been';
+    const isRefused = reason === 'refused';
+    const hasMoved = !isSame(value, was);
+    const verb = isRefused ? "wasn't" : hasMoved ? 'may already have been' : 'may not have been';
     const why = {
         refused: refusalText(error),
         stale: 'The sheet had changed.',
         unconfirmed: 'The connection dropped.',
         unreachable: "The app couldn't check.",
     }[reason];
-    const current = hasMoved ? ` ${currentText(body, now, !isUnmade)}` : '';
 
     return {
-        lead: `${subject} ${verb} ${change}.`,
-        detail: why + current,
-        canRetry: !hasMoved && !isRuledOut,
+        lead: `${subject} ${verb} ${done}.`,
+        detail: hasMoved && !isRefused ? `${why} What's shown now may include it.` : why,
+        canRetry: !hasMoved && !(error instanceof ApiError && error.status === 422),
     };
 }
 
-/** What a change is to, and what it does, as they read on either side of `wasn't`. */
-function changeText(body: StatusWrite, before: CharacterSheet): [subject: string, change: string] {
-    const name =
-        'effect_id' in body
-            ? (before.conditions.find(({ effects }) =>
-                  effects.some(({ id }) => id === body.effect_id),
-              )?.name ?? 'The condition')
-            : '';
-    switch (body.kind) {
+/**
+ * Reads the one thing a change is to on a sheet.
+ *
+ * @returns Its `value` there and the value `asked` for, then what goes on either side of `wasn't`.
+ */
+function readChange(write: StatusPadWrite, sheet: CharacterSheet) {
+    switch (write.kind) {
         case 'set_inspiration':
-            return ['Inspiration', body.inspiration ? 'added' : 'spent'];
+            return {
+                value: sheet.inspiration,
+                asked: write.inspiration,
+                subject: 'Inspiration',
+                done: write.inspiration ? 'added' : 'spent',
+            };
         case 'set_exhaustion':
-            return ['Exhaustion', `changed to ${body.level}`];
+            return {
+                value: sheet.exhaustion_level,
+                asked: write.level,
+                subject: 'Exhaustion',
+                done: `changed to ${write.level}`,
+            };
         case 'add_condition':
-            return [STANDARD_CONDITIONS.find(({ key }) => key === body.key)!.name, 'added'];
-        case 'add_custom_condition':
-            return [body.name, 'added'];
-        case 'remove_condition':
-            return [name, 'removed'];
-        case 'count_down_round':
-            return [name, 'counted down'];
+            return {
+                value: effectsOf(sheet, write.key).some(({ source }) => source === 'player'),
+                asked: true,
+                subject: STANDARD_CONDITIONS.find(({ key }) => key === write.key)!.name,
+                done: 'added',
+            };
         case 'end_concentration':
-            return [`Concentration on ${before.concentration?.name ?? 'the spell'}`, 'ended'];
-        case 'set_condition_end':
-            return [name, `set to ${SET_TO[body.ends.kind] ?? `${body.ends.rounds} rounds`}`];
+            return {
+                value: sheet.concentration?.effect_id === write.effect_id,
+                asked: false,
+                subject: `Concentration on ${sheet.concentration?.name}`,
+                done: 'ended',
+            };
+        default: {
+            const { name, effect } = findEffect(sheet, write.effect_id) ?? {};
+            return write.kind === 'remove_condition'
+                ? { value: Boolean(effect), asked: false, subject: name, done: 'removed' }
+                : {
+                      value: effect?.ends,
+                      asked: write.ends,
+                      subject: name,
+                      done: `set to last ${endText(write.ends)}`,
+                  };
+        }
     }
 }
 
-const SET_TO: Partial<Record<ConditionEffect['ends']['kind'], string>> = {
-    by_hand: 'end by hand',
-    any_rest: 'end on any rest',
-    long_rest: 'end on a long rest',
-};
-
-/** What the sheet has now, when that's neither what it had before nor what the player asked for. */
-function currentText(body: StatusWrite, now: CharacterSheet, mayInclude: boolean): string {
-    const including = mayInclude ? ', which may include the change' : '';
-    if (body.kind === 'set_exhaustion') return `It's ${now.exhaustion_level} now${including}.`;
-
-    const ends = 'effect_id' in body ? findEnds(now, body.effect_id) : null;
-    if (!ends) return "It isn't on the sheet now.";
-    return ends.kind === 'rounds'
-        ? `There ${ends.rounds === 1 ? 'is' : 'are'} ${endText(ends)} now${including}.`
-        : `It lasts ${endText(ends)} now.`;
+function isSame(one: unknown, other: unknown) {
+    return hashKey([one]) === hashKey([other]);
 }
 
 /** Why Rails refused a change. Only a 422 has a sentence for the player. */

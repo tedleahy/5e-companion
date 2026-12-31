@@ -54,8 +54,12 @@ const reopen = async () =>
 const status = () => within(screen.getByLabelText('Status', { exact: true }));
 const press = async (name: string | RegExp) =>
     fireEvent.press(status().getByRole('button', { name }));
+/** What the strips say. Found by test id, because a query by role never finds a plain View. */
 const failures = () =>
-    screen.queryAllByRole('alert').map((strip) => texts(strip).join('').replace(/\s+/g, ' '));
+    status()
+        .queryAllByTestId('warning-strip')
+        .filter(({ parent }) => parent?.props.role === 'alert')
+        .map((strip) => texts(strip).join('').replace(/\s+/g, ' '));
 
 /** How a request fails, with the sheet that's fetched afterwards. */
 type Reply = 'refused' | 'stale' | 'dropped';
@@ -106,7 +110,7 @@ describe('a failed change', () => {
             'One round more',
             'stale',
             { conditions: [withRounds(3)] },
-            'Poisoned may not have been set to 4 rounds. The sheet had changed.Try again',
+            'Poisoned may not have been set to last 4 rounds. The sheet had changed.Try again',
         ],
         [
             'on a count that has moved',
@@ -114,7 +118,7 @@ describe('a failed change', () => {
             'Raise exhaustion',
             'stale',
             { exhaustion_level: 3, conditions: [] },
-            "Exhaustion may already have been changed to 2. The sheet had changed. It's 3 now, which may include the change.Dismiss",
+            "Exhaustion may already have been changed to 2. The sheet had changed. What's shown now may include it.Dismiss",
         ],
         [
             'on rounds that have moved',
@@ -122,7 +126,7 @@ describe('a failed change', () => {
             'Count down Poisoned',
             'dropped',
             { conditions: [withRounds(1)] },
-            'Poisoned may already have been counted down. The connection dropped. There is 1 round left now, which may include the change.Dismiss',
+            `Poisoned may already have been set to last 3 rounds. The connection dropped. What's shown now may include it.Dismiss`,
         ],
         [
             'on a condition that has gone',
@@ -130,7 +134,7 @@ describe('a failed change', () => {
             'Count down Poisoned',
             'stale',
             { conditions: [] },
-            "Poisoned may already have been counted down. The sheet had changed. It isn't on the sheet now.Dismiss",
+            "Poisoned may already have been set to last 3 rounds. The sheet had changed. What's shown now may include it.Dismiss",
         ],
     ])('%s', async (_what, before, button, reply, now, says) => {
         await openStatus(before);
@@ -194,7 +198,7 @@ describe('a failed change', () => {
 
         // The first may be the one that was saved.
         expect(failures()).toEqual([
-            "Exhaustion may already have been changed to 3. The sheet had changed. It's 2 now, which may include the change.Dismiss",
+            "Exhaustion may already have been changed to 3. The sheet had changed. What's shown now may include it.Dismiss",
         ]);
     });
 
@@ -225,15 +229,15 @@ describe('a failed change', () => {
         await fail(1, 'refused');
 
         expect(failures()).toEqual([
-            `Poisoned wasn't counted down. ${REFUSAL}Dismiss`,
+            `Poisoned wasn't set to last 1 round. ${REFUSAL}Dismiss`,
             `Exhaustion wasn't changed to 1. ${REFUSAL}Dismiss`,
         ]);
 
         const [poisoned, prone] = screen.getAllByTestId('condition-effect');
 
-        expect(within(poisoned).getByRole('alert')).toBeOnTheScreen();
+        expect(within(poisoned).getByTestId('warning-strip')).toBeOnTheScreen();
 
-        expect(within(prone).queryByRole('alert')).toBeNull();
+        expect(within(prone).queryByTestId('warning-strip')).toBeNull();
 
         await fireEvent.press(within(poisoned).getByRole('button', { name: 'Dismiss' }));
 
@@ -247,9 +251,6 @@ describe('a failed change', () => {
         await press('Stunned');
         await press('Close');
         await fail(1, 'refused');
-
-        expect(failures()).toEqual([]);
-
         await reopen();
 
         expect(failures()).toEqual([`Stunned wasn't added. ${REFUSAL}Dismiss`]);
