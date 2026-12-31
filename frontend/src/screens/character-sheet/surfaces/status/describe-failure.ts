@@ -23,22 +23,22 @@ export type FailureText = {
 };
 
 /**
- * Says what became of a change to status. Only a refusal is certain not to have been made.
+ * Says what became of a change to status.
  *
  * @param failure - The change, why it failed, and the sheet from before it.
  * @param now - The sheet as it is now.
  * @returns Null when the sheet has what the player asked for, so there's nothing to say.
  */
 export function describeFailure(failure: WriteFailure, now: CharacterSheet): FailureText | null {
-    const { reason, error, before = now } = failure;
+    const { reason, error, mayBeSaved, before = now } = failure;
     const write = failure.body as StatusPadWrite;
     const { value: was, subject, done } = readChange(write, before);
     const { value, asked } = readChange(write, now);
     if (isSame(value, asked)) return null;
 
-    const isRefused = reason === 'refused';
-    const hasMoved = !isSame(value, was);
-    const verb = isRefused ? "wasn't" : hasMoved ? 'may already have been' : 'may not have been';
+    // Something changed it to neither value, so what's there now may have come after this change.
+    const mayBeIncluded = mayBeSaved && !isSame(value, was);
+    const doubt = mayBeIncluded ? 'may already have been' : 'may not have been';
     const why = {
         refused: refusalText(error),
         stale: 'The sheet had changed.',
@@ -47,9 +47,9 @@ export function describeFailure(failure: WriteFailure, now: CharacterSheet): Fai
     }[reason];
 
     return {
-        lead: `${subject} ${verb} ${done}.`,
-        detail: hasMoved && !isRefused ? `${why} What's shown now may include it.` : why,
-        canRetry: !hasMoved && !(error instanceof ApiError && error.status === 422),
+        lead: `${subject} ${mayBeSaved ? doubt : "wasn't"} ${done}.`,
+        detail: mayBeIncluded ? `${why} What's shown now may include it.` : why,
+        canRetry: !mayBeIncluded && !(error instanceof ApiError && error.status === 422),
     };
 }
 

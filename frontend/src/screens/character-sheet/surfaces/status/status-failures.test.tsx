@@ -1,3 +1,4 @@
+import type { QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
 
@@ -76,6 +77,13 @@ async function fail(index: number, reply: Reply, now?: CharacterSheet) {
     });
     if (now) await act(async () => requests.at(-1)!.respond(200, now));
 }
+
+/** Brings a newer sheet that has nothing to do with a change. */
+const refresh = async (client: QueryClient, now: CharacterSheet) =>
+    act(async () => {
+        client.setQueryData(characterSheetQueryKey('brenna'), now);
+        await jest.advanceTimersByTimeAsync(0);
+    });
 
 describe('a failed change', () => {
     it.each<
@@ -180,13 +188,44 @@ describe('a failed change', () => {
             "Exhaustion may not have been changed to 2. The app couldn't check.Try again",
         ]);
 
-        await act(async () => {
-            const now = sheetWith({ exhaustion_level: 2 }, 1);
-            client.setQueryData(characterSheetQueryKey('brenna'), now);
-            await jest.advanceTimersByTimeAsync(0);
-        });
+        await refresh(client, sheetWith({ exhaustion_level: 2 }, 1));
 
         expect(failures()).toEqual([]);
+
+        // Another device lowers it. That says nothing about the change, which is over.
+        await refresh(client, sheetWith({ exhaustion_level: 1 }, 2));
+
+        expect(failures()).toEqual([]);
+    });
+
+    it('can be made again when it was never sent, though the tap before it was saved', async () => {
+        await openStatus({ exhaustion_level: 1 });
+        await press('Raise exhaustion');
+        await press('Raise exhaustion');
+        await fail(0, 'dropped', sheetWith({ exhaustion_level: 2 }, 1));
+
+        expect(requests).toHaveLength(2);
+
+        expect(failures()).toEqual([
+            "Exhaustion wasn't changed to 3. The sheet had changed.Try again",
+        ]);
+    });
+
+    it("isn't mistaken for an earlier one that the player dismissed", async () => {
+        const { client } = await openStatus({ exhaustion_level: 1 });
+        await press('Raise exhaustion');
+        await fail(0, 'dropped');
+        await act(async () => requests[1].drop());
+        await press('Close');
+        await reopen();
+        await press('Lower exhaustion');
+        // The app still can't fetch the sheet, so it doesn't send this one.
+        await act(async () => requests[2].drop());
+        await refresh(client, sheetWith({ exhaustion_level: 2 }, 1));
+
+        expect(failures()).toEqual([
+            "Exhaustion wasn't changed to 0. The app couldn't check.Try again",
+        ]);
     });
 
     it('compares a run of taps with the sheet from before the first', async () => {

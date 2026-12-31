@@ -19,7 +19,7 @@ import { allEffects, effectsOf } from './effects';
 import { EndChoices } from './end-choices';
 import { InspirationRow } from './inspiration-row';
 import { CONCENTRATION_ENDERS, STANDARD_CONDITIONS } from './standard-conditions';
-import { StatusFailure } from './status-failure';
+import { StatusFailures } from './status-failures';
 import { StepperRow } from './stepper-row';
 import { useStatus } from './use-status';
 
@@ -76,38 +76,20 @@ export function StatusPad({ sheet, onClose }: SurfaceProps) {
             ? rows[0]
             : null;
 
-    /**
-     * The failures of changes to one thing, which go beside its control.
-     *
-     * @param isHere - Whether one belongs here, by its target.
-     * @param focusControl - Moves focus to that control, because a strip goes when its button is pressed.
-     */
-    const failuresOf = (isHere: (target: string) => boolean, focusControl: () => void) =>
-        status.failures
-            .filter(({ target }) => isHere(target))
-            .map(({ target, text, retry, dismiss }) => (
-                <StatusFailure
-                    key={target}
-                    failure={text}
-                    onRetry={() => {
-                        focusControl();
-                        retry();
-                    }}
-                    onDismiss={() => {
-                        focusControl();
-                        dismiss();
-                    }}
-                />
-            ));
-    const effectFailures = (id: string, conditionKey?: string) =>
-        failuresOf(
-            (target) => target === `status/effects/${id}`,
-            () => leaveControl(conditionKey),
-        );
-    const hasControl = (target: string) =>
-        [concentration?.effect_id, ...rows.map(({ effect }) => effect.id)].some(
-            (id) => target === `status/effects/${id}`,
-        );
+    const failuresOf = (place: string) => status.failures.filter(({ target }) => target === place);
+    const effectFailures = (id: string, conditionKey?: string) => (
+        <StatusFailures
+            failures={failuresOf(`status/effects/${id}`)}
+            focusControl={() => leaveControl(conditionKey)}
+        />
+    );
+    const effectIds = [concentration?.effect_id, ...rows.map(({ effect }) => effect.id)];
+    // For effects that have gone, and their rows with them.
+    const rowless = status.failures.filter(
+        ({ target }) =>
+            target.startsWith('status/effects/') &&
+            !effectIds.some((id) => target === `status/effects/${id}`),
+    );
 
     const endChoices = (name: string, { id, ends }: ConditionEffect, isInset = false) => (
         <EndChoices
@@ -147,10 +129,10 @@ export function StatusPad({ sheet, onClose }: SurfaceProps) {
                             checked={status.inspiration}
                             onChange={status.setInspiration}
                         />
-                        {failuresOf(
-                            (target) => target === 'status/inspiration',
-                            () => focusView(inspirationRef.current),
-                        )}
+                        <StatusFailures
+                            failures={failuresOf('status/inspiration')}
+                            focusControl={() => focusView(inspirationRef.current)}
+                        />
                     </View>
                     <ConditionGrid
                         conditions={conditions}
@@ -160,17 +142,14 @@ export function StatusPad({ sheet, onClose }: SurfaceProps) {
                             toggles.current[key] = view;
                         }}
                     />
-                    {STANDARD_CONDITIONS.map(({ key }) =>
-                        failuresOf(
-                            (target) => target === `status/conditions/${key}`,
-                            () => leaveControl(key),
-                        ),
-                    )}
-                    {/* For an effect that has gone, and its row with it. */}
-                    {failuresOf(
-                        (target) => target.startsWith('status/effects/') && !hasControl(target),
-                        () => leaveControl(),
-                    )}
+                    {STANDARD_CONDITIONS.map(({ key }) => (
+                        <StatusFailures
+                            key={key}
+                            failures={failuresOf(`status/conditions/${key}`)}
+                            focusControl={() => leaveControl(key)}
+                        />
+                    ))}
+                    <StatusFailures failures={rowless} focusControl={() => leaveControl()} />
                     {single ? (
                         <View style={styles.single}>
                             {endChoices(single.name, single.effect, isPhone)}
@@ -241,10 +220,10 @@ export function StatusPad({ sheet, onClose }: SurfaceProps) {
                         suffix={`of ${MAX_EXHAUSTION}`}
                         onChange={status.setExhaustion}
                     />
-                    {failuresOf(
-                        (target) => target === 'status/exhaustion',
-                        () => leaveControl(),
-                    )}
+                    <StatusFailures
+                        failures={failuresOf('status/exhaustion')}
+                        focusControl={() => leaveControl()}
+                    />
                 </View>
             </FocusKeeper>
         </SheetSurface>
