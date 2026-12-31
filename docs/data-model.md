@@ -670,8 +670,9 @@ remaining uses.
 resource. It does not encode how much is recovered. Recovery math lives in application handlers
 for known keys, such as filling spell slots to the effective maximum and
 restoring half the character's total Hit Dice, rounded down (minimum one),
-up to the number spent. Arcane Recovery is a player choice
-that converts slots, not an automatic refill of this table.
+up to the number spent. That's one allowance for all classes. It restores the largest
+dice first, unless the player splits the same number another way. Arcane Recovery is a
+player choice that converts slots, not an automatic refill of this table.
 
 A short rest's handlers run for `short_rest` resources. A long rest's run for
 `long_rest` and `short_rest`, because the SRD brings features such as Second Wind
@@ -687,6 +688,9 @@ A short rest heals by the hit dice spent on it. Each spend adds the Constitution
 modifier once per die and never heals less than 0 in total, because several dice
 can be entered as one sum. An estimate uses the average of the dice, rounded
 down, and can't be saved. Changing `current` for hit dice by hand never heals.
+
+A long rest needs at least 1 hit point at the start. It restores all known hit points, clears
+temporary ones and lowers exhaustion by one level if the character had food and drink.
 
 `state` contains small resource-specific values such as a spell-slot level or
 hit-die size. Normal spell slots, Pact Magic, Mystic Arcanum uses, hit dice,

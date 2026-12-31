@@ -1,8 +1,9 @@
 # What both lengths of rest share: the pools that refill, the effects that end and what stays as it was. Use a
 # subclass inside CharacterWrite.call, so nothing else changes the character while it's worked out.
 #
-# A subclass lists the reset_on values it refills in REFILLED_BY, and defines `preview` and `take`. Both work
-# from the methods here, so a preview can't promise something else.
+# A subclass lists the reset_on values it refills in REFILLED_BY, says what a stay at the same level of exhaustion
+# means in EXHAUSTION_LINE, and defines `preview` and `take`. Both work from the methods here, so a preview can't
+# promise something else.
 class Rest
   # When a pool comes back, by its reset_on. One refilled by hand has a line of its own.
   REFILLS = {
@@ -21,6 +22,7 @@ class Rest
     @character = character
     @sheet = CharacterSheet.new(character)
     @pools = @sheet.resources.resources
+    @dice_pools = @pools.select { |pool| pool[:kind] == "hit_dice" }
     @rows = character.character_resources.index_by { |row| row.id.to_s }
     @expiry = EffectExpiry.new(character)
   end
@@ -36,10 +38,27 @@ class Rest
     end
   end
 
+  # @param id [String] - A pool the player chose.
+  def dice_pool(id)
+    @dice_pools.find { |pool| pool[:id] == id } || raise(CharacterWrite::Invalid, "Those hit dice aren't on this sheet.")
+  end
+
+  def die(pool) = @sheet.resources.hit_die(@rows.fetch(pool[:id]))
+
   def set_uses(rows, pool, current)
     resource = @rows.fetch(pool[:id])
     resource.current = current
     rows.save(resource)
+  end
+
+  # One of the preview's `changes`.
+  def change_row(kind, name, detail, before, after, resource_id: nil)
+    { kind: kind, resource_id: resource_id, name: name, detail: detail, before: before, after: after }
+  end
+
+  def pool_change(pool, detail, after)
+    kind = pool[:kind] == "hit_dice" ? "hit_dice" : "resource"
+    change_row(kind, pool[:name], detail, pool[:current], after, resource_id: pool[:id])
   end
 
   # @param events [Array<String>] - What the rest makes happen, as EffectExpiry#due_on takes it.
@@ -66,7 +85,7 @@ class Rest
     level = effect.state["level"]
     return row unless level
 
-    row.merge(kind: "exhaustion", effect_id: nil, detail: "Only a long rest can lower it", current: level, maximum: 6)
+    row.merge(kind: "exhaustion", effect_id: nil, detail: self.class::EXHAUSTION_LINE, current: level, maximum: 6)
   end
 
   # Nothing stores this as text. The data model says how each length is stored.
