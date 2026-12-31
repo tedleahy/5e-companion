@@ -228,27 +228,30 @@ async function checkPanelPlace(tab, origin) {
         const desktop = width >= 1280;
         await openExampleSheet(tab, origin, width);
         await openFrom(tab, plateControl('rest'), 'Rest');
+        const above = `document.querySelector('[data-testid="${desktop ? 'sheet-plate-slot' : 'sheet-header'}"]')`;
+        // The browser reports the header's height just after drawing it, and this can open Rest first.
+        await waitUntil(
+            tab,
+            `${TOP}.getBoundingClientRect().top - ${above}.getBoundingClientRect().bottom === ${desktop ? 0 : 5}`,
+            `At ${width} it must start from the ${desktop ? 'plate' : 'strip'}`,
+        );
 
         const place = await tab.evaluate(`(() => {
             const box = (element) => element.getBoundingClientRect();
             const last = document.querySelector('[role="tabpanel"]');
             const panel = box(${TOP});
-            const above = document.querySelector(
-                '[data-testid="${desktop ? 'sheet-plate-slot' : 'sheet-header'}"]',
-            );
             return {
                 left: panel.left - (box(last.previousElementSibling).right + box(last).left) / 2,
                 right: innerWidth - panel.right,
                 bottom: innerHeight - panel.bottom,
-                top: panel.top - box(above).bottom,
                 contents: box(document.querySelector('[data-testid="surface-footer"]')).right - panel.left,
             };
         })()`);
         assert.ok(Math.abs(place.left) <= 1, `At ${width} it starts ${place.left} from the gap`);
         assert.deepEqual(
-            [place.right, place.bottom, place.top],
-            [0, 0, desktop ? 0 : 5],
-            `At ${width} it must reach the window's edges, from the ${desktop ? 'plate' : 'strip'}`,
+            [place.right, place.bottom],
+            [0, 0],
+            `At ${width} it must reach the window's edges`,
         );
         if (width >= 1440) assert.equal(place.contents, 484, `Its contents at ${width}`);
 
