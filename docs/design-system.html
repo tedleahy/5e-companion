@@ -2805,15 +2805,16 @@ button.mark:has(+ .addmark.icon)::after{right:-1px}
   <table>
     <thead><tr><th>Part</th><th>Spec</th></tr></thead>
     <tbody>
-      <tr><td>Place</td><td><code>.spanel</code>, from the strip down to the bottom of the window. 484 wide at 1440 and up, following the third column's width from 1280 to 1439 so Stats stays uncovered. On a tablet it is half the window and starts 60 down, below the strip, so the tabs stay in reach.</td></tr>
+      <tr><td>Place</td><td><code>.spanel</code>, from the strip down to the bottom of the window. 484 wide at 1440 and up, following the third column's width from 1280 to 1439 so Stats stays uncovered. Past 1440, and beside a camera cutout, its paper and header go on to the edge of the window while its contents stay in line with the column. On a tablet it is half the window and starts 60 down, below the strip, so the tabs stay in reach.</td></tr>
       <tr><td>Edge</td><td>A 2px structural left border and the 5px accent rule outside it, falling left as a bottom sheet's falls up.</td></tr>
       <tr><td>Pressed opener</td><td>The control that opened it carries <code>aria-expanded</code> and keeps its 2px inset ring while the panel is open. A list row's ring sits 8 into the card's padding, clear of the text. The hit points, armour ring, death save box and stat tiles look 2px smaller instead, because their ring is the plate's own colour. The plan owner chose to keep that on 28 December 2026.</td></tr>
       <tr><td>Contents</td><td>The plain plate with Close, the title and the character's name, then a body that scrolls. An action that commits sits in a footer that doesn't scroll.</td></tr>
-      <tr><td>Replacing it</td><td>Opening something else swaps the contents and moves the ring. There is never a panel over a panel. A roll replaces Rest's contents, and closing the roll returns to the same rest.</td></tr>
+      <tr><td>Replacing it</td><td>Opening something else swaps the contents and moves the ring. So does opening the same thing from another control, which starts it afresh. There is never a panel over a panel. A roll replaces Rest's contents, and closing the roll returns to the same rest.</td></tr>
       <tr><td>Tabs</td><td>On a tablet, choosing a tab closes the panel and shows that tab. Focus stays on the tab.</td></tr>
-      <tr><td>Focus</td><td><code>role="dialog"</code> with a label, and no <code>aria-modal</code>, scrim or focus trap. Opening moves focus into it. Close and Escape return focus to the opener, or to the Condition control if the opener's mark has gone. What it covers can't be focused or tapped.</td></tr>
+      <tr><td>Focus</td><td><code>role="dialog"</code> with a label, and no <code>aria-modal</code>, scrim or focus trap. Opening moves focus into it. Close and Escape return focus to the opener, or to the Condition control if the opener's mark has gone. After a resize that means the same control on the plate that's showing. What it covers can't be focused or tapped.</td></tr>
       <tr><td>Typing</td><td>An amount is a field here, and Enter applies it. The stepper and quick amounts stay.</td></tr>
       <tr><td>Short windows</td><td>Under 480 tall its head is one row: Close, the title, and Rest's two lengths beside it. The subtitle goes. The body scrolls between the head and the footer.</td></tr>
+      <tr><td>On a phone</td><td>The same thing is a bottom sheet or a full-screen push. A push has this header with a Back chevron in place of Close. Turning the phone, or resizing the window, swaps one container for the other and keeps what the player entered. A push keeps the character's name in a short window too, because it covers the plate that would show it. Rest's two lengths go underneath when the name has no room beside them.</td></tr>
       <tr><td>What uses it</td><td>Every detail, the pads, Status, Rest, the roll, the Add screens and the sheet menu.</td></tr>
     </tbody>
   </table>
@@ -4018,6 +4019,7 @@ Session 14: the ferry leaves at dawn, with or without us.</textarea><div class="
     <li><b>Short wide windows.</b> Under 480 tall, a window from 720 wide gets a one-row plate. It depends on height and never on scrolling, so it keeps every number, Rest and the menu. 26 December 2026.</li>
     <li><b>Casting counters.</b> From 720 wide, casting cards keep their slots, uses and hints, so a character&rsquo;s casting reads in one place. Resources counts them as well. This replaces one counter per screen, which now only hides the separate Spell slots block. 27 December 2026.</li>
     <li><b>Side panel.</b> It joins this page as built: over the last column, not modal, with its opener ringed. 28 December 2026.</li>
+    <li><b>Side panels on very wide windows.</b> The panel reaches the edge of the window, and its contents stay in line with the last column. Stopping at the column would leave a strip of the sheet showing beside it. 30 December 2026.</li>
     <li><b>Status from anywhere.</b> A compact plate always keeps the Condition control, down to its plus. This replaces leaving it out above 1.3 times text, which left a concentrating character no way to Status. 28 December 2026.</li>
     <li><b>Conditions as rows.</b> Active conditions are listed under the grid when there is more than one, or one the player can't change, because the grid can't show two sources of Poisoned. 28 December 2026.</li>
     <li><b>Failed saves.</b> A failure shows beside the change that caused it, never as a banner. Counters go back and notes keep their text. 28 December 2026.</li>

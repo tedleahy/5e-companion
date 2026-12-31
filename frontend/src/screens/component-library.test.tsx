@@ -60,6 +60,7 @@ describe('ComponentLibrary', () => {
             'WarningStrip',
             'BottomSheet',
             'SidePanel',
+            'SheetSurface',
         ]);
     });
 

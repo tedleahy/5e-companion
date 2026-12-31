@@ -5,7 +5,6 @@ import {
     BackHandler,
     Platform,
     Pressable,
-    StyleSheet,
     Text,
     View,
     type ViewInstance,
@@ -44,6 +43,7 @@ function Sheet() {
                 onClose={() => setActive(null)}
                 title={active ?? ''}
                 subtitle="Vesper Quill"
+                width={484}
                 returnFocusTo={openerRef}
                 headerExtra={<Text>Short / Long</Text>}
                 footer={(dismiss) => <Pressable testID="footer" onPress={dismiss} />}
@@ -59,29 +59,15 @@ const open = async (name: string) => fireEvent.press(screen.getByTestId(`open-${
 beforeEach(() => setWindow({ width: 1440, height: 900, fontScale: 1 }));
 
 describe('SidePanel', () => {
-    it.each([
-        [1440, 484],
-        [1280, 430],
-        [1024, '50%'],
-    ])('covers the last column of a %s-wide window', async (width, expected) => {
-        await setWindow({ width, height: 900 });
-        await render(<Sheet />);
-        await open('Rest');
-
-        const panel = screen.getByLabelText('Rest');
-
-        expect(StyleSheet.flatten(panel.props.style).width).toBe(expected);
-
-        expect(panel.props['aria-modal']).toBeUndefined();
-    });
-
     it('keeps its footer outside the scrolling body', async () => {
         await render(<Sheet />);
         await open('Rest');
 
-        expect(within(screen.getByTestId('side-panel-body')).queryByTestId('footer')).toBeNull();
+        expect(within(screen.getByTestId('surface-body')).queryByTestId('footer')).toBeNull();
 
         expect(screen.getByTestId('footer')).toBeOnTheScreen();
+
+        expect(screen.getByLabelText('Rest').props['aria-modal']).toBeUndefined();
     });
 
     it('drops the subtitle and puts the extra control beside the title in a short window', async () => {
@@ -94,7 +80,7 @@ describe('SidePanel', () => {
 
         expect(screen.queryByText('Vesper Quill')).toBeNull();
 
-        expect(screen.getByTestId('side-panel-header')).toHaveStyle({ flexDirection: 'row' });
+        expect(screen.getByTestId('surface-header')).toHaveStyle({ flexDirection: 'row' });
     });
 
     describe('on the web', () => {

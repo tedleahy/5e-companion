@@ -4,6 +4,7 @@ import type { CharacterSheet } from '@/api/character-sheet';
 import { hitPoints as formatHitPoints } from '@/characters/display';
 import { focusRings } from '@/components/focus-ring';
 import { HitArea, type HitSlop } from '@/components/hit-area';
+import { useOpener } from '@/components/sheet-containers/surface-context';
 import { usePressFeedback } from '@/hooks/use-press-feedback';
 import { usePressVerb } from '@/hooks/use-press-verb';
 import { scaleText, useTextScale } from '@/hooks/use-text-scale';
@@ -20,7 +21,6 @@ type VitalsCutoutProps = {
     hitPoints: CharacterSheet['hit_points'];
     size?: 'default' | 'compact';
     onPlate?: boolean;
-    onPress?: () => void;
     style?: StyleProp<ViewStyle>;
 };
 
@@ -33,33 +33,30 @@ type VitalsCutoutProps = {
  * @param props.hitPoints - Current, maximum, and temporary hit points from the character sheet.
  * @param props.size - `default` for a tall plate, or `compact` for a one-row plate.
  * @param props.onPlate - Whether the cutout sits on the structural plate and needs a light focus ring.
- * @param props.onPress - Runs when pressed. Leave unset until the hit point pad exists.
  * @param props.style - Additional layout styles for the cutout surface.
  */
 export function VitalsCutout({
     hitPoints,
     size = 'default',
     onPlate = true,
-    onPress,
     style,
 }: VitalsCutoutProps) {
     const compact = size === 'compact';
     const hitSlop = compact ? COMPACT_HIT_SLOP : undefined;
     const { pressed, focusVisible, handlers } = usePressFeedback();
+    const { expanded, openerProps } = useOpener('hit-points');
 
     return (
         <Pressable
             {...handlers}
+            {...openerProps}
             role="button"
             aria-label={compact ? compactName(hitPoints) : undefined}
-            aria-haspopup="dialog"
-            aria-expanded={false}
             {...plateControlProps('hit-points')}
             hitSlop={hitSlop}
-            onPress={onPress}
             style={[
                 compact ? styles.compactCutout : styles.cutout,
-                pressed && styles.pressed,
+                (pressed || expanded) && styles.pressed,
                 focusVisible && (onPlate ? focusRings.plate : focusRings.card),
                 style,
             ]}

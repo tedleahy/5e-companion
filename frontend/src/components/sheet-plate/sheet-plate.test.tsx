@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 
 import { activeCondition } from '@/test-utils/active-condition';
 import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
+import { withSurfaces } from '@/test-utils/with-surfaces';
 import { setFontScale } from '@/test-utils/window';
 import { colors, dropShadow } from '@/theme';
 
@@ -19,17 +20,15 @@ describe('SheetPlate', () => {
         const brenna = loadSheetFixture('brenna');
         const handlers = {
             onMenuPress: jest.fn(),
-            onVitalsPress: jest.fn(),
             onArmorPress: jest.fn(),
             onInitiativePress: jest.fn(),
             onSpeedPress: jest.fn(),
             onFourthTilePress: jest.fn(),
             onConcentrationPress: jest.fn(),
-            onStatusPress: jest.fn(),
-            onRestPress: jest.fn(),
         };
 
-        await render(<SheetPlate sheet={brenna} {...handlers} />);
+        const openSurface = jest.fn();
+        await render(withSurfaces(<SheetPlate sheet={brenna} {...handlers} />, openSurface));
 
         const back = screen.getByRole('link', { name: 'Back to characters' });
 
@@ -64,7 +63,7 @@ describe('SheetPlate', () => {
         const vitals = screen.getByRole('button', { name: /31\/44 hit points/ });
         await fireEvent.press(vitals);
 
-        expect(handlers.onVitalsPress).toHaveBeenCalledTimes(1);
+        expect(openSurface).toHaveBeenLastCalledWith('hit-points', undefined);
 
         await fireEvent.press(screen.getByRole('button', { name: '13 AC, armor class' }));
 
@@ -102,7 +101,7 @@ describe('SheetPlate', () => {
 
         await fireEvent.press(inspired);
 
-        expect(handlers.onStatusPress).toHaveBeenCalledTimes(1);
+        expect(openSurface).toHaveBeenLastCalledWith('status', 'inspiration');
 
         await fireEvent.press(
             screen.getByRole('button', {
@@ -110,7 +109,7 @@ describe('SheetPlate', () => {
             }),
         );
 
-        expect(handlers.onStatusPress).toHaveBeenCalledTimes(2);
+        expect(openSurface).toHaveBeenLastCalledWith('status', undefined);
 
         const rest = screen.getByRole('button', { name: 'Rest' });
 
@@ -118,7 +117,9 @@ describe('SheetPlate', () => {
 
         await fireEvent.press(rest);
 
-        expect(handlers.onRestPress).toHaveBeenCalledTimes(1);
+        expect(openSurface).toHaveBeenLastCalledWith('rest', undefined);
+
+        expect(openSurface).toHaveBeenCalledTimes(4);
     });
 
     it('shows Proficiency instead of Spell save when the character has no spellcasting', async () => {
