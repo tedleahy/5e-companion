@@ -39,7 +39,9 @@ module Api
         def long_rest?
           return false unless body_params.key?(:recovery) && body_params.key?(:ate_and_drank)
 
-          split, answer = body_params.values_at(:recovery, :ate_and_drank)
+          # From the raw body, because Rails drops nulls from the lists in body_params.
+          split = JSON.parse(request.raw_post)["recovery"]
+          answer = body_params[:ate_and_drank]
           [ nil, true, false ].include?(answer) && (split.nil? || (split.is_a?(Array) && split.all? { |row| share?(row) }))
         end
 

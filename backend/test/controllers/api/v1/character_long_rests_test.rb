@@ -227,6 +227,7 @@ class Api::V1::CharacterLongRestsTest < ActionDispatch::IntegrationTest
       "an answer in words" => valid.merge(ate_and_drank: "yes"),
       "a recovery that isn't a list" => valid.merge(recovery: back(@wizard, 2)),
       "a pool that isn't an object" => valid.merge(recovery: [ 2 ]),
+      "a null beside a split that adds up" => valid.merge(recovery: [ nil, back(@wizard, 2) ]),
       "a numeric id" => valid.merge(recovery: [ { resource_id: @wizard.id, count: 2 } ]),
       "a count below 0" => valid.merge(recovery: [ back(@wizard, -1) ]),
       "a fractional count" => valid.merge(recovery: [ back(@wizard, 1.5) ]),
