@@ -4,8 +4,6 @@ module Api
       class MoneyController < WritesController
         KINDS = %w[gain spend].freeze
         COINS = %w[copper silver electrum gold platinum].freeze
-        # The contract caps typed pad amounts at six digits.
-        MAX_AMOUNT = 999_999
 
         def create
           kind = body_params[:kind]

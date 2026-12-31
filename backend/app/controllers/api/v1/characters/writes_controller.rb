@@ -16,6 +16,9 @@ module Api
         # Signed 32-bit integer columns in Postgres can't hold a larger count or coin balance.
         MAX_INTEGER = (1 << 31) - 1
 
+        # The contract caps typed pad amounts at six digits.
+        MAX_AMOUNT = 999_999
+
         before_action :set_character, :require_lock_version
 
         rescue_from(CharacterWrite::Invalid) { |error| render_invalid(error.message) }
