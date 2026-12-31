@@ -155,7 +155,7 @@ async function captureMockups(tab, shots, { mockups = MOCKUPS, save }) {
  * only asks for a font when the frame has text in it, so the gallery's other fonts could go missing unseen.
  */
 function missingFiles(html, mockups) {
-    return [...html.matchAll(/url\(\s*(['"]?)(fonts\/[^'")]+)\1\s*\)/g)]
+    return [...html.matchAll(/url\(\s*(['"]?)(fonts\/[^'")]+?)\1\s*\)/g)]
         .map(([, , file]) => file)
         .filter((file) => !existsSync(path.join(mockups, file)));
 }
