@@ -94,6 +94,11 @@ function OpenSidePanel({
     const handleKeyDown = (event: { key: string; defaultPrevented: boolean }) => {
         if (event.key === 'Escape' && !event.defaultPrevented) dismiss();
     };
+    // React Native Web's TextInput stops its key events from bubbling to the handler above.
+    const handleFieldKeyDown = (event: { key: string; target: { tagName?: string } }) => {
+        if (event.key === 'Escape' && /^(INPUT|TEXTAREA)$/.test(event.target.tagName ?? ''))
+            dismiss();
+    };
     const { style: coveredStyle, ...coveredWebProps } = coveredProps(covered);
 
     return (
@@ -102,7 +107,12 @@ function OpenSidePanel({
             aria-label={page.title}
             style={[styles.frame, { width, top: topOffset }, coveredStyle]}
             {...coveredWebProps}
-            {...(Platform.OS === 'web' && ({ tabIndex: -1, onKeyDown: handleKeyDown } as object))}
+            {...(Platform.OS === 'web' &&
+                ({
+                    tabIndex: -1,
+                    onKeyDown: handleKeyDown,
+                    onKeyDownCapture: handleFieldKeyDown,
+                } as object))}
         >
             <SurfacePage
                 {...page}
