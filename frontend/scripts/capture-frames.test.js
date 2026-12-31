@@ -124,6 +124,7 @@ const NOTES = (api) => `<!doctype html>
     <h1></h1>
     <p>Saving throws</p>
     <button id="roll">Roll</button>
+    <button id="place" style="width: 200px; border: 0">Place</button>
     <button>Edit</button>
     <button>Edit</button>
     <button hidden>Gone</button>
@@ -147,6 +148,7 @@ const NOTES = (api) => `<!doctype html>
             const face = () => Math.floor(Math.random() * 8) + 1;
             if (isTrusted) show('#newer', 'Rolled ' + face() + ' and ' + face());
         });
+        place.addEventListener('click', ({ offsetX }) => show('#place', 'At ' + Math.round(offsetX)));
         note.addEventListener('input', async ({ isTrusted }) => {
             if (!isTrusted) return;
             show('#typed', note.value.split('\\n').at(-1));
@@ -371,6 +373,13 @@ describe('actions', () => {
         expect(shot('2').equals(shot('1'))).toBe(false);
     });
 
+    it('presses the given share of the way along a control', async () => {
+        const actions = [{ press: 'Place', at: 0.25, shows: 'At 50' }];
+        await capture([{ ...notes, frame: '65', actions }]);
+
+        expect(shot('65')).toBeDefined();
+    });
+
     it.each([
         ['failed', undefined, 'Not saved: 500 server_error'],
         ['saved', { notes: 'Kept.' }, 'Saved 1'],
@@ -516,6 +525,8 @@ describe('actions', () => {
             'each action needs',
         ],
         ['a name that is no text', { actions: [{ ...press, press: 12 }] }, 'each action needs'],
+        ['a press past the edge', { actions: [{ ...press, at: 1 }] }, 'each action needs'],
+        ['typing at a place', { actions: [{ ...type('Rolled'), at: 0.2 }] }, 'each action needs'],
         ['an empty action', { actions: [null] }, 'each action needs'],
         ['a random number over 1', { actions: [{ ...press, random: [1.2] }] }, 'each action needs'],
         ['random typing', { actions: [{ ...type('Rolled'), random: null }] }, 'each action needs'],

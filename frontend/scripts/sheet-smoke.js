@@ -954,6 +954,102 @@ const RING_ROOM = 5;
 /** DevTools' bit for the Shift key. */
 const SHIFT = 8;
 
+/**
+ * Spends and restores uses with the mouse and the keyboard, and has a save fail. Both columns have to
+ * follow. Leaves the tab answering from `reply` again.
+ */
+async function countersTest(tab, origin, apiOrigin, reply) {
+    const url = '/api/v1/characters/4';
+    const { body: original } = reply(new URL(url, apiOrigin));
+    // The sheet that a save or a read gets, and whether saves fail.
+    let sheet = original;
+    let failing = false;
+    await tab.answerApi(apiOrigin, ({ pathname }) => {
+        if (pathname.startsWith(`${url}/resources/`) && failing) {
+            return { status: 500, body: { error: { code: 'server_error', message: 'Failed' } } };
+        }
+        return pathname.startsWith(url)
+            ? { status: 200, body: sheet }
+            : reply(new URL(pathname, apiOrigin));
+    });
+    /** Has the API's next saved sheet leave this many uses of a resource. */
+    const saveAs = (name, current) => {
+        const resources = sheet.resources.map((one) =>
+            one.name === name ? { ...one, current } : one,
+        );
+        sheet = { ...sheet, resources, lock_version: sheet.lock_version + 1 };
+    };
+    const counter = (name) => `document.querySelector('[role="spinbutton"][aria-label="${name}"]')`;
+    const shows = (name, count) =>
+        waitUntil(
+            tab,
+            `${counter(name)}?.getAttribute('aria-valuetext') === '${count} left'`,
+            `${name} never showed ${count}`,
+        );
+    const clickBox = async (name, index) => {
+        const { x, y } = await tab.evaluate(`(() => {
+            const { x, y, width, height } = ${counter(name)}.children[${index}].getBoundingClientRect();
+            return { x: x + width / 2, y: y + height / 2 };
+        })()`);
+        await clickAt(tab, { x, y });
+    };
+
+    await openSheet(tab, `${origin}/characters/4?tab=spells`, 1440, 900);
+    await waitUntil(tab, `Boolean(${counter('Two slots')})`, 'The casting card never showed');
+    saveAs('Pact magic', 0);
+    await clickBox('Pact magic', 0);
+    await shows('Pact magic', '0 of 2');
+    await shows('Two slots', '0 of 2');
+    saveAs('Magic initiate', 0);
+    await clickBox('One casting', 0);
+    await shows('One casting', '0 of 1');
+    await shows('Magic initiate', '0 of 1');
+
+    // Each key changes the count without scrolling the column.
+    const ring = 'Ring of spell storing';
+    await setSize(tab, 1440, 500);
+    await tab.evaluate(`${counter(ring)}.focus()`);
+    await settle(tab);
+    const top = await tab.evaluate(`${column('play')}.scrollTop`);
+    for (const [key, count] of [
+        ['ArrowDown', 2],
+        ['ArrowRight', 3],
+        ['End', 5],
+        ['Home', 0],
+    ]) {
+        saveAs(ring, count);
+        await pressKey(tab, key);
+        await shows(ring, `${count} of 5`);
+        await settle(tab);
+    }
+    assert.equal(await tab.evaluate(`${column('play')}.scrollTop`), top);
+
+    // The strip's button goes once it's pressed, and focus goes to the boxes.
+    await setSize(tab, 1440, 900);
+    failing = true;
+    await clickBox('Two slots', 0);
+    await waitUntil(tab, `Boolean(${button('Try again')})`, 'The save never failed');
+    await shows('Pact magic', '0 of 2');
+    await tab.evaluate(`${button('Try again')}.focus()`);
+    failing = false;
+    saveAs('Pact magic', 1);
+    await pressKey(tab, 'Enter');
+    await shows('Two slots', '1 of 2');
+    await waitUntil(tab, `!${button('Try again')}`, 'The strip never went');
+    await assertFocus(tab, `document.activeElement === ${counter('Pact magic')}`);
+
+    // On a phone the other tab opens with the count just changed.
+    await openSheet(tab, `${origin}/characters/4`, 390, 812);
+    await waitUntil(tab, `Boolean(${counter('Pact magic')})`, 'Resources never showed');
+    saveAs('Pact magic', 0);
+    await clickBox('Pact magic', 0);
+    await shows('Pact magic', '0 of 2');
+    await showTab(tab, 'spells', 'Two slots');
+    await shows('Two slots', '0 of 2');
+
+    await tab.answerApi(apiOrigin, reply);
+}
+
 /** Opens a sheet, by default in a window short enough for every section to scroll. */
 async function openSheet(tab, url, width, height) {
     await setSize(tab, width, height);
@@ -1089,7 +1185,15 @@ async function wheel(tab, element, deltaY) {
 }
 
 /** The key codes DevTools needs to act on each key the tests press. */
-const KEY_CODES = { Tab: 9, Enter: 13, Escape: 27, ArrowRight: 39 };
+const KEY_CODES = {
+    Tab: 9,
+    Enter: 13,
+    Escape: 27,
+    End: 35,
+    Home: 36,
+    ArrowRight: 39,
+    ArrowDown: 40,
+};
 
 /** Presses and releases a key in `KEY_CODES`, with modifiers such as `SHIFT` held down. */
 async function pressKey(tab, key, modifiers = 0) {
@@ -1168,6 +1272,7 @@ module.exports = {
     arrivalTest,
     resizeTest,
     notesTest,
+    countersTest,
     openPage,
     clickAt,
     showTab,

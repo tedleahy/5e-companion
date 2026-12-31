@@ -537,6 +537,25 @@ it('clicks a matching control and checks the revealed state', async () => {
     );
 });
 
+it("presses a key on a control that a script's click doesn't change", async () => {
+    const violations = await check(
+        `<div role="spinbutton" tabindex="0" aria-label="Slots" aria-valuenow="2" id="slots">2</div>
+        <div id="result"></div>
+        <script>
+            document.getElementById('slots').addEventListener('keydown', ({ key, isTrusted }) => {
+                if (key !== 'ArrowDown' || !isTrusted) return;
+                document.getElementById('result').innerHTML =
+                    '<button style="width: 40px; height: 40px">Spent</button>';
+            });
+        </script>`,
+        { click: { selector: '#slots', key: 'ArrowDown', shows: 'Spent' } },
+    );
+
+    expect(violations).toContainEqual(
+        expect.objectContaining({ page, width, rule: 'hit-area', name: 'Spent' }),
+    );
+});
+
 it('scrolls a container into a scrolled state without growing it back out of view', async () => {
     const violations = await check(
         `<div id="scroller" style="height: 300px; overflow-y: auto">
