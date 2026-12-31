@@ -10,7 +10,9 @@ class LongRest < Rest
   # @raise [CharacterWrite::Invalid] - When this sheet can't take that rest.
   def initialize(character, split, ate_and_drank)
     super(character)
-    raise CharacterWrite::Invalid, "A long rest needs at least 1 hit point at the start." if character.current_hit_points == 0
+    if HitPoints.new(character).current("A long rest").zero?
+      raise CharacterWrite::Invalid, "A long rest needs at least 1 hit point at the start."
+    end
 
     @exhaustion = character.character_effects.find { |effect| effect.state.key?("level") }
     @unanswered = @exhaustion && ate_and_drank.nil?
@@ -83,11 +85,8 @@ class LongRest < Rest
     @spent_pools.index_with { |pool| counts[pool] }
   end
 
-  # An unknown current or maximum leaves the number alone, and so does one already above the maximum.
-  def rested_hit_points
-    current, maximum = @character.current_hit_points, @character.maximum_hit_points
-    current && maximum ? [ current, maximum ].max : current
-  end
+  # An unknown maximum leaves the number alone, and so does a lower one.
+  def rested_hit_points = [ @character.current_hit_points, @character.maximum_hit_points.to_i ].max
 
   def lower_exhaustion(rows)
     level = @exhaustion.state["level"] - 1

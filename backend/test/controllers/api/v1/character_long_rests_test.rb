@@ -43,7 +43,6 @@ class Api::V1::CharacterLongRestsTest < ActionDispatch::IntegrationTest
 
   test "hit points rise only to a known maximum, and are never lowered" do
     {
-      [ nil, 26 ] => nil,
       [ 12, nil ] => 12,
       [ 30, 26 ] => 30,
       [ 1, 26 ] => 26,
@@ -57,11 +56,20 @@ class Api::V1::CharacterLongRestsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a long rest needs known hit points at the start" do
+    @vesper.update!(current_hit_points: nil, temporary_hit_points: 4)
+    assert_refused "A long rest needs current hit points, and this character's aren't recorded."
+  end
+
   test "known short-rest and long-rest pools below their maximum refill, and nothing else does" do
     {
       "1st-level slots" => 6, "2nd-level slots" => 3, "3rd-level slots" => 1, "Arcane recovery" => 0, "Portent" => 3,
       "Wizard hit dice" => 5,
     }.each { |name, current| @vesper.character_resources.find_by!(name: name).update!(current: current) }
+    # The class table's Rage has no limit at level 20.
+    barbarian = @vesper.character_classes.create!(name: "Barbarian", level: 20, position: 2,
+      catalog_class: CatalogClass.find_by!(external_key: "barbarian"))
+    add_pool("Rage", current: 1, reset_on: "long_rest", character_class: barbarian)
     add_pool("Second wind", current: 0, reset_on: "short_rest", maximum_override: 1)
     add_pool("Favor", current: 1, reset_on: "long_rest")
     add_pool("Wand", current: 1, reset_on: "dawn", maximum_override: 3)
@@ -149,21 +157,13 @@ class Api::V1::CharacterLongRestsTest < ActionDispatch::IntegrationTest
       [ "Hit dice", "Up to half of 1, but at least 1", 0, 1 ]
   end
 
-  test "the player's split is what the preview shows and the rest saves" do
-    @rogue.update!(current: 0)
-    split = [ back(@rogue, 1), back(@wizard, 2) ]
-
-    assert_equal [ 3, true, [ [ "Rogue hit dice", 8, 2, 1 ], [ "Wizard hit dice", 6, 2, 2 ] ] ],
-      recovery(rest(@vesper, "rest/preview", recovery: split))
-
-    rest(@vesper, recovery: split)
-
-    assert_equal [ 1, 5 ], [ @rogue, @wizard ].map { |pool| pool.reload.current }
-
-    # The wizard dice are all back, so a 0 for them is still a split this sheet can take.
+  # The shared examples cover a split between two pools with dice missing.
+  test "a split can give 0 to a pool with no dice missing" do
+    @rogue.update!(current: 1)
+    @wizard.update!(current: 5)
     rest(@vesper, recovery: [ back(@rogue, 1), back(@wizard, 0) ])
 
-    assert_equal 2, @rogue.reload.current
+    assert_equal [ 2, 5 ], [ @rogue, @wizard ].map { |pool| pool.reload.current }
   end
 
   test "a split this sheet can't take is refused by the preview and the rest alike" do
@@ -177,15 +177,7 @@ class Api::V1::CharacterLongRestsTest < ActionDispatch::IntegrationTest
       [ back(@rogue, 2), back(@rogue, 1) ] => "Rogue hit dice: 2 to recover at most.",
       [ back(@rogue, 2), back(@wizard, 2) ] => "Recovered hit dice have to add up to 3.",
       [ back(@rogue, 2) ] => "Recovered hit dice have to add up to 3.",
-    }.each do |split, message|
-      before = get_sheet(@vesper)
-      [ "rest", "rest/preview" ].each do |path|
-        assert_equal({ "error" => { "code" => "invalid_input", "message" => message } },
-          rest(@vesper, path, recovery: split, status: :unprocessable_content), path)
-      end
-
-      assert_equal before, get_sheet(@vesper)
-    end
+    }.each { |split, message| assert_refused(message, recovery: split) }
   end
 
   test "food and drink matter only with exhaustion, where yes lowers it by one and no leaves it" do
@@ -266,13 +258,13 @@ class Api::V1::CharacterLongRestsTest < ActionDispatch::IntegrationTest
     exhaust(2)
     before = get_sheet(@brenna)
 
-    assert_raises(CharacterWrite::Invalid) do
-      CharacterWrite.call(@brenna, before["lock_version"]) do |character, rows|
-        LongRest.new(character, nil, true).take(rows)
-        character.save!
-        raise CharacterWrite::Invalid, "Too late."
-      end
+    # Only the reply calls to_h, after everything is saved.
+    failing = Class.new(CharacterSheet) { def to_h = raise(CharacterWrite::Invalid, "Too late.") }
+    refusal = stub_const(Object, :CharacterSheet, failing) do
+      rest(@brenna, ate_and_drank: true, status: :unprocessable_content)
     end
+
+    assert_equal "Too late.", refusal.dig("error", "message")
 
     assert_equal before, get_sheet(@brenna)
   end
@@ -289,6 +281,17 @@ class Api::V1::CharacterLongRestsTest < ActionDispatch::IntegrationTest
     assert_response status
 
     response.parsed_body
+  end
+
+  # Checks that both endpoints refuse Vesper's long rest, and that nothing changes.
+  def assert_refused(message, **choices)
+    before = get_sheet(@vesper)
+    [ "rest", "rest/preview" ].each do |path|
+      assert_equal({ "error" => { "code" => "invalid_input", "message" => message } },
+        rest(@vesper, path, **choices, status: :unprocessable_content), path)
+    end
+
+    assert_equal before, get_sheet(@vesper)
   end
 
   def back(pool, count) = { resource_id: pool.id.to_s, count: count }
