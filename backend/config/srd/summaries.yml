@@ -186,6 +186,7 @@ equipment:
     summary: Action, heals 2d4+2
   magic-items/ring-of-spell-storing:
     resource_summary: Stored levels
+    resource_refill: Refilled by casting into it
   equipment/healers-kit:
     summary: 10 uses. Stabilize without a check.
   equipment/bedroll:

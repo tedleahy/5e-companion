@@ -2,8 +2,8 @@
 # block gives you both arguments. An unknown value is refused with CharacterWrite::Invalid, never guessed.
 class HitPoints
   # @param character [Character] - The character to change.
-  # @param rows [CharacterWrite] - The write that saves the effects that start or end.
-  def initialize(character, rows)
+  # @param rows [CharacterWrite, nil] - The write that saves the effects that start or end. `healed` needs none.
+  def initialize(character, rows = nil)
     @character = character
     @rows = rows
     @expiry = EffectExpiry.new(character)
@@ -19,13 +19,21 @@ class HitPoints
     @expiry.add(@rows, unconscious) if before.positive? && @character.current_hit_points.zero?
   end
 
-  # Stops at the maximum. Rising above 0 wakes the character. A short rest heals through this too.
-  def heal(amount)
+  # Changes nothing, so a rest can preview with it.
+  #
+  # @return [Integer] - Current hit points after healing, which stops at the maximum.
+  def healed(amount)
     before = current("Healing")
     maximum = @character.maximum_hit_points
     raise CharacterWrite::Invalid, "Healing needs a maximum, and this character's isn't recorded." unless maximum
 
-    @character.current_hit_points = [ before + amount, maximum ].min
+    [ before + amount, maximum ].min
+  end
+
+  # Rising above 0 wakes the character. A short rest heals through this too.
+  def heal(amount)
+    before = @character.current_hit_points
+    @character.current_hit_points = healed(amount)
     return unless before.zero? && @character.current_hit_points.positive?
 
     @character.assign_attributes(death_save_successes: 0, death_save_failures: 0)
