@@ -55,6 +55,11 @@ export type WriteFailure = {
     error: Error | null;
     /** What the player asked for, to show again. */
     body: SheetWrites[WritePath];
+    /**
+     * For a counter, its last saved count before the taps that led to `body`, which tells a use spent
+     * from one restored. The sheet can have another count by now. Undefined for anything else.
+     */
+    from?: number;
 };
 
 /** What a character's controls show while changes are being saved. */
@@ -93,7 +98,7 @@ type Change = {
 };
 
 /** A failure before it's matched with its change. */
-type Outcome = Omit<WriteFailure, 'body'>;
+type Outcome = Omit<WriteFailure, 'body' | 'from'>;
 
 export type CharacterWriter = ReturnType<typeof createCharacterWriter>;
 
@@ -141,10 +146,18 @@ function createCharacterWriter(client: QueryClient, id: string) {
      * overwrite, and any text sent since whose reply was lost, because that can still turn up.
      */
     let ownNotes = new Set<string | null>();
+    /** The saved count that each counter's latest taps started from. */
+    const startingCounts = new Map<WriteTarget, number | undefined>();
+    /** The count last sent for each counter whose reply was lost. It can still turn out to be saved. */
+    const lostCounts = new Map<WritePath, number>();
 
     const currentSheet = () => client.getQueryData<CharacterSheet>(queryKey);
     /** The sheet's hit points as text, to compare. */
     const currentHitPoints = () => hashKey([currentSheet()?.hit_points]);
+    /** The uses left on the sheet of the counter at a path, or undefined for any other path. */
+    const currentCount = (path: WritePath) =>
+        currentSheet()?.resources.find(({ id: resource }) => path === `resources/${resource}`)
+            ?.current;
 
     function update(changes: Partial<CharacterWriterState>) {
         state = {
@@ -166,6 +179,7 @@ function createCharacterWriter(client: QueryClient, id: string) {
 
         const target = targetOf(path, body);
         const latest = queue.findLast((change) => change.target === target);
+        if (!latest) startingCounts.set(target, currentCount(path));
 
         // The screen counts on from the value being saved, so the new one depends on that one's
         // version too. On a newer sheet it would undo what another device did in between.
@@ -193,7 +207,11 @@ function createCharacterWriter(client: QueryClient, id: string) {
             const change = queue[0];
             if (!refreshDue) listedHitPoints = currentHitPoints();
 
-            const failure = change.path === 'notes' ? await saveNote() : await saveChange(change);
+            let failure = change.path === 'notes' ? await saveNote() : await saveChange(change);
+            if (failure && foundSaved(change)) {
+                failure = null;
+                change.reply = currentSheet()!;
+            }
             // Hit points are the only part of the lists that play changes. Lists off screen are
             // fetched too, or going back to a search would show the old ones first.
             if (!refreshDue && listedHitPoints !== currentHitPoints()) {
@@ -204,15 +222,44 @@ function createCharacterWriter(client: QueryClient, id: string) {
             }
 
             queue.shift();
-            const { target, body } = change;
+            const { path, target, body } = change;
             let { failures } = state;
-            if (failure) failures = { ...failures, [target]: { ...failure, body } };
-            // A count that was refused no longer matters once a later one is saved.
-            else if (replacesValue(target)) failures = without(failures, target);
+            if (failure) {
+                const from = startingCounts.get(target);
+                failures = { ...failures, [target]: { ...failure, body, from } };
+            } else {
+                startingCounts.set(target, currentCount(path));
+                // A count that was refused no longer matters once a later one is saved.
+                if (replacesValue(target)) failures = without(failures, target);
+            }
             update({ failures });
             change.finish(change.reply);
         }
     }
+
+    /**
+     * Whether the sheet has the count a change asked for, after a reply about that count was lost. The
+     * change was saved then, and making it again would spend twice.
+     */
+    function foundSaved({ path, body }: Change): boolean {
+        const lost = lostCounts.get(path);
+        return (
+            lost !== undefined &&
+            lost === currentCount(path) &&
+            'current' in body &&
+            body.current === lost
+        );
+    }
+
+    // An ordinary refresh can find a lost change saved too.
+    client.getQueryCache().subscribe(() => {
+        for (const path of lostCounts.keys()) {
+            const failure = state.failures[path as `resources/${string}`];
+            if (failure && lostCounts.get(path) === currentCount(path)) {
+                update({ failures: without(state.failures, path as WriteTarget) });
+            }
+        }
+    });
 
     async function saveChange({ path, body }: Change): Promise<Outcome | null> {
         const unreachable = await refreshIfDue();
@@ -305,6 +352,7 @@ function createCharacterWriter(client: QueryClient, id: string) {
                 ownVersions.set(body.lock_version, sheet.lock_version);
                 lastSaved.set(path, { body, reply: sheet });
             }
+            lostCounts.delete(path);
             // Not the cached sheet, which could already have another device's later change in it.
             queue[0].reply = sheet;
             client.setQueryData(queryKey, sheet);
@@ -318,6 +366,7 @@ function createCharacterWriter(client: QueryClient, id: string) {
                 (error instanceof ApiError && error.status < 500 && !stale);
             if (refused) return { reason: 'refused', error };
             if ('notes' in body && !stale) ownNotes.add(body.notes);
+            if ('current' in body && !stale) lostCounts.set(path, body.current);
 
             refreshDue = true;
             if (await refreshIfDue()) return { reason: 'unreachable', error };
