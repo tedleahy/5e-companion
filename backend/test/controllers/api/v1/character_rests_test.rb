@@ -92,21 +92,22 @@ class Api::V1::CharacterRestsTest < ActionDispatch::IntegrationTest
     add_pool("Favor", current: 1, reset_on: "short_rest")
     add_pool("Wand", current: 1, reset_on: "dawn", maximum_override: 3)
     add_pool("Token", current: 0, reset_on: "manual", maximum_override: 2)
-    add_pool("Arcane recovery", current: 0, reset_on: "long_rest", maximum_override: 1, key: "arcane_recovery")
-    add_pool("1st-level slots", current: 1, reset_on: "long_rest", maximum_override: 4, key: "spell_slot_1")
-    add_pool("2nd-level slots", current: 2, reset_on: "long_rest", maximum_override: 2, key: "spell_slot_2")
+    add_pool("Arcane recovery", current: 1, reset_on: "long_rest", maximum_override: 1, key: "arcane_recovery")
+    # Together these are over their maximum, which mustn't hide the slot spent at 2nd level.
+    add_pool("1st-level slots", current: 6, reset_on: "long_rest", maximum_override: 4, key: "spell_slot_1")
+    add_pool("2nd-level slots", current: 1, reset_on: "long_rest", maximum_override: 2, key: "spell_slot_2")
+    add_pool("3rd-level slots", current: 2, reset_on: "long_rest", maximum_override: 2, key: "spell_slot_3")
     refilled = [
       [ "Pact magic", "The two 3rd-level slots spent", 1, 3 ],
       [ "Dark One's own luck", "Back after a short rest", 0, 1 ],
     ]
     unchanged = [
       [ "Hex", "Concentration, 8 hours at 3rd level. An hour's rest doesn't reach it.", nil, nil ],
-      [ "Spell slots", "Back after a long rest", 3, 6 ],
+      [ "Spell slots", "Back after a long rest", 9, 8 ],
       [ "Ring of spell storing", "Refilled by casting into it, never by resting", 3, 5 ],
       [ "Favor", "No maximum recorded, so resting can't refill it", 1, nil ],
       [ "Wand", "Back at dawn", 1, 3 ],
       [ "Token", "Refilled by hand, never by resting", 0, 2 ],
-      [ "Arcane recovery", "Back after a long rest", 0, 1 ],
     ]
     counts = @brenna.character_resources.pluck(:name, :current).to_h
     preview = rest([], "rest/preview")
@@ -258,6 +259,7 @@ class Api::V1::CharacterRestsTest < ActionDispatch::IntegrationTest
   test "a malformed body is refused before the version is checked" do
     @brenna.touch
     before = get_sheet(@brenna)
+    refusal = { "code" => "invalid_input", "message" => "That change couldn't be read. Reload the sheet and try again." }
     valid = { lock_version: 0, length: "short", hit_dice: [] }
     bodies = {
       "no version" => valid.except(:lock_version),
@@ -282,8 +284,7 @@ class Api::V1::CharacterRestsTest < ActionDispatch::IntegrationTest
 
       assert_response :unprocessable_content, "#{path}: #{problem}"
 
-      assert_equal "That change couldn't be read. Reload the sheet and try again.",
-        response.parsed_body.dig("error", "message"), "#{path}: #{problem}"
+      assert_equal({ "error" => refusal }, response.parsed_body, "#{path}: #{problem}")
     end
 
     assert_equal before, get_sheet(@brenna)

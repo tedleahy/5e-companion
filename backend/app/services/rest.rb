@@ -85,16 +85,24 @@ class Rest
     "Concentration, #{hours}#{" at #{level.ordinalize} level" if level}"
   end
 
-  # The pools this rest leaves below their maximum. All spell slots share one row.
+  # The pools this rest leaves below their maximum. All spell slots share one row when any level is, and a level
+  # above its maximum can't hide that.
   def waiting_rows
-    waiting = @pools.reject { |pool| pool[:kind] == "hit_dice" || pool[:unlimited] } - refills
-    slots, others = waiting.partition { |pool| pool[:kind] == "spell_slots" }
-    maximum = slots.sum { |pool| pool[:maximum] } if slots.all? { |pool| pool[:maximum] }
-    slots = slots.first&.merge(id: nil, name: "Spell slots", current: slots.sum { |pool| pool[:current] }, maximum: maximum)
-    [ slots, *others ].compact.reject { |pool| pool[:maximum] && pool[:current] >= pool[:maximum] }.map do |pool|
+    kept = @pools.reject { |pool| pool[:kind] == "hit_dice" || pool[:unlimited] } - refills
+    slots, others = kept.partition { |pool| pool[:kind] == "spell_slots" }
+    waiting = ->(pool) { pool[:maximum].nil? || pool[:current] < pool[:maximum] }
+    rows = others.select(&waiting)
+    rows.unshift(slots_total(slots)) if slots.any?(&waiting)
+    rows.map do |pool|
       { kind: pool[:id] ? "resource" : "spell_slots", effect_id: nil, resource_id: pool[:id], name: pool[:name],
         detail: waiting_line(pool), current: pool[:current], maximum: pool[:maximum], }
     end
+  end
+
+  # One unknown maximum makes the total unknown.
+  def slots_total(slots)
+    maximum = slots.sum { |pool| pool[:maximum] } if slots.all? { |pool| pool[:maximum] }
+    slots.first.merge(id: nil, name: "Spell slots", current: slots.sum { |pool| pool[:current] }, maximum: maximum)
   end
 
   def waiting_line(pool)
