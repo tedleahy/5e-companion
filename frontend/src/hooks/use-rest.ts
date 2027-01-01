@@ -1,0 +1,209 @@
+import { hashKey, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+
+import type { CharacterSheet } from '@/api/character-sheet';
+import type {
+    HitDiceSpend,
+    LongRestPreview,
+    RestPreview,
+    RestWrite,
+} from '@/api/character-sheet-writes';
+import { characterSheetQueryKey, previewRest } from '@/api/characters';
+import { ApiError } from '@/api/client';
+
+import { useCharacterWriter } from './use-character-writer';
+
+export type RestLength = RestWrite['length'];
+
+/** What a rest would do, with the request it was worked out from, which is the one to confirm. */
+type Outcome = { body: RestWrite; preview: RestPreview };
+
+/** What the player last saw, to tell them what has changed since. */
+type Seen = {
+    sheet: CharacterSheet;
+    outcome?: Outcome;
+    /** Whether the dice they chose have come down since, to what was left. */
+    isCut?: boolean;
+    /** Whether Rails has refused their split since. */
+    isSplitDropped?: boolean;
+};
+
+/** The state of the Rest screen: the player's choices, and what Rails says they'd do. */
+export type Rest = ReturnType<typeof useRest>;
+
+/**
+ * Keeps the choices for one rest, previews each with Rails and sends the one the player confirms. A
+ * preview belongs to one version of the sheet and one set of choices, so anything newer holds
+ * confirmation until its own preview arrives.
+ *
+ * @param sheet - The character, whose sheet is in the query cache.
+ */
+export function useRest(sheet: CharacterSheet) {
+    const [length, setLength] = useState<RestLength>('short');
+    // One for each pool with dice chosen, in the order the player first chose them.
+    const [spends, setSpends] = useState<HitDiceSpend[]>([]);
+    const [poolId, pickPool] = useState<string | null>(null);
+    const [split, setSplit] = useState<Record<string, number> | null>(null);
+    const [ateAndDrank, setAteAndDrank] = useState<boolean | null>(null);
+    const [isTaken, setIsTaken] = useState(false);
+    const [seen, setSeen] = useState<Seen>({ sheet });
+    const client = useQueryClient();
+    const [{ saving, failures }, writer] = useCharacterWriter(sheet.id);
+
+    const { lock_version } = sheet;
+    const fitting = fittingSpends(spends, sheet);
+    // Kept, so that the number doesn't go back up by itself when the sheet has more dice again.
+    if (hashKey(fitting) !== hashKey(spends)) {
+        setSpends(fitting);
+        setSeen({ ...seen, isCut: true });
+    }
+    const body: RestWrite =
+        length === 'short'
+            ? { lock_version, length, hit_dice: spends }
+            : {
+                  lock_version,
+                  length,
+                  recovery:
+                      split &&
+                      Object.entries(split).map(([resource_id, count]) => ({ resource_id, count })),
+                  ate_and_drank: sheet.exhaustion_level > 0 ? ateAndDrank : null,
+              };
+
+    const query = useQuery<Outcome>({
+        queryKey: ['characters', 'rest-preview', sheet.id, body],
+        queryFn: async ({ signal }) => {
+            try {
+                return await previewChoices(sheet.id, body, signal);
+            } catch (error) {
+                // The newer sheet changes the key, so this preview is dropped for its successor.
+                if (error instanceof ApiError && error.status === 409) {
+                    const queryKey = characterSheetQueryKey(sheet.id);
+                    await client.refetchQueries({ queryKey }, { throwOnError: true });
+                }
+                throw error;
+            }
+        },
+        // A preview is never used again, because only Rails knows whether it's still right.
+        gcTime: 0,
+        // Keeps the rows in place while the next preview of the same length loads.
+        placeholderData: (previous) => (previous?.body.length === length ? previous : undefined),
+    });
+    const outcome = query.data;
+    // A change still being saved, such as a slot spent in Play, will make the preview out of date.
+    const isSaving = Object.keys(saving).length > 0;
+    const isCurrent = query.isSuccess && !query.isPlaceholderData && !query.isFetching && !isSaving;
+
+    // Rails refused the split, and has proposed its own. That one is kept for the same reason.
+    if (isCurrent && split && outcome?.body.length === 'long' && !outcome.body.recovery) {
+        setSplit(null);
+        setSeen({ ...seen, isSplitDropped: true });
+    }
+
+    const isUnseen = seen.sheet.lock_version !== lock_version;
+    if (isCurrent && !isUnseen && seen.outcome !== outcome) setSeen({ sheet, outcome });
+    /** Counts what's on screen as seen, now that the player has acted on it. */
+    const acknowledge = () => isCurrent && setSeen({ sheet, outcome });
+
+    // The player has seen it by now. One that comes later shows on the sheet.
+    useEffect(() => () => writer.dismissFailure('rest'), [writer]);
+
+    const pools = (outcome?.preview as LongRestPreview | undefined)?.recovery?.pools ?? [];
+    // The split moves at once, before its preview.
+    const recovered = Object.fromEntries(
+        pools.map(({ resource_id, recovered: count }) => [
+            resource_id,
+            (query.isPlaceholderData ? split?.[resource_id] : undefined) ?? count,
+        ]),
+    );
+
+    return {
+        sheet,
+        length,
+        setLength,
+        /** The hit dice pool the player picked, or null before they have. */
+        poolId,
+        pickPool,
+        /** The dice to spend, never more than the sheet has left. */
+        spends,
+        /** The rest as the player has chosen it, before Rails has accepted it. */
+        body,
+        split,
+        /** What the rest would do. While `isCurrent` is false it's for an older choice or sheet. */
+        preview: query.isError ? undefined : outcome?.preview,
+        isCurrent,
+        /** Why there's no preview. */
+        error: query.error,
+        retry: () => void query.refetch(),
+        /** How many dice each pool gets back on a long rest, by resource id. */
+        recovered,
+        ateAndDrank,
+        /** What the player last saw, when the sheet has changed since. */
+        seen: isUnseen ? seen : null,
+        failure: failures.rest,
+        isResting: saving.rest !== undefined,
+        /** True once the rest is saved, which is when to close. */
+        isTaken,
+
+        /** Chooses how many of a pool's dice to spend. They still have to be rolled. */
+        setDice(resource_id: string, count: number) {
+            acknowledge();
+            const spend = { resource_id, count, faces: null, total: null };
+            const isNew = !spends.some((one) => one.resource_id === resource_id);
+            const next = isNew
+                ? [...spends, spend]
+                : spends.map((one) => (one.resource_id === resource_id ? spend : one));
+            setSpends(next.filter((one) => one.count > 0));
+        },
+
+        /** Takes a recovered die from one pool and gives it to another. */
+        moveDie(from: string, to: string) {
+            acknowledge();
+            setSplit({ ...recovered, [from]: recovered[from] - 1, [to]: recovered[to] + 1 });
+        },
+
+        answer(answer: boolean) {
+            acknowledge();
+            setAteAndDrank(answer);
+        },
+
+        dismissFailure() {
+            writer.dismissFailure('rest');
+            acknowledge();
+        },
+
+        /** Sends the rest on screen, once. Call it only while `isCurrent`. */
+        async take() {
+            if (await writer.submit('rest', outcome!.body)) return setIsTaken(true);
+
+            const { rest: failure } = writer.getState().failures;
+            const now = client.getQueryData<CharacterSheet>(characterSheetQueryKey(sheet.id));
+            // A newer sheet gets a new preview by itself.
+            if (failure?.reason !== 'refused' && now?.lock_version === lock_version) {
+                void query.refetch();
+            }
+        },
+    };
+}
+
+/**
+ * Previews a rest. A split that Rails refuses is left out, because only Rails knows how many dice come
+ * back. If that wasn't why, it refuses again and says so.
+ */
+async function previewChoices(id: string, body: RestWrite, signal: AbortSignal): Promise<Outcome> {
+    try {
+        return { body, preview: await previewRest(id, body, signal) };
+    } catch (error) {
+        const isRefused = error instanceof ApiError && error.status === 422;
+        if (!isRefused || body.length === 'short' || !body.recovery) throw error;
+
+        return previewChoices(id, { ...body, recovery: null }, signal);
+    }
+}
+
+/** The dice chosen, cut down to what each pool has left. */
+function fittingSpends(spends: HitDiceSpend[], { resources }: CharacterSheet): HitDiceSpend[] {
+    return spends.flatMap((spend) => {
+        const left = resources.find(({ id }) => id === spend.resource_id)?.current ?? 0;
+        return left > 0 ? [{ ...spend, count: Math.min(spend.count, left) }] : [];
+    });
+}

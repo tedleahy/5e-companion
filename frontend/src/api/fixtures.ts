@@ -1,6 +1,11 @@
-import { loadSheetFixture, loadWriteExamples } from '@/test-utils/sheet-fixtures';
+import {
+    loadSheetFixture,
+    loadWriteExamples,
+    type WriteExample,
+} from '@/test-utils/sheet-fixtures';
 
 import type { CharacterSheet } from './character-sheet';
+import type { RestPreview, RestWrite } from './character-sheet-writes';
 import { sameApartFromVersion, type CharacterList } from './characters';
 import { ApiError } from './client';
 
@@ -59,22 +64,44 @@ export async function fixtureWrite(
     body: object,
 ): Promise<CharacterSheet> {
     const sheet = await fixtureSheet(id);
-    const example = examples.find(
-        ({ before, request }) =>
-            request.path === `/api/v1/characters/${id}/${path}` &&
-            sameApartFromVersion(request.body, body) &&
-            sameApartFromVersion(before, sheet),
-    );
-
-    if (!example?.after) {
-        const { status, body: refusal } = example?.response ?? NO_EXAMPLE;
-        const { code, message = code } = refusal!.error as { code: string; message?: string };
-        throw new ApiError(status, code, message);
-    }
+    const example = findExample(sheet, path, body);
+    if (!example?.after) throw refusal(example);
 
     const { before, after } = example;
     const lock_version = sheet.lock_version + after.lock_version - before.lock_version;
     const saved = { ...structuredClone(after), lock_version };
     sheets[sheets.indexOf(sheet)] = saved;
     return saved;
+}
+
+/**
+ * Previews a rest in fixture mode as the shared examples do. Throws a 422 for a rest with no example, as
+ * `fixtureWrite` does.
+ *
+ * @param id - A fixture's id.
+ * @param body - The rest, whose version is ignored.
+ */
+export async function fixtureRestPreview(id: string, body: RestWrite): Promise<RestPreview> {
+    const sheet = await fixtureSheet(id);
+    const example = findExample(sheet, 'rest', body);
+    if (!example?.preview) throw refusal(example);
+
+    return { ...structuredClone(example.preview), lock_version: sheet.lock_version };
+}
+
+/** The shared example that makes this change to the sheet as it is now, whatever its version. */
+function findExample(sheet: CharacterSheet, path: string, body: object) {
+    return examples.find(
+        ({ before, request }) =>
+            request.path === `/api/v1/characters/${sheet.id}/${path}` &&
+            sameApartFromVersion(request.body, body) &&
+            sameApartFromVersion(before, sheet),
+    );
+}
+
+/** The error an example ends in, or the one for a change without an example. */
+function refusal(example: WriteExample | undefined): ApiError {
+    const { status, body } = example?.response ?? NO_EXAMPLE;
+    const { code, message = code } = body!.error as { code: string; message?: string };
+    return new ApiError(status, code, message);
 }

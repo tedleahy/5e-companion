@@ -86,6 +86,8 @@ EXPO_PUBLIC_FIXTURES=true ./scripts/shoot.sh '/characters/brenna?tab=spells'
 - `state` is optional: `compact` scrolls until the phone plate collapses, `skills` scrolls a wide sheet's Stats to Skills with the mouse wheel, `loading` never answers the request, `failed` drops the connection, and `unauthorized` answers 401.
 - `actions` is optional, and lists what the player does once the page is in its `state`. See below.
 - `save` is how the faked API answers any change those actions make. `held` never answers, `failed` is a 500, `stale` is refused because the sheet has changed since, and `saved` works. The last two need `sheet`, with the fields that the newer or saved sheet has instead, such as `{"notes": "…"}`.
+- `given` is what the character's sheet starts with instead, such as `{"exhaustion_level": 2}`. In a list such as `resources`, rows go by id: `{"resources": {"brenna-res-hit-dice": {"current": 3}}}`. `sheet` takes the same.
+- `previews` lists what Rest's previews answer, in the order the app asks, with the last one repeated. Each is the name of an example in `contracts/character-sheet/writes/rest.json`, a whole preview, or `stale`, which changes the sheet to `sheet` and is refused.
 - `change` is what the step changes about an existing frame. Run `bin/compare-frames <id> --before` on the original code to keep the picture it's compared with.
 
 An entry with `actions` pictures what they lead to:

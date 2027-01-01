@@ -1,12 +1,12 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { useState } from 'react';
-import { Platform } from 'react-native';
+import { createRef, useState } from 'react';
+import { AccessibilityInfo, Platform } from 'react-native';
 
 import { mockWebPage } from '@/test-utils/web-page';
 import { setWindow } from '@/test-utils/window';
 import { colors } from '@/theme';
 
-import { PadSwitch } from './pad-switch';
+import { PadSwitch, type PadSwitchRef } from './pad-switch';
 
 beforeEach(() => setWindow({ width: 390, fontScale: 1 }));
 
@@ -137,5 +137,89 @@ describe('PadSwitch', () => {
         expect(screen.getByLabelText('Rest length')).toHaveStyle({ flexWrap: 'wrap' });
 
         expect(screen.getByRole('tab', { name: 'No rest' })).toHaveStyle({ flexBasis: 140 });
+    });
+
+    it('can say more about each choice on a second line', async () => {
+        const options = [
+            { key: 'wizard', label: 'Wizard d6', detail: '3 of 5 left' },
+            { key: 'rogue', label: 'Rogue d8', detail: '2 of 2 left' },
+        ];
+        await render(
+            <PadSwitch
+                role="radiogroup"
+                label="Which hit dice"
+                options={options}
+                value="wizard"
+                onChange={jest.fn()}
+                optionWidth={80}
+                outlined
+            />,
+        );
+
+        expect(screen.getByText('3 of 5 left')).toHaveStyle({ color: colors.onStructural });
+
+        expect(screen.getByText('2 of 2 left')).toHaveStyle({ color: colors.structural });
+
+        expect(screen.getByRole('radio', { checked: true })).toHaveAccessibleName(
+            'Wizard d6, 3 of 5 left',
+        );
+    });
+
+    it('can start unanswered, with the first choice in reach of the keyboard', async () => {
+        jest.replaceProperty(Platform, 'OS', 'web');
+        const onChange = jest.fn();
+        await render(
+            <PadSwitch
+                role="radiogroup"
+                label="Rest length"
+                options={LENGTHS}
+                value={null}
+                onChange={onChange}
+                optionWidth={70}
+            />,
+        );
+        const radios = screen.getAllByRole('radio');
+
+        expect(screen.queryAllByRole('radio', { checked: true })).toEqual([]);
+
+        expect(radios.map(({ props }) => props.tabIndex)).toEqual([0, -1, -1]);
+
+        for (const key of ['ArrowDown', 'ArrowUp']) {
+            await fireEvent(radios[0], 'keyDown', { key, preventDefault: jest.fn() });
+        }
+
+        expect(onChange.mock.calls).toEqual([['long'], ['none']]);
+    });
+
+    it('can be given focus, which goes to the chosen one', async () => {
+        jest.useFakeTimers();
+        jest.replaceProperty(Platform, 'OS', 'android');
+        const focus = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockReturnValue();
+        const ref = createRef<PadSwitchRef>();
+        await render(
+            <PadSwitch
+                ref={ref}
+                role="tablist"
+                label="Rest length"
+                options={LENGTHS}
+                value="long"
+                onChange={jest.fn()}
+                optionWidth={70}
+            />,
+        );
+        ref.current!.focus();
+        jest.runAllTimers();
+
+        expect(focus).toHaveBeenCalledWith(
+            expect.objectContaining({
+                props: expect.objectContaining({
+                    role: 'tab',
+                    accessibilityState: expect.objectContaining({ selected: true }),
+                }),
+            }),
+            'focus',
+        );
+
+        jest.useRealTimers();
     });
 });

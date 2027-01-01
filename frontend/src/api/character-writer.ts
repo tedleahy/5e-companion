@@ -66,7 +66,8 @@ export type WriteFailure = {
      * For a counter, whether one of the taps that led to `body` was sent and may have been saved. It's
      * false when they never left the app, or Rails refused them. For hit points, whether this change or
      * an earlier one still in doubt was. For status, whether this change was, on this try or an earlier
-     * one. Undefined for anything else.
+     * one. For a rest, false once another change is saved from the version it was sent for, which
+     * proves that it never was. Undefined for anything else.
      */
     mayBeSaved?: boolean;
     /**
@@ -411,6 +412,11 @@ function createCharacterWriter(client: QueryClient, id: string) {
             if (sheet.lock_version > body.lock_version) {
                 ownVersions.set(body.lock_version, sheet.lock_version);
                 lastSaved.set(path, { body, reply: sheet });
+                const { rest } = state.failures;
+                if (rest?.body.lock_version === body.lock_version) {
+                    const failures = { ...state.failures, rest: { ...rest, mayBeSaved: false } };
+                    update({ failures });
+                }
             }
             // Not the cached sheet, which could already have another device's later change in it.
             queue[0].reply = sheet;

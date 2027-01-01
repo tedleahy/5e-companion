@@ -3,15 +3,18 @@ import { use } from 'react';
 import type { CharacterSheet, SheetWarning } from '@/api/character-sheet';
 import { SurfaceContext } from '@/components/sheet-containers/surface-context';
 import { WarningStrip } from '@/components/warning-strip';
+import { useCharacterWriter } from '@/hooks/use-character-writer';
 
 import { FailureStrip, useHitPointFailure } from './surfaces/hit-points-failure';
+import { describeRestFailure } from './surfaces/rest/rest-failure';
 
-/** What's wrong on a sheet: a change to hit points that failed, then rules warnings in the API's order. */
+/** What's wrong on a sheet: a change to hit points or a rest that failed, then rules warnings in the API's order. */
 export function Warnings({ sheet }: { sheet: CharacterSheet }) {
     const ids = warningIds(sheet.warnings);
     return (
         <>
             <LateHitPointFailure sheet={sheet} />
+            <LateRestFailure sheet={sheet} />
             {sheet.warnings.map((warning, index) => (
                 <WarningStrip
                     key={ids[index]}
@@ -38,6 +41,24 @@ function LateHitPointFailure({ sheet }: { sheet: CharacterSheet }) {
             action="Open hit points"
             onAction={() => open('hit-points')}
             warningId="hit-point-failure"
+        />
+    );
+}
+
+/** A rest that failed after its screen had closed. Rest shows its own while it's open. */
+function LateRestFailure({ sheet }: { sheet: CharacterSheet }) {
+    const { opened, open } = use(SurfaceContext);
+    const [{ failures }] = useCharacterWriter(sheet.id);
+    if (!failures.rest || opened?.surface === 'rest') return null;
+
+    const { lead, detail } = describeRestFailure(failures.rest, sheet, false);
+    return (
+        <FailureStrip
+            lead={lead}
+            detail={detail}
+            action="Open Rest"
+            onAction={() => open('rest')}
+            warningId="rest-failure"
         />
     );
 }

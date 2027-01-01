@@ -3,14 +3,11 @@ import { AccessibilityInfo, BackHandler, Platform, ScrollView, StyleSheet } from
 
 import { SurfaceExercise } from '@/screens/component-library-surfaces';
 import { activeCondition } from '@/test-utils/active-condition';
-import { renderWithQuery } from '@/test-utils/render-with-query';
 import { settle, startSheetApi, stopSheetApi } from '@/test-utils/sheet-api';
 import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
 import { SIDE_INSETS, withSideInsets } from '@/test-utils/side-insets';
 import { mockWebPage, type WebPage } from '@/test-utils/web-page';
 import { setWindow } from '@/test-utils/window';
-
-import { CharacterSheetScreen } from '..';
 
 const BRENNA = {
     ...loadSheetFixture('brenna'),
@@ -113,13 +110,12 @@ describe('opening a surface', () => {
         expect(surfaces()).toEqual([]);
     });
 
-    it('does nothing in the player app until a control has a real pad', async () => {
-        await setWindow({ width: 390 });
-        await renderWithQuery(<CharacterSheetScreen id="brenna" />);
-        await settle();
-        await press('Rest');
+    it('does nothing for a control without a pad', async () => {
+        await open(820);
+        await fireEvent.press(screen.getByRole('tab', { name: 'Gear' }));
+        await press('112 Gold');
 
-        expect(surfaces()).toEqual([]);
+        expect(isExpanded('112 Gold')).toBe(false);
     });
 
     it.each([

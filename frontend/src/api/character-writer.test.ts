@@ -839,6 +839,32 @@ describe('when a change fails', () => {
 
         expect(requests).toHaveLength(1);
     });
+
+    it('knows that a lost rest was never taken once another change is saved from its version', async () => {
+        const mayBeSaved = () => writer.getState().failures.rest?.mayBeSaved;
+        void writer.submit('rest', { lock_version: 0, length: 'short', hit_dice: [] });
+        await drop();
+        await respond(200, brenna);
+        void spendGold(1);
+        await respond(422, { error: { code: 'invalid', message: 'No.' } });
+
+        expect(mayBeSaved()).toBeUndefined();
+
+        void spendGold(2);
+        await respond(200, { ...brenna, lock_version: 1 });
+
+        expect(mayBeSaved()).toBe(false);
+    });
+
+    it('leaves a lost rest in doubt when the sheet has moved since', async () => {
+        void writer.submit('rest', { lock_version: 0, length: 'short', hit_dice: [] });
+        await drop();
+        await respond(200, { ...brenna, lock_version: 1 });
+        void spendGold(1, 1);
+        await respond(200, { ...brenna, lock_version: 2 });
+
+        expect(writer.getState().failures.rest?.mayBeSaved).toBeUndefined();
+    });
 });
 
 describe('a change to hit points or status that may have been saved', () => {

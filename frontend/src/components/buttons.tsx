@@ -210,6 +210,7 @@ const styles = StyleSheet.create({
         paddingHorizontal: 20,
     },
     primaryText: {
+        textAlign: 'center',
         color: colors.onAccent,
     },
     primaryDisabled: {
