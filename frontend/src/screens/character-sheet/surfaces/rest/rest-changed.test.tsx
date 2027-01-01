@@ -551,6 +551,15 @@ describe('focus on the web', () => {
         expect(focused()).toBe('Recover one more of Rogue hit dice');
     });
 
+    it('goes to the length switch when neither stepper button works', async () => {
+        const { refresh } = await openReady();
+        await press('One more');
+        await focus(button('One more'));
+        await refresh(sheetWith('brenna', { resources: { [DICE]: { current: 0 } } }, 1));
+
+        expect(isOnSwitch()).toBe(true);
+    });
+
     it('goes to the length switch when the action is held', async () => {
         await openReady();
         await enter('Take a short rest');

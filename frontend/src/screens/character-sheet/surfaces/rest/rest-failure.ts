@@ -35,7 +35,7 @@ export function describeRestFailure(
         return { lead: notTaken, detail, mayBeTaken: false };
     }
 
-    if (reason === 'unreachable' && !isMoved && !isChecked && mayBeSaved !== false) {
+    if (reason === 'unreachable' && !isMoved && !isChecked) {
         const detail = `The connection dropped. ${failureReason(failure)}`;
         return { lead: 'The rest may have been taken.', detail, mayBeTaken: false };
     }
