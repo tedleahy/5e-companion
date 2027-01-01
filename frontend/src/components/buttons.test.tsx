@@ -2,7 +2,7 @@ import { render, screen, userEvent } from '@testing-library/react-native';
 
 import { colors } from '@/theme';
 
-import { PrimaryButton, SecondaryButton } from './buttons';
+import { DangerButton, PrimaryButton, SecondaryButton } from './buttons';
 
 describe('PrimaryButton', () => {
     it('is a button named by its label', async () => {
@@ -83,5 +83,16 @@ describe('SecondaryButton', () => {
         await userEvent.press(screen.getByRole('button', { name: 'Resume' }));
 
         expect(screen.getByRole('button', { name: 'Resume' })).toBeEnabled();
+    });
+});
+
+describe('DangerButton', () => {
+    it.each(['medium', 'small'] as const)('is a %s button that does what it says', async (size) => {
+        const onPress = jest.fn();
+        await render(<DangerButton label="End concentration" size={size} onPress={onPress} />);
+
+        await userEvent.press(screen.getByRole('button', { name: 'End concentration' }));
+
+        expect(onPress).toHaveBeenCalledTimes(1);
     });
 });

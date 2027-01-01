@@ -19,6 +19,7 @@ const BATCHES = [
             'PrintPressable',
             'PrimaryButton',
             'SecondaryButton',
+            'DangerButton',
             'OverrideBadge',
         ],
         shows: 'SecondaryButton',

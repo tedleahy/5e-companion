@@ -36,6 +36,7 @@ describe('ComponentLibrary', () => {
             'PrintPressable',
             'PrimaryButton',
             'SecondaryButton',
+            'DangerButton',
             'OverrideBadge',
             'ArmorRing',
             'VitalsCutout',
