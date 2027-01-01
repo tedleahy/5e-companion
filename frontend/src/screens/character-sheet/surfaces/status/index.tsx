@@ -84,7 +84,7 @@ export function StatusPad({ sheet, onClose }: SurfaceProps) {
     );
     const effectIds = [concentration?.effect_id, ...rows.map(({ effect }) => effect.id)];
     // For effects that have gone, and their rows with them.
-    const rowless = status.failures.filter(
+    const withoutRow = status.failures.filter(
         ({ target }) =>
             target.startsWith('status/effects/') &&
             !effectIds.some((id) => target === `status/effects/${id}`),
@@ -148,7 +148,7 @@ export function StatusPad({ sheet, onClose }: SurfaceProps) {
                             focusControl={() => leaveControl(key)}
                         />
                     ))}
-                    <StatusFailures failures={rowless} focusControl={() => leaveControl()} />
+                    <StatusFailures failures={withoutRow} focusControl={() => leaveControl()} />
                     {single ? (
                         <View style={styles.single}>
                             {endChoices(single.name, single.effect, isPhone)}
