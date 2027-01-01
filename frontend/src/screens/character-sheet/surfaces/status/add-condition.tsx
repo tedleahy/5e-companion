@@ -20,7 +20,7 @@ import { focusView } from '@/components/sheet-containers/focus';
 import { KeepsFocus } from '@/components/sheet-containers/keeps-focus';
 import { SheetSurface } from '@/components/sheet-containers/sheet-surface';
 import { useBreakpoint } from '@/hooks/use-breakpoint';
-import { colors, fonts, typography } from '@/theme';
+import { colors, fonts, offsetShadow, typography } from '@/theme';
 
 import { tidyName, type CustomCondition } from './effects';
 import { EndChoices } from './end-choices';
@@ -118,7 +118,10 @@ export function AddCondition({
                 </>
             }
         >
-            <Block title="Name" headingLevel={3}>
+            <View style={styles.card}>
+                <Text aria-hidden style={styles.label}>
+                    Name
+                </Text>
                 <NameField
                     ref={nameRef}
                     value={draft.name}
@@ -127,7 +130,7 @@ export function AddCondition({
                 <Text style={styles.note}>
                     The app shows the name on the plate. It applies no rules for it.
                 </Text>
-            </Block>
+            </View>
             <Block title="Ends" headingLevel={3}>
                 <EndChoices ends={draft.ends} onChange={(ends) => onChange({ ...draft, ends })} />
                 {draft.ends.kind === 'rounds' && (
@@ -175,6 +178,16 @@ const MAX_NAME_LENGTH = 50;
 
 const styles = StyleSheet.create({
     warning: { flexGrow: 0, marginBottom: 4 },
+    // A block without a title.
+    card: {
+        paddingVertical: 11,
+        paddingHorizontal: 12,
+        backgroundColor: colors.card,
+        borderWidth: 2,
+        borderColor: colors.structural,
+        boxShadow: offsetShadow(5, 'accent'),
+    },
+    label: { marginBottom: 5, fontFamily: fonts.bold, fontSize: 11.5, color: colors.dim },
     field: {
         minHeight: 44,
         justifyContent: 'center',
