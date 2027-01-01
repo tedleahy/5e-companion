@@ -42,6 +42,7 @@ export function EndChoices({ name, ends, inset = false, onChange }: EndChoicesPr
             </Text>
             <PadSwitch
                 role="radiogroup"
+                outlined
                 label={`When ${name} ends`}
                 options={CHOICES}
                 value={ends.kind}

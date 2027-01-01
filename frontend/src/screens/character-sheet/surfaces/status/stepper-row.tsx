@@ -1,8 +1,8 @@
 import { useImperativeHandle, useRef, type Ref } from 'react';
 import { StyleSheet, Text, View, type ViewInstance } from 'react-native';
 
-import { PrintPressable } from '@/components/print-pressable';
 import { focusView } from '@/components/sheet-containers/focus';
+import { StepButton } from '@/components/step-button';
 import { useTextScale } from '@/hooks/use-text-scale';
 import { colors, fonts, typography } from '@/theme';
 
@@ -66,6 +66,7 @@ export function StepperRow({
             <View style={styles.controls}>
                 <StepButton
                     ref={lower}
+                    size="small"
                     sign="−"
                     label={lowerLabel}
                     disabled={value <= min}
@@ -80,6 +81,7 @@ export function StepperRow({
                 </Text>
                 <StepButton
                     ref={raise}
+                    size="small"
                     sign="+"
                     label={raiseLabel}
                     disabled={value >= max}
@@ -88,37 +90,6 @@ export function StepperRow({
                 {suffix !== undefined && <Text style={styles.suffix}>{suffix}</Text>}
             </View>
         </View>
-    );
-}
-
-type StepButtonProps = {
-    ref: Ref<ViewInstance>;
-    sign: string;
-    label: string;
-    disabled: boolean;
-    onPress: () => void;
-};
-
-function StepButton({ ref, sign, label, disabled, onPress }: StepButtonProps) {
-    const fontSize = 20 * useTextScale(1.4);
-    return (
-        <PrintPressable
-            {...{ ref }}
-            role="button"
-            aria-label={label}
-            disabled={disabled}
-            depth={3}
-            hitSlop={2}
-            onPress={onPress}
-            style={[styles.step, disabled && styles.stepDisabled]}
-        >
-            <Text
-                allowFontScaling={false}
-                style={[styles.sign, disabled && styles.signDisabled, { fontSize }]}
-            >
-                {sign}
-            </Text>
-        </PrintPressable>
     );
 }
 
@@ -145,17 +116,4 @@ const styles = StyleSheet.create({
         textAlign: 'right',
         color: colors.dim,
     },
-    step: {
-        width: 40,
-        height: 40,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: colors.card,
-        borderWidth: 2,
-        borderColor: colors.structural,
-    },
-    // Not a border, because Android draws a border's change to a see-through color wrong.
-    stepDisabled: { borderWidth: 0, boxShadow: `inset 0 0 0 2px ${colors.rule}` },
-    sign: { fontFamily: fonts.bold, color: colors.structural },
-    signDisabled: { color: colors.dim },
 });

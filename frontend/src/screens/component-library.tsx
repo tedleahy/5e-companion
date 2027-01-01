@@ -65,6 +65,7 @@ import {
 } from '@/components/sheet-tabs';
 import { coveredProps, SidePanel } from '@/components/side-panel';
 import { Spinner } from '@/components/spinner';
+import { StepButton } from '@/components/step-button';
 import { VisuallyHidden } from '@/components/visually-hidden';
 import { WarningIcon } from '@/components/warning-icon';
 import { WarningStrip } from '@/components/warning-strip';
@@ -974,7 +975,7 @@ const ENTRIES: Entry[] = [
         name: 'PadSwitch',
         path: 'src/components/sheet-containers/pad-switch.tsx',
         description:
-            'A row of choices with one always chosen: tabs on the plate, or radio buttons on a card.',
+            'A row of choices with one always chosen: tabs on the plate, or radio buttons on a card. Outlined ones are for an answer that stays, such as when a condition ends.',
         demo: () => <PadSwitchDemo />,
     },
     {
@@ -983,6 +984,31 @@ const ENTRIES: Entry[] = [
         description:
             'Enters an amount and applies it. From 720 wide the amount takes typing. Money and hit points share it.',
         demo: () => <AmountPadDemo />,
+    },
+    {
+        name: 'StepButton',
+        path: 'src/components/step-button.tsx',
+        description:
+            'Takes a number up or down one at a time. It goes flat where the number can go no further.',
+        demo: () => (
+            <Row>
+                <Variant label="Large">
+                    <StepButton sign="+" label="One more, large" onPress={() => {}} />
+                </Variant>
+                <Variant label="Small">
+                    <StepButton sign="+" label="One more, small" size="small" onPress={() => {}} />
+                </Variant>
+                <Variant label="Disabled">
+                    <StepButton
+                        sign="−"
+                        label="One less, disabled"
+                        size="small"
+                        disabled
+                        onPress={() => {}}
+                    />
+                </Variant>
+            </Row>
+        ),
     },
     {
         name: 'NumberTiles',
@@ -1154,6 +1180,7 @@ function PadSwitchDemo() {
                 <PadSwitch {...shared} role="tablist" label="Example tabs" onPlate />
             </View>
             <PadSwitch {...shared} role="radiogroup" label="Example radio buttons" />
+            <PadSwitch {...shared} role="radiogroup" label="Example outlined buttons" outlined />
         </View>
     );
 }

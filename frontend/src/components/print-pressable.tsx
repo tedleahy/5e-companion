@@ -1,9 +1,10 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import {
     Pressable,
     StyleSheet,
     type PressableProps,
     type StyleProp,
+    type ViewInstance,
     type ViewStyle,
 } from 'react-native';
 
@@ -14,6 +15,7 @@ import { focusRings } from './focus-ring';
 import { HitArea, type HitSlop } from './hit-area';
 
 type PrintPressableProps = Omit<PressableProps, 'style' | 'children' | 'hitSlop'> & {
+    ref?: Ref<ViewInstance>;
     depth: ShadowDepth;
     shadowToken?: keyof Colors;
     onPlate?: boolean;
@@ -31,6 +33,7 @@ type PrintPressableProps = Omit<PressableProps, 'style' | 'children' | 'hitSlop'
  * instead.
  *
  * @param props - The surface appearance, content, and remaining Pressable options to forward.
+ * @param props.ref - Set to the surface, such as to move focus to it.
  * @param props.depth - The shadow offset in points, also used as the distance the surface moves when pressed.
  * @param props.shadowToken - The shadow color token. Defaults to accent.
  * @param props.onPlate - Whether the surface sits on the structural plate and needs a light focus ring.

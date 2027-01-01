@@ -57,6 +57,7 @@ describe('ComponentLibrary', () => {
             'CoinTiles',
             'PadSwitch',
             'AmountPad',
+            'StepButton',
             'NumberTiles',
             'ItemRow',
             'LabeledValues',
