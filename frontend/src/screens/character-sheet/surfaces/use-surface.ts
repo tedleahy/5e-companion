@@ -1,13 +1,11 @@
 import { useCallback, useRef, useState, type RefObject } from 'react';
 import type { ViewInstance } from 'react-native';
 
-import type { CharacterSheet } from '@/api/character-sheet';
 import type { Opened, SurfaceName } from '@/components/sheet-containers/surface-context';
 
 import type { SurfaceContent } from '.';
 
 type UseSurfaceOptions = {
-    sheet: CharacterSheet | undefined;
     content: SurfaceContent;
     bodyRef: RefObject<ViewInstance | null>;
 };
@@ -16,11 +14,10 @@ type UseSurfaceOptions = {
  * Keeps track of the sheet's one open surface and the control that gets focus when it closes. Its
  * `opening` changes whenever a control replaces what's open, even with the same surface.
  *
- * @param options.sheet - The character, whose status marks come and go while Status is open.
  * @param options.content - The surfaces there are.
  * @param options.bodyRef - What gets focus when the opener has gone and nothing replaces it.
  */
-export function useSurface({ sheet, content, bodyRef }: UseSurfaceOptions) {
+export function useSurface({ content, bodyRef }: UseSurfaceOptions) {
     const [opened, setOpened] = useState<(Opened & { opening: number }) | null>(null);
     const isOpen = useRef(false);
     const returnFocusTo = useRef<ViewInstance | null>(null);
