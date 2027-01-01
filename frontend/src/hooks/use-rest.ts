@@ -72,8 +72,7 @@ export function useRest(sheet: CharacterSheet) {
         // A preview is never used again, because only Rails knows whether it's still right.
         gcTime: 0,
         // Keeps the rows in place while the next preview of the same length loads.
-        placeholderData: (previous) =>
-            previous?.body.length === length ? previous : undefined,
+        placeholderData: (previous) => (previous?.body.length === length ? previous : undefined),
     });
     const outcome = query.data;
     // A change still being saved, such as a slot spent in Play, will make the preview out of date.
