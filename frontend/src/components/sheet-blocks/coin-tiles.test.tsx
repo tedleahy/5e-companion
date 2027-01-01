@@ -1,6 +1,7 @@
-import { render, screen, within } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 
 import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
+import { withSurfaces } from '@/test-utils/with-surfaces';
 import { setFontScale } from '@/test-utils/window';
 import { colors } from '@/theme';
 
@@ -93,5 +94,24 @@ describe('CoinTiles', () => {
         const tiles = [...screen.getAllByRole('button'), screen.getByTestId('coin-spacer', hidden)];
 
         for (const tile of tiles) expect(tile).toHaveStyle({ minWidth: 104 });
+    });
+
+    it('opens the money pad on its own coin, or chooses the coin in place', async () => {
+        const { money } = loadSheetFixture('brenna');
+        const open = jest.fn();
+        await render(withSurfaces(<CoinTiles money={money} />, open));
+        await fireEvent.press(screen.getByRole('button', { name: '30 Silver' }));
+
+        expect(open).toHaveBeenLastCalledWith('money', 'silver');
+
+        expect(screen.getByRole('button', { name: '30 Silver' })).toBeCollapsed();
+
+        const onSelect = jest.fn();
+        await screen.rerender(withSurfaces(<CoinTiles money={money} onSelect={onSelect} />, open));
+        await fireEvent.press(screen.getByRole('button', { name: '2 Platinum' }));
+
+        expect(onSelect).toHaveBeenCalledWith('platinum');
+
+        expect(open).toHaveBeenCalledTimes(1);
     });
 });

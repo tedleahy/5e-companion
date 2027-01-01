@@ -1,5 +1,7 @@
 import { render, screen, userEvent } from '@testing-library/react-native';
 
+import { colors } from '@/theme';
+
 import { PrimaryButton, SecondaryButton } from './buttons';
 
 describe('PrimaryButton', () => {
@@ -16,6 +18,19 @@ describe('PrimaryButton', () => {
         await userEvent.press(screen.getByRole('button', { name: 'Create character' }));
 
         expect(onPress).toHaveBeenCalledTimes(1);
+    });
+
+    it('is flat and does nothing while disabled', async () => {
+        const onPress = jest.fn();
+        await render(<PrimaryButton label="Enter an amount" disabled onPress={onPress} />);
+        const button = screen.getByRole('button', { name: 'Enter an amount' });
+        await userEvent.press(button);
+
+        expect(onPress).not.toHaveBeenCalled();
+
+        expect(button).toBeDisabled();
+
+        expect(button).toHaveStyle({ boxShadow: `inset 0 0 0 2px ${colors.rule}` });
     });
 });
 

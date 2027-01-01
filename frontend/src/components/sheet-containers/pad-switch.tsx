@@ -1,0 +1,159 @@
+import { useRef } from 'react';
+import { Platform, Pressable, StyleSheet, Text, View, type ViewInstance } from 'react-native';
+
+import { focusRings } from '@/components/focus-ring';
+import { HitArea, type HitSlop } from '@/components/hit-area';
+import { usePressFeedback } from '@/hooks/use-press-feedback';
+import { useTextScale } from '@/hooks/use-text-scale';
+import { colors, fonts } from '@/theme';
+
+type Option<Key extends string> = { key: Key; label: string };
+
+type PadSwitchProps<Key extends string> = {
+    role: 'tablist' | 'radiogroup';
+    label: string;
+    options: readonly Option<Key>[];
+    value: Key;
+    onChange: (key: Key) => void;
+    optionWidth: number;
+    onPlate?: boolean;
+};
+
+/**
+ * A row of choices in a pad, one of them always chosen. Enlarged text wraps it. On the web the arrow
+ * keys, Home and End move the choice, and Tab lands on the chosen one.
+ *
+ * @param props.role - `tablist` when the choice changes what's shown, such as the coin, or `radiogroup`
+ *   when it changes what the pad's action does, such as Gain or Spend.
+ * @param props.label - What's being chosen, for screen readers.
+ * @param props.options - The choices, in display order.
+ * @param props.value - The chosen one's key.
+ * @param props.onChange - Called with the key of the one the player chooses.
+ * @param props.optionWidth - The room the longest label needs at normal text size, in points.
+ * @param props.onPlate - Whether it's on the structural plate, as in a pad's header, not on a card.
+ *   Defaults to false.
+ */
+export function PadSwitch<Key extends string>({
+    role,
+    label,
+    options,
+    value,
+    onChange,
+    optionWidth,
+    onPlate = false,
+}: PadSwitchProps<Key>) {
+    const refs = useRef<Partial<Record<Key, ViewInstance | null>>>({});
+    const flexBasis = optionWidth * useTextScale(Infinity);
+    const chosen = options.findIndex(({ key }) => key === value);
+
+    const handleKeyDown = (event: { key: string; preventDefault: () => void }) => {
+        const to = {
+            ArrowRight: chosen + 1,
+            ArrowLeft: chosen - 1,
+            // In tabs these are left for scrolling.
+            ...(role === 'radiogroup' && { ArrowDown: chosen + 1, ArrowUp: chosen - 1 }),
+            Home: 0,
+            End: -1,
+        }[event.key];
+        if (to === undefined) return;
+
+        event.preventDefault();
+        const { key } = options[(to + options.length) % options.length];
+        onChange(key);
+        refs.current[key]?.focus();
+    };
+
+    return (
+        <View role={role} aria-label={label} style={styles.row}>
+            {options.map((option) => (
+                <OptionButton
+                    key={option.key}
+                    ref={(view) => {
+                        refs.current[option.key] = view;
+                    }}
+                    isTab={role === 'tablist'}
+                    label={option.label}
+                    selected={option.key === value}
+                    onPlate={onPlate}
+                    flexBasis={flexBasis}
+                    onPress={() => onChange(option.key)}
+                    onKeyDown={handleKeyDown}
+                />
+            ))}
+        </View>
+    );
+}
+
+type OptionButtonProps = {
+    ref: (view: ViewInstance | null) => void;
+    isTab: boolean;
+    label: string;
+    selected: boolean;
+    onPlate: boolean;
+    flexBasis: number;
+    onPress: () => void;
+    onKeyDown: (event: { key: string; preventDefault: () => void }) => void;
+};
+
+function OptionButton({
+    ref,
+    isTab,
+    label,
+    selected,
+    onPlate,
+    flexBasis,
+    onPress,
+    onKeyDown,
+}: OptionButtonProps) {
+    const { pressed, focusVisible, handlers } = usePressFeedback();
+    const [fill, ink] = LOOKS[onPlate ? 'plate' : 'card'][selected ? 'selected' : 'idle'];
+    // On Android a tabIndex of -1 would also stop TalkBack from pressing it.
+    const webProps =
+        Platform.OS === 'web' && ({ tabIndex: selected ? 0 : -1, onKeyDown } as object);
+
+    return (
+        <Pressable
+            ref={ref}
+            role={isTab ? 'tab' : 'radio'}
+            {...(isTab ? { 'aria-selected': selected } : { 'aria-checked': selected })}
+            hitSlop={HIT_SLOP}
+            onPress={onPress}
+            {...handlers}
+            {...webProps}
+            style={[
+                styles.option,
+                { flexBasis, backgroundColor: colors[fill] },
+                pressed && { boxShadow: `inset 0 0 0 2px ${colors[ink]}` },
+                focusVisible && (onPlate ? focusRings.plate : focusRings.card),
+            ]}
+        >
+            <HitArea hitSlop={HIT_SLOP} />
+            <Text
+                style={[
+                    onPlate ? styles.plateLabel : styles.cardLabel,
+                    selected && styles.selectedLabel,
+                    { color: colors[ink] },
+                ]}
+            >
+                {label}
+            </Text>
+        </Pressable>
+    );
+}
+
+/** Each option's fill and ink. */
+const LOOKS = {
+    plate: { idle: ['chipOnPlate', 'onStructural'], selected: ['card', 'structural'] },
+    card: { idle: ['chipOnPaper', 'dim'], selected: ['structural', 'onStructural'] },
+} as const;
+
+/** Brings a 34-point option up to 44. Wrapped rows meet halfway across the gap between them. */
+const HIT_SLOP: HitSlop = { top: 5, bottom: 5 };
+
+const styles = StyleSheet.create({
+    row: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 5, rowGap: 10 },
+    option: { flexGrow: 1, minHeight: 34, alignItems: 'center', justifyContent: 'center' },
+    plateLabel: { fontFamily: fonts.semiBold, fontSize: 12 },
+    cardLabel: { fontFamily: fonts.bold, fontSize: 12.5 },
+    selectedLabel: { fontFamily: fonts.bold },
+});

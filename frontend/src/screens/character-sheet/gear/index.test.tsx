@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { fireEvent, screen, within } from '@testing-library/react-native';
 import { AccessibilityInfo, Platform, StyleSheet, View } from 'react-native';
 
 import type { CharacterSheet, Item } from '@/api/character-sheet';
+import { renderWithQuery } from '@/test-utils/render-with-query';
 import { type Element, headings, texts } from '@/test-utils/sheet-queries';
 import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
 import { setWindow } from '@/test-utils/window';
@@ -73,7 +74,7 @@ function brennaWithTwoAttuned(): CharacterSheet {
 
 describe('GearTab', () => {
     it('starts with Money, its note and all five coins, zero included', async () => {
-        await render(<GearTab sheet={loadSheetFixture('brenna')} />);
+        await renderWithQuery(<GearTab sheet={loadSheetFixture('brenna')} />);
 
         expect(headings()[0]).toEqual(['Money', 2]);
 
@@ -91,7 +92,7 @@ describe('GearTab', () => {
 
     it('says Click on desktop and Tap below it, and keeps a search as the window resizes', async () => {
         await setWindow({ width: 1280 });
-        await render(<GearTab sheet={loadSheetFixture('brenna')} />);
+        await renderWithQuery(<GearTab sheet={loadSheetFixture('brenna')} />);
         await search('rope');
 
         expect(screen.getByText('Click to change')).toBeOnTheScreen();
@@ -104,7 +105,7 @@ describe('GearTab', () => {
     });
 
     it("shows Brenna's items grouped as frame 14 does, with Attuned's count", async () => {
-        await render(<GearTab sheet={loadSheetFixture('brenna')} />);
+        await renderWithQuery(<GearTab sheet={loadSheetFixture('brenna')} />);
 
         const expectedHeadings = [
             ['Money', 2],
@@ -145,7 +146,7 @@ describe('GearTab', () => {
     });
 
     it("shows Alarra's items as d16 does, with no Attuned", async () => {
-        await render(<GearTab sheet={loadSheetFixture('alarra')} />);
+        await renderWithQuery(<GearTab sheet={loadSheetFixture('alarra')} />);
 
         expect(headings().map(([title]) => title)).toEqual(['Money', 'Equipped', 'Carried']);
 
@@ -171,7 +172,7 @@ describe('GearTab', () => {
     });
 
     it("shows Thorn's items as d41 does, with the quantity after Handaxe", async () => {
-        await render(<GearTab sheet={loadSheetFixture('thorn')} />);
+        await renderWithQuery(<GearTab sheet={loadSheetFixture('thorn')} />);
 
         expect(headings().map(([title]) => title)).toEqual(['Money', 'Equipped', 'Carried']);
 
@@ -191,7 +192,7 @@ describe('GearTab', () => {
     });
 
     it('shows an attuned item only under Attuned, even when it is in a container', async () => {
-        await render(<GearTab sheet={brennaWithTwoAttuned()} />);
+        await renderWithQuery(<GearTab sheet={brennaWithTwoAttuned()} />);
 
         expect(texts(block('Attuned'))[1]).toBe('2 of 3');
 
@@ -214,7 +215,7 @@ describe('GearTab', () => {
             equipped: true,
             equipped_slot: 'belt',
         });
-        await render(<GearTab sheet={sheet} />);
+        await renderWithQuery(<GearTab sheet={sheet} />);
 
         expect(rows('Equipped')).toHaveLength(3);
 
@@ -222,7 +223,7 @@ describe('GearTab', () => {
     });
 
     it('puts a find field between Money and the groups', async () => {
-        await render(
+        await renderWithQuery(
             <View testID="tab">
                 <GearTab sheet={loadSheetFixture('brenna')} />
             </View>,
@@ -241,7 +242,7 @@ describe('GearTab', () => {
 
     it('offers the find field to a character with a single item', async () => {
         const sheet = loadSheetFixture('thorn');
-        await render(<GearTab sheet={{ ...sheet, items: sheet.items.slice(0, 1) }} />);
+        await renderWithQuery(<GearTab sheet={{ ...sheet, items: sheet.items.slice(0, 1) }} />);
 
         await search('chain');
 
@@ -253,7 +254,7 @@ describe('GearTab', () => {
     });
 
     it('keeps only the items whose name has the text, ignoring case and spaces around it', async () => {
-        await render(<GearTab sheet={loadSheetFixture('brenna')} />);
+        await renderWithQuery(<GearTab sheet={loadSheetFixture('brenna')} />);
 
         await search('  POTION ');
 
@@ -278,7 +279,7 @@ describe('GearTab', () => {
     });
 
     it('shows a match inside a container under it, without its other contents', async () => {
-        await render(<GearTab sheet={loadSheetFixture('brenna')} />);
+        await renderWithQuery(<GearTab sheet={loadSheetFixture('brenna')} />);
 
         await search('rope');
 
@@ -288,7 +289,7 @@ describe('GearTab', () => {
     });
 
     it('shows all of a container when its own name matches', async () => {
-        await render(<GearTab sheet={loadSheetFixture('brenna')} />);
+        await renderWithQuery(<GearTab sheet={loadSheetFixture('brenna')} />);
 
         await search('backpack');
 
@@ -316,7 +317,7 @@ describe('GearTab', () => {
                 summary: null,
             },
         );
-        await render(<GearTab sheet={sheet} />);
+        await renderWithQuery(<GearTab sheet={sheet} />);
 
         await search('garnet');
 
@@ -336,7 +337,7 @@ describe('GearTab', () => {
     });
 
     it("keeps Attuned's count at what the character has, whatever the search", async () => {
-        await render(<GearTab sheet={brennaWithTwoAttuned()} />);
+        await renderWithQuery(<GearTab sheet={brennaWithTwoAttuned()} />);
 
         await search('ring');
 
@@ -349,7 +350,7 @@ describe('GearTab', () => {
 
     it('says when nothing matches, tells the screen reader, and brings the items back when cleared', async () => {
         const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
-        await render(<GearTab sheet={loadSheetFixture('brenna')} />);
+        await renderWithQuery(<GearTab sheet={loadSheetFixture('brenna')} />);
 
         await search('zzz');
 
@@ -373,7 +374,7 @@ describe('GearTab', () => {
 
     it('keeps a live region mounted on the web, so the no-match message is read', async () => {
         jest.replaceProperty(Platform, 'OS', 'web');
-        await render(<GearTab sheet={loadSheetFixture('brenna')} />);
+        await renderWithQuery(<GearTab sheet={loadSheetFixture('brenna')} />);
         const region = screen.getByRole('status');
 
         await search('zzz');
@@ -384,7 +385,7 @@ describe('GearTab', () => {
     });
 
     it("doesn't carry a search over to another character, or back to the first", async () => {
-        await render(<GearTab sheet={loadSheetFixture('brenna')} />);
+        await renderWithQuery(<GearTab sheet={loadSheetFixture('brenna')} />);
 
         await search('zzz');
         await screen.rerender(<GearTab sheet={loadSheetFixture('alarra')} />);
@@ -401,7 +402,7 @@ describe('GearTab', () => {
     });
 
     it('shows Money alone for a character with no items', async () => {
-        await render(<GearTab sheet={{ ...loadSheetFixture('thorn'), items: [] }} />);
+        await renderWithQuery(<GearTab sheet={{ ...loadSheetFixture('thorn'), items: [] }} />);
 
         expect(headings()).toEqual([['Money', 2]]);
 
