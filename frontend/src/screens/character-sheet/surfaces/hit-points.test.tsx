@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
+import { Children, isValidElement, type ReactElement, type ReactNode } from 'react';
 
 import type { CharacterSheet } from '@/api/character-sheet';
 import { characterSheetQueryKey } from '@/api/characters';
@@ -168,7 +169,7 @@ describe('before anything is sent', () => {
             'past 0',
             {},
             '40',
-            'The 5 temporary hit points take the first 5. Brenna drops to 0/44 and falls unconscious. Concentration on Hex ends.',
+            'The 5 temporary hit points take the first 5. Brenna drops to 0/44 with none temporary and falls unconscious. Concentration on Hex ends.',
         ],
         [
             'at 0, with a temporary one',
@@ -456,7 +457,7 @@ describe('the save reminder', () => {
         await openPad();
         await take7();
         await press('End concentration');
-        await press('End concentration');
+        await press('Ending');
 
         expect(requests.slice(1).map(({ path, body }) => [path, body])).toEqual([
             [
@@ -522,6 +523,16 @@ describe('the save reminder', () => {
     });
 });
 
+/** Whether some of the elements given to a component as children have just this text. */
+function hasText(children: ReactNode, text: string): boolean {
+    return Children.toArray(children).some(
+        (child) =>
+            child === text ||
+            (isValidElement<{ children?: ReactNode }>(child) &&
+                hasText(child.props.children, text)),
+    );
+}
+
 describe('focus on the web', () => {
     it('goes to Keep when the reminder comes, and into the pad when it goes', async () => {
         const page = mockWebPage();
@@ -529,7 +540,11 @@ describe('focus on the web', () => {
             await openPad();
             await take7();
 
-            expect(page.focusedAttribute('data-testid')).toBe('keep-concentration');
+            const focused = page.focus.mock.contexts.at(-1) as unknown as ReactElement<{
+                children?: ReactNode;
+            }>;
+
+            expect(hasText(focused.props.children, 'Keep Hex')).toBe(true);
 
             await press('Keep Hex');
 

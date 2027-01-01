@@ -45,7 +45,11 @@ function describeFailure(failure: WriteFailure, sheet: CharacterSheet): FailureT
     const { mayBeSaved, before } = failure;
     const { kind, amount } = failure.body as HitPointsWrite;
     const now = sheet.hit_points;
-    if (mayBeSaved && kind === 'set_temporary' && now.temporary === amount) return null;
+    const was = before?.hit_points;
+    const sameCurrent = was?.current === now.current;
+    // The doubt can be about earlier damage or healing as well, which would have changed the current.
+    if (mayBeSaved && kind === 'set_temporary' && now.temporary === amount && sameCurrent)
+        return null;
 
     const [subject, wasNot, done] = {
         damage: [`${amount} damage`, "wasn't", 'applied'],
@@ -61,8 +65,7 @@ function describeFailure(failure: WriteFailure, sheet: CharacterSheet): FailureT
         return { lead: `${subject} ${wasNot} ${done}.`, detail, mayBeIncluded: false };
     }
 
-    const was = before?.hit_points;
-    const mayBeIncluded = was?.current !== now.current || was.temporary !== now.temporary;
+    const mayBeIncluded = !sameCurrent || was?.temporary !== now.temporary;
     return {
         lead: `${subject} may ${mayBeIncluded ? 'already' : 'not'} be ${done}.`,
         detail: `${failureReason(failure)}${mayBeIncluded ? ` ${has}, which may include the change.` : ''}`,
