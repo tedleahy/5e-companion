@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import {
     Keyboard,
     Platform,
@@ -64,6 +64,8 @@ export function AddCondition({
     const { height, fontScale } = useWindowDimensions();
     const [isNameFocused, setIsNameFocused] = useState(false);
     const isPhone = useBreakpoint() === 'phone';
+    // Crossing 720 replaces the field, which can go without saying that it has lost focus.
+    useEffect(() => () => setIsNameFocused(false), [isPhone]);
     const latestIsPhone = useRef(isPhone);
     useLayoutEffect(() => {
         latestIsPhone.current = isPhone;

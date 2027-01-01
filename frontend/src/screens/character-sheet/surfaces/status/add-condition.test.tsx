@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
+import { Platform } from 'react-native';
 
 import type { ActiveCondition } from '@/api/character-sheet';
 import { activeCondition } from '@/test-utils/active-condition';
@@ -6,6 +7,7 @@ import { holdRequests, stopHoldingRequests, type HeldRequest } from '@/test-util
 import { texts } from '@/test-utils/sheet-queries';
 import { mockWebPage } from '@/test-utils/web-page';
 import { setWindow } from '@/test-utils/window';
+import { colors } from '@/theme';
 
 import {
     addCondition,
@@ -239,6 +241,26 @@ it("doesn't take another end while it saves", async () => {
     await choose('Long rest');
 
     expect(addCondition().getByRole('radio', { checked: true })).toHaveAccessibleName('Long rest');
+});
+
+// Android replaces the field at 720, and the old one doesn't say that it lost focus.
+it("doesn't draw focus on the name after the phone is turned", async () => {
+    const platform = jest.replaceProperty(Platform, 'OS', 'android');
+    await openStatus({}, 390);
+    await openCustom('Slowed');
+    const field = () => nameField().parent;
+
+    expect(field()).toHaveStyle({ boxShadow: `inset 0 0 0 1.5px ${colors.rule}` });
+
+    await fireEvent(nameField(), 'focus');
+
+    expect(field()).toHaveStyle({ boxShadow: `inset 0 0 0 2px ${colors.structural}` });
+
+    await setWindow({ width: 820 });
+
+    expect(field()).toHaveStyle({ boxShadow: `inset 0 0 0 1.5px ${colors.rule}` });
+
+    platform.restore();
 });
 
 // Rails puts these in one condition. JavaScript ends a lowercase word with another sigma.
