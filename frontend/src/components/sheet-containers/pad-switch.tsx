@@ -125,13 +125,7 @@ function OptionButton({
     const hitSlop = isOutlined ? undefined : HIT_SLOP;
     // On Android a tabIndex of -1 would also stop TalkBack from pressing it.
     const webProps =
-        Platform.OS === 'web' &&
-        ({
-            tabIndex: selected ? 0 : -1,
-            onKeyDown,
-            // React Native Web drops a Pressable's `aria-disabled`, but writes it for this.
-            accessibilityDisabled: disabled,
-        } as object);
+        Platform.OS === 'web' && ({ tabIndex: selected ? 0 : -1, onKeyDown } as object);
 
     return (
         <Pressable
@@ -139,8 +133,8 @@ function OptionButton({
             role={isTab ? 'tab' : 'radio'}
             {...(isTab ? { 'aria-selected': selected } : { 'aria-checked': selected })}
             hitSlop={hitSlop}
-            // Natively disabled, it would lose focus.
-            aria-disabled={disabled}
+            // Natively disabled, it would lose focus. React Native Web drops the first, but reads the second.
+            {...{ 'aria-disabled': disabled, accessibilityDisabled: disabled }}
             onPress={onPress}
             {...handlers}
             {...webProps}
@@ -149,8 +143,8 @@ function OptionButton({
                 isOutlined && styles.outlined,
                 isOutlined && isWide && styles.wideOutlined,
                 { flexBasis, backgroundColor: colors[fill] },
+                pressed && { boxShadow: `inset 0 0 0 2px ${colors[ink]}` },
                 disabled && { boxShadow: `inset 0 0 0 1.5px ${colors.rule}` },
-                pressed && !disabled && { boxShadow: `inset 0 0 0 2px ${colors[ink]}` },
                 focusVisible && (look === 'plate' ? focusRings.plate : focusRings.card),
             ]}
         >
