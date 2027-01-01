@@ -163,6 +163,169 @@ describe('taking turns', () => {
         ]);
     });
 
+    describe('a count that is not saved', () => {
+        /** Brenna with a count of the ring at a version, as Rails would send her. */
+        function ringAt(current: number, lock_version: number) {
+            const resources = brenna.resources.map((resource) =>
+                resource.id === 'brenna-res-ring' ? { ...resource, current } : resource,
+            );
+            return { ...brenna, lock_version, resources };
+        }
+
+        const setRing = (current: number, lock_version = 0) =>
+            void writer.submit(RING, { lock_version, current });
+        const failure = () => writer.getState().failures[RING];
+
+        it('keeps the count that the first of several failed taps started from', async () => {
+            setRing(2);
+            setRing(1);
+            await respond(500, {});
+            await respond(200, ringAt(3, 0));
+            await respond(500, {});
+            await respond(200, ringAt(3, 0));
+
+            expect(failure()).toMatchObject({ from: 3, body: { current: 1 } });
+        });
+
+        it('keeps that count when another device changes it between the taps', async () => {
+            setRing(2);
+            await flush();
+            client.setQueryData(characterSheetQueryKey('brenna'), ringAt(4, 1));
+            setRing(1);
+            await respond(409, STALE);
+            await respond(200, ringAt(4, 1));
+
+            expect(failure()).toMatchObject({ reason: 'stale', from: 3, body: { current: 1 } });
+        });
+
+        it('starts from the count that an earlier tap saved', async () => {
+            setRing(2);
+            setRing(1);
+            await respond(200, ringAt(2, 1));
+            await respond(500, {});
+            await respond(200, ringAt(2, 1));
+
+            expect(failure()).toMatchObject({ from: 2, body: { current: 1 } });
+        });
+
+        it('starts from what this device had when another got in first', async () => {
+            setRing(2);
+            await respond(409, STALE);
+            await respond(200, ringAt(1, 1));
+
+            expect(failure()).toMatchObject({ reason: 'stale', from: 3, body: { current: 2 } });
+        });
+
+        it('is surely not saved when a tap after the lost one was saved', async () => {
+            setRing(2);
+            setRing(1);
+            await respond(500, {});
+            await respond(200, ringAt(3, 0));
+            setRing(0);
+            await respond(200, ringAt(1, 1));
+            await respond(422, {});
+
+            expect(failure()).toMatchObject({ reason: 'refused', from: 1, mayBeSaved: false });
+        });
+
+        it('says what made it, going by the last tap', async () => {
+            for (const [current, source] of [
+                [2, 'card'],
+                [1, 'card'],
+                [0, 'play'],
+            ] as const) {
+                void writer.submit(RING, { lock_version: 0, current }, source);
+            }
+            await respond(422, {});
+
+            expect(failure()).toMatchObject({ source: 'card', body: { current: 2 } });
+
+            await respond(422, {});
+
+            expect(failure()).toMatchObject({ source: 'play', body: { current: 0 } });
+        });
+
+        it('is saved after all when the sheet has it once its reply is lost', async () => {
+            const saved = writer.submit(RING, { lock_version: 0, current: 2 });
+            await flush();
+            await last().drop();
+            await respond(200, ringAt(2, 1));
+
+            expect(failure()).toBeUndefined();
+
+            expect(await saved).toMatchObject({ lock_version: 1 });
+        });
+
+        it('is saved after all when the sheet has it after a conflict', async () => {
+            // Chromium can send a save again by itself. Rails saves the first and refuses the second.
+            setRing(2);
+            await respond(409, STALE);
+            await respond(200, ringAt(2, 1));
+
+            expect(failure()).toBeUndefined();
+        });
+
+        it('is not sent again when another try finds it saved', async () => {
+            setRing(2);
+            await flush();
+            await last().drop();
+            await last().drop();
+
+            expect(failure()).toMatchObject({ reason: 'unreachable' });
+
+            setRing(2);
+            await respond(200, ringAt(2, 1));
+
+            expect(failure()).toBeUndefined();
+
+            expect(sent().filter(({ method }) => method === 'PATCH')).toHaveLength(1);
+        });
+
+        it('is saved after all when an ordinary refresh brings it', async () => {
+            setRing(2);
+            await flush();
+            await last().drop();
+            await last().drop();
+            client.setQueryData(characterSheetQueryKey('brenna'), ringAt(3, 1));
+
+            expect(failure()).toMatchObject({ reason: 'unreachable' });
+
+            client.setQueryData(characterSheetQueryKey('brenna'), ringAt(2, 2));
+
+            expect(failure()).toBeUndefined();
+        });
+
+        it('does not take a lost count for a later one that failed', async () => {
+            setRing(2);
+            await flush();
+            await last().drop();
+            await last().drop();
+            setRing(1);
+            await respond(200, ringAt(3, 0));
+            await respond(422, {});
+            client.setQueryData(characterSheetQueryKey('brenna'), ringAt(2, 1));
+
+            expect(failure()).toMatchObject({ reason: 'refused', body: { current: 1 } });
+        });
+
+        it('does not take the same count from another device for its own', async () => {
+            // The reply to the first 2 is lost, but the next save settles what the ring has.
+            setRing(2);
+            await flush();
+            await last().drop();
+            await respond(200, ringAt(3, 0));
+            setRing(4);
+            await respond(200, ringAt(4, 1));
+
+            // The tablet's sheet is already here, so this 2 is never sent.
+            client.setQueryData(characterSheetQueryKey('brenna'), ringAt(2, 2));
+            setRing(2, 1);
+            await flush();
+
+            expect(failure()).toMatchObject({ reason: 'stale', error: null });
+        });
+    });
+
     describe('when another device changes the same count between two taps', () => {
         /** Brenna once a tablet has spent a use of the ring too, from 3 to 2. */
         function ringUsedElsewhere() {
@@ -675,6 +838,153 @@ describe('when a change fails', () => {
         expect(writer.getState().failures.rest).toMatchObject({ reason: 'stale' });
 
         expect(requests).toHaveLength(1);
+    });
+});
+
+describe('a change to hit points or status that may have been saved', () => {
+    const damage = (amount: number, lock_version = 0) =>
+        writer.submit('hit_points', { lock_version, kind: 'damage', amount });
+    const exhaust = (level: number, lock_version = 0) =>
+        writer.submit('status', { lock_version, kind: 'set_exhaustion', level });
+    const failure = (target: 'hit_points' | 'status/exhaustion') =>
+        writer.getState().failures[target];
+
+    describe.each([
+        ['hit points', 'hit_points', () => damage(7)],
+        ['status', 'status/exhaustion', () => exhaust(2)],
+    ] as const)('%s', (_what, target, change) => {
+        /** Loses the change, and the fetch after it. */
+        async function loseChange() {
+            void change();
+            await drop();
+            await drop();
+        }
+        /** Another try, which finds a newer sheet and so isn't sent. */
+        async function tryAgain() {
+            void change();
+            await respond(200, { ...brenna, lock_version: 1 });
+        }
+
+        it('is still in doubt when another try finds a newer sheet', async () => {
+            await loseChange();
+
+            expect(failure(target)).toMatchObject({
+                reason: 'unreachable',
+                mayBeSaved: true,
+                before: brenna,
+            });
+
+            await tryAgain();
+
+            expect(sent().filter(({ method }) => method !== 'GET')).toHaveLength(1);
+
+            expect(failure(target)).toMatchObject({
+                reason: 'stale',
+                error: null,
+                mayBeSaved: true,
+                before: { lock_version: 0 },
+            });
+        });
+
+        it('is not in doubt once the player has dismissed it', async () => {
+            await loseChange();
+            writer.dismissFailure(target);
+            await tryAgain();
+
+            expect(failure(target)).toMatchObject({ reason: 'stale', mayBeSaved: false });
+        });
+
+        it.each([
+            ['refused', 422, { error: { code: 'invalid_input', message: 'No' } }],
+            ['saved', 200, { lock_version: 1 }],
+        ])('is not in doubt once another try is %s', async (_outcome, status, reply) => {
+            await loseChange();
+            void change();
+            await respond(200, brenna);
+            await respond(status, status === 200 ? { ...brenna, ...reply } : reply);
+
+            expect(failure(target)?.mayBeSaved).toBe(status === 200 ? undefined : false);
+
+            // The next one waits behind a lost spend, and is never sent.
+            const version = shown()!.lock_version;
+            void spendGold(5, version);
+            if (target === 'hit_points') void damage(3, version);
+            else void exhaust(4, version);
+            await drop();
+            await respond(200, { ...brenna, lock_version: 9 });
+
+            expect(failure(target)).toMatchObject({
+                reason: 'stale',
+                mayBeSaved: false,
+                before: { lock_version: version },
+            });
+        });
+    });
+
+    it('leaves later damage in doubt too, but not a different step of exhaustion', async () => {
+        void damage(7);
+        void damage(5);
+        await drop();
+        await respond(200, { ...brenna, lock_version: 1 });
+
+        expect(failure('hit_points')).toMatchObject({ body: { amount: 5 }, mayBeSaved: true });
+
+        void exhaust(2, 1);
+        void exhaust(3, 1);
+        await drop();
+        await respond(200, { ...brenna, lock_version: 2 });
+
+        expect(failure('status/exhaustion')).toMatchObject({
+            body: { level: 3 },
+            mayBeSaved: false,
+        });
+    });
+
+    it('leaves damage that was already waiting in doubt, even once it is dismissed', async () => {
+        void damage(7);
+        void damage(5);
+        await drop();
+        await drop();
+        writer.dismissFailure('hit_points');
+        await respond(200, { ...brenna, lock_version: 1 });
+
+        expect(failure('hit_points')).toMatchObject({ body: { amount: 5 }, mayBeSaved: true });
+    });
+
+    it('was surely not saved when the next one is, which settles status altogether', async () => {
+        void damage(7);
+        void damage(5);
+        await drop();
+        await respond(200, brenna);
+        await respond(200, { ...brenna, lock_version: 1 });
+
+        expect(failure('hit_points')).toMatchObject({ body: { amount: 7 }, mayBeSaved: false });
+
+        void exhaust(2, 1);
+        void exhaust(3, 1);
+        await drop();
+        await respond(200, { ...brenna, lock_version: 1 });
+        await respond(200, { ...brenna, lock_version: 2 });
+
+        expect(failure('status/exhaustion')).toBeUndefined();
+    });
+
+    it("keeps a custom condition's failure when the next one is saved", async () => {
+        const add = (name: string) =>
+            writer.submit('status', {
+                lock_version: 0,
+                kind: 'add_custom_condition',
+                name,
+                ends: { kind: 'by_hand', rounds: null },
+            });
+        void add('Slowed');
+        void add('Cursed');
+        await respond(422, { error: { code: 'invalid_input', message: 'No' } });
+        await respond(200, { ...brenna, lock_version: 1 });
+
+        expect(writer.getState().failures['status/custom_condition']).toMatchObject({
+            body: { name: 'Slowed' },
+        });
     });
 });
 

@@ -7,9 +7,9 @@ import { SlotGrid } from './slot-grid';
 
 beforeEach(() => setFontScale(1));
 
-const alarraSlots = loadSheetFixture('alarra').resources.filter(
-    ({ kind }) => kind === 'spell_slots',
-);
+const alarraSlots = loadSheetFixture('alarra')
+    .resources.filter(({ kind }) => kind === 'spell_slots')
+    .map((slot) => ({ ...slot, onChange: () => {}, failure: null }));
 
 const levels = () => screen.getAllByTestId('slot-level');
 

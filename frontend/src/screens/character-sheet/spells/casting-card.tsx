@@ -13,13 +13,14 @@ import { Heading } from '@/components/heading';
 import { NumberTiles } from '@/components/sheet-blocks/number-tiles';
 import { ResourceRow } from '@/components/sheet-blocks/resource-row';
 import { RowText } from '@/components/sheet-blocks/row-text';
+import type { Counter } from '@/hooks/use-counters';
 import { useStackedRows } from '@/hooks/use-text-scale';
 import { colors, offsetShadow, typography } from '@/theme';
 
 type CastingCardProps = {
     source: CastingSource;
     classes: SheetClass[];
-    resources: Resource[];
+    resources: Counter[];
     spells: Spell[];
     sideBySide?: boolean;
 };
@@ -49,7 +50,7 @@ export function CastingCard({
     const resourcesById = new Map(resources.map((resource) => [resource.id, resource]));
     const cardResources = source.resource_ids
         .map((id) => resourcesById.get(id))
-        .filter((resource): resource is Resource =>
+        .filter((resource): resource is Counter =>
             Boolean(resource && resource.kind !== 'spell_slots'),
         );
     const hasRows = source.preparation !== null || cardResources.length > 0;
@@ -90,6 +91,8 @@ export function CastingCard({
                             current={resource.current}
                             maximum={resource.maximum}
                             unlimited={resource.unlimited}
+                            onChange={resource.onChange}
+                            failure={resource.failure}
                             ruled={source.preparation !== null || index > 0}
                             summaryBelow={sideBySide}
                         />
