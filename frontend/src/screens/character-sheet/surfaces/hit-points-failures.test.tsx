@@ -187,6 +187,8 @@ describe('a change that failed after the pad closed', () => {
 
             expect(strips()).toEqual([`${MAY_BE_APPLIED}Dismiss`]);
 
+            expect(button('Dismiss the warning first')).toBeDisabled();
+
             expect(onSheet()).toHaveLength(1);
 
             await press('Dismiss');
