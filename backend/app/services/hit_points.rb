@@ -40,13 +40,15 @@ class HitPoints
     @expiry.end_effects(@rows, @expiry.due_on("hit_points_regained"))
   end
 
-  private
-
   # @param change [String] - What needs the value, to start the refusal with.
+  # @return [Integer] - Current hit points, which are never guessed.
+  # @raise [CharacterWrite::Invalid] - When they aren't recorded.
   def current(change)
     @character.current_hit_points ||
       raise(CharacterWrite::Invalid, "#{change} needs current hit points, and this character's aren't recorded.")
   end
+
+  private
 
   # SheetConditions#source recognises this source and trigger as the automatic one.
   def unconscious
