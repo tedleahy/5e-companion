@@ -171,6 +171,29 @@ const NOTES = (api) => `<!doctype html>
         });
     </script>`;
 
+/** Stands in for Rest. Each press previews a rest, then reads the sheet again. */
+const REST = (api) => `<!doctype html>
+    <h1></h1>
+    <button>Preview</button>
+    <p id="preview"></p>
+    <script>
+        const url = '${api}/api/v1/characters/brenna';
+        const load = async () => {
+            const { name, lock_version, exhaustion_level, resources } = await (await fetch(url)).json();
+            const dice = resources.find(({ kind }) => kind === 'hit_dice').current;
+            document.querySelector('h1').textContent =
+                name + ' ' + lock_version + ', exhaustion ' + exhaustion_level + ', dice ' + dice;
+        };
+        load();
+        document.querySelector('button').addEventListener('click', async () => {
+            const response = await fetch(url + '/rest/preview', { method: 'POST', body: '{}' });
+            const { length, lock_version, error } = await response.json();
+            document.querySelector('#preview').textContent =
+                error?.code ?? length + ' rest from ' + lock_version;
+            load();
+        });
+    </script>`;
+
 const sheet = { viewport: '390x812', route: '/characters/4', data: 'seeded', shows: 'Seeded' };
 let output;
 let railsRequests;
@@ -191,6 +214,7 @@ beforeEach(async () => {
     const app = await listen((request, response) => {
         response.setHeader('Content-Type', 'text/html');
         if (request.url.startsWith('/wide')) response.end(WIDE_SHEET);
+        else if (request.url.startsWith('/rest')) response.end(REST(api));
         else response.end(request.url.startsWith('/notes') ? NOTES(api) : APP(api));
     });
     servers = [rails.server, app.server];
@@ -538,6 +562,13 @@ describe('actions', () => {
             { route: undefined, actions: [press] },
             'actions and save need a route',
         ],
+        ['one preview', { previews: 'Rest', actions: [press] }, 'previews must be a list'],
+        ['a preview nobody has', { previews: ['Rest'], actions: [press] }, 'no rest called "Rest"'],
+        [
+            'no sheet to go stale',
+            { previews: ['stale'], actions: [press] },
+            'a stale preview needs "sheet"',
+        ],
         ['no sheet to save', { save: 'saved', actions: [press] }, 'save "saved" needs "sheet"'],
         ['actions on seeded data', { data: 'seeded', actions: [press] }, 'actions need fixtures'],
         [
@@ -551,6 +582,49 @@ describe('actions', () => {
         );
 
         expect(withWebBuild).not.toHaveBeenCalled();
+    });
+});
+
+describe('a rest', () => {
+    const LONG = 'food and drink lower exhaustion, and Hex ends on a long rest';
+    const SHORT = 'a staged roll of 6 and 5 heals to the maximum';
+    const rest = { viewport: '390x812', route: '/rest', data: 'fixtures' };
+    const press = (shows) => ({ press: 'Preview', shows });
+    const dice = (current) => ({ resources: { 'brenna-res-hit-dice': { current } } });
+
+    it('starts from the sheet the entry gives', async () => {
+        await capture([
+            {
+                ...rest,
+                frame: '74',
+                given: { exhaustion_level: 2, ...dice(3) },
+                shows: 'Brenna Duskhollow 0, exhaustion 2, dice 3',
+            },
+            { ...rest, frame: '12', shows: 'Brenna Duskhollow 0, exhaustion 0, dice 4' },
+        ]);
+
+        expect(railsRequests).toEqual([]);
+    });
+
+    it('is previewed in the order listed, and the last one again', async () => {
+        const own = { length: 'my own', changes: [] };
+        await capture([
+            {
+                ...rest,
+                frame: '75',
+                shows: 'Brenna Duskhollow 0, exhaustion 0, dice 4',
+                previews: [SHORT, 'stale', LONG, own],
+                sheet: dice(3),
+                actions: [
+                    press('short rest from 0'),
+                    press('stale_version'),
+                    press('long rest from 1'),
+                    press('my own rest from 1'),
+                ],
+            },
+        ]);
+
+        expect(railsRequests).toEqual([]);
     });
 });
 

@@ -67,8 +67,9 @@ export function WhatChanges({ rest, onFocusLost }: { rest: Rest; onFocusLost: ()
             ))}
             {recovery && (
                 <Text style={[restStyles.note, styles.splitNote]}>
-                    {recovery.total} hit dice come back in all. Taking one from a pool gives it to{' '}
-                    {recovery.pools.length === 2 ? 'the other' : 'another'}.
+                    {`${recovery.total} hit dice come back in all. Taking one from a pool gives it to ${
+                        recovery.pools.length === 2 ? 'the other' : 'another'
+                    }.`}
                 </Text>
             )}
             {unchanged.length > 0 && (
