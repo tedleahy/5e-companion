@@ -5,6 +5,7 @@ import type { CharacterSheet } from '@/api/character-sheet';
 import { MarkButton } from '@/components/marks';
 
 import { ConditionButton } from './condition-button';
+import type { PlateStatus } from './plate-control';
 
 type StatusMarksProps = {
     sheet: CharacterSheet;
@@ -24,6 +25,10 @@ type StatusMarksProps = {
  * @param props.children - Anything that follows the Condition button in the same row.
  */
 export function StatusMarks({ sheet, onConcentrationPress, style, children }: StatusMarksProps) {
+    const marks: PlateStatus[] = sheet.conditions.map(({ key }) => `condition:${key}` as const);
+    if (sheet.exhaustion_level > 0) marks.push('exhaustion');
+    if (sheet.inspiration) marks.push('inspiration');
+
     return (
         <View style={[styles.marks, style]}>
             {sheet.conditions.map((condition) => (
@@ -65,7 +70,7 @@ export function StatusMarks({ sheet, onConcentrationPress, style, children }: St
                     plateStatus="inspiration"
                 />
             ) : null}
-            <ConditionButton />
+            <ConditionButton marks={marks} />
             {children}
         </View>
     );

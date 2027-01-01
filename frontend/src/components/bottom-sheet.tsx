@@ -8,6 +8,7 @@ import { colors, fonts } from '@/theme';
 import { useReturnFocus } from './sheet-containers/focus';
 import { ModalPortal } from './sheet-containers/modal-portal';
 import type { SurfaceFooter } from './sheet-containers/surface-page';
+import { useScrollPlace } from './sheet-containers/use-scroll-place';
 
 /** Space left showing above a tall bottom sheet so the dimmed page stays visible, in points. */
 const SHEET_TOP_CLEARANCE = 96;
@@ -50,6 +51,7 @@ function OpenBottomSheet({
     children,
 }: Omit<BottomSheetProps, 'open'>) {
     const dismiss = useReturnFocus(returnFocusTo, onClose);
+    const scrollPlace = useScrollPlace();
     // Read here because the native modal's window has no safe area provider.
     const bottom = useContext(SafeAreaInsetsContext)?.bottom ?? 0;
 
@@ -62,6 +64,7 @@ function OpenBottomSheet({
                 >
                     <Text style={styles.title}>{subtitle ?? title}</Text>
                     <ScrollView
+                        {...scrollPlace}
                         testID="bottom-sheet-body"
                         style={styles.body}
                         contentContainerStyle={styles.bodyContent}

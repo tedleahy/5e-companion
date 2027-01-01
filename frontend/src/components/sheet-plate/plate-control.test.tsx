@@ -49,16 +49,18 @@ describe('plate control names', () => {
 
         await setWindow({ height: 390 });
 
-        expect(controls()).toEqual(['back', marks[0], 'hit-points', ...RAIL, 'rest', 'menu']);
+        const shortMarks = marks.filter((mark) => mark !== 'status:inspiration');
+
+        expect(controls()).toEqual(['back', ...shortMarks, 'hit-points', ...RAIL, 'rest', 'menu']);
     });
 
     it("leaves out what the phone's compact plate drops", async () => {
         await render(<CompactSheetPlate sheet={BRENNA} testID="plate" />);
 
-        expect(controls()).toEqual(['back', 'concentration', 'hit-points', 'armor']);
+        expect(controls()).toEqual(['back', 'concentration', 'condition', 'hit-points', 'armor']);
     });
 
-    it('tells status marks apart, except where one stands for several', async () => {
+    it('tells status marks apart, and the one that stands for several', async () => {
         const poisoned = activeCondition('poisoned', 'Poisoned');
         const sheet: CharacterSheet = { ...THORN, conditions: [poisoned], exhaustion_level: 2 };
         const statuses = () => controls().filter((name) => name?.startsWith('status'));
@@ -73,7 +75,7 @@ describe('plate control names', () => {
 
         await render(<CompactSheetPlate sheet={sheet} testID="plate" />);
 
-        expect(statuses()).toEqual(['status']);
+        expect(statuses()).toEqual(['status:several']);
 
         for (const [change, status] of [
             [{ exhaustion_level: 0 }, 'status:condition:poisoned'],

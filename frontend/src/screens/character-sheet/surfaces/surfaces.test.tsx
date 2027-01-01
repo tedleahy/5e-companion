@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
-import { AccessibilityInfo, BackHandler, Platform, StyleSheet } from 'react-native';
+import { AccessibilityInfo, BackHandler, Platform, ScrollView, StyleSheet } from 'react-native';
 
 import { SurfaceExercise } from '@/screens/component-library-surfaces';
 import { activeCondition } from '@/test-utils/active-condition';
@@ -37,7 +37,7 @@ const press = async (name: string | RegExp) => fireEvent.press(button(name));
 /** The open surfaces that can be reached, innermost last. */
 const dialogs = () =>
     screen
-        .queryAllByLabelText(/^(Hit points|Status|Add condition|Rest|Roll)$/)
+        .queryAllByLabelText(/^(Hit points|Status|Rest|Roll)$/)
         .filter(({ props }) => props.role === 'dialog');
 const surfaces = () => dialogs().map(({ props }) => props['aria-label']);
 /** Reports that the phone's modal on top has opened, as Android and iOS do. */
@@ -71,9 +71,9 @@ describe('opening a surface', () => {
                       ['Poisoned, open status', 'Status'],
                       ['Exhaustion 1, open status', 'Status'],
                       ['Inspired, open status', 'Status'],
-                      [CONDITION, 'Status'],
                   ] as [string | RegExp, string][])
                 : ([[/^Poisoned \+1/, 'Status']] as [RegExp, string][])),
+            [CONDITION, 'Status'],
             ...(plate === 'compact' ? [] : ([['Rest', 'Rest']] as [string, string][])),
         ];
 
@@ -92,6 +92,10 @@ describe('opening a surface', () => {
 
             expect(control.props.accessibilityState.expanded).toBe(true);
 
+            const ringed = { expanded: true, includeHiddenElements: true };
+
+            expect(screen.getAllByRole('button', ringed)).toHaveLength(1);
+
             expect(control).toHaveStyle({ boxShadow: expect.stringMatching(/^inset/) });
 
             await fireEvent.press(screen.getByRole('button', { name: /^(Close|Back)$/ }));
@@ -109,11 +113,11 @@ describe('opening a surface', () => {
         expect(surfaces()).toEqual([]);
     });
 
-    it('does nothing in the player app until a pad is registered', async () => {
+    it('does nothing in the player app until a control has a real pad', async () => {
         await setWindow({ width: 390 });
         await renderWithQuery(<CharacterSheetScreen id="brenna" />);
         await settle();
-        for (const name of ['Rest', CONDITION]) await press(name);
+        await press('Rest');
 
         expect(surfaces()).toEqual([]);
     });
@@ -336,26 +340,165 @@ describe('a resize with a surface open', () => {
 
         expect(screen.getByRole('tab', { name: 'Gear' })).toBeSelected();
 
-        await press(CONDITION);
+        await press('Rest');
         await showModal();
-        await press('Custom');
-        await fireEvent.changeText(screen.getByLabelText('Name'), 'Slowed');
+        await press('Roll 2d8');
+        await fireEvent.changeText(screen.getByLabelText('Total'), '9');
         await setWindow({ width: 820 });
 
-        expect(surfaces()).toEqual(['Add condition']);
+        expect(surfaces()).toEqual(['Roll']);
 
-        expect(screen.getByLabelText('Name')).toHaveDisplayValue('Slowed');
+        expect(screen.getByLabelText('Total')).toHaveDisplayValue('9');
 
         // Opening both at once could put the first pad on top.
         await setWindow({ width: 390 });
 
-        expect(surfaces()).toEqual(['Status']);
+        expect(surfaces()).toEqual(['Rest']);
 
         await showModal();
 
-        expect(surfaces()).toEqual(['Status', 'Add condition']);
+        expect(surfaces()).toEqual(['Rest', 'Roll']);
 
-        expect(screen.getByLabelText('Name')).toHaveDisplayValue('Slowed');
+        expect(screen.getByLabelText('Total')).toHaveDisplayValue('9');
+    });
+});
+
+describe("a pad's place across 720", () => {
+    const BODIES = { 390: 'bottom-sheet-body', 820: 'surface-body' } as const;
+    /** What the scroller's handlers get once it has a size. */
+    const layOut = async (width: keyof typeof BODIES, height: number, content: number) => {
+        const body = screen.getByTestId(BODIES[width]);
+        await fireEvent(body, 'layout', { nativeEvent: { layout: { width, height } } });
+        await fireEvent(body, 'contentSizeChange', width, content);
+    };
+    /** Reports a scroller as 400 points tall with 900 to show, on a phone, or 300 with 500 in a panel. */
+    const scroll = (width: keyof typeof BODIES, y: number, measuredWidth: number = width) =>
+        fireEvent(screen.getByTestId(BODIES[width]), 'scroll', {
+            nativeEvent: {
+                contentOffset: { y },
+                contentSize: { height: width === 390 ? 900 : 500 },
+                layoutMeasurement: { width: measuredWidth, height: width === 390 ? 400 : 300 },
+            },
+        });
+    it('is as far down as it was, though the text wraps differently', async () => {
+        const moves: number[] = [];
+        const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(function (
+            this: { props: { testID?: string } },
+            options,
+        ) {
+            // The page behind scrolls too.
+            if (this.props.testID !== 'sheet-scroll') moves.push((options as { y: number }).y);
+        });
+        await open(390);
+        await press(/^31\/44/);
+        await layOut(390, 400, 900);
+        await scroll(390, 250);
+        // Android cuts the old scroller short as the window changes, before the panel replaces it.
+        await scroll(390, 500, 820);
+        await setWindow({ width: 820 });
+        // The panel is measured under the phone's plate first.
+        await layOut(820, 100, 500);
+        await layOut(820, 300, 500);
+
+        expect(moves).toEqual([200, 100]);
+
+        // Android rounds to whole pixels, which would lose the place where there's little to scroll.
+        await scroll(820, 100.4);
+        await setWindow({ width: 390 });
+        await layOut(390, 400, 900);
+
+        expect(moves.at(-1)).toBe(250);
+
+        // From here on the player moves it, and its size can change.
+        await scroll(390, 300);
+        await layOut(390, 350, 1000);
+
+        expect(moves).toHaveLength(3);
+
+        await press('Close');
+        await press(/^31\/44/);
+        await layOut(390, 400, 900);
+
+        expect(moves).toHaveLength(3);
+
+        scrollTo.mockRestore();
+    });
+
+    it('stays put as its contents grow before the player scrolls', async () => {
+        const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => {});
+        await open(390);
+        await press(/^31\/44/);
+        await layOut(390, 400, 900);
+        await scroll(390, 250);
+        await setWindow({ width: 820 });
+        await layOut(820, 300, 500);
+        scrollTo.mockClear();
+        await fireEvent(screen.getByTestId('surface-body'), 'contentSizeChange', 820, 700);
+
+        expect(scrollTo).not.toHaveBeenCalled();
+
+        scrollTo.mockRestore();
+    });
+});
+
+// The first key pressed in a modal makes Android focus something in the page behind it too.
+describe('the page behind a pad, on Android', () => {
+    // Jest's views all share this one.
+    const { setNativeProps } = ScrollView.prototype as unknown as { setNativeProps: jest.Mock };
+    /** Whether the page would scroll to what Android focuses in it, as it was last told. */
+    const follows = () =>
+        setNativeProps.mock.calls
+            .map(([change]) => change.scrollsChildToFocus)
+            .filter((value) => value !== undefined)
+            .at(-1);
+    let platform: { restore: () => void };
+    beforeEach(() => {
+        platform = jest.replaceProperty(Platform, 'OS', 'android');
+        setNativeProps.mockClear();
+    });
+    afterEach(() => platform.restore());
+
+    it("doesn't follow focus until the pad has gone", async () => {
+        await open(820);
+        await press(/^31\/44/);
+
+        expect(follows()).toBe(false);
+
+        // Crossing 720 gives the pad another container.
+        await setWindow({ width: 390 });
+
+        expect(follows()).toBe(false);
+
+        // Nothing gets focus back this way.
+        await setWindow({ width: 820 });
+        await fireEvent.press(screen.getByRole('tab', { name: 'Gear' }));
+
+        expect(surfaces()).toEqual([]);
+
+        expect(follows()).toBe(true);
+    });
+
+    it.each([390, 820])("doesn't follow focus while one pad is left, at %i", async (width) => {
+        // Giving focus back takes a couple of frames.
+        const close = async (name: string) => {
+            await press(name);
+            await act(() => jest.advanceTimersByTimeAsync(50));
+        };
+        await open(width);
+        await press('Rest');
+        await showModal();
+        await press('Roll 2d8');
+        await close('Use this roll');
+
+        expect(surfaces()).toEqual(['Rest']);
+
+        expect(follows()).toBe(false);
+
+        await close(width === 390 ? 'Back' : 'Close');
+
+        expect(surfaces()).toEqual([]);
+
+        expect(follows()).toBe(true);
     });
 });
 
@@ -376,29 +519,6 @@ describe('a nested surface', () => {
         expect(surfaces()).toEqual(['Rest']);
 
         expect(screen.getByText('Rolled 11')).toBeOnTheScreen();
-    });
-
-    it('adds one mark for each condition name, and none for a blank one', async () => {
-        await open(820);
-        const add = async (name: string) => {
-            await press(CONDITION);
-            await press('Custom');
-            await fireEvent.changeText(screen.getByLabelText('Name'), name);
-            await press(/^Add/);
-        };
-        await add('Slowed');
-        await press('Close');
-        await add('slowed');
-        await press('Close');
-
-        expect(screen.getAllByRole('button', { name: /slowed, open status/i })).toHaveLength(1);
-
-        await add('  ');
-
-        // Still there, waiting for a name.
-        expect(surfaces()).toEqual(['Add condition']);
-
-        expect(screen.getAllByRole('button', { name: /, open status$/ })).toHaveLength(4);
     });
 
     it('closes first for Android Back', async () => {
@@ -468,19 +588,6 @@ describe('focus on the web', () => {
         expect(control()).toBe('condition');
     });
 
-    it('goes to Condition when the mark that opened Status has gone', async () => {
-        await open(820);
-        await pressFocused('[data-plate-status="inspiration"]', 'Inspired, open status');
-        await press('Spend inspiration');
-        await settle();
-
-        expect(isExpanded(CONDITION)).toBe(true);
-
-        await press('Close');
-
-        expect(control()).toBe('condition');
-    });
-
     it('goes into Status again when another control opens it', async () => {
         await open(820);
         await pressFocused('[data-plate-status="inspiration"]', 'Inspired, open status');
@@ -490,13 +597,7 @@ describe('focus on the web', () => {
 
         expect(isExpanded(CONDITION)).toBe(true);
 
-        // With Add condition over it, too.
-        await press('Custom');
         await pressFocused('[data-plate-status="exhaustion"]', 'Exhaustion 1, open status');
-
-        expect(surfaces()).toEqual(['Status']);
-
-        expect(page.focusedAttribute('aria-label')).toBe('Close');
 
         await pressEscape();
 
@@ -505,52 +606,51 @@ describe('focus on the web', () => {
         expect(page.focusedAttribute('data-plate-status')).toBe('exhaustion');
     });
 
-    it('stays where it is when the opener is pressed again or its mark goes', async () => {
+    it('goes into a surface again when another control replaces it and what it opened', async () => {
         await open(820);
-        await pressFocused('[data-plate-status="inspiration"]', 'Inspired, open status');
-        await press('Custom');
-        await pressFocused('[data-plate-status="inspiration"]', 'Inspired, open status');
+        await pressFocused('[data-plate-control="rest"]', 'Rest');
+        await press('Roll 2d8');
+        await pressFocused('[data-plate-control="hit-points"]', /^31\/44/);
 
-        expect(surfaces().at(-1)).toBe('Add condition');
+        expect(surfaces()).toEqual(['Hit points']);
 
-        expect(page.focusedAttribute('data-plate-status')).toBe('inspiration');
-
-        await pressEscape();
-        page.blur();
-        await press('Spend inspiration');
-        await settle();
-
-        // Opening it again would have moved focus to Close.
-        expect(page.focusedAttribute('aria-label')).toBeNull();
+        expect(page.focusedAttribute('aria-label')).toBe('Close');
     });
 
-    it('goes to the one mark on a compact plate, whichever mark opened Status', async () => {
+    it('stays where it is when the opener is pressed again', async () => {
+        await open(820);
+        await pressFocused('[data-plate-control="rest"]', 'Rest');
+        await press('Roll 2d8');
+        await pressFocused('[data-plate-control="rest"]', 'Rest');
+
+        expect(surfaces().at(-1)).toBe('Roll');
+
+        expect(control()).toBe('rest');
+    });
+
+    it.each([
+        ['at a normal text size, where another mark shows', 1],
+        ['at double text size, where no mark does', 2],
+    ])('goes to the plus on a compact plate without the opener, %s', async (_when, fontScale) => {
         await setWindow({ height: 812 });
         await open(390);
         await pressFocused('[data-plate-status="exhaustion"]', 'Exhaustion 1, open status');
-        await setWindow({ width: 844, height: 390 });
+        await setWindow({ width: 844, height: 390, fontScale });
 
-        expect(isExpanded(/^Poisoned \+1/)).toBe(true);
+        expect(screen.getAllByRole('button', { expanded: true })).toEqual([button(CONDITION)]);
 
-        await press('Custom');
-        await press(/^Poisoned \+1/);
+        await press('Close');
 
-        // It already stands for what's open.
-        expect(surfaces().at(-1)).toBe('Add condition');
-
-        await pressEscape();
-        await pressEscape();
-
-        expect(control()).toBe('status');
+        expect(control()).toBe('condition');
     });
 
     it('stays in the sheet when nothing replaces the opener', async () => {
-        await setWindow({ height: 390 });
-        await open(844);
-        await pressFocused('[data-plate-control="status"]', /^Poisoned \+1/);
-        // The compact plate has no room for a mark at this text size.
-        await setWindow({ fontScale: 2 });
-        await press('Close');
+        await setWindow({ height: 812 });
+        await open(390);
+        await pressFocused('[data-plate-control="rest"]', 'Rest');
+        // The phone's compact plate has no Rest.
+        await shrinkPlate();
+        await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
 
         expect(page.focusedAttribute('data-testid')).toBe('sheet-body');
     });

@@ -1,4 +1,4 @@
-import { use, useState, type ReactNode, type RefObject } from 'react';
+import { use, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Platform, type ViewInstance } from 'react-native';
 
 import { BottomSheet } from '@/components/bottom-sheet';
@@ -8,6 +8,7 @@ import { useBreakpoint } from '@/hooks/use-breakpoint';
 import { PushedScreen } from './pushed-screen';
 import { ModalTurnContext, SurfaceContext } from './surface-context';
 import type { SurfaceFooter } from './surface-page';
+import { ScrollPlaceContext } from './use-scroll-place';
 
 type SheetSurfaceProps = {
     phone: 'sheet' | 'push';
@@ -24,7 +25,7 @@ type SheetSurfaceProps = {
 /**
  * The container for a pad on the character sheet: a bottom sheet or a push below 720 points wide, and
  * a side panel from there. Crossing 720 swaps the container and remounts what's in it, so keep what
- * the player enters in the component that renders this.
+ * the player enters in the component that renders this. It opens as far down as it was.
  *
  * @param props.phone - Which container a phone gets. A push has room for `headerExtra`.
  * @param props.title - The heading, and the dialog's name for screen readers.
@@ -54,6 +55,7 @@ export function SheetSurface({
     const wide = useBreakpoint() !== 'phone';
     const { canShow } = use(ModalTurnContext);
     const [isShown, setIsShown] = useState(false);
+    const scrollPlace = useRef(0);
     // iOS can only present a modal from inside the one that's open. Elsewhere it goes alongside, which
     // keeps it mounted across 720 points.
     const isInside = Platform.OS === 'ios' && !wide;
@@ -66,7 +68,7 @@ export function SheetSurface({
     );
 
     return (
-        <>
+        <ScrollPlaceContext value={scrollPlace}>
             <ModalTurnContext value={{ canShow, onShownChange: setIsShown }}>
                 {wide ? (
                     <SidePanel
@@ -92,6 +94,6 @@ export function SheetSurface({
                 )}
             </ModalTurnContext>
             {!isInside && nestedPad}
-        </>
+        </ScrollPlaceContext>
     );
 }

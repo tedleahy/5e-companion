@@ -850,8 +850,8 @@ describe('a change to hit points or status that may have been saved', () => {
         writer.getState().failures[target];
 
     describe.each([
-        ['hit points', 'hit_points', () => damage(7)],
-        ['status', 'status/exhaustion', () => exhaust(2)],
+        ['hit points', 'hit_points', (version?: number) => damage(7, version)],
+        ['status', 'status/exhaustion', (version?: number) => exhaust(2, version)],
     ] as const)('%s', (_what, target, change) => {
         /** Loses the change, and the fetch after it. */
         async function loseChange() {
@@ -881,6 +881,24 @@ describe('a change to hit points or status that may have been saved', () => {
             expect(failure(target)).toMatchObject({
                 reason: 'stale',
                 error: null,
+                mayBeSaved: true,
+                before: { lock_version: 0 },
+            });
+        });
+
+        it('keeps the sheet from before the first try when the next is lost too', async () => {
+            await loseChange();
+            const newer = { ...brenna, lock_version: 1 };
+            client.setQueryData(characterSheetQueryKey('brenna'), newer);
+            void change(1);
+            await respond(200, newer);
+            await drop();
+            await respond(200, newer);
+
+            expect(sent().filter(({ method }) => method !== 'GET')).toHaveLength(2);
+
+            expect(failure(target)).toMatchObject({
+                reason: 'unconfirmed',
                 mayBeSaved: true,
                 before: { lock_version: 0 },
             });

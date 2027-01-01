@@ -64,7 +64,6 @@ type MarkButtonProps = {
     label: string;
     tone?: MarkTone;
     'aria-label': string;
-    standsForAll?: boolean;
     onPlate?: boolean;
     plateControl?: PlateControl;
     plateStatus?: PlateStatus;
@@ -79,7 +78,6 @@ type MarkButtonProps = {
  * @param props.label - Short visible status text.
  * @param props.tone - Ink role for border, text, and pressed inset ring. Defaults to `ok`.
  * @param props['aria-label'] - Accessible name including the visible text and what pressing opens.
- * @param props.standsForAll - Whether it's the plate's only way to Status, as `useOpener` takes it.
  * @param props.onPlate - Whether the mark sits on the structural plate and needs a light focus ring.
  * @param props.plateControl - Which header plate control the mark is, so focus can follow it when the
  *   plates swap. A `status` mark opens the sheet's Status. Leave unset off the plates.
@@ -94,7 +92,6 @@ export function MarkButton({
     label,
     tone = 'ok',
     'aria-label': ariaLabel,
-    standsForAll,
     onPlate = true,
     plateControl,
     plateStatus,
@@ -103,7 +100,7 @@ export function MarkButton({
 }: MarkButtonProps) {
     const { pressed, focusVisible, handlers } = usePressFeedback();
     const opensStatus = plateControl === 'status';
-    const { expanded, openerProps } = useOpener('status', plateStatus, standsForAll);
+    const { expanded, openerProps } = useOpener('status', plateStatus);
     const { border, ink } = TONE_COLORS[tone];
 
     return (

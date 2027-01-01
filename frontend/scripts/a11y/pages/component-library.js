@@ -58,6 +58,7 @@ const BATCHES = [
             'CoinTiles',
             'PadSwitch',
             'AmountPad',
+            'StepButton',
             'NumberTiles',
             'ItemRow',
             'LabeledValues',

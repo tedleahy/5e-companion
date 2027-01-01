@@ -56,13 +56,11 @@ export const ModalTurnContext = createContext<{
  *
  * @param surface - What it opens.
  * @param control - Which control it is, when several open the same surface.
- * @param standsForAll - Whether it's the only control for the surface here, so it counts as the opener
- *   whichever one was pressed. Defaults to false.
  * @returns `expanded`, whether its surface is open, and `openerProps` for its `Pressable`.
  */
-export function useOpener(surface: SurfaceName, control?: string, standsForAll = false) {
+export function useOpener(surface: SurfaceName, control?: string) {
     const { opened, open, openerRef } = use(SurfaceContext);
-    const expanded = opened?.surface === surface && (standsForAll || opened.control === control);
+    const expanded = opened?.surface === surface && opened.control === control;
 
     return {
         expanded,

@@ -17,7 +17,9 @@ const LENGTHS = [
     { key: 'none', label: 'No rest' },
 ] as const;
 
-function RestSwitch({ role }: { role: 'tablist' | 'radiogroup' }) {
+type RestSwitchProps = { role: 'tablist' | 'radiogroup'; outlined?: boolean };
+
+function RestSwitch({ role, outlined }: RestSwitchProps) {
     const [value, setValue] = useState<(typeof LENGTHS)[number]['key']>('short');
     return (
         <PadSwitch
@@ -28,6 +30,7 @@ function RestSwitch({ role }: { role: 'tablist' | 'radiogroup' }) {
             onChange={setValue}
             optionWidth={70}
             onPlate={role === 'tablist'}
+            outlined={outlined}
         />
     );
 }
@@ -49,6 +52,24 @@ describe('PadSwitch', () => {
 
         expect(screen.getByRole(option, { name: 'Long rest' })).toHaveStyle({
             backgroundColor: fill,
+        });
+    });
+
+    it.each([
+        ['phone', 390, 44],
+        ['tablet', 820, 56],
+    ])('can outline its choices, on a %s', async (_breakpoint, width, minHeight) => {
+        await setWindow({ width, fontScale: 1 });
+        await render(<RestSwitch role="radiogroup" outlined />);
+
+        expect(screen.getByRole('radio', { name: 'Long rest' })).toHaveStyle({
+            minHeight,
+            backgroundColor: colors.card,
+            boxShadow: `inset 0 0 0 1.5px ${colors.structural}`,
+        });
+
+        expect(screen.getByRole('radio', { name: 'Short rest' })).toHaveStyle({
+            backgroundColor: colors.structural,
         });
     });
 

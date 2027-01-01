@@ -240,7 +240,7 @@ describe('WideSheetPlate in a short window', () => {
 
         await fireEvent.press(screen.getByRole('button', { name: /^Poisoned \+1\./ }));
 
-        expect(openSurface.mock.calls).toEqual([['status', undefined]]);
+        expect(openSurface.mock.calls).toEqual([['status', 'several']]);
     });
 
     it('has the Condition button where there is no mark to show', async () => {
@@ -258,26 +258,13 @@ describe('WideSheetPlate in a short window', () => {
         expect(openSurface.mock.calls).toEqual([['status', undefined]]);
     });
 
-    it.each([
-        ['mark', BRENNA, /^Concentrating on Hex/],
-        ['Condition button', THORN, /^Condition\./],
-    ])('leaves the %s out above a text size of 1.3', async (_part, sheet, name) => {
-        await setWindow({ height: 390, fontScale: 1.3 });
-        await render(<WideSheetPlate sheet={sheet} />);
-
-        expect(screen.getByRole('button', { name })).toBeOnTheScreen();
-
-        await setWindow({ fontScale: 1.31 });
-
-        expect(screen.queryByRole('button', { name })).toBeNull();
-    });
-
     it('runs the handler for each control', async () => {
         await setWindow({ height: 390 });
         const pressed = await pressEveryButton();
 
         expect(pressed).toEqual([
             'concentration',
+            'status',
             'hit-points',
             'armor',
             'initiative',

@@ -33,13 +33,6 @@ describe('CompactSheetPlate', () => {
         expect(screen.getByRole('button', { name: /^Concentrating on Hex/ })).toBeOnTheScreen();
     });
 
-    it('leaves out the status mark above a text size of 1.3', async () => {
-        await setFontScale(1.5);
-        await render(<CompactSheetPlate sheet={loadSheetFixture('brenna')} />);
-
-        expect(screen.queryByRole('button', { name: /^Concentrating on Hex/ })).toBeNull();
-    });
-
     it('renders Back to /, first name, concentration mark, compact HP with temp, and compact AC', async () => {
         const brenna = loadSheetFixture('brenna');
         const onConcentrationPress = jest.fn();
@@ -156,7 +149,7 @@ describe('CompactSheetPlate', () => {
 
         expect(screen.getByText('Inspired')).toBeOnTheScreen();
 
-        // None active -> no status mark.
+        // None active -> no status mark, which leaves room for the whole Condition control.
         brenna.inspiration = false;
         await rerender(<CompactSheetPlate sheet={{ ...brenna }} />);
 

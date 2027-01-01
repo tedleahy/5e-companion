@@ -3,6 +3,7 @@ import { Platform, Pressable, StyleSheet, Text, View, type ViewInstance } from '
 
 import { focusRings } from '@/components/focus-ring';
 import { HitArea, type HitSlop } from '@/components/hit-area';
+import { useBreakpoint } from '@/hooks/use-breakpoint';
 import { usePressFeedback } from '@/hooks/use-press-feedback';
 import { useTextScale } from '@/hooks/use-text-scale';
 import { colors, fonts } from '@/theme';
@@ -17,6 +18,7 @@ type PadSwitchProps<Key extends string> = {
     onChange: (key: Key) => void;
     optionWidth: number;
     onPlate?: boolean;
+    outlined?: boolean;
 };
 
 /**
@@ -32,6 +34,8 @@ type PadSwitchProps<Key extends string> = {
  * @param props.optionWidth - The room the longest label needs at normal text size, in points.
  * @param props.onPlate - Whether it's on the structural plate, as in a pad's header, not on a card.
  *   Defaults to false.
+ * @param props.outlined - Whether each choice on a card has its own outline, for an answer that's kept,
+ *   such as when a condition ends. Defaults to false.
  */
 export function PadSwitch<Key extends string>({
     role,
@@ -41,9 +45,11 @@ export function PadSwitch<Key extends string>({
     onChange,
     optionWidth,
     onPlate = false,
+    outlined = false,
 }: PadSwitchProps<Key>) {
     const refs = useRef<Partial<Record<Key, ViewInstance | null>>>({});
     const flexBasis = optionWidth * useTextScale(Infinity);
+    const look = onPlate ? 'plate' : outlined ? 'outlined' : 'card';
     const chosen = options.findIndex(({ key }) => key === value);
 
     const handleKeyDown = (event: { key: string; preventDefault: () => void }) => {
@@ -64,7 +70,7 @@ export function PadSwitch<Key extends string>({
     };
 
     return (
-        <View role={role} aria-label={label} style={styles.row}>
+        <View role={role} aria-label={label} style={[styles.row, outlined && styles.outlinedRow]}>
             {options.map((option) => (
                 <OptionButton
                     key={option.key}
@@ -74,7 +80,7 @@ export function PadSwitch<Key extends string>({
                     isTab={role === 'tablist'}
                     label={option.label}
                     selected={option.key === value}
-                    onPlate={onPlate}
+                    look={look}
                     flexBasis={flexBasis}
                     onPress={() => onChange(option.key)}
                     onKeyDown={handleKeyDown}
@@ -89,7 +95,7 @@ type OptionButtonProps = {
     isTab: boolean;
     label: string;
     selected: boolean;
-    onPlate: boolean;
+    look: keyof typeof LOOKS;
     flexBasis: number;
     onPress: () => void;
     onKeyDown: (event: { key: string; preventDefault: () => void }) => void;
@@ -100,13 +106,16 @@ function OptionButton({
     isTab,
     label,
     selected,
-    onPlate,
+    look,
     flexBasis,
     onPress,
     onKeyDown,
 }: OptionButtonProps) {
+    const isWide = useBreakpoint() !== 'phone';
     const { pressed, focusVisible, handlers } = usePressFeedback();
-    const [fill, ink] = LOOKS[onPlate ? 'plate' : 'card'][selected ? 'selected' : 'idle'];
+    const [fill, ink] = LOOKS[look][selected ? 'selected' : 'idle'];
+    const isOutlined = look === 'outlined';
+    const hitSlop = isOutlined ? undefined : HIT_SLOP;
     // On Android a tabIndex of -1 would also stop TalkBack from pressing it.
     const webProps =
         Platform.OS === 'web' && ({ tabIndex: selected ? 0 : -1, onKeyDown } as object);
@@ -116,21 +125,23 @@ function OptionButton({
             ref={ref}
             role={isTab ? 'tab' : 'radio'}
             {...(isTab ? { 'aria-selected': selected } : { 'aria-checked': selected })}
-            hitSlop={HIT_SLOP}
+            hitSlop={hitSlop}
             onPress={onPress}
             {...handlers}
             {...webProps}
             style={[
                 styles.option,
+                isOutlined && styles.outlined,
+                isOutlined && isWide && styles.wideOutlined,
                 { flexBasis, backgroundColor: colors[fill] },
                 pressed && { boxShadow: `inset 0 0 0 2px ${colors[ink]}` },
-                focusVisible && (onPlate ? focusRings.plate : focusRings.card),
+                focusVisible && (look === 'plate' ? focusRings.plate : focusRings.card),
             ]}
         >
-            <HitArea hitSlop={HIT_SLOP} />
+            {hitSlop && <HitArea hitSlop={hitSlop} />}
             <Text
                 style={[
-                    onPlate ? styles.plateLabel : styles.cardLabel,
+                    styles[`${look}Label`],
                     selected && styles.selectedLabel,
                     { color: colors[ink] },
                 ]}
@@ -145,6 +156,7 @@ function OptionButton({
 const LOOKS = {
     plate: { idle: ['chipOnPlate', 'onStructural'], selected: ['card', 'structural'] },
     card: { idle: ['chipOnPaper', 'dim'], selected: ['structural', 'onStructural'] },
+    outlined: { idle: ['card', 'structural'], selected: ['structural', 'onStructural'] },
 } as const;
 
 /** Brings a 34-point option up to 44. Wrapped rows meet halfway across the gap between them. */
@@ -153,7 +165,11 @@ const HIT_SLOP: HitSlop = { top: 5, bottom: 5 };
 const styles = StyleSheet.create({
     row: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 5, rowGap: 10 },
     option: { flexGrow: 1, minHeight: 34, alignItems: 'center', justifyContent: 'center' },
+    outlinedRow: { gap: 6 },
+    outlined: { minHeight: 44, boxShadow: `inset 0 0 0 1.5px ${colors.structural}` },
+    wideOutlined: { minHeight: 56 },
     plateLabel: { fontFamily: fonts.semiBold, fontSize: 12 },
     cardLabel: { fontFamily: fonts.bold, fontSize: 12.5 },
+    outlinedLabel: { fontFamily: fonts.semiBold, fontSize: 11.5 },
     selectedLabel: { fontFamily: fonts.bold },
 });

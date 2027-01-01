@@ -65,6 +65,7 @@ import {
 } from '@/components/sheet-tabs';
 import { coveredProps, SidePanel } from '@/components/side-panel';
 import { Spinner } from '@/components/spinner';
+import { StepButton } from '@/components/step-button';
 import { VisuallyHidden } from '@/components/visually-hidden';
 import { WarningIcon } from '@/components/warning-icon';
 import { WarningStrip } from '@/components/warning-strip';
@@ -997,7 +998,7 @@ const ENTRIES: Entry[] = [
         name: 'PadSwitch',
         path: 'src/components/sheet-containers/pad-switch.tsx',
         description:
-            'A row of choices with one always chosen: tabs on the plate, or radio buttons on a card.',
+            'A row of choices with one always chosen: tabs on the plate, or radio buttons on a card. Outlined ones are for an answer that stays, such as when a condition ends.',
         demo: () => <PadSwitchDemo />,
     },
     {
@@ -1006,6 +1007,31 @@ const ENTRIES: Entry[] = [
         description:
             'Enters an amount and applies it. From 720 wide the amount takes typing. Money and hit points share it.',
         demo: () => <AmountPadDemo />,
+    },
+    {
+        name: 'StepButton',
+        path: 'src/components/step-button.tsx',
+        description:
+            'Takes a number up or down one at a time. It goes flat where the number can go no further.',
+        demo: () => (
+            <Row>
+                <Variant label="Large">
+                    <StepButton sign="+" label="One more, large" onPress={() => {}} />
+                </Variant>
+                <Variant label="Small">
+                    <StepButton sign="+" label="One more, small" size="small" onPress={() => {}} />
+                </Variant>
+                <Variant label="Disabled">
+                    <StepButton
+                        sign="−"
+                        label="One less, disabled"
+                        size="small"
+                        disabled
+                        onPress={() => {}}
+                    />
+                </Variant>
+            </Row>
+        ),
     },
     {
         name: 'NumberTiles',
@@ -1117,7 +1143,7 @@ const ENTRIES: Entry[] = [
         name: 'SheetSurface',
         path: 'src/components/sheet-containers/sheet-surface.tsx',
         description:
-            'Picks the container for a pad on the sheet. The example is a whole sheet with stand-in pads for hit points, Status and Rest.',
+            'Picks the container for a pad on the sheet. The example is a whole sheet with the real pads, and a stand-in for Rest.',
         demo: () => (
             <Link href="/component-library?section=SheetSurface:live" asChild>
                 <SecondaryButton size="medium" role="link" label="Open the example sheet" />
@@ -1177,6 +1203,7 @@ function PadSwitchDemo() {
                 <PadSwitch {...shared} role="tablist" label="Example tabs" onPlate />
             </View>
             <PadSwitch {...shared} role="radiogroup" label="Example radio buttons" />
+            <PadSwitch {...shared} role="radiogroup" label="Example outlined buttons" outlined />
         </View>
     );
 }
@@ -1770,7 +1797,7 @@ function parseContainerPreview(
  *
  * @param props.section - One component name from `ENTRIES`, a comma-separated list of names, or a
  *   `BottomSheet:<kind>` / `SidePanel:<kind>` preview token. `SheetSurface:live` is a whole sheet with
- *   stand-in pads. Shows all when unset.
+ *   a stand-in for Rest. Shows all when unset.
  */
 export function ComponentLibrary({ section }: { section?: string }) {
     const isPhone = useBreakpoint() === 'phone';

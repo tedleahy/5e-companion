@@ -15,8 +15,11 @@ export type PlateControl =
     | 'rest'
     | 'menu';
 
-/** Which status a `status` mark shows. A condition can have any key, so its prefix keeps it apart. */
-export type PlateStatus = `condition:${string}` | 'exhaustion' | 'inspiration';
+/**
+ * Which status a `status` mark shows, or `several` for the one mark on a compact plate that stands for
+ * more than one. A condition can have any key, so its prefix keeps it apart.
+ */
+export type PlateStatus = `condition:${string}` | 'exhaustion' | 'inspiration' | 'several';
 
 /**
  * Props that name a plate control. React Native Web writes `dataSet` as `data-*` attributes, which
@@ -24,8 +27,7 @@ export type PlateStatus = `condition:${string}` | 'exhaustion' | 'inspiration';
  * `dataSet` out, and native platforms ignore it.
  *
  * @param control - The control's name, or undefined for one that isn't on a plate.
- * @param status - Which status a `status` mark shows. Leave it out for a mark that stands for
- *   several, and for any other control.
+ * @param status - Which status a `status` mark shows. Leave it out for any other control.
  */
 export function plateControlProps(control: PlateControl | undefined, status?: PlateStatus): object {
     return { dataSet: { plateControl: control, plateStatus: status } };
