@@ -125,7 +125,13 @@ function OptionButton({
     const hitSlop = isOutlined ? undefined : HIT_SLOP;
     // On Android a tabIndex of -1 would also stop TalkBack from pressing it.
     const webProps =
-        Platform.OS === 'web' && ({ tabIndex: selected ? 0 : -1, onKeyDown } as object);
+        Platform.OS === 'web' &&
+        ({
+            tabIndex: selected ? 0 : -1,
+            onKeyDown,
+            // React Native Web drops a Pressable's `aria-disabled`, but writes it for this.
+            accessibilityDisabled: disabled,
+        } as object);
 
     return (
         <Pressable

@@ -223,12 +223,17 @@ it.each(['Add condition', 'Status'])('shows the one being saved after %s closes'
 it("doesn't take another end while it saves", async () => {
     await openStatus();
     await openCustom('Slowed');
+    await choose('Rounds');
     await pressAdd('Add Slowed');
     await choose('Long rest');
 
-    expect(addCondition().getByRole('radio', { checked: true })).toHaveAccessibleName('By hand');
+    expect(addCondition().getByRole('radio', { checked: true })).toHaveAccessibleName('Rounds');
 
     expect(addCondition().getByRole('radio', { name: 'Long rest' })).toBeDisabled();
+
+    expect(addCondition().getByLabelText('One round less')).toBeDisabled();
+
+    expect(addCondition().getByLabelText('One round more')).toBeDisabled();
 
     await act(() => requests[0].respond(422, { error: { code: 'invalid_input', message: 'No.' } }));
     await choose('Long rest');

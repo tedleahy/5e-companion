@@ -112,8 +112,10 @@ describe('PadSwitch', () => {
         for (const radio of [short, long]) {
             expect(radio).toBeDisabled();
 
-            // Natively disabled, a browser would take its focus.
-            expect(radio.props.disabled).not.toBe(true);
+            // Natively disabled, it would turn touches away, and in a browser lose its focus.
+            expect(radio.props.onStartShouldSetResponder()).toBe(true);
+
+            expect(radio).toHaveProp('accessibilityDisabled', true);
         }
 
         expect(long).toHaveStyle({ boxShadow: `inset 0 0 0 1.5px ${colors.rule}` });
