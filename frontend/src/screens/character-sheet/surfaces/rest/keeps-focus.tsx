@@ -1,10 +1,9 @@
 import { useEffectEvent, useLayoutEffect, useRef, type ReactNode } from 'react';
-import { View, type StyleProp, type ViewStyle } from 'react-native';
+import { View } from 'react-native';
 
 type KeepsFocusProps = {
     works?: boolean;
     onLost: () => void;
-    style?: StyleProp<ViewStyle>;
     children: ReactNode;
 };
 
@@ -15,10 +14,9 @@ type KeepsFocusProps = {
  *
  * @param props.works - Whether the control can be pressed. Defaults to true.
  * @param props.onLost - Gives focus to a control that stays.
- * @param props.style - Layout for the view around the control.
  * @param props.children - The control.
  */
-export function KeepsFocus({ works = true, onLost, style, children }: KeepsFocusProps) {
+export function KeepsFocus({ works = true, onLost, children }: KeepsFocusProps) {
     const hasFocus = useRef(false);
     const passOn = useEffectEvent(() => {
         if (!hasFocus.current) return;
@@ -46,7 +44,6 @@ export function KeepsFocus({ works = true, onLost, style, children }: KeepsFocus
             onBlur={() => {
                 hasFocus.current = false;
             }}
-            style={style}
         >
             {children}
         </View>

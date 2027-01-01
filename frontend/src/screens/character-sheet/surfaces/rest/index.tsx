@@ -141,7 +141,7 @@ type TakeRestProps = { rest: Rest; dismiss: () => void; onFocusLost: () => void 
 /** The action at the foot, which says why it's held, and closes the screen once the rest is saved. */
 function TakeRest({ rest, dismiss, onFocusLost }: TakeRestProps) {
     const held = heldBecause(rest);
-    const canTake = held === null && rest.isCurrent && rest.preview?.needs.length === 0;
+    const canTake = held === null && rest.isCurrent;
 
     // Here, because a resize while it saves brings another way to dismiss.
     const { isTaken } = rest;

@@ -88,6 +88,22 @@ describe('a sheet that changes while Rest is open', () => {
         expect(strips()).toEqual([]);
     });
 
+    it("doesn't mark a row that only the player's own choice moved", async () => {
+        const { refresh } = await chooseTwo();
+        await press('One less');
+        await refresh(sheetWith('brenna', { hit_points: { current: 30 } }, 1));
+        const estimate = previewOf(ESTIMATE, 1);
+        const changes = estimate.changes.map((row) => {
+            if (row.kind === 'hit_points') return { ...row, before: 30, after: 36 };
+            return row.kind === 'hit_dice' ? { ...row, detail: '1 spent to heal', after: 3 } : row;
+        });
+        await reply({ ...estimate, changes } as ShortRestPreview);
+
+        expect(rows()).toContain('Hit points | Whatever the hit dice roll | Was 31 | 30 → 36');
+
+        expect(rows()).toContain('Hit dice | 1 spent to heal | 4 → 3');
+    });
+
     it('brings a number of dice down to what is left', async () => {
         const { refresh } = await chooseTwo();
         await refresh(sheetWith('brenna', { resources: { [DICE]: { current: 1 } } }, 1));
