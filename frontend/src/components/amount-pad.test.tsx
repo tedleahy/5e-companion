@@ -145,13 +145,12 @@ describe('AmountPad', () => {
 
         expect(view.props['aria-label'] ?? view.props.accessibilityLabel).toBe('1 more');
 
-        expect(onApply).toHaveBeenCalledTimes(3);
-    });
+        await fireEvent(button('Apply 7 damage'), 'blur');
+        await press('Apply 7 damage');
 
-    it('keeps the pad in view on Android while an amount is typed in a short window', async () => {
-        await render(<DamagePad />);
+        expect(focusView).toHaveBeenCalledTimes(1);
 
-        expect(field().props.disableFullscreenUI).toBe(true);
+        expect(onApply).toHaveBeenCalledTimes(4);
     });
 
     it('keeps enlarged numbers and signs inside their boxes', async () => {

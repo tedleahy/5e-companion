@@ -176,8 +176,6 @@ function Amount({ label, text, onChangeText, onSubmit }: AmountProps) {
                 onFocus={() => setFocused(true)}
                 onBlur={() => setFocused(false)}
                 inputMode="numeric"
-                // In a short window Android's own editor would cover the pad, with its note and button.
-                disableFullscreenUI
                 placeholder="0"
                 placeholderTextColor={colors.dim}
                 allowFontScaling={false}

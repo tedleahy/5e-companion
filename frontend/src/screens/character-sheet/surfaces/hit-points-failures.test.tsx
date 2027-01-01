@@ -183,6 +183,26 @@ describe('a change that failed', () => {
         expect(writes()).toHaveLength(1);
     });
 
+    it('keeps another amount typed in the same tab since', async () => {
+        await openPad();
+        await choose('Heal');
+        await type('7');
+        await press('Heal 7');
+        await drop(0);
+        await drop(1);
+        await type('3');
+        await press('Heal 3');
+        await answer(2, 200, sheetWith({ hit_points: { current: 38 } }, 1));
+
+        expect(strips()).toEqual([
+            "7 healing may already be applied. The sheet had changed. Brenna has 38/44 hit points, 5 temporary now, which may include the change. 3 healing wasn't sent.Dismiss",
+        ]);
+
+        await press('Dismiss');
+
+        expect(field()).toHaveDisplayValue('3');
+    });
+
     it('names both changes when two were lost, without saying that both are there', async () => {
         await openPad();
         await send7();

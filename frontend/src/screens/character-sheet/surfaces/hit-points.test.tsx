@@ -372,6 +372,22 @@ describe('damage to 0', () => {
         expect(note('Brenna has 4/44 hit points, 6 temporary.')).toBeOnTheScreen();
     });
 
+    it("doesn't repeat itself when another device drops them again", async () => {
+        await openPad();
+        await type('40');
+        await press('Apply 40 damage');
+        await answer(0, 200, ZERO);
+        await type('4');
+        await press('Heal 4');
+        await answer(1, 200, sheetWith({ hit_points: { current: 4, temporary: 0 } }, 2));
+        await type('5');
+        await press('Heal 5');
+        await answer(2, 409, { error: { code: 'stale_version', message: 'The sheet changed.' } });
+        await answer(3, 200, { ...ZERO, lock_version: 3 });
+
+        expect(strips()).toEqual([expect.stringContaining('5 healing may already be applied.')]);
+    });
+
     it('opens Heal even if the player has changed tab since', async () => {
         await openPad();
         await type('40');
