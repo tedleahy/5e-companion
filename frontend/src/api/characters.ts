@@ -2,7 +2,7 @@ import { hashKey } from '@tanstack/react-query';
 import { splitGraphemes } from 'unicode-segmenter/grapheme';
 
 import type { CharacterSheet } from './character-sheet';
-import type { SheetWrites } from './character-sheet-writes';
+import type { RestPreview, RestWrite, SheetWrites } from './character-sheet-writes';
 import { ApiError, apiFetch } from './client';
 
 /** `level` puts the highest total level first. Both sorts then order by name. */
@@ -192,6 +192,26 @@ export async function sendSheetWrite<Path extends keyof SheetWrites>(
         body,
         signal,
     });
+}
+
+/**
+ * Asks what a rest would do, which saves nothing. Throws as `apiFetch` does, with a 409 when the sheet
+ * has changed since `body.lock_version`.
+ *
+ * @param id - The character who rests.
+ * @param body - The rest, as `sendSheetWrite` would take it.
+ * @param signal - Cancels the request when the player has chosen something else.
+ */
+export async function previewRest(
+    id: string,
+    body: RestWrite,
+    signal?: AbortSignal,
+): Promise<RestPreview> {
+    const fixtureMode = fixtures();
+    if (fixtureMode) return fixtureMode.fixtureRestPreview(id, body);
+
+    const path = `${characterPath(id)}/rest/preview`;
+    return apiFetch<RestPreview>(path, { method: 'POST', body, signal });
 }
 
 /** Whether two sheets or two changes are the same once their versions are left out. */
