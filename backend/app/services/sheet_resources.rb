@@ -64,6 +64,22 @@ class SheetResources
     maximums.any? { |row, maximum| maximum == 0 && row.key == key && row.character_class == owner }
   end
 
+  # @param resource [CharacterResource] - A hit dice pool.
+  # @return [Integer, nil] - Sides per die, or nil when nothing says.
+  def hit_die(resource)
+    resource.state["hit_die"] || resource.character_class&.catalog_class&.hit_die
+  end
+
+  # @param resource [CharacterResource] - Any pool. Only one from an SRD grant has a manifest entry.
+  # @param field [String] - resource_summary or resource_refill, from config/srd/summaries.yml.
+  # @return [String, nil] - That line for what granted the pool.
+  def manifest_line(resource, field)
+    resource.origins.filter_map do |origin|
+      _, type, source_key, key = origin_identity(origin)
+      Srd.manifest(type, key)[field] if source_key == SrdImporter::SOURCE_KEY
+    end.first
+  end
+
   # @param character_class [CharacterClass] - A casting class row.
   # @return [Array<String>] - Resource ids spent by this class's casting card, in display order.
   def resource_ids_for_class(character_class)
@@ -218,7 +234,7 @@ class SheetResources
     when "pact_magic", "channel_divinity", "action_surge", "second_wind"
       class_feature_line(key, klass, maximum: maximum, rest: rest, level: level)
     when "hit_dice"
-      die = resource.state["hit_die"] || klass&.catalog_class&.hit_die
+      die = hit_die(resource)
       die ? "d#{die}, half recovered on a long rest" : "Half recovered on a long rest"
     when "dark_ones_own_luck" then "Add 1d10, #{rest}"
     when "arcane_recovery"
@@ -230,10 +246,7 @@ class SheetResources
   end
 
   def manifest_summary(resource, rest)
-    line = resource.origins.filter_map do |origin|
-      _, type, source_key, key = origin_identity(origin)
-      Srd.manifest(type, key)["resource_summary"] if source_key == SrdImporter::SOURCE_KEY
-    end.first
+    line = manifest_line(resource, "resource_summary")
     "#{line}, #{rest}" if line
   end
 
