@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { useState } from 'react';
 import { Text } from 'react-native';
 
+import { mockWebPage } from '@/test-utils/web-page';
 import { setWindow } from '@/test-utils/window';
 
 import { AmountPad, readAmount } from './amount-pad';
@@ -125,6 +126,24 @@ describe('AmountPad', () => {
         await render(<DamagePad />);
 
         expect(screen.queryByText(/closes the panel/) !== null).toBe(shown);
+    });
+
+    it('moves focus off the button on the web as it is pressed, but not off the field', async () => {
+        const page = mockWebPage();
+        try {
+            await render(<DamagePad start="7" />);
+            await fireEvent(field(), 'submitEditing');
+
+            expect(page.focus).not.toHaveBeenCalled();
+
+            await press('Apply 7 damage');
+
+            expect(page.focusedAttribute('aria-label')).toBe('1 more');
+
+            expect(onApply).toHaveBeenCalledTimes(2);
+        } finally {
+            page.restore();
+        }
     });
 
     it('keeps enlarged numbers and signs inside their boxes', async () => {

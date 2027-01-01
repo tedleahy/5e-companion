@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Platform, StyleSheet, Text, TextInput, View, type ViewInstance } from 'react-native';
 
 import { useBreakpoint } from '@/hooks/use-breakpoint';
@@ -72,15 +72,13 @@ export function AmountPad({
     const apply = amount === null ? null : onApply;
     const ownRef = useRef<ViewInstance>(null);
     const firstRef = ref ?? ownRef;
-    const applyRef = useRef<ViewInstance>(null);
 
-    // A browser drops focus from a button as it's disabled, and then the keyboard can't close the pad.
-    const isDisabled = apply === null;
-    useEffect(() => {
-        if (!isDisabled || Platform.OS !== 'web') return;
-        const isFocused = (document.activeElement as unknown) === applyRef.current;
-        if (isFocused && applyRef.current) focusView(firstRef.current);
-    }, [isDisabled, firstRef]);
+    const press = () => {
+        // The button is usually disabled next, and then a browser drops its focus. Escape wouldn't reach
+        // the pad any more.
+        if (Platform.OS === 'web') focusView(firstRef.current);
+        apply?.();
+    };
 
     const add = (more: number) => {
         const next = Math.min(Math.max((amount ?? 0) + more, 0), MAX_AMOUNT);
@@ -125,10 +123,9 @@ export function AmountPad({
             )}
             {children}
             <PrimaryButton
-                ref={applyRef}
                 label={action}
-                disabled={isDisabled}
-                onPress={() => apply?.()}
+                disabled={apply === null}
+                onPress={press}
                 style={styles.apply}
             />
         </View>
