@@ -443,16 +443,22 @@ describe("a pad's place across 720", () => {
 
 // The first key pressed in a modal makes Android focus something in the page behind it too.
 describe('the page behind a pad, on Android', () => {
-    it("doesn't follow focus until the pad has gone", async () => {
-        const platform = jest.replaceProperty(Platform, 'OS', 'android');
-        // Jest's views all share this one.
-        const { setNativeProps } = ScrollView.prototype as unknown as { setNativeProps: jest.Mock };
-        const follows = () =>
-            setNativeProps.mock.calls
-                .map(([change]) => change.scrollsChildToFocus)
-                .filter((value) => value !== undefined)
-                .at(-1);
+    // Jest's views all share this one.
+    const { setNativeProps } = ScrollView.prototype as unknown as { setNativeProps: jest.Mock };
+    /** Whether the page would scroll to what Android focuses in it, as it was last told. */
+    const follows = () =>
+        setNativeProps.mock.calls
+            .map(([change]) => change.scrollsChildToFocus)
+            .filter((value) => value !== undefined)
+            .at(-1);
+    let platform: { restore: () => void };
+    beforeEach(() => {
+        platform = jest.replaceProperty(Platform, 'OS', 'android');
         setNativeProps.mockClear();
+    });
+    afterEach(() => platform.restore());
+
+    it("doesn't follow focus until the pad has gone", async () => {
         await open(820);
         await press(/^31\/44/);
 
@@ -470,8 +476,29 @@ describe('the page behind a pad, on Android', () => {
         expect(surfaces()).toEqual([]);
 
         expect(follows()).toBe(true);
+    });
 
-        platform.restore();
+    it.each([390, 820])("doesn't follow focus while one pad is left, at %i", async (width) => {
+        // Giving focus back takes a couple of frames.
+        const close = async (name: string) => {
+            await press(name);
+            await act(() => jest.advanceTimersByTimeAsync(50));
+        };
+        await open(width);
+        await press('Rest');
+        await showModal();
+        await press('Roll 2d8');
+        await close('Use this roll');
+
+        expect(surfaces()).toEqual(['Rest']);
+
+        expect(follows()).toBe(false);
+
+        await close(width === 390 ? 'Back' : 'Close');
+
+        expect(surfaces()).toEqual([]);
+
+        expect(follows()).toBe(true);
     });
 });
 

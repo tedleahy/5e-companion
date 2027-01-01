@@ -9,12 +9,14 @@ import type {
 /**
  * How far down a pad is scrolled, from 0 at the top to 1 at the end. It's a share because text wraps
  * differently in each container. `SheetSurface` keeps it while crossing 720 points swaps the scroller.
+ * Null for a container on its own, which always starts at the top.
  */
-export const ScrollPlaceContext = createContext<RefObject<number>>({ current: 0 });
+export const ScrollPlaceContext = createContext<RefObject<number> | null>(null);
 
 /** Props for a container's `ScrollView`, which start it where the last one was and remember its place. */
 export function useScrollPlace() {
-    const placeRef = use(ScrollPlaceContext);
+    const ownPlaceRef = useRef(0);
+    const placeRef = use(ScrollPlaceContext) ?? ownPlaceRef;
     const ref = useRef<ScrollViewInstance>(null);
     const size = useRef({ width: 0, height: 0, content: 0 });
     const startY = useRef(0);

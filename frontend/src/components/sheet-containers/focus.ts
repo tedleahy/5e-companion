@@ -26,8 +26,11 @@ export function useReturnFocus(
     useEffect(() => {
         dismissedRef.current = false;
         // The first key pressed in a modal makes Android focus something in the page behind it too.
-        setFollowsFocus(pageRef, false);
+        const page = pageRef?.current;
+        if (page) openSurfaces.set(page, (openSurfaces.get(page) ?? 0) + 1);
+        setFollowsFocus(page, false);
         return () => {
+            if (page) openSurfaces.set(page, (openSurfaces.get(page) ?? 0) - 1);
             // The browser gives focus back to what had it when a modal opened, which is the wrong control
             // if that was after a resize. It's only right to leave focus alone if the player moved it.
             const isLost = Platform.OS === 'web' && document.activeElement === document.body;
@@ -35,7 +38,7 @@ export function useReturnFocus(
             const opener = dismissedRef.current || isLost ? returnFocusTo?.current : null;
             // Giving focus back lets the page go again afterwards.
             if (opener) focusView(opener, pageRef);
-            else setFollowsFocus(pageRef, true);
+            else setFollowsFocus(page, true);
         };
     }, [returnFocusTo, pageRef]);
 
@@ -45,12 +48,13 @@ export function useReturnFocus(
     };
 }
 
-/** Sets whether Android scrolls the page to what has focus in it. */
-function setFollowsFocus(
-    pageRef: RefObject<ScrollViewInstance | null> | undefined,
-    follows: boolean,
-) {
-    if (Platform.OS !== 'web') pageRef?.current?.setNativeProps({ scrollsChildToFocus: follows });
+/** How many surfaces are open over each page. Closing a roll over Rest leaves one. */
+const openSurfaces = new WeakMap<ScrollViewInstance, number>();
+
+/** Sets whether Android scrolls a page to what has focus in it, which it never does behind a surface. */
+function setFollowsFocus(page: ScrollViewInstance | null | undefined, follows: boolean) {
+    if (Platform.OS === 'web') return;
+    page?.setNativeProps({ scrollsChildToFocus: follows && !openSurfaces.get(page) });
 }
 
 /**
@@ -70,12 +74,12 @@ export function focusView(
         return;
     }
     requestAnimationFrame(() => {
-        setFollowsFocus(pageRef, false);
+        setFollowsFocus(pageRef?.current, false);
         // RN 0.88 ignores focus() on a View in Expo Go, but Android focuses one that gains this prop.
         view.setNativeProps({ hasTVPreferredFocus: true });
         requestAnimationFrame(() => {
             view.setNativeProps({ hasTVPreferredFocus: false });
-            setFollowsFocus(pageRef, true);
+            setFollowsFocus(pageRef?.current, true);
         });
         AccessibilityInfo.sendAccessibilityEvent(view, 'focus');
     });
