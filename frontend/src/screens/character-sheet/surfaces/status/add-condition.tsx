@@ -62,7 +62,8 @@ export function AddCondition({
 }: AddConditionProps) {
     const addRef = useRef<ViewInstance>(null);
     const nameRef = useRef<TextInputInstance>(null);
-    const { height } = useWindowDimensions();
+    const { width, height } = useWindowDimensions();
+    const [isNameFocused, setIsNameFocused] = useState(false);
     const isPhone = useBreakpoint() === 'phone';
     const latestIsPhone = useRef(isPhone);
     useLayoutEffect(() => {
@@ -76,9 +77,12 @@ export function AddCondition({
     // It may be on the sheet already, and adding it again would make two.
     const isInDoubt = failures.some(({ text }) => text.mayBeIncluded);
     const canPress = isSaving || (name !== '' && !isInDoubt);
+    // Enlarged text can leave the form no height beside a warning, and a field that's squeezed out loses the
+    // keyboard. So a warning waits for the keyboard to go, and scrolls when it's long.
+    const isTyping = Platform.OS !== 'web' && isNameFocused;
+    const warningHeight = height * (width > height ? 0.25 : 0.35);
 
     const add = () => {
-        // A warning needs the keyboard's space.
         Keyboard.dismiss();
         onAdd();
     };
@@ -92,13 +96,14 @@ export function AddCondition({
             onClose={onClose}
             footer={
                 <>
-                    {/* Enlarged text in a short window would leave the form no room. */}
-                    <ScrollView style={[styles.warning, { maxHeight: height * 0.3 }]}>
-                        <StatusFailures
-                            failures={failures}
-                            focusControl={() => passFocus(addRef)}
-                        />
-                    </ScrollView>
+                    {!isTyping && (
+                        <ScrollView style={[styles.warning, { maxHeight: warningHeight }]}>
+                            <StatusFailures
+                                failures={failures}
+                                focusControl={() => passFocus(addRef)}
+                            />
+                        </ScrollView>
+                    )}
                     <KeepsFocus works={canPress} onLost={() => passFocus(nameRef)}>
                         <PrimaryButton
                             ref={addRef}
@@ -125,6 +130,8 @@ export function AddCondition({
                 <NameField
                     ref={nameRef}
                     value={draft.name}
+                    focused={isNameFocused}
+                    onFocusChange={setIsNameFocused}
                     onChangeText={(text) => onChange({ ...draft, name: text })}
                 />
                 <Text style={styles.note}>
@@ -147,12 +154,12 @@ export function AddCondition({
 type NameFieldProps = {
     ref: Ref<TextInputInstance>;
     value: string;
+    focused: boolean;
+    onFocusChange: (focused: boolean) => void;
     onChangeText: (text: string) => void;
 };
 
-function NameField({ ref, value, onChangeText }: NameFieldProps) {
-    const [focused, setFocused] = useState(false);
-
+function NameField({ ref, value, focused, onFocusChange, onChangeText }: NameFieldProps) {
     return (
         // Android brings back its own padding when an input's shadow changes, so the box draws it.
         <View style={[styles.field, focused && styles.fieldFocused]}>
@@ -165,8 +172,8 @@ function NameField({ ref, value, onChangeText }: NameFieldProps) {
                 returnKeyType="done"
                 // Escape only closes a side panel while focus is in it.
                 blurOnSubmit={Platform.OS !== 'web'}
-                onFocus={() => setFocused(true)}
-                onBlur={() => setFocused(false)}
+                onFocus={() => onFocusChange(true)}
+                onBlur={() => onFocusChange(false)}
                 style={[typography.input, styles.input]}
             />
         </View>

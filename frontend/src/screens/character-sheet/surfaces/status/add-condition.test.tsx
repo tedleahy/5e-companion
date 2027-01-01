@@ -183,6 +183,26 @@ it('stays open on what the player has typed since', async () => {
     expect(addCondition().getByRole('button', { name: 'Add Dazed' })).toBeEnabled();
 });
 
+// On a small phone with enlarged text, the keyboard and a warning together left the form no height.
+it('keeps a warning back while the keyboard needs its room', async () => {
+    await openStatus({});
+    await openCustom('Slowed');
+    await pressAdd('Add Slowed');
+    const error = { code: 'invalid_input', message: 'Give the condition a name.' };
+    await act(() => requests[0].respond(422, { error }));
+    const warning = () => addCondition().queryByText(/Give the condition a name\./);
+
+    expect(warning()).toBeOnTheScreen();
+
+    await fireEvent(nameField(), 'focus');
+
+    expect(warning()).toBeNull();
+
+    await fireEvent(nameField(), 'blur');
+
+    expect(warning()).toBeOnTheScreen();
+});
+
 it('comes last in the grid', async () => {
     await openStatus();
     const grid = within(status().getByLabelText('Conditions')).getAllByRole('button');

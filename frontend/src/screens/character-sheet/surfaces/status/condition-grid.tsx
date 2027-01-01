@@ -101,12 +101,13 @@ export function ConditionGrid({
                     <View style={styles.row}>
                         {row.map((cell) =>
                             cell.key === CUSTOM ? (
-                                <CustomButton
-                                    key={CUSTOM}
-                                    ref={customRef}
-                                    scale={scale}
-                                    onPress={onCustom}
-                                />
+                                <View key={CUSTOM} style={styles.cell}>
+                                    <CustomButton
+                                        ref={customRef}
+                                        scale={scale}
+                                        onPress={onCustom}
+                                    />
+                                </View>
                             ) : (
                                 renderToggle(cell)
                             ),
@@ -130,7 +131,7 @@ function CustomButton({ ref, scale, onPress }: CustomButtonProps) {
             aria-label="Custom condition"
             aria-haspopup="dialog"
             onPress={onPress}
-            style={[styles.cell, styles.custom]}
+            style={styles.custom}
         >
             <Svg
                 aria-hidden
@@ -229,6 +230,7 @@ const styles = StyleSheet.create({
     cell: { flex: 1 },
     toggle: { flexGrow: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
     custom: {
+        flexGrow: 1,
         flexDirection: 'row',
         gap: 6,
         minHeight: 44,
