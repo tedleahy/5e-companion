@@ -89,6 +89,7 @@ type FailureStripProps = {
     detail: string;
     action?: string;
     onAction?: () => void;
+    warningId?: string;
 };
 
 /** A failed change as a warning strip that screen readers are told of. */

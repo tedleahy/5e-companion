@@ -330,7 +330,7 @@ function SheetView({ id, initialTab, surfaces }: Required<CharacterSheetScreenPr
                                                 within={bodyRef}
                                                 onFocusRemoved={followBodyControl}
                                             >
-                                                {!wide && <Warnings warnings={data.warnings} />}
+                                                {!wide && <Warnings sheet={data} />}
                                                 <SheetColumns
                                                     sheet={data}
                                                     layout={breakpoint}

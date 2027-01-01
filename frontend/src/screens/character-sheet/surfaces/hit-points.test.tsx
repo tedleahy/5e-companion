@@ -1,92 +1,36 @@
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { Children, isValidElement, type ReactElement, type ReactNode } from 'react';
 
-import type { CharacterSheet } from '@/api/character-sheet';
-import { characterSheetQueryKey } from '@/api/characters';
-import { holdRequests, stopHoldingRequests, type HeldRequest } from '@/test-utils/held-requests';
-import { createTestQueryClient, renderWithQuery } from '@/test-utils/render-with-query';
-import { loadSheetFixture, loadWriteExamples } from '@/test-utils/sheet-fixtures';
-import { texts } from '@/test-utils/sheet-queries';
+import { loadWriteExamples } from '@/test-utils/sheet-fixtures';
 import { mockWebPage } from '@/test-utils/web-page';
 import { setWindow } from '@/test-utils/window';
 
-import { CharacterSheetScreen } from '..';
+import {
+    answer,
+    button,
+    choose,
+    field,
+    holdRequestsInEachTest,
+    note,
+    openPad,
+    pad,
+    press,
+    requests,
+    sheetWith,
+    strips,
+    tab,
+    take7,
+    type,
+    vitals,
+    type Changes,
+} from './hit-points-test-helpers';
 
-/** Every request the app has sent, for the test to answer. */
-let requests: HeldRequest[];
-
-beforeEach(() => {
-    requests = holdRequests();
-});
-
-afterEach(() => {
-    stopHoldingRequests();
-    jest.restoreAllMocks();
-});
-
-type Changes = Omit<Partial<CharacterSheet>, 'hit_points'> & {
-    hit_points?: Partial<CharacterSheet['hit_points']>;
-};
-
-/** Brenna's sheet with other hit points or anything else, as Rails would send it at a version. */
-function sheetWith({ hit_points, ...changes }: Changes, lock_version = 0): CharacterSheet {
-    const brenna = loadSheetFixture('brenna');
-    return {
-        ...brenna,
-        ...changes,
-        hit_points: { ...brenna.hit_points, ...hit_points },
-        lock_version,
-    };
-}
+holdRequestsInEachTest();
 
 /** What Rails answers to 40 damage, from the shared examples. */
 const ZERO = loadWriteExamples('hit-points').find(({ name }) =>
     name.startsWith('damage to 0'),
 )!.after!;
-
-/** Opens the pad from the plate of a sheet that has loaded, in a window this wide. */
-async function openPad(changes: Changes = {}, width = 820) {
-    await setWindow({ width, height: 900, fontScale: 1 });
-    const client = createTestQueryClient();
-    const queryKey = characterSheetQueryKey('brenna');
-    client.setQueryDefaults(queryKey, { staleTime: Infinity, gcTime: Infinity });
-    client.setQueryData(queryKey, sheetWith(changes));
-    const view = await renderWithQuery(<CharacterSheetScreen id="brenna" />, client);
-    await fireEvent.press(vitals());
-    return view;
-}
-
-const vitals = () =>
-    screen.getByRole('button', {
-        name: /hit points/i,
-        expanded: false,
-        includeHiddenElements: true,
-    });
-/** The pad, or the reminder in its place. */
-const pad = () => screen.getByLabelText(/^(Hit points|Concentration save)$/);
-const button = (name: string | RegExp) => within(pad()).getByRole('button', { name });
-const press = async (name: string | RegExp) => fireEvent.press(button(name));
-const tab = (name: string) => within(pad()).getByRole('tab', { name });
-const choose = async (name: string) => fireEvent.press(tab(name));
-const field = () => within(pad()).getByLabelText(/ amount$/);
-const type = async (text: string) => fireEvent.changeText(field(), text);
-/** A sentence in the pad, which can have bold parts. */
-const note = (text: string) => within(pad()).getByText(text);
-/** What each warning strip in the pad says. */
-const strips = () =>
-    within(pad())
-        .queryAllByTestId('warning-strip')
-        .map((strip) => texts(strip).join(''));
-
-const answer = (index: number, status: number, body: object) =>
-    act(() => requests[index].respond(status, body));
-
-/** Takes 7 damage from 31 and 5 temporary, which Rails saves. */
-async function take7() {
-    await type('7');
-    await press('Apply 7 damage');
-    await answer(0, 200, sheetWith({ hit_points: { current: 29, temporary: 0 } }, 1));
-}
 
 describe('opening the hit point pad', () => {
     it.each([
