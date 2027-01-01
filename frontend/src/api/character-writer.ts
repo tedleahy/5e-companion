@@ -74,6 +74,11 @@ export type WriteFailure = {
      * before the changes that led to `body`. It tells what became of them. Undefined for anything else.
      */
     before?: CharacterSheet;
+    /**
+     * For hit points and status, the changes that `mayBeSaved` is about, oldest first. `body` isn't one
+     * of them when it was never sent. Empty when nothing is in doubt. Undefined for anything else.
+     */
+    lost?: SheetWrites[WritePath][];
     /** What made the change, as given to `submit`. */
     source?: string;
 };
@@ -115,7 +120,7 @@ type Change = {
 };
 
 /** A failure before it's matched with its change. */
-type Outcome = Omit<WriteFailure, 'body' | 'from' | 'mayBeSaved' | 'before' | 'source'>;
+type Outcome = Omit<WriteFailure, 'body' | 'from' | 'mayBeSaved' | 'before' | 'lost' | 'source'>;
 
 export type CharacterWriter = ReturnType<typeof createCharacterWriter>;
 
@@ -167,8 +172,11 @@ function createCharacterWriter(client: QueryClient, id: string) {
     const startingSheets = new Map<WriteTarget, CharacterSheet | undefined>();
     /** The count last sent for each counter that may have been saved, though the app wasn't told so. */
     const lostCounts = new Map<WritePath, number>();
-    /** The same for hit points and status: the change, and the saved sheet from before its first try. */
-    const lostChanges = new Map<WriteTarget, Pick<WriteFailure, 'body' | 'before'>>();
+    /** The same for hit points and status: the changes, and the saved sheet from before the first. */
+    const lostChanges = new Map<
+        WriteTarget,
+        { lost: SheetWrites[WritePath][]; before?: CharacterSheet }
+    >();
 
     const currentSheet = () => client.getQueryData<CharacterSheet>(queryKey);
     /** The sheet's hit points as text, to compare. */
@@ -176,12 +184,12 @@ function createCharacterWriter(client: QueryClient, id: string) {
     /** The uses left on the sheet of the counter at a path, or undefined for any other path. */
     const currentCount = (path: WritePath, sheet = currentSheet()) =>
         sheet?.resources.find(({ id: resource }) => path === `resources/${resource}`)?.current;
-    /** The lost change that leaves this one in doubt as well, if there is one. */
+    /** The lost changes that leave this one in doubt as well, if there are any. */
     const lostBehind = (target: WriteTarget, body: SheetWrites[WritePath]) => {
-        const lost = lostChanges.get(target);
-        if (!lost) return undefined;
+        const earlier = lostChanges.get(target);
+        if (!earlier) return undefined;
         // Hit points add up. A change to status gives the new value, so only the same one matters.
-        return target === 'hit_points' || sameApartFromVersion(lost.body, body) ? lost : undefined;
+        return target === 'hit_points' || includesChange(earlier.lost, body) ? earlier : undefined;
     };
 
     function update(changes: Partial<CharacterWriterState>) {
@@ -258,7 +266,7 @@ function createCharacterWriter(client: QueryClient, id: string) {
                 const start = startingSheets.get(target);
                 // Only a change made on the newest sheet is sent, so the lost one hadn't changed it.
                 if (failure.reason === 'refused') lostChanges.delete(target);
-                const lost = lostBehind(target, body);
+                const earlier = lostBehind(target, body);
                 const doubt =
                     'current' in body
                         ? {
@@ -266,7 +274,11 @@ function createCharacterWriter(client: QueryClient, id: string) {
                               mayBeSaved: lostCounts.has(path),
                           }
                         : path === 'hit_points' || path === 'status'
-                          ? { before: lost?.before ?? start, mayBeSaved: lost !== undefined }
+                          ? {
+                                before: earlier?.before ?? start,
+                                mayBeSaved: earlier !== undefined,
+                                lost: earlier?.lost ?? [],
+                            }
                           : {};
                 failures = { ...failures, [target]: { ...failure, ...doubt, body, source } };
             } else {
@@ -278,7 +290,10 @@ function createCharacterWriter(client: QueryClient, id: string) {
                 if (isSettledBySave(target)) failures = without(failures, target);
                 // Nor can an earlier change have been, or this one would have met a newer sheet.
                 else if (earlier?.mayBeSaved) {
-                    failures = { ...failures, [target]: { ...earlier, mayBeSaved: false } };
+                    failures = {
+                        ...failures,
+                        [target]: { ...earlier, mayBeSaved: false, lost: [] },
+                    };
                 }
             }
             update({ failures });
@@ -414,8 +429,12 @@ function createCharacterWriter(client: QueryClient, id: string) {
             if ('current' in body) lostCounts.set(path, body.current);
             if (path === 'hit_points' || path === 'status') {
                 const { target } = queue[0];
-                const before = lostBehind(target, body)?.before ?? startingSheets.get(target);
-                lostChanges.set(target, { body, before });
+                const earlier = lostBehind(target, body);
+                const lost = earlier?.lost ?? [];
+                lostChanges.set(target, {
+                    lost: includesChange(lost, body) ? lost : [...lost, body],
+                    before: earlier?.before ?? startingSheets.get(target),
+                });
             }
 
             refreshDue = true;
@@ -555,6 +574,11 @@ function targetOf<Path extends WritePath>(path: Path, body: SheetWrites[Path]): 
 /** Whether a change gives the new value itself, so that a later one makes it pointless. */
 function replacesValue(target: WriteTarget): boolean {
     return target === 'notes' || target.startsWith('resources/');
+}
+
+/** Whether a list of changes has this one, whatever their versions. */
+function includesChange(changes: SheetWrites[WritePath][], change: SheetWrites[WritePath]) {
+    return changes.some((one) => sameApartFromVersion(one, change));
 }
 
 /** Whether saving a later change makes an earlier one that failed pointless. */

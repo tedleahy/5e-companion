@@ -11,11 +11,12 @@ import { colors, typography } from '@/theme';
 
 import { CharacterSheetScreen } from './character-sheet';
 import type { SurfaceContent, SurfaceProps } from './character-sheet/surfaces';
+import { HitPointPad } from './character-sheet/surfaces/hit-points-pad';
 import { StatusPad } from './character-sheet/surfaces/status';
 
 /**
- * The real character sheet with stand-in pads, for trying how surfaces open, replace each other and
- * close. Delete each pad once the player app has the real one, as Status is.
+ * The real character sheet with a stand-in for Rest, for trying how surfaces open, replace each other and
+ * close. Delete it once the player app has the real one.
  *
  * @param props.sheet - The character to show. Rails doesn't have it, so changes to it aren't saved.
  */
@@ -37,16 +38,6 @@ export function SurfaceExercise({ sheet }: { sheet: CharacterSheet }) {
 }
 
 const PADS: SurfaceContent = { 'hit-points': HitPointPad, status: StatusPad, rest: RestPad };
-
-function HitPointPad({ sheet, onClose }: SurfaceProps) {
-    const [amount, setAmount] = useState('');
-
-    return (
-        <SheetSurface phone="sheet" title="Hit points" subtitle={sheet.name} onClose={onClose}>
-            <Field label="Amount" value={amount} onChange={setAmount} />
-        </SheetSurface>
-    );
-}
 
 function RestPad({ sheet, onClose }: SurfaceProps) {
     const [rolled, setRolled] = useState<string | null>(null);

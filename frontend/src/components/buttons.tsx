@@ -25,6 +25,8 @@ type ButtonProps = {
 type PrimaryButtonProps = ButtonProps & {
     size?: 'large' | 'medium';
     disabled?: boolean;
+    onFocus?: () => void;
+    onBlur?: () => void;
 };
 
 /**
@@ -42,6 +44,8 @@ type PrimaryButtonProps = ButtonProps & {
  * @param props['aria-label'] - The action name announced by screen readers when it differs from
  *   the visible label.
  * @param props.onPlate - Whether the button sits on the structural plate and needs a light focus ring.
+ * @param props.onFocus - Runs when the button gets focus. On a phone a tap doesn't focus it.
+ * @param props.onBlur - Runs when the button loses focus.
  */
 export function PrimaryButton({
     label,

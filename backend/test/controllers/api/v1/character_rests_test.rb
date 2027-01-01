@@ -13,8 +13,8 @@ class Api::V1::CharacterRestsTest < ActionDispatch::IntegrationTest
 
   teardown { Current.reset }
 
-  test "every shared short rest example gets its preview, status, version and whole sheet" do
-    assert_write_examples(write_examples("rest").select { |row| row.dig("request", "body", "length") == "short" })
+  test "every shared example, short and long, gets its preview, status, version and whole sheet" do
+    assert_write_examples(write_examples("rest"))
   end
 
   test "a preview can be repeated, and says what confirming saves" do
@@ -264,7 +264,7 @@ class Api::V1::CharacterRestsTest < ActionDispatch::IntegrationTest
     bodies = {
       "no version" => valid.except(:lock_version),
       "length in the address but not in the body" => valid.except(:length),
-      "a long rest, until 3.4b" => { lock_version: 0, length: "long", recovery: nil, ate_and_drank: nil },
+      "an unknown length" => valid.merge(length: "medium"),
       "missing hit dice" => valid.except(:hit_dice),
       "hit dice that aren't a list" => valid.merge(hit_dice: spend(1)),
       "a spend that isn't an object" => valid.merge(hit_dice: [ 1 ]),
