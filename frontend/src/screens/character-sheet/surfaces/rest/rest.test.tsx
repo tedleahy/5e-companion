@@ -421,6 +421,31 @@ describe('splitting recovered hit dice', () => {
         expect(rests()[0].body).toEqual(example(OTHER_SPLIT).request.body);
     });
 
+    it("keeps Rails' own result while something else is being saved", async () => {
+        const view = await openRest(example(DEFAULT_SPLIT).before, 1440);
+        await choose('Long rest');
+        const preview = previewOf(DEFAULT_SPLIT) as LongRestPreview;
+        // Not what the app's own sum would give.
+        const changes = preview.changes.map((row) =>
+            row.resource_id === ROGUE ? { ...row, after: 9 } : row,
+        );
+        await reply({ ...preview, changes });
+        await fireEvent(
+            screen.getByRole('adjustable', { name: 'Portent' }),
+            'accessibilityAction',
+            { nativeEvent: { actionName: 'decrement' } },
+        );
+
+        expect(button('Working out the rest')).toBeDisabled();
+
+        expect(splitRows()[0]).toMatch(/0 → 9$/);
+
+        // The next preview is for the new version, and hasn't come yet.
+        await view.refresh({ ...example(DEFAULT_SPLIT).before, lock_version: 1 });
+
+        expect(splitRows()[0]).toMatch(/0 → 9$/);
+    });
+
     it('keeps the stepper of a pool that gets nothing', async () => {
         await openRest(example(OTHER_SPLIT).before);
         await choose('Long rest');

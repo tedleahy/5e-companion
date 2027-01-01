@@ -35,10 +35,9 @@ export function WhatChanges({ rest, onFocusLost }: { rest: Rest; onFocusLost: ()
             {changes.map((change, index) => {
                 const pool = recovery?.pools.find((one) => one.resource_id === change.resource_id);
                 // A die that the player moves shows at once, before Rails answers.
+                const recovered = pool && rest.recovered[pool.resource_id];
                 const after =
-                    pool && !rest.isCurrent
-                        ? change.before + rest.recovered[pool.resource_id]
-                        : change.after;
+                    recovered !== pool?.recovered ? change.before + recovered! : change.after;
                 const value = (
                     <Value>
                         <Text style={styles.was}>{change.before}</Text> → {after}
