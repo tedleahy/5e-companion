@@ -1,11 +1,11 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { useState } from 'react';
-import { Text } from 'react-native';
+import { useState, type ReactElement } from 'react';
+import { Text, type ViewProps } from 'react-native';
 
-import { mockWebPage } from '@/test-utils/web-page';
 import { setWindow } from '@/test-utils/window';
 
 import { AmountPad, readAmount } from './amount-pad';
+import * as focus from './sheet-containers/focus';
 
 beforeEach(() => setWindow({ width: 1280, height: 900, fontScale: 1 }));
 
@@ -128,22 +128,30 @@ describe('AmountPad', () => {
         expect(screen.queryByText(/closes the panel/) !== null).toBe(shown);
     });
 
-    it('moves focus off the button on the web as it is pressed, but not off the field', async () => {
-        const page = mockWebPage();
-        try {
-            await render(<DamagePad start="7" />);
-            await fireEvent(field(), 'submitEditing');
+    it('moves focus off the button as it is pressed from the keyboard', async () => {
+        const focusView = jest.spyOn(focus, 'focusView').mockImplementation(() => {});
+        await render(<DamagePad start="7" />);
 
-            expect(page.focus).not.toHaveBeenCalled();
+        // A tap on a phone doesn't focus the button, and neither does Enter in the field.
+        await press('Apply 7 damage');
+        await fireEvent(field(), 'submitEditing');
 
-            await press('Apply 7 damage');
+        expect(focusView).not.toHaveBeenCalled();
 
-            expect(page.focusedAttribute('aria-label')).toBe('1 more');
+        await fireEvent(button('Apply 7 damage'), 'focus');
+        await press('Apply 7 damage');
 
-            expect(onApply).toHaveBeenCalledTimes(2);
-        } finally {
-            page.restore();
-        }
+        const [view] = focusView.mock.calls[0] as unknown as [ReactElement<ViewProps>];
+
+        expect(view.props['aria-label'] ?? view.props.accessibilityLabel).toBe('1 more');
+
+        expect(onApply).toHaveBeenCalledTimes(3);
+    });
+
+    it('keeps the pad in view on Android while an amount is typed in a short window', async () => {
+        await render(<DamagePad />);
+
+        expect(field().props.disableFullscreenUI).toBe(true);
     });
 
     it('keeps enlarged numbers and signs inside their boxes', async () => {

@@ -73,10 +73,11 @@ export function AmountPad({
     const ownRef = useRef<ViewInstance>(null);
     const firstRef = ref ?? ownRef;
 
+    const isButtonFocused = useRef(false);
     const press = () => {
-        // The button is usually disabled next, and then a browser drops its focus. Escape wouldn't reach
-        // the pad any more.
-        if (Platform.OS === 'web') focusView(firstRef.current);
+        // The button is usually disabled next, which drops its focus. The keyboard would then be outside
+        // the pad. A tap on a phone doesn't focus it, and then the pad needn't scroll either.
+        if (isButtonFocused.current) focusView(firstRef.current);
         apply?.();
     };
 
@@ -126,6 +127,12 @@ export function AmountPad({
                 label={action}
                 disabled={apply === null}
                 onPress={press}
+                onFocus={() => {
+                    isButtonFocused.current = true;
+                }}
+                onBlur={() => {
+                    isButtonFocused.current = false;
+                }}
                 style={styles.apply}
             />
         </View>
@@ -169,6 +176,8 @@ function Amount({ label, text, onChangeText, onSubmit }: AmountProps) {
                 onFocus={() => setFocused(true)}
                 onBlur={() => setFocused(false)}
                 inputMode="numeric"
+                // In a short window Android's own editor would cover the pad, with its note and button.
+                disableFullscreenUI
                 placeholder="0"
                 placeholderTextColor={colors.dim}
                 allowFontScaling={false}

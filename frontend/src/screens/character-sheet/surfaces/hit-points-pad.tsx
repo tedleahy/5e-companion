@@ -80,7 +80,8 @@ export function HitPointPad({ sheet, onClose }: SurfaceProps) {
         const saved = await writer.submit('hit_points', { lock_version, kind, amount });
         if (!saved) return;
 
-        setDrop(null);
+        // Only healing wakes a character, so until then the pad says how they dropped.
+        if (saved.hit_points.current !== 0) setDrop(null);
         // Without an amount, the button for temporary hit points would clear the ones just set.
         if (kind === 'set_temporary') return;
         // Unless the player has changed it since.
@@ -90,14 +91,21 @@ export function HitPointPad({ sheet, onClose }: SurfaceProps) {
         if (saved.concentration) setSave({ ...saved.concentration, damage: amount });
         if (saved.hit_points.current === 0 && hit_points.current !== 0) {
             setDrop({ endedSpell: saved.concentration ? undefined : concentration?.name });
-            setKind((now) => (now === 'damage' ? 'heal' : now));
+            setKind('heal');
         }
     };
 
     const dismissFailure = () => {
-        const { kind: failedKind } = failures.hit_points!.body as HitPointsWrite;
+        const lost = failures.hit_points!.lost as HitPointsWrite[];
         writer.dismissFailure('hit_points');
-        setTexts((now) => ({ ...now, [failedKind]: '' }));
+        // Another amount was never sent, so it's still to be applied.
+        setTexts((now) => {
+            const next = { ...now };
+            for (const change of lost) {
+                if (readAmount(next[change.kind] ?? '') === change.amount) next[change.kind] = '';
+            }
+            return next;
+        });
         focusView(amountRef.current);
     };
 

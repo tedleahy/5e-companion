@@ -63,9 +63,13 @@ describe('opening the hit point pad', () => {
         await type('7');
         await choose('Heal');
         await type('4');
+        await choose('Temporary');
+        await type('9');
         await setWindow({ width: 390 });
 
-        expect(button('Heal 4')).toBeEnabled();
+        expect(button('Set 9 temporary')).toBeEnabled();
+
+        await choose('Heal');
 
         await setWindow({ width: 820 });
 
@@ -340,16 +344,42 @@ describe('damage to 0', () => {
 
         expect(note("Brenna wakes on 4/44. Hex doesn't come back.")).toBeOnTheScreen();
 
+        // Temporary hit points don't wake anyone.
+        await choose('Temporary');
+        await type('6');
+        await press('Set 6 temporary');
+        await answer(1, 200, {
+            ...ZERO,
+            hit_points: { ...ZERO.hit_points, temporary: 6 },
+            lock_version: 2,
+        });
+
+        expect(strips()).toHaveLength(1);
+
+        await choose('Heal');
+
+        expect(note("Brenna wakes on 4/44. Hex doesn't come back.")).toBeOnTheScreen();
+
         await press('Heal 4');
         await answer(
-            1,
+            2,
             200,
-            sheetWith({ hit_points: { current: 4, temporary: 0 }, concentration: null }, 2),
+            sheetWith({ hit_points: { current: 4, temporary: 6 }, concentration: null }, 3),
         );
 
         expect(strips()).toEqual([]);
 
-        expect(note('Brenna has 4/44 hit points.')).toBeOnTheScreen();
+        expect(note('Brenna has 4/44 hit points, 6 temporary.')).toBeOnTheScreen();
+    });
+
+    it('opens Heal even if the player has changed tab since', async () => {
+        await openPad();
+        await type('40');
+        await press('Apply 40 damage');
+        await choose('Temporary');
+        await answer(0, 200, ZERO);
+
+        expect(tab('Heal')).toBeSelected();
     });
 
     it('leaves out concentration when there was none', async () => {
@@ -393,6 +423,18 @@ describe('the save reminder', () => {
         await press('Keep Hex');
 
         expect(note('Brenna has 29/44 hit points.')).toBeOnTheScreen();
+
+        expect(requests).toHaveLength(1);
+    });
+
+    it('closes without ending the spell', async () => {
+        await openPad();
+        await take7();
+        await press('Close');
+
+        expect(screen.queryByLabelText('Concentration save')).toBeNull();
+
+        expect(screen.getByRole('button', { name: /^Concentrating: Hex/ })).toBeOnTheScreen();
 
         expect(requests).toHaveLength(1);
     });

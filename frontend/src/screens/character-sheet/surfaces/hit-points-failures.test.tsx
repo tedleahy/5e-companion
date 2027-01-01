@@ -1,8 +1,9 @@
-import { fireEvent, screen, within } from '@testing-library/react-native';
+import { fireEvent, screen } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
 
 import { texts } from '@/test-utils/sheet-queries';
 import { mockWebPage } from '@/test-utils/web-page';
+import { setWindow } from '@/test-utils/window';
 
 import {
     answer,
@@ -12,7 +13,6 @@ import {
     field,
     holdRequestsInEachTest,
     openPad,
-    pad,
     press,
     requests,
     sheetWith,
@@ -128,7 +128,7 @@ describe('a change that failed', () => {
         expect(writes()).toHaveLength(1);
     });
 
-    it('says nothing about temporary hit points that the sheet shows', async () => {
+    it('asks about temporary hit points too, which another device could have set', async () => {
         await openPad();
         await choose('Temporary');
         await type('8');
@@ -136,12 +136,54 @@ describe('a change that failed', () => {
         await drop(0);
         await answer(1, 200, sheetWith({ hit_points: { temporary: 8 } }, 1));
 
-        expect(strips()).toEqual([]);
+        expect(strips()).toEqual([
+            '8 temporary hit points may already be set. The connection dropped. Brenna has 31/44 hit points, 8 temporary now, which may include the change.Dismiss',
+        ]);
 
-        expect(within(pad()).getByText('Brenna already has 8 temporary hit points.')).toBeTruthy();
+        expect(button('Dismiss the warning first')).toBeDisabled();
     });
 
-    it('keeps the doubt about damage when later temporary hit points are there', async () => {
+    it('keeps its warning, and blocks applying, across 720 and back', async () => {
+        await openPad();
+        await send7();
+        await drop(0);
+        await answer(1, 200, AFTER_7);
+
+        for (const width of [390, 820]) {
+            await setWindow({ width });
+
+            expect(strips()).toEqual([`${MAY_BE_APPLIED}Dismiss`]);
+
+            expect(button('Dismiss the warning first')).toBeDisabled();
+        }
+    });
+
+    it('names the lost damage, not the healing that was never sent, and keeps that amount', async () => {
+        await openPad();
+        await send7();
+        await drop(0);
+        await drop(1);
+        await choose('Heal');
+        await type('4');
+        await press('Heal 4');
+        await answer(2, 200, AFTER_7);
+
+        expect(strips()).toEqual([
+            "7 damage may already be applied. The sheet had changed. Brenna has 29/44 hit points now, which may include the change. 4 healing wasn't sent.Dismiss",
+        ]);
+
+        await press('Dismiss');
+
+        expect(button('Heal 4')).toBeEnabled();
+
+        await choose('Damage');
+
+        expect(field()).toHaveDisplayValue('');
+
+        expect(writes()).toHaveLength(1);
+    });
+
+    it('names both changes when two were lost, without saying that both are there', async () => {
         await openPad();
         await send7();
         await drop(0);
@@ -150,9 +192,11 @@ describe('a change that failed', () => {
         await type('8');
         await press('Set 8 temporary');
         await drop(2);
-        await answer(3, 200, sheetWith({ hit_points: { current: 29, temporary: 8 } }, 2));
+        await answer(3, 200, sheetWith({ hit_points: { temporary: 8 } }, 1));
 
-        expect(strips()).toHaveLength(1);
+        expect(strips()).toEqual([
+            'Some of these may already be saved: 7 damage, 8 temporary hit points. The connection dropped. Brenna has 31/44 hit points, 8 temporary now.Dismiss',
+        ]);
 
         expect(button('Dismiss the warning first')).toBeDisabled();
     });

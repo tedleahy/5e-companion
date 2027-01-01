@@ -1,9 +1,10 @@
-import { useEffect } from 'react';
+import type { ComponentProps } from 'react';
 import { View } from 'react-native';
 
 import type { CharacterSheet } from '@/api/character-sheet';
 import type { HitPointsWrite } from '@/api/character-sheet-writes';
 import type { WriteFailure } from '@/api/character-writer';
+import { sameApartFromVersion } from '@/api/characters';
 import { ApiError } from '@/api/client';
 import { firstName } from '@/characters/display';
 import { WarningStrip } from '@/components/warning-strip';
@@ -21,56 +22,62 @@ type FailureText = {
 };
 
 /**
- * What became of the last change to a character's hit points, if it failed.
+ * What became of the last changes to a character's hit points, if one failed.
  *
  * @param sheet - The character, whose sheet is in the query cache.
  * @returns Null when there's nothing to say.
  */
 export function useHitPointFailure(sheet: CharacterSheet): FailureText | null {
-    const [{ failures }, writer] = useCharacterWriter(sheet.id);
-    const failure = failures.hit_points;
-    const text = failure ? describeFailure(failure, sheet) : null;
-
-    // The sheet shows that it was saved after all. Forget it, or a later change would bring it back.
-    const isSettled = failure !== undefined && text === null;
-    useEffect(() => {
-        if (isSettled) writer.dismissFailure('hit_points');
-    }, [isSettled, writer]);
-
-    return text;
+    const [{ failures }] = useCharacterWriter(sheet.id);
+    return failures.hit_points ? describeFailure(failures.hit_points, sheet) : null;
 }
 
 /** Says what became of a failed change, by comparing the sheet from before it with the sheet now. */
-function describeFailure(failure: WriteFailure, sheet: CharacterSheet): FailureText | null {
-    const { mayBeSaved, before } = failure;
-    const { kind, amount } = failure.body as HitPointsWrite;
-    const now = sheet.hit_points;
-    const was = before?.hit_points;
-    const sameCurrent = was?.current === now.current;
-    // The doubt can be about earlier damage or healing as well, which would have changed the current.
-    if (mayBeSaved && kind === 'set_temporary' && now.temporary === amount && sameCurrent)
-        return null;
-
-    const [subject, wasNot, done] = {
-        damage: [`${amount} damage`, "wasn't", 'applied'],
-        heal: [`${amount} healing`, "wasn't", 'applied'],
-        set_temporary: amount
-            ? [temporaryText(amount), "weren't", 'set']
-            : ['Temporary hit points', "weren't", 'cleared'],
-    }[kind];
+function describeFailure(failure: WriteFailure, sheet: CharacterSheet): FailureText {
+    const body = failure.body as HitPointsWrite;
+    const lost = failure.lost as HitPointsWrite[];
+    const reason = failureReason(failure);
     const has = `${firstName(sheet.name)} has ${hitPointsText(sheet)} now`;
 
-    if (!mayBeSaved) {
-        const detail = `${failureReason(failure)}${failure.reason === 'stale' ? ` ${has}.` : ''}`;
-        return { lead: `${subject} ${wasNot} ${done}.`, detail, mayBeIncluded: false };
+    if (lost.length === 0) {
+        const { subject, verb, done } = describeChange(body);
+        const detail = failure.reason === 'stale' ? `${reason} ${has}.` : reason;
+        return { lead: `${subject} ${verb} ${done}.`, detail, mayBeIncluded: false };
     }
 
-    const mayBeIncluded = !sameCurrent || was?.temporary !== now.temporary;
+    const was = failure.before?.hit_points;
+    const { current, temporary } = sheet.hit_points;
+    const mayBeIncluded = was?.current !== current || was.temporary !== temporary;
+    const may = `may ${mayBeIncluded ? 'already' : 'not'} be`;
+    const changes = lost.map(describeChange);
+    const [{ subject, done }] = changes;
+    const { subject: unsent, verb } = describeChange(body);
+    const isOne = lost.length === 1;
+
     return {
-        lead: `${subject} may ${mayBeIncluded ? 'already' : 'not'} be ${done}.`,
-        detail: `${failureReason(failure)}${mayBeIncluded ? ` ${has}, which may include the change.` : ''}`,
+        lead: isOne
+            ? `${subject} ${may} ${done}.`
+            : `Some of these ${may} saved: ${changes.map((change) => change.subject).join(', ')}.`,
+        detail: [
+            reason,
+            mayBeIncluded && `${has}${isOne ? ', which may include the change' : ''}.`,
+            !lost.some((change) => sameApartFromVersion(change, body)) && `${unsent} ${verb} sent.`,
+        ]
+            .filter(Boolean)
+            .join(' '),
         mayBeIncluded,
     };
+}
+
+/** The words for a change, as in `7 damage` `wasn't` `applied`. */
+function describeChange({ kind, amount }: HitPointsWrite) {
+    if (kind !== 'set_temporary') {
+        const subject = `${amount} ${kind === 'damage' ? 'damage' : 'healing'}`;
+        return { subject, verb: "wasn't", done: 'applied' };
+    }
+    return amount
+        ? { subject: temporaryText(amount), verb: "weren't", done: 'set' }
+        : { subject: 'Temporary hit points', verb: "weren't", done: 'cleared' };
 }
 
 /** Why a change wasn't saved, or may not have been. Only a 422 has a sentence for the player. */
@@ -84,17 +91,8 @@ export function failureReason({ reason, error }: WriteFailure): string {
     return status === 401 ? "You're not signed in." : 'Something went wrong.';
 }
 
-type FailureStripProps = {
-    lead: string;
-    detail: string;
-    action?: string;
-    onAction?: () => void;
-    warningId?: string;
-    inBlock?: boolean;
-};
-
 /** A failed change as a warning strip that screen readers are told of. */
-export function FailureStrip(props: FailureStripProps) {
+export function FailureStrip(props: ComponentProps<typeof WarningStrip>) {
     useAnnouncement(`${props.lead} ${props.detail}`);
 
     return (
