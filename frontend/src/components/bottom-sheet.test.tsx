@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
-import { StyleSheet, Text } from 'react-native';
+import { ScrollView, StyleSheet, Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { BottomSheet } from './bottom-sheet';
@@ -52,6 +52,33 @@ describe('BottomSheet', () => {
         expect(body.queryByRole('button', { name: 'Close' })).toBeNull();
 
         expect(screen.getByText('Brenna Duskhollow')).toBeOnTheScreen();
+    });
+
+    it('starts at the top, wherever another one was left', async () => {
+        const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => {});
+        const layOut = async () => {
+            const body = screen.getByTestId('bottom-sheet-body');
+            await fireEvent(body, 'layout', {
+                nativeEvent: { layout: { width: 390, height: 400 } },
+            });
+            await fireEvent(body, 'contentSizeChange', 390, 900);
+            return body;
+        };
+        await renderSheet();
+        await fireEvent(await layOut(), 'scroll', {
+            nativeEvent: {
+                contentOffset: { y: 250 },
+                contentSize: { height: 900 },
+                layoutMeasurement: { width: 390, height: 400 },
+            },
+        });
+        await screen.unmount();
+        await renderSheet();
+        await layOut();
+
+        expect(scrollTo).not.toHaveBeenCalled();
+
+        scrollTo.mockRestore();
     });
 
     it('keeps Close clear of the system navigation bar', async () => {

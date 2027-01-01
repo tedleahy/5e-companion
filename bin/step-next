@@ -165,7 +165,8 @@ fill_template() {
     printf '%s' "$text"
 }
 
-# The two threads a step uses are found again by title, so each keeps its context for the fixes.
+# The two threads a step uses are found again by title. The builder keeps its context for the fixes, and
+# the reviewer starts each round without its old one. See chain.md.
 emit() {
     local next=$1 model=$2 thread=$3 prompt=$4
     print_step

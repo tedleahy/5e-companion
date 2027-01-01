@@ -1,0 +1,77 @@
+import { StyleSheet, Text, View } from 'react-native';
+
+import type { EndChoice } from '@/api/character-sheet';
+import { KeepsFocus } from '@/components/sheet-containers/keeps-focus';
+import { PadSwitch } from '@/components/sheet-containers/pad-switch';
+import { colors, typography } from '@/theme';
+
+import { StepperRow } from './stepper-row';
+
+const CHOICES = [
+    { key: 'by_hand', label: 'By hand' },
+    { key: 'rounds', label: 'Rounds' },
+    { key: 'any_rest', label: 'Any rest' },
+    { key: 'long_rest', label: 'Long rest' },
+] as const satisfies { key: EndChoice['kind']; label: string }[];
+
+type EndChoicesProps = {
+    name: string;
+    ends: EndChoice;
+    inset?: boolean;
+    onChange: (ends: EndChoice) => void;
+    onFocusLost: () => void;
+};
+
+/**
+ * Chooses when a condition ends, and after how many rounds when it's that. Rounds start at 1.
+ *
+ * @param props.name - The condition's name.
+ * @param props.ends - The choice now.
+ * @param props.inset - Whether to set the text in from the edges of the choices, as a phone's rows are.
+ *   Defaults to false.
+ * @param props.onChange - Called with a different choice, or a different number of rounds.
+ * @param props.onFocusLost - Gives focus to something else when a refresh takes the stepper.
+ */
+export function EndChoices({ name, ends, inset = false, onChange, onFocusLost }: EndChoicesProps) {
+    const choose = (kind: EndChoice['kind']) => {
+        if (kind === ends.kind) return;
+        onChange(kind === 'rounds' ? { kind, rounds: 1 } : { kind, rounds: null });
+    };
+
+    return (
+        <View>
+            <Text aria-hidden style={[typography.groupLabel, styles.label, inset && styles.inset]}>
+                {name} ends
+            </Text>
+            <PadSwitch
+                role="radiogroup"
+                outlined
+                label={`When ${name} ends`}
+                options={CHOICES}
+                value={ends.kind}
+                onChange={choose}
+                optionWidth={62}
+            />
+            {ends.kind === 'rounds' && (
+                <KeepsFocus onLost={onFocusLost} style={styles.rounds}>
+                    <StepperRow
+                        label="Rounds left"
+                        value={ends.rounds}
+                        min={1}
+                        max={Infinity}
+                        inset={inset}
+                        lowerLabel="One round less"
+                        raiseLabel="One round more"
+                        onChange={(rounds) => onChange({ kind: 'rounds', rounds })}
+                    />
+                </KeepsFocus>
+            )}
+        </View>
+    );
+}
+
+const styles = StyleSheet.create({
+    label: { marginBottom: 6, color: colors.dim },
+    inset: { paddingHorizontal: 8 },
+    rounds: { marginTop: 10 },
+});

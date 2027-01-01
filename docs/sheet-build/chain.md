@@ -90,8 +90,11 @@ here with the printed prompt. That happens when the check fails after a build.
 **Otherwise,** hand the printed prompt to the thread on the `Thread:` line, then finish:
 
 1. Look for that title with `t3_thread_list`. Reuse the newest matching thread for this step when
-   the model, provider and effort match the `Model:` line. Send the prompt with `t3_thread_send` so
-   the thread keeps its context.
+   the model, provider and effort match the `Model:` line. Send the prompt with `t3_thread_send`.
+   - For fixes, leave the context alone. The builder still needs what it learned.
+   - For a fix check, pass `freshContext: true`, and don't steer a turn that's still running. The prompt
+     names the earlier review and the handoff, so the reviewer doesn't need its old conversation. Codex
+     counts all of that again at every action, which used up a whole five-hour limit in under an hour.
 2. If no thread matches, call `t3_thread_launch` once, with:
    - `title`: the `Thread:` value.
    - `message`: the prompt.

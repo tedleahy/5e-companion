@@ -25,8 +25,8 @@ export type CompactSheetPlateProps = {
 
 /**
  * The single-row compact header plate shown while scrolled or on tabs that lead with dense content:
- * Back, first name, at most one priority status mark, compact hit points, and compact armor class.
- * Above a system text size of 1.3 the status mark is left out. The tall plate still has it.
+ * Back, first name, at most one priority status mark, the way to Status, compact hit points, and
+ * compact armor class. Above a system text size of 1.3 the status mark is left out.
  *
  * @param props.sheet - Full character sheet read from the API or fixtures.
  * @param props.headingLevel - Semantic heading level for the character's first name. Defaults to

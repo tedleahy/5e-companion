@@ -1274,5 +1274,6 @@ module.exports = {
     pressKey,
     waitUntil,
     assertFocus,
+    changeSheet,
     SHIFT,
 };

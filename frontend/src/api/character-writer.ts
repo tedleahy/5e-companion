@@ -64,9 +64,21 @@ export type WriteFailure = {
     from?: number;
     /**
      * For a counter, whether one of the taps that led to `body` was sent and may have been saved. It's
-     * false when they never left the app, or Rails refused them. Undefined for anything else.
+     * false when they never left the app, or Rails refused them. For hit points, whether this change or
+     * an earlier one still in doubt was. For status, whether this change was, on this try or an earlier
+     * one. Undefined for anything else.
      */
     mayBeSaved?: boolean;
+    /**
+     * For hit points and status, the saved sheet from before whatever `mayBeSaved` is about, or from
+     * before the changes that led to `body`. It tells what became of them. Undefined for anything else.
+     */
+    before?: CharacterSheet;
+    /**
+     * For hit points and status, the changes that `mayBeSaved` is about, oldest first. `body` isn't one
+     * of them when it was never sent. Empty when nothing is in doubt. Undefined for anything else.
+     */
+    lost?: SheetWrites[WritePath][];
     /** What made the change, as given to `submit`. */
     source?: string;
 };
@@ -108,7 +120,7 @@ type Change = {
 };
 
 /** A failure before it's matched with its change. */
-type Outcome = Omit<WriteFailure, 'body' | 'from' | 'mayBeSaved' | 'source'>;
+type Outcome = Omit<WriteFailure, 'body' | 'from' | 'mayBeSaved' | 'before' | 'lost' | 'source'>;
 
 export type CharacterWriter = ReturnType<typeof createCharacterWriter>;
 
@@ -156,18 +168,29 @@ function createCharacterWriter(client: QueryClient, id: string) {
      * overwrite, and any text sent since whose reply was lost, because that can still turn up.
      */
     let ownNotes = new Set<string | null>();
-    /** The saved count that each counter's latest taps started from. */
-    const startingCounts = new Map<WriteTarget, number | undefined>();
+    /** The saved sheet that the latest changes to each target started from. */
+    const startingSheets = new Map<WriteTarget, CharacterSheet | undefined>();
     /** The count last sent for each counter that may have been saved, though the app wasn't told so. */
     const lostCounts = new Map<WritePath, number>();
+    /** The same for hit points and status: the changes, and the saved sheet from before the first. */
+    const lostChanges = new Map<
+        WriteTarget,
+        { lost: SheetWrites[WritePath][]; before?: CharacterSheet }
+    >();
 
     const currentSheet = () => client.getQueryData<CharacterSheet>(queryKey);
     /** The sheet's hit points as text, to compare. */
     const currentHitPoints = () => hashKey([currentSheet()?.hit_points]);
     /** The uses left on the sheet of the counter at a path, or undefined for any other path. */
-    const currentCount = (path: WritePath) =>
-        currentSheet()?.resources.find(({ id: resource }) => path === `resources/${resource}`)
-            ?.current;
+    const currentCount = (path: WritePath, sheet = currentSheet()) =>
+        sheet?.resources.find(({ id: resource }) => path === `resources/${resource}`)?.current;
+    /** The lost changes that leave this one in doubt as well, if there are any. */
+    const lostBehind = (target: WriteTarget, body: SheetWrites[WritePath]) => {
+        const earlier = lostChanges.get(target);
+        if (!earlier) return undefined;
+        // Hit points add up. A change to status gives the new value, so only the same one matters.
+        return target === 'hit_points' || includesChange(earlier.lost, body) ? earlier : undefined;
+    };
 
     function update(changes: Partial<CharacterWriterState>) {
         state = {
@@ -190,7 +213,7 @@ function createCharacterWriter(client: QueryClient, id: string) {
         const target = targetOf(path, body);
         const latest = queue.findLast((change) => change.target === target);
         if (!latest) {
-            startingCounts.set(target, currentCount(path));
+            startingSheets.set(target, currentSheet());
             // The sheet has been fetched since, so the player counts on from what became of it.
             if (!refreshDue) lostCounts.delete(path);
         }
@@ -240,17 +263,38 @@ function createCharacterWriter(client: QueryClient, id: string) {
             const { path, target, body, source } = change;
             let { failures } = state;
             if (failure) {
-                const from = startingCounts.get(target);
-                const mayBeSaved = 'current' in body ? lostCounts.has(path) : undefined;
-                failures = {
-                    ...failures,
-                    [target]: { ...failure, body, from, mayBeSaved, source },
-                };
+                const start = startingSheets.get(target);
+                // Only a change made on the newest sheet is sent, so the lost one hadn't changed it.
+                if (failure.reason === 'refused') lostChanges.delete(target);
+                const earlier = lostBehind(target, body);
+                const doubt =
+                    'current' in body
+                        ? {
+                              from: start && currentCount(path, start),
+                              mayBeSaved: lostCounts.has(path),
+                          }
+                        : path === 'hit_points' || path === 'status'
+                          ? {
+                                before: earlier?.before ?? start,
+                                mayBeSaved: earlier !== undefined,
+                                lost: earlier?.lost ?? [],
+                            }
+                          : {};
+                failures = { ...failures, [target]: { ...failure, ...doubt, body, source } };
             } else {
-                startingCounts.set(target, currentCount(path));
+                startingSheets.set(target, currentSheet());
                 lostCounts.delete(path);
-                // A count that was refused no longer matters once a later one is saved.
-                if (replacesValue(target)) failures = without(failures, target);
+                lostChanges.delete(target);
+                const earlier = failures[target];
+                // A value that was refused no longer matters once a later one is saved.
+                if (isSettledBySave(target)) failures = without(failures, target);
+                // Nor can an earlier change have been, or this one would have met a newer sheet.
+                else if (earlier?.mayBeSaved) {
+                    failures = {
+                        ...failures,
+                        [target]: { ...earlier, mayBeSaved: false, lost: [] },
+                    };
+                }
             }
             update({ failures });
             change.finish(change.reply);
@@ -383,6 +427,15 @@ function createCharacterWriter(client: QueryClient, id: string) {
             if ('notes' in body && !stale) ownNotes.add(body.notes);
             // Even when it's stale. See `WriteFailure`.
             if ('current' in body) lostCounts.set(path, body.current);
+            if (path === 'hit_points' || path === 'status') {
+                const { target } = queue[0];
+                const earlier = lostBehind(target, body);
+                const lost = earlier?.lost ?? [];
+                lostChanges.set(target, {
+                    lost: includesChange(lost, body) ? lost : [...lost, body],
+                    before: earlier?.before ?? startingSheets.get(target),
+                });
+            }
 
             refreshDue = true;
             if (await refreshIfDue()) return { reason: 'unreachable', error };
@@ -457,13 +510,17 @@ function createCharacterWriter(client: QueryClient, id: string) {
 
         /**
          * Forgets the failure of changes to one target, such as when the player closes its pad. For a
-         * counter, a later tap then starts without the doubt over whether an earlier one was saved.
+         * counter, hit points or status, a later change then starts without the doubt over whether an
+         * earlier one was saved.
          */
         dismissFailure(target: WriteTarget) {
-            // A tap still waiting counted on from the doubtful one, so the doubt is about it too.
+            // One still waiting was made on top of the doubtful one, so the doubt is about it too.
             const waiting = queue.some((change) => change.target === target);
-            // A counter's target is its path.
-            if (!waiting) lostCounts.delete(target as WritePath);
+            if (!waiting) {
+                // A counter's target is its path.
+                lostCounts.delete(target as WritePath);
+                lostChanges.delete(target);
+            }
             update({ failures: without(state.failures, target) });
         },
 
@@ -517,6 +574,20 @@ function targetOf<Path extends WritePath>(path: Path, body: SheetWrites[Path]): 
 /** Whether a change gives the new value itself, so that a later one makes it pointless. */
 function replacesValue(target: WriteTarget): boolean {
     return target === 'notes' || target.startsWith('resources/');
+}
+
+/** Whether a list of changes has this one, whatever their versions. */
+function includesChange(changes: SheetWrites[WritePath][], change: SheetWrites[WritePath]) {
+    return changes.some((one) => sameApartFromVersion(one, change));
+}
+
+/** Whether saving a later change makes an earlier one that failed pointless. */
+function isSettledBySave(target: WriteTarget): boolean {
+    // Each custom condition is another one, and the failure keeps the name that was typed.
+    return (
+        replacesValue(target) ||
+        (target.startsWith('status/') && target !== 'status/custom_condition')
+    );
 }
 
 /** Whether the screen works out a new value from the last one: a count, a note or exhaustion. */

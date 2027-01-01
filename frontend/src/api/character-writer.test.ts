@@ -841,6 +841,214 @@ describe('when a change fails', () => {
     });
 });
 
+describe('a change to hit points or status that may have been saved', () => {
+    const damage = (amount: number, lock_version = 0) =>
+        writer.submit('hit_points', { lock_version, kind: 'damage', amount });
+    const exhaust = (level: number, lock_version = 0) =>
+        writer.submit('status', { lock_version, kind: 'set_exhaustion', level });
+    const failure = (target: 'hit_points' | 'status/exhaustion') =>
+        writer.getState().failures[target];
+
+    describe.each([
+        ['hit points', 'hit_points', (version?: number) => damage(7, version)],
+        ['status', 'status/exhaustion', (version?: number) => exhaust(2, version)],
+    ] as const)('%s', (_what, target, change) => {
+        /** Loses the change, and the fetch after it. */
+        async function loseChange() {
+            void change();
+            await drop();
+            await drop();
+        }
+        /** Another try, which finds a newer sheet and so isn't sent. */
+        async function tryAgain() {
+            void change();
+            await respond(200, { ...brenna, lock_version: 1 });
+        }
+
+        it('is still in doubt when another try finds a newer sheet', async () => {
+            await loseChange();
+
+            expect(failure(target)).toMatchObject({
+                reason: 'unreachable',
+                mayBeSaved: true,
+                before: brenna,
+            });
+
+            await tryAgain();
+
+            expect(sent().filter(({ method }) => method !== 'GET')).toHaveLength(1);
+
+            expect(failure(target)).toMatchObject({
+                reason: 'stale',
+                error: null,
+                mayBeSaved: true,
+                before: { lock_version: 0 },
+            });
+        });
+
+        it('keeps the sheet from before the first try when the next is lost too', async () => {
+            await loseChange();
+            const newer = { ...brenna, lock_version: 1 };
+            client.setQueryData(characterSheetQueryKey('brenna'), newer);
+            void change(1);
+            await respond(200, newer);
+            await drop();
+            await respond(200, newer);
+
+            expect(sent().filter(({ method }) => method !== 'GET')).toHaveLength(2);
+
+            expect(failure(target)).toMatchObject({
+                reason: 'unconfirmed',
+                mayBeSaved: true,
+                before: { lock_version: 0 },
+            });
+        });
+
+        it('is not in doubt once the player has dismissed it', async () => {
+            await loseChange();
+            writer.dismissFailure(target);
+            await tryAgain();
+
+            expect(failure(target)).toMatchObject({ reason: 'stale', mayBeSaved: false });
+        });
+
+        it.each([
+            ['refused', 422, { error: { code: 'invalid_input', message: 'No' } }],
+            ['saved', 200, { lock_version: 1 }],
+        ])('is not in doubt once another try is %s', async (_outcome, status, reply) => {
+            await loseChange();
+            void change();
+            await respond(200, brenna);
+            await respond(status, status === 200 ? { ...brenna, ...reply } : reply);
+
+            expect(failure(target)?.mayBeSaved).toBe(status === 200 ? undefined : false);
+
+            // The next one waits behind a lost spend, and is never sent.
+            const version = shown()!.lock_version;
+            void spendGold(5, version);
+            if (target === 'hit_points') void damage(3, version);
+            else void exhaust(4, version);
+            await drop();
+            await respond(200, { ...brenna, lock_version: 9 });
+
+            expect(failure(target)).toMatchObject({
+                reason: 'stale',
+                mayBeSaved: false,
+                before: { lock_version: version },
+            });
+        });
+    });
+
+    it('says which changes may have been saved, though a later one failed', async () => {
+        void damage(7);
+        await drop();
+        await drop();
+        void damage(3);
+        await respond(200, { ...brenna, lock_version: 1 });
+
+        expect(failure('hit_points')).toMatchObject({
+            body: { amount: 3 },
+            lost: [{ amount: 7 }],
+        });
+    });
+
+    it('lists each lost change once, oldest first, until one is saved', async () => {
+        for (const amount of [7, 5, 7]) {
+            void damage(amount);
+            await drop();
+            await respond(200, brenna);
+        }
+
+        expect(failure('hit_points')?.lost).toMatchObject([{ amount: 7 }, { amount: 5 }]);
+
+        void damage(5);
+        void damage(2);
+        await respond(200, { ...brenna, lock_version: 1 });
+        await respond(422, { error: { code: 'invalid_input', message: 'No' } });
+
+        expect(failure('hit_points')).toMatchObject({ mayBeSaved: false, lost: [] });
+    });
+
+    it('takes back what it listed when a change that was waiting is saved', async () => {
+        void damage(7);
+        void damage(5);
+        await drop();
+        await respond(200, brenna);
+
+        expect(failure('hit_points')?.lost).toMatchObject([{ amount: 7 }]);
+
+        await respond(200, { ...brenna, lock_version: 1 });
+
+        expect(failure('hit_points')).toMatchObject({ mayBeSaved: false, lost: [] });
+    });
+
+    it('leaves later damage in doubt too, but not a different step of exhaustion', async () => {
+        void damage(7);
+        void damage(5);
+        await drop();
+        await respond(200, { ...brenna, lock_version: 1 });
+
+        expect(failure('hit_points')).toMatchObject({ body: { amount: 5 }, mayBeSaved: true });
+
+        void exhaust(2, 1);
+        void exhaust(3, 1);
+        await drop();
+        await respond(200, { ...brenna, lock_version: 2 });
+
+        expect(failure('status/exhaustion')).toMatchObject({
+            body: { level: 3 },
+            mayBeSaved: false,
+        });
+    });
+
+    it('leaves damage that was already waiting in doubt, even once it is dismissed', async () => {
+        void damage(7);
+        void damage(5);
+        await drop();
+        await drop();
+        writer.dismissFailure('hit_points');
+        await respond(200, { ...brenna, lock_version: 1 });
+
+        expect(failure('hit_points')).toMatchObject({ body: { amount: 5 }, mayBeSaved: true });
+    });
+
+    it('was surely not saved when the next one is, which settles status altogether', async () => {
+        void damage(7);
+        void damage(5);
+        await drop();
+        await respond(200, brenna);
+        await respond(200, { ...brenna, lock_version: 1 });
+
+        expect(failure('hit_points')).toMatchObject({ body: { amount: 7 }, mayBeSaved: false });
+
+        void exhaust(2, 1);
+        void exhaust(3, 1);
+        await drop();
+        await respond(200, { ...brenna, lock_version: 1 });
+        await respond(200, { ...brenna, lock_version: 2 });
+
+        expect(failure('status/exhaustion')).toBeUndefined();
+    });
+
+    it("keeps a custom condition's failure when the next one is saved", async () => {
+        const add = (name: string) =>
+            writer.submit('status', {
+                lock_version: 0,
+                kind: 'add_custom_condition',
+                name,
+                ends: { kind: 'by_hand', rounds: null },
+            });
+        void add('Slowed');
+        void add('Cursed');
+        await respond(422, { error: { code: 'invalid_input', message: 'No' } });
+        await respond(200, { ...brenna, lock_version: 1 });
+
+        expect(writer.getState().failures['status/custom_condition']).toMatchObject({
+            body: { name: 'Slowed' },
+        });
+    });
+});
+
 describe('notes', () => {
     /** Brenna's sheet with another note, at a later version. */
     function withNote(notes: string | null, lock_version: number) {

@@ -76,7 +76,7 @@ export function SheetColumns({
                 covered={covered && key === tab}
             >
                 {/* Play never leaves a wide screen, so a tab switch can't hide them here. */}
-                {scrolls && key === 'play' && <Warnings warnings={sheet.warnings} />}
+                {scrolls && key === 'play' && <Warnings sheet={sheet} />}
                 <Content sheet={sheet} />
             </Column>
         );

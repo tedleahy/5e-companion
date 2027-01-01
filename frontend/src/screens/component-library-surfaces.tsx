@@ -1,5 +1,5 @@
-import { QueryClientProvider, useQueryClient } from '@tanstack/react-query';
-import { useRef, useState, type RefObject } from 'react';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { useRef, useState } from 'react';
 import { StyleSheet, Text, TextInput, View, type ViewInstance } from 'react-native';
 
 import type { CharacterSheet } from '@/api/character-sheet';
@@ -11,12 +11,14 @@ import { colors, typography } from '@/theme';
 
 import { CharacterSheetScreen } from './character-sheet';
 import type { SurfaceContent, SurfaceProps } from './character-sheet/surfaces';
+import { HitPointPad } from './character-sheet/surfaces/hit-points-pad';
+import { StatusPad } from './character-sheet/surfaces/status';
 
 /**
- * The real character sheet with stand-in pads, for trying how surfaces open, replace each other and
- * close. Delete each pad once the player app has the real one.
+ * The real character sheet with a stand-in for Rest, for trying how surfaces open, replace each other and
+ * close. Delete it once the player app has the real one.
  *
- * @param props.sheet - The character to show. Changes are kept in memory until the page reloads.
+ * @param props.sheet - The character to show. Rails doesn't have it, so changes to it aren't saved.
  */
 export function SurfaceExercise({ sheet }: { sheet: CharacterSheet }) {
     const [client] = useState(() => {
@@ -37,112 +39,10 @@ export function SurfaceExercise({ sheet }: { sheet: CharacterSheet }) {
 
 const PADS: SurfaceContent = { 'hit-points': HitPointPad, status: StatusPad, rest: RestPad };
 
-function HitPointPad({ sheet, onClose }: SurfaceProps) {
-    const [amount, setAmount] = useState('');
-
-    return (
-        <SheetSurface phone="sheet" title="Hit points" subtitle={sheet.name} onClose={onClose}>
-            <Field label="Amount" value={amount} onChange={setAmount} />
-        </SheetSurface>
-    );
-}
-
-function StatusPad({ sheet, onClose }: SurfaceProps) {
-    const client = useQueryClient();
-    const [isAdding, setIsAdding] = useState(false);
-    const [name, setName] = useState('');
-    const customRef = useRef<ViewInstance>(null);
-
-    const toggleInspiration = () =>
-        client.setQueryData(characterSheetQueryKey(sheet.id), {
-            ...sheet,
-            inspiration: !sheet.inspiration,
-        });
-
-    const addCondition = () => {
-        const label = name.trim();
-        // A mark is told apart by its key, so the same name twice is one mark.
-        const key = label.toLowerCase();
-        client.setQueryData(characterSheetQueryKey(sheet.id), {
-            ...sheet,
-            conditions: [
-                ...sheet.conditions.filter((condition) => condition.key !== key),
-                { key, name: label, instances: 1, effects: [] },
-            ],
-        });
-    };
-
-    return (
-        <SheetSurface
-            phone="sheet"
-            title="Status"
-            subtitle={sheet.name}
-            onClose={onClose}
-            nested={
-                isAdding && (
-                    <AddConditionPad
-                        subtitle={sheet.name}
-                        name={name}
-                        onChangeName={setName}
-                        onAdd={addCondition}
-                        returnFocusTo={customRef}
-                        onClose={() => setIsAdding(false)}
-                    />
-                )
-            }
-        >
-            <SecondaryButton
-                size="large"
-                label={sheet.inspiration ? 'Spend inspiration' : 'Gain inspiration'}
-                onPress={toggleInspiration}
-            />
-            <SecondaryButton
-                ref={customRef}
-                size="large"
-                label="Custom"
-                onPress={() => {
-                    setName('');
-                    setIsAdding(true);
-                }}
-            />
-        </SheetSurface>
-    );
-}
-
-type AddConditionPadProps = {
-    subtitle: string;
-    name: string;
-    onChangeName: (name: string) => void;
-    onAdd: () => void;
-    returnFocusTo: RefObject<ViewInstance | null>;
-    onClose: () => void;
-};
-
-/** Its name is kept in `StatusPad`, because turning an iPhone remounts a nested pad. */
-function AddConditionPad({ name, onChangeName, onAdd, ...surface }: AddConditionPadProps) {
-    return (
-        <SheetSurface
-            phone="push"
-            title="Add condition"
-            {...surface}
-            footer={(dismiss) => (
-                <PrimaryButton
-                    label={`Add ${name}`}
-                    onPress={() => {
-                        if (!name.trim()) return;
-                        onAdd();
-                        dismiss();
-                    }}
-                />
-            )}
-        >
-            <Field label="Name" value={name} onChange={onChangeName} />
-        </SheetSurface>
-    );
-}
-
 function RestPad({ sheet, onClose }: SurfaceProps) {
-    const [rolled, setRolled] = useState<number | null>(null);
+    const [rolled, setRolled] = useState<string | null>(null);
+    // Kept here, because turning an iPhone remounts a nested pad.
+    const [total, setTotal] = useState('11');
     const [isRolling, setIsRolling] = useState(false);
     const rollRef = useRef<ViewInstance>(null);
 
@@ -166,13 +66,13 @@ function RestPad({ sheet, onClose }: SurfaceProps) {
                             <PrimaryButton
                                 label="Use this roll"
                                 onPress={() => {
-                                    setRolled(11);
+                                    setRolled(total);
                                     dismiss();
                                 }}
                             />
                         )}
                     >
-                        <Text style={[typography.body, styles.text]}>6 and 5 on two d8s</Text>
+                        <Field label="Total" value={total} onChange={setTotal} />
                     </SheetSurface>
                 )
             }
