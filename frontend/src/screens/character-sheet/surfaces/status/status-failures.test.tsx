@@ -536,6 +536,23 @@ describe('a custom condition that failed', () => {
 
         // The form has its own, so the one under it isn't read out as well.
         expect(failures()).toEqual([`Slowed wasn't added. ${REFUSAL}Dismiss`]);
+
+        await pressHere('Close');
+        await press('Close');
+        await reopen();
+
+        expect(failures()).toEqual([`Slowed wasn't added. ${REFUSAL}Open Custom`]);
+    });
+
+    it("isn't found in a standard condition of the same name", async () => {
+        await openStatus({ conditions: [] });
+        await openCustom('Prone');
+        await pressHere('Add Prone');
+        await fail(0, 'stale', sheetWith({ conditions: [PRONE] }, 1));
+
+        expect(failures()).toEqual([
+            'Prone may not have been added. The sheet had changed.Try again',
+        ]);
     });
 
     it('gives focus to the name when a warning stops Add from being pressed', async () => {

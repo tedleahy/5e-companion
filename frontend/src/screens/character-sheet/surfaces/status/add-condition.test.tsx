@@ -178,7 +178,10 @@ it('stays open on what the player has typed since', async () => {
     await openCustom('Slowed');
     await pressAdd('Add Slowed');
     await fireEvent.changeText(nameField(), 'Dazed');
+    await pressAdd('Saving');
     await save(SLOWED);
+
+    expect(requests).toHaveLength(1);
 
     expect(addCondition().getByRole('button', { name: 'Add Dazed' })).toBeEnabled();
 });
