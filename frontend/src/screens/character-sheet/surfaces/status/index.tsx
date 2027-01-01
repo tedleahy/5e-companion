@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { StyleSheet, Text, View, type ViewInstance } from 'react-native';
 
 import type { ConditionEffect, EndChoice, StandardConditionKey } from '@/api/character-sheet';
-import { SecondaryButton } from '@/components/buttons';
+import { DangerButton, SecondaryButton } from '@/components/buttons';
 import { FocusKeeper } from '@/components/focus-keeper';
 import { GroupLabel } from '@/components/sheet-blocks/block';
 import { focusView } from '@/components/sheet-containers/focus';
@@ -13,7 +13,6 @@ import { colors, fonts } from '@/theme';
 import type { SurfaceProps } from '..';
 
 import { ConditionGrid, isHeld } from './condition-grid';
-import { DangerButton } from './danger-button';
 import { EffectRow } from './effect-row';
 import { allEffects, effectsOf } from './effects';
 import { EndChoices } from './end-choices';
