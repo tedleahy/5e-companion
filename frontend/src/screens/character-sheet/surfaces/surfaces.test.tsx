@@ -371,22 +371,23 @@ describe("a pad's place across 720", () => {
         await fireEvent(body, 'layout', { nativeEvent: { layout: { width, height } } });
         await fireEvent(body, 'contentSizeChange', width, content);
     };
+    /** Reports a scroller as 400 points tall with 900 to show, on a phone, or 300 with 500 in a panel. */
     const scroll = (width: keyof typeof BODIES, y: number, measuredWidth: number = width) =>
         fireEvent(screen.getByTestId(BODIES[width]), 'scroll', {
             nativeEvent: {
                 contentOffset: { y },
-                contentSize: { height: 900 },
-                layoutMeasurement: { width: measuredWidth, height: 400 },
+                contentSize: { height: width === 390 ? 900 : 500 },
+                layoutMeasurement: { width: measuredWidth, height: width === 390 ? 400 : 300 },
             },
         });
     it('is as far down as it was, though the text wraps differently', async () => {
-        const moves: unknown[] = [];
+        const moves: number[] = [];
         const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(function (
             this: { props: { testID?: string } },
             options,
         ) {
             // The page behind scrolls too.
-            if (this.props.testID !== 'sheet-scroll') moves.push(options);
+            if (this.props.testID !== 'sheet-scroll') moves.push((options as { y: number }).y);
         });
         await open(390);
         await press(/^31\/44/);
@@ -395,22 +396,82 @@ describe("a pad's place across 720", () => {
         // Android cuts the old scroller short as the window changes, before the panel replaces it.
         await scroll(390, 500, 820);
         await setWindow({ width: 820 });
+        // The panel is measured under the phone's plate first.
+        await layOut(820, 100, 500);
         await layOut(820, 300, 500);
 
-        expect(moves).toEqual([{ y: 100, animated: false }]);
+        expect(moves).toEqual([200, 100]);
 
-        // From here on the player moves it, and its contents can grow.
-        await layOut(820, 300, 700);
+        // Android rounds to whole pixels, which would lose the place where there's little to scroll.
+        await scroll(820, 100.4);
+        await setWindow({ width: 390 });
+        await layOut(390, 400, 900);
 
-        expect(moves).toHaveLength(1);
+        expect(moves.at(-1)).toBe(250);
+
+        // From here on the player moves it, and its size can change.
+        await scroll(390, 300);
+        await layOut(390, 350, 1000);
+
+        expect(moves).toHaveLength(3);
 
         await press('Close');
         await press(/^31\/44/);
-        await layOut(820, 300, 500);
+        await layOut(390, 400, 900);
 
-        expect(moves).toHaveLength(1);
+        expect(moves).toHaveLength(3);
 
         scrollTo.mockRestore();
+    });
+
+    it('stays put as its contents grow before the player scrolls', async () => {
+        const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => {});
+        await open(390);
+        await press(/^31\/44/);
+        await layOut(390, 400, 900);
+        await scroll(390, 250);
+        await setWindow({ width: 820 });
+        await layOut(820, 300, 500);
+        scrollTo.mockClear();
+        await fireEvent(screen.getByTestId('surface-body'), 'contentSizeChange', 820, 700);
+
+        expect(scrollTo).not.toHaveBeenCalled();
+
+        scrollTo.mockRestore();
+    });
+});
+
+// The first key pressed in a modal makes Android focus something in the page behind it too.
+describe('the page behind a pad, on Android', () => {
+    it("doesn't follow focus until the pad has gone", async () => {
+        const platform = jest.replaceProperty(Platform, 'OS', 'android');
+        // Jest's views all share this one.
+        const { setNativeProps } = ScrollView.prototype as unknown as { setNativeProps: jest.Mock };
+        const follows = () =>
+            setNativeProps.mock.calls
+                .map(([change]) => change.scrollsChildToFocus)
+                .filter((value) => value !== undefined)
+                .at(-1);
+        setNativeProps.mockClear();
+        await open(820);
+        await press(/^31\/44/);
+
+        expect(follows()).toBe(false);
+
+        // Crossing 720 gives the pad another container.
+        await setWindow({ width: 390 });
+
+        expect(follows()).toBe(false);
+
+        // Nothing gets focus back this way.
+        await setWindow({ width: 820 });
+        await fireEvent.press(screen.getByRole('tab', { name: 'Gear' }));
+
+        expect(surfaces()).toEqual([]);
+
+        expect(follows()).toBe(true);
+
+        platform.restore();
     });
 });
 

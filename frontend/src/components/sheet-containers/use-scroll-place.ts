@@ -17,36 +17,42 @@ export function useScrollPlace() {
     const placeRef = use(ScrollPlaceContext);
     const ref = useRef<ScrollViewInstance>(null);
     const size = useRef({ width: 0, height: 0, content: 0 });
-    const isRestored = useRef(false);
+    const startY = useRef(0);
+    const hasMoved = useRef(false);
 
-    const restore = () => {
+    const goToStart = () => {
         const { height, content } = size.current;
-        // Which of the two comes first depends on the platform.
-        if (isRestored.current || !height || !content) return;
-        isRestored.current = true;
-        if (placeRef.current > 0) {
-            ref.current?.scrollTo({ y: placeRef.current * (content - height), animated: false });
-        }
+        if (hasMoved.current || placeRef.current === 0 || !height || !content) return;
+        startY.current = placeRef.current * Math.max(0, content - height);
+        ref.current?.scrollTo({ y: startY.current, animated: false });
     };
 
     return {
         ref,
         scrollEventThrottle: 16,
+        // A panel's height can take two goes, while the plate above it is measured.
         onLayout: ({ nativeEvent: { layout } }: LayoutChangeEvent) => {
             size.current.width = layout.width;
             size.current.height = layout.height;
-            restore();
+            goToStart();
         },
         onContentSizeChange: (_width: number, content: number) => {
+            const isFirst = size.current.content === 0;
             size.current.content = content;
-            restore();
+            if (isFirst) goToStart();
         },
         onScroll: ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
             const { contentOffset, contentSize, layoutMeasurement } = nativeEvent;
             const range = contentSize.height - layoutMeasurement.height;
             // A new window size can cut this scroller short just before the other container replaces it.
-            const isResized = Math.abs(layoutMeasurement.width - size.current.width) >= 1;
-            if (range > 0 && !isResized) placeRef.current = contentOffset.y / range;
+            const isResized =
+                Math.abs(layoutMeasurement.width - size.current.width) >= 1 ||
+                Math.abs(layoutMeasurement.height - size.current.height) >= 1;
+            // With only a few pixels to scroll, working the place out from where it starts would round it.
+            const isAtStart = Math.abs(contentOffset.y - startY.current) < 1;
+            if (range <= 0 || isResized || (isAtStart && !hasMoved.current)) return;
+            hasMoved.current = true;
+            placeRef.current = contentOffset.y / range;
         },
     };
 }
