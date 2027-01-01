@@ -7,7 +7,7 @@ import { colors, fonts, typography } from '@/theme';
 
 import { PrimaryButton } from './buttons';
 import { InsetPressable } from './inset-pressable';
-import { PrintPressable } from './print-pressable';
+import { StepButton } from './step-button';
 
 /** The most Rails takes in one change. */
 const MAX_AMOUNT = 999_999;
@@ -164,42 +164,12 @@ function Amount({ label, text, onChangeText, onSubmit }: AmountProps) {
     );
 }
 
-type StepButtonProps = { sign: string; label: string; onPress: () => void };
-
-function StepButton({ sign, label, onPress }: StepButtonProps) {
-    const fontSize = STEP_SIGN_SIZE * useTextScale(1.4);
-    return (
-        <PrintPressable
-            role="button"
-            aria-label={label}
-            depth={3}
-            onPress={onPress}
-            style={styles.step}
-        >
-            <Text allowFontScaling={false} style={[styles.stepSign, { fontSize }]}>
-                {sign}
-            </Text>
-        </PrintPressable>
-    );
-}
-
 const NUMBER_SIZE = 36;
-const STEP_SIGN_SIZE = 24;
 /** Brings a 38-point quick amount up to 44, measured from inside its border on the web. */
 const QUICK_HIT_SLOP = { top: 5, bottom: 5 };
 
 const styles = StyleSheet.create({
     stepper: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-    step: {
-        width: 52,
-        height: 52,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: colors.card,
-        borderWidth: 2,
-        borderColor: colors.structural,
-    },
-    stepSign: { fontFamily: fonts.bold, color: colors.structural },
     number: {
         flex: 1,
         minWidth: 0,
