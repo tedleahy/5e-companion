@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type Ref, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import {
     Keyboard,
     Platform,
@@ -69,6 +69,8 @@ export function AddCondition({
     useLayoutEffect(() => {
         latestIsPhone.current = isPhone;
     });
+    // Crossing 720 replaces the field, which can go without saying that it has lost focus.
+    useEffect(() => () => setIsNameFocused(false), [isPhone]);
     const passFocus = (to: RefObject<ViewInstance | TextInputInstance | null>) => {
         // Crossing 720 replaces every control, and the new container takes focus.
         if (latestIsPhone.current === isPhone) focusView(to.current);
@@ -127,19 +129,34 @@ export function AddCondition({
                 <Text aria-hidden style={styles.label}>
                     Name
                 </Text>
-                <NameField
-                    ref={nameRef}
-                    value={draft.name}
-                    focused={isNameFocused}
-                    onFocusChange={setIsNameFocused}
-                    onChangeText={(text) => onChange({ ...draft, name: text })}
-                />
+                {/* Android brings back its own padding when an input's shadow changes, so the box draws it. */}
+                <View style={[styles.field, isNameFocused && styles.fieldFocused]}>
+                    <TextInput
+                        ref={nameRef}
+                        aria-label="Name"
+                        value={draft.name}
+                        onChangeText={(text) => onChange({ ...draft, name: text })}
+                        maxLength={MAX_NAME_LENGTH}
+                        returnKeyType="done"
+                        // Escape only closes a side panel while focus is in it.
+                        blurOnSubmit={Platform.OS !== 'web'}
+                        onFocus={() => setIsNameFocused(true)}
+                        onBlur={() => setIsNameFocused(false)}
+                        style={[typography.input, styles.input]}
+                    />
+                </View>
                 <Text style={styles.note}>
                     The app shows the name on the plate. It applies no rules for it.
                 </Text>
             </View>
             <Block title="Ends" headingLevel={3}>
-                <EndChoices ends={draft.ends} onChange={(ends) => onChange({ ...draft, ends })} />
+                <EndChoices
+                    ends={draft.ends}
+                    onChange={(ends) => {
+                        // It's been sent with the name. The new row has these choices once it's saved.
+                        if (!isSaving) onChange({ ...draft, ends });
+                    }}
+                />
                 {draft.ends.kind === 'rounds' && (
                     <Text style={styles.note}>
                         Count a round down in Status at the end of {firstName(sheet.name)}&apos;s
@@ -148,35 +165,6 @@ export function AddCondition({
                 )}
             </Block>
         </SheetSurface>
-    );
-}
-
-type NameFieldProps = {
-    ref: Ref<TextInputInstance>;
-    value: string;
-    focused: boolean;
-    onFocusChange: (focused: boolean) => void;
-    onChangeText: (text: string) => void;
-};
-
-function NameField({ ref, value, focused, onFocusChange, onChangeText }: NameFieldProps) {
-    return (
-        // Android brings back its own padding when an input's shadow changes, so the box draws it.
-        <View style={[styles.field, focused && styles.fieldFocused]}>
-            <TextInput
-                ref={ref}
-                aria-label="Name"
-                value={value}
-                onChangeText={onChangeText}
-                maxLength={MAX_NAME_LENGTH}
-                returnKeyType="done"
-                // Escape only closes a side panel while focus is in it.
-                blurOnSubmit={Platform.OS !== 'web'}
-                onFocus={() => onFocusChange(true)}
-                onBlur={() => onFocusChange(false)}
-                style={[typography.input, styles.input]}
-            />
-        </View>
     );
 }
 

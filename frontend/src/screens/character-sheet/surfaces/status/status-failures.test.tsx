@@ -437,6 +437,7 @@ describe('a custom condition that failed', () => {
     ] as const)(
         'counts as added when the sheet has it, as %s',
         async (_what, before, now, reply) => {
+            const page = mockWebPage();
             await add([...before]);
             await fail(0, reply, sheetWith({ conditions: [...now] }, 1));
 
@@ -445,6 +446,10 @@ describe('a custom condition that failed', () => {
             expect(failures()).toEqual([]);
 
             expect(status().getByLabelText('When Slowed ends')).toBeOnTheScreen();
+
+            expect(focusedProps(page).accessibilityState.expanded).toBe(true);
+
+            page.restore();
         },
     );
 

@@ -1,8 +1,10 @@
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
+import { Platform } from 'react-native';
 
 import type { ActiveCondition } from '@/api/character-sheet';
 import { activeCondition } from '@/test-utils/active-condition';
 import { holdRequests, stopHoldingRequests, type HeldRequest } from '@/test-utils/held-requests';
+import { texts } from '@/test-utils/sheet-queries';
 import { mockWebPage } from '@/test-utils/web-page';
 import { setWindow } from '@/test-utils/window';
 
@@ -13,6 +15,7 @@ import {
     nameField,
     openCustom,
     openStatus,
+    reopen,
     rounds,
     sheetWith,
     status,
@@ -67,8 +70,24 @@ it.each([390, 820])('sends the name and end together, then opens its row, at %i'
 it('ends by hand unless the player chooses, and needs a name', async () => {
     await openStatus();
     await openCustom('   ');
+    const ends = addCondition().getAllByRole('radio');
+
+    expect(ends.flatMap((radio) => texts(radio))).toEqual([
+        'By hand',
+        'Rounds',
+        'Any rest',
+        'Long rest',
+    ]);
 
     expect(addCondition().getByRole('radio', { checked: true })).toHaveAccessibleName('By hand');
+
+    expect(addCondition().getByText('Brenna Duskhollow')).toBeOnTheScreen();
+
+    expect(
+        addCondition().getByText(
+            'The app shows the name on the plate. It applies no rules for it.',
+        ),
+    ).toBeOnTheScreen();
 
     expect(addCondition().getByRole('button', { name: 'Enter a name' })).toBeDisabled();
 
@@ -90,6 +109,10 @@ it('says how to count down only with rounds', async () => {
             "Count a round down in Status at the end of Brenna's turn. The last one removes the condition.",
         ),
     ).toBeOnTheScreen();
+
+    expect(addCondition().getByText('1')).toBeOnTheScreen();
+
+    expect(addCondition().getByRole('button', { name: 'One round less' })).toBeDisabled();
 });
 
 it('keeps what was entered when the window crosses 720', async () => {
@@ -116,11 +139,19 @@ it("leaves a standard condition's button off for one of the same name", async ()
     expect(status().getByText(/^Concentrating on Hex/)).toBeOnTheScreen();
 });
 
-it('changes nothing when the player goes back', async () => {
+it.each([
+    ['Back', 390, () => pressAdd('Back')],
+    ['Close', 820, () => pressAdd('Close')],
+    [
+        'Escape',
+        820,
+        () => fireEvent(screen.getByLabelText('Add condition'), 'keyDown', { key: 'Escape' }),
+    ],
+] as const)('changes nothing when the player leaves by %s', async (_way, width, leave) => {
     const page = mockWebPage();
-    await openStatus({}, 390);
+    await openStatus({}, width);
     await openCustom('Slowed');
-    await pressAdd('Back');
+    await leave();
 
     expect(isOpen()).toBe(false);
 
@@ -161,16 +192,55 @@ it('gives focus to the new row, unless the player has gone back to Status', asyn
     page.restore();
 });
 
-it('shows the one being saved when Custom is opened again', async () => {
+it.each(['Add condition', 'Status'])('shows the one being saved after %s closes', async (what) => {
     await openStatus();
     await openCustom('Slowed');
+    await choose('Long rest');
     await pressAdd('Add Slowed');
     await pressAdd('Close');
+    if (what === 'Status') {
+        await fireEvent.press(status().getByRole('button', { name: 'Close' }));
+        await reopen();
+    }
     await openCustom();
 
     expect(nameField().props.value).toBe('Slowed');
 
+    expect(addCondition().getByRole('radio', { checked: true })).toHaveAccessibleName('Long rest');
+
     expect(addCondition().getByRole('button', { name: 'Saving' })).toBeOnTheScreen();
+});
+
+// It would look chosen, and then the row would open with the end that was sent.
+it("doesn't take another end while it saves", async () => {
+    await openStatus();
+    await openCustom('Slowed');
+    await pressAdd('Add Slowed');
+    await choose('Long rest');
+
+    expect(addCondition().getByRole('radio', { checked: true })).toHaveAccessibleName('By hand');
+
+    await act(() => requests[0].respond(422, { error: { code: 'invalid_input', message: 'No.' } }));
+    await choose('Long rest');
+
+    expect(addCondition().getByRole('radio', { checked: true })).toHaveAccessibleName('Long rest');
+});
+
+// Rails puts these in one condition. JavaScript ends a lowercase word with another sigma.
+it('opens its row under the same name in other capitals', async () => {
+    const before = activeCondition('91', 'ΟΣ');
+    await openStatus({ conditions: [before] });
+    await openCustom('οσ');
+    await pressAdd('Add οσ');
+    await save({
+        ...before,
+        instances: 2,
+        effects: [...before.effects, { ...before.effects[0], id: 'effect-92' }],
+    });
+
+    expect(isOpen()).toBe(false);
+
+    expect(status().getByLabelText('When ΟΣ ends')).toBeOnTheScreen();
 });
 
 it('stays open on what the player has typed since', async () => {
@@ -188,7 +258,9 @@ it('stays open on what the player has typed since', async () => {
 
 // On a small phone with enlarged text, the keyboard and a warning together left the form no height.
 it('keeps a warning back while the keyboard needs its room', async () => {
-    await openStatus({});
+    // An iPhone rebuilds the whole form at 720. Android only replaces the field.
+    const platform = jest.replaceProperty(Platform, 'OS', 'android');
+    await openStatus({}, 390);
     await openCustom('Slowed');
     await pressAdd('Add Slowed');
     const error = { code: 'invalid_input', message: 'Give the condition a name.' };
@@ -204,6 +276,14 @@ it('keeps a warning back while the keyboard needs its room', async () => {
     await fireEvent(nameField(), 'blur');
 
     expect(warning()).toBeOnTheScreen();
+
+    // Turning the phone replaces the field, which doesn't say that it lost focus.
+    await fireEvent(nameField(), 'focus');
+    await setWindow({ width: 820 });
+
+    expect(warning()).toBeOnTheScreen();
+
+    platform.restore();
 });
 
 it('comes last in the grid', async () => {

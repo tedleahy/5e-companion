@@ -24,10 +24,13 @@ export function tidyName(name: string): string {
 /** The custom conditions with a name, oldest first. The sheet lists them as one, whatever their case. */
 export function customEffects({ conditions }: WithConditions, name: string): ConditionEffect[] {
     return conditions
-        .filter((condition) => condition.name.toLowerCase() === name.toLowerCase())
+        .filter((condition) => lowercase(condition.name) === lowercase(name))
         .filter(({ key }) => !STANDARD_CONDITIONS.some((standard) => standard.key === key))
         .flatMap(({ effects }) => effects);
 }
+
+/** Lowercases each letter alone, as Rails does. Together, a capital sigma would depend on its place in the word. */
+const lowercase = (name: string) => Array.from(name, (letter) => letter.toLowerCase()).join('');
 
 /** An effect with its condition's key and name. */
 export type NamedEffect = { key: string; name: string; effect: ConditionEffect };
