@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import type { ReactNode, Ref } from 'react';
+import { StyleSheet, View, type ViewInstance } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import type { ConditionEffect } from '@/api/character-sheet';
@@ -12,6 +12,7 @@ import { colors } from '@/theme';
 import { endText } from './effects';
 
 type EffectRowProps = {
+    ref?: Ref<ViewInstance>;
     name: string;
     effect: ConditionEffect;
     ruled: boolean;
@@ -26,6 +27,7 @@ type EffectRowProps = {
 /**
  * One source of an active condition, with when it ends. The player's own opens in place to change it.
  *
+ * @param props.ref - Set to the button that opens it.
  * @param props.name - The condition's name.
  * @param props.effect - The source, and when it ends.
  * @param props.ruled - Whether to draw a rule above it. Every row but the first.
@@ -37,6 +39,7 @@ type EffectRowProps = {
  * @param props.children - What it opens to.
  */
 export function EffectRow({
+    ref,
     name,
     effect,
     ruled,
@@ -59,6 +62,7 @@ export function EffectRow({
             {effect.source === 'player' ? (
                 <View style={[styles.top, stacked && styles.topStacked]}>
                     <InsetPressable
+                        ref={ref}
                         aria-expanded={expanded}
                         onPress={onToggle}
                         style={[styles.heading, !stacked && styles.fill]}

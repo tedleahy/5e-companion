@@ -1,10 +1,32 @@
 import type { ActiveCondition, ConditionEffect } from '@/api/character-sheet';
+import type { StatusWrite } from '@/api/character-sheet-writes';
+
+import { STANDARD_CONDITIONS } from './standard-conditions';
 
 type WithConditions = { conditions: ActiveCondition[] };
 
 /** What a condition comes from, or nothing when it isn't active. */
 export function effectsOf({ conditions }: WithConditions, key: string): ConditionEffect[] {
     return conditions.find((condition) => condition.key === key)?.effects ?? [];
+}
+
+/** What the player enters for a condition of their own. */
+export type CustomCondition = Pick<
+    Extract<StatusWrite, { kind: 'add_custom_condition' }>,
+    'name' | 'ends'
+>;
+
+/** A custom name without the spaces that Rails takes out, so that it can be found on the sheet. */
+export function tidyName(name: string): string {
+    return name.trim().replace(/\s+/g, ' ');
+}
+
+/** The custom conditions with a name, oldest first. The sheet lists them as one, whatever their case. */
+export function customEffects({ conditions }: WithConditions, name: string): ConditionEffect[] {
+    return conditions
+        .filter((condition) => condition.name.toLowerCase() === name.toLowerCase())
+        .filter(({ key }) => !STANDARD_CONDITIONS.some((standard) => standard.key === key))
+        .flatMap(({ effects }) => effects);
 }
 
 /** An effect with its condition's key and name. */

@@ -8,16 +8,19 @@ import { characterSheetQueryKey } from '@/api/characters';
 import { useCharacterWriter } from '@/hooks/use-character-writer';
 
 import { describeFailure } from './describe-failure';
-import { effectsOf } from './effects';
+import { customEffects, effectsOf, tidyName, type CustomCondition } from './effects';
 
 /**
  * A character's status as the player last set it, whether or not that's saved yet, and what changes it.
  *
  * @param sheet - The character, whose sheet is in the query cache.
- * @param onAdded - Called with the new effect's id once a condition the player added is saved, on the
- *   first try or a later one.
+ * @param onAdded - Called with the new effect's id once a condition the player added is saved, or found to
+ *   have been, and with the name if it's a custom one.
  */
-export function useStatus(sheet: CharacterSheet, onAdded: (effectId: string) => void) {
+export function useStatus(
+    sheet: CharacterSheet,
+    onAdded: (effectId: string, customName?: string) => void,
+) {
     const client = useQueryClient();
     const [{ saving, failures }, writer] = useCharacterWriter(sheet.id);
     // The writer finishes a save a moment before the screen gets the new sheet. Read from the cache,
@@ -30,10 +33,17 @@ export function useStatus(sheet: CharacterSheet, onAdded: (effectId: string) => 
 
     const save = async (write: StatusWrite) => {
         const saved = await writer.submit('status', write);
-        if (!saved || write.kind !== 'add_condition') return;
+        if (saved) findAdded(write, saved);
+    };
+    const findAdded = (write: StatusWrite, saved: CharacterSheet) => {
+        const customName = write.kind === 'add_custom_condition' ? write.name : undefined;
+        const effects =
+            write.kind === 'add_condition'
+                ? effectsOf(saved, write.key)
+                : customEffects(saved, customName ?? '');
         // The newest is last, after any that the player already had.
-        const added = effectsOf(saved, write.key).findLast(({ source }) => source === 'player');
-        if (added) onAdded(added.id);
+        const added = effects.findLast(({ source }) => source === 'player');
+        if (added) onAdded(added.id, customName);
     };
     const changeOf = (effectId: string) => saving[`status/effects/${effectId}`];
     /**
@@ -60,17 +70,26 @@ export function useStatus(sheet: CharacterSheet, onAdded: (effectId: string) => 
     }));
 
     // Any refresh can show that one was saved. Forget it then, or a later change would bring it back.
-    useEffect(() => failed.filter(({ text }) => !text).forEach(({ dismiss }) => dismiss()));
+    useEffect(() =>
+        failed
+            .filter(({ text }) => !text)
+            .forEach(({ target, dismiss }) => {
+                dismiss();
+                findAdded(failures[target]!.body as StatusWrite, latest);
+            }),
+    );
 
-    // The player has seen the rest by now. One that comes later is there when Status next opens.
+    // The player has seen the rest by now. One that comes later is there when Status next opens, and so is a
+    // custom condition's, because it has the name that was typed.
     useEffect(
         () => () =>
             (Object.keys(writer.getState().failures) as WriteTarget[])
-                .filter(isShown)
+                .filter((target) => isShown(target) && target !== 'status/custom_condition')
                 .forEach(writer.dismissFailure),
         [writer],
     );
 
+    const savingCustom = saving['status/custom_condition'];
     const inspiration = saving['status/inspiration'];
     const exhaustion = saving['status/exhaustion'];
 
@@ -98,6 +117,16 @@ export function useStatus(sheet: CharacterSheet, onAdded: (effectId: string) => 
 
         /** Whether a condition is being added. It has no effect to change or remove until that's saved. */
         isAdding: (key: StandardConditionKey) => saving[`status/conditions/${key}`] !== undefined,
+
+        /** Whether a custom condition is being added. */
+        isAddingCustom: savingCustom !== undefined,
+
+        /** The custom condition that's being added, or that failed to be, if there is one. */
+        pendingCustom: (savingCustom ?? failures['status/custom_condition']?.body) as
+            CustomCondition | undefined,
+
+        addCustomCondition: ({ name, ends }: CustomCondition) =>
+            void save({ lock_version, kind: 'add_custom_condition', name: tidyName(name), ends }),
 
         setInspiration: (value: boolean) =>
             void save({ lock_version, kind: 'set_inspiration', inspiration: value }),
@@ -128,7 +157,6 @@ export function useStatus(sheet: CharacterSheet, onAdded: (effectId: string) => 
     };
 }
 
-/** Whether a failure is Status's to show. Add condition keeps its own, with the name that was typed. */
 function isShown(target: WriteTarget) {
-    return target.startsWith('status/') && target !== 'status/custom_condition';
+    return target.startsWith('status/');
 }

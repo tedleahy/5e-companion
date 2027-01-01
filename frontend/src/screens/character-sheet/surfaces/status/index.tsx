@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View, type ViewInstance } from 'react-native';
 
 import type { ConditionEffect, EndChoice, StandardConditionKey } from '@/api/character-sheet';
@@ -12,9 +12,10 @@ import { colors, fonts } from '@/theme';
 
 import type { SurfaceProps } from '..';
 
+import { AddCondition } from './add-condition';
 import { ConditionGrid, isHeld } from './condition-grid';
 import { EffectRow } from './effect-row';
-import { allEffects, effectsOf, type NamedEffect } from './effects';
+import { allEffects, effectsOf, tidyName, type CustomCondition, type NamedEffect } from './effects';
 import { EndChoices } from './end-choices';
 import { InspirationRow } from './inspiration-row';
 import { CONCENTRATION_ENDERS, STANDARD_CONDITIONS } from './standard-conditions';
@@ -23,6 +24,7 @@ import { StepperRow } from './stepper-row';
 import { useStatus } from './use-status';
 
 const MAX_EXHAUSTION = 6;
+const NEW_CUSTOM: CustomCondition = { name: '', ends: { kind: 'by_hand', rounds: null } };
 
 /**
  * Changes a character's inspiration, conditions, concentration and exhaustion. Each change is saved as
@@ -34,7 +36,23 @@ const MAX_EXHAUSTION = 6;
 export function StatusPad({ sheet, onClose }: SurfaceProps) {
     /** The effect whose row is open. */
     const [openId, setOpenId] = useState<string | null>(null);
-    const status = useStatus(sheet, setOpenId);
+    /** What's entered in Add condition, while that's open. */
+    const [draft, setDraft] = useState<CustomCondition | null>(null);
+    const latestDraft = useRef(draft);
+    useLayoutEffect(() => {
+        latestDraft.current = draft;
+    });
+    /** The condition that Add condition has just closed on, whose row gets focus. */
+    const [addedId, setAddedId] = useState<string | null>(null);
+    const customRef = useRef<ViewInstance>(null);
+    const addedRef = useRef<ViewInstance>(null);
+    const status = useStatus(sheet, (id, customName) => {
+        setOpenId(id);
+        // The player may have gone back, or typed another name, since pressing Add.
+        if (!latestDraft.current || tidyName(latestDraft.current.name) !== customName) return;
+        setDraft(null);
+        setAddedId(id);
+    });
     const { conditions, concentration, exhaustion } = status;
     const isPhone = useBreakpoint() === 'phone';
     // A control that has gone asks for focus to move as things were before it went.
@@ -42,6 +60,9 @@ export function StatusPad({ sheet, onClose }: SurfaceProps) {
     useLayoutEffect(() => {
         latest.current = { status, isPhone };
     });
+    useEffect(() => {
+        if (addedId) focusView(addedRef.current);
+    }, [addedId]);
     const toggles = useRef<Partial<Record<string, ViewInstance | null>>>({});
     const inspirationRef = useRef<ViewInstance | null>(null);
     const exhaustionRef = useRef<{ focus: () => void }>(null);
@@ -86,6 +107,8 @@ export function StatusPad({ sheet, onClose }: SurfaceProps) {
     const strips = (failures: typeof status.failures) => (
         <StatusFailures failures={failures} focusControl={leaveControl} />
     );
+    const customFailures = failuresOf('status/custom_condition');
+    const openCustom = () => setDraft(status.pendingCustom ?? NEW_CUSTOM);
     const effectFailures = (id: string) => strips(failuresOf(`status/effects/${id}`));
     const effectIds = [concentration?.effect_id, ...rows.map(({ effect }) => effect.id)];
     // For effects that have gone, and their rows with them.
@@ -127,7 +150,26 @@ export function StatusPad({ sheet, onClose }: SurfaceProps) {
     const inset = isPhone && styles.inset;
 
     return (
-        <SheetSurface phone="sheet" title="Status" subtitle={sheet.name} onClose={onClose}>
+        <SheetSurface
+            phone="sheet"
+            title="Status"
+            subtitle={sheet.name}
+            onClose={onClose}
+            nested={
+                draft && (
+                    <AddCondition
+                        sheet={sheet}
+                        draft={draft}
+                        onChange={setDraft}
+                        isSaving={status.isAddingCustom}
+                        failures={customFailures}
+                        returnFocusTo={customRef}
+                        onAdd={() => status.addCustomCondition(draft)}
+                        onClose={() => setDraft(null)}
+                    />
+                )
+            }
+        >
             <View style={[styles.body, isPhone && styles.phoneBody]}>
                 <View style={inset}>
                     <InspirationRow
@@ -148,7 +190,20 @@ export function StatusPad({ sheet, onClose }: SurfaceProps) {
                         toggles.current[key] = view;
                     }}
                     onFocusLost={() => leaveControl()}
-                    renderFailure={(key) => strips(failuresOf(`status/conditions/${key}`))}
+                    renderFailure={(key) =>
+                        key !== 'custom'
+                            ? strips(failuresOf(`status/conditions/${key}`))
+                            : // Add condition shows its own, and a screen reader would read out both.
+                              !draft && (
+                                  <StatusFailures
+                                      failures={customFailures}
+                                      focusControl={() => focusView(customRef.current)}
+                                      onOpenCustom={openCustom}
+                                  />
+                              )
+                    }
+                    customRef={customRef}
+                    onCustom={openCustom}
                 />
                 {strips(withoutRow)}
                 {single ? (
@@ -166,6 +221,7 @@ export function StatusPad({ sheet, onClose }: SurfaceProps) {
                                 return (
                                     <EffectRow
                                         key={effect.id}
+                                        ref={effect.id === addedId ? addedRef : undefined}
                                         onFocusLost={() => leaveControl(key)}
                                         name={name}
                                         effect={effect}

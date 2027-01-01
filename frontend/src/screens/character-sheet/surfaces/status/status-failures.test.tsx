@@ -9,7 +9,20 @@ import { holdRequests, stopHoldingRequests, type HeldRequest } from '@/test-util
 import { texts } from '@/test-utils/sheet-queries';
 import { mockWebPage } from '@/test-utils/web-page';
 
-import { ending, focus, openStatus, reopen, rounds, sheetWith, status } from './test-helpers';
+import {
+    addCondition,
+    ending,
+    focus,
+    focusedProps,
+    nameField,
+    openCustom,
+    openStatus,
+    reopen,
+    rounds,
+    sheetWith,
+    status,
+    textOf,
+} from './test-helpers';
 
 /** Every request the app has sent, for the test to answer. */
 let requests: HeldRequest[];
@@ -30,7 +43,7 @@ const press = async (name: string | RegExp) =>
     fireEvent.press(status().getByRole('button', { name }));
 /** What the strips say. Found by test id, because a query by role never finds a plain View. */
 const failures = () =>
-    status()
+    screen
         .queryAllByTestId('warning-strip')
         .filter(({ parent }) => parent?.props.role === 'alert')
         .map((strip) => texts(strip).join('').replace(/\s+/g, ' '));
@@ -361,6 +374,180 @@ describe('a failed change', () => {
         expect(page.focusedAttribute('aria-label') ?? page.focusedAttribute('data-testid')).toBe(
             target,
         );
+
+        page.restore();
+    });
+});
+
+describe('a custom condition that failed', () => {
+    const SLOWED = activeCondition('91', 'Slowed');
+    /** Another with the same name, which the sheet puts under the first. */
+    const TWICE = {
+        ...SLOWED,
+        instances: 2,
+        effects: [...SLOWED.effects, { ...SLOWED.effects[0], id: 'effect-92' }],
+    };
+    const SLOWED_TO_A_REST = ending(SLOWED, { kind: 'any_rest', rounds: null });
+    const button = (name: string) => addCondition().getByRole('button', { name });
+    const pressHere = async (name: string) => fireEvent.press(button(name));
+
+    /** Adds Slowed, ending by hand, without an answer yet. */
+    async function add(conditions: CharacterSheet['conditions'] = []) {
+        const view = await openStatus({ conditions });
+        await openCustom('Slowed');
+        await pressHere('Add Slowed');
+        return view;
+    }
+
+    it.each<[string, CharacterSheet['conditions'], Reply, CharacterSheet['conditions'], string]>([
+        ['refused', [], 'refused', [], `Slowed wasn't added. ${REFUSAL}Dismiss`],
+        [
+            'not on the refreshed sheet',
+            [],
+            'dropped',
+            [PRONE],
+            'Slowed may not have been added. The connection dropped.Try again',
+        ],
+        [
+            'stale, beside one that the player already had',
+            [SLOWED],
+            'stale',
+            [SLOWED],
+            'Slowed may not have been added. The sheet had changed.Try again',
+        ],
+        [
+            'stale, with a new one that ends another way',
+            [],
+            'stale',
+            [SLOWED_TO_A_REST],
+            'Slowed may already have been added. The sheet had changed. Status now has one that lasts until any rest, which may be it.Dismiss',
+        ],
+    ])('keeps its name when it is %s', async (_what, before, reply, now, says) => {
+        await add(before);
+        await fail(0, reply, reply === 'refused' ? undefined : sheetWith({ conditions: now }, 1));
+
+        expect(failures()).toEqual([says]);
+
+        expect(nameField().props.value).toBe('Slowed');
+    });
+
+    it.each([
+        ['the first of its name', [], [SLOWED], 'stale'],
+        ['another of its name', [SLOWED], [TWICE], 'dropped'],
+    ] as const)(
+        'counts as added when the sheet has it, as %s',
+        async (_what, before, now, reply) => {
+            await add([...before]);
+            await fail(0, reply, sheetWith({ conditions: [...now] }, 1));
+
+            expect(screen.queryByLabelText('Add condition')).toBeNull();
+
+            expect(failures()).toEqual([]);
+
+            expect(status().getByLabelText('When Slowed ends')).toBeOnTheScreen();
+        },
+    );
+
+    it('counts as added once a later refresh finds it', async () => {
+        const { client } = await add();
+        await fail(0, 'dropped');
+        await act(async () => requests[1].drop());
+
+        expect(failures()).toEqual([
+            "Slowed may not have been added. The app couldn't check.Try again",
+        ]);
+
+        await refresh(client, sheetWith({ conditions: [SLOWED] }, 1));
+
+        expect(screen.queryByLabelText('Add condition')).toBeNull();
+    });
+
+    it('is made again only when the player asks, on the new version', async () => {
+        await add();
+        await fail(0, 'stale', sheetWith({ conditions: [] }, 4));
+
+        expect(requests).toHaveLength(2);
+
+        await pressHere('Try again');
+
+        expect(requests[2].body).toEqual({
+            lock_version: 4,
+            kind: 'add_custom_condition',
+            name: 'Slowed',
+            ends: { kind: 'by_hand', rounds: null },
+        });
+    });
+
+    it("can't be added again while it may be there, until the player dismisses that", async () => {
+        await add();
+        await fail(0, 'stale', sheetWith({ conditions: [SLOWED_TO_A_REST] }, 1));
+
+        expect(button('Dismiss the warning first')).toBeDisabled();
+
+        await pressHere('Dismiss');
+
+        expect(failures()).toEqual([]);
+
+        expect(button('Add Slowed')).toBeEnabled();
+    });
+
+    it.each([
+        ['Add condition', async () => pressHere('Close')],
+        [
+            'Status',
+            async () => {
+                await pressHere('Close');
+                await press('Close');
+            },
+        ],
+    ])('waits in Custom when it comes after %s has closed', async (what, close) => {
+        await openStatus({ conditions: [] });
+        await openCustom('Slowed');
+        await fireEvent.press(addCondition().getByRole('radio', { name: 'Long rest' }));
+        await pressHere('Add Slowed');
+        await close();
+        await fail(0, 'refused');
+        if (what === 'Status') await reopen();
+        await openCustom();
+
+        expect(failures()).toEqual([`Slowed wasn't added. ${REFUSAL}Dismiss`]);
+
+        expect(nameField().props.value).toBe('Slowed');
+
+        expect(addCondition().getByRole('radio', { checked: true })).toHaveAccessibleName(
+            'Long rest',
+        );
+    });
+
+    it('shows under Custom once Add condition has closed, with a way back to it', async () => {
+        await add();
+        await pressHere('Close');
+        await fail(0, 'refused');
+
+        const grid = within(status().getByLabelText('Conditions'));
+
+        expect(grid.getAllByTestId('warning-strip')).toHaveLength(1);
+
+        expect(failures()).toEqual([`Slowed wasn't added. ${REFUSAL}Open Custom`]);
+
+        await press('Open Custom');
+
+        expect(nameField().props.value).toBe('Slowed');
+
+        // The form has its own, so the one under it isn't read out as well.
+        expect(failures()).toEqual([`Slowed wasn't added. ${REFUSAL}Dismiss`]);
+    });
+
+    it.each([
+        ['refused', 'Dismiss', 'Add Slowed'],
+        ['dropped', 'Try again', 'Saving'],
+    ] as const)('gives focus to Add when it was %s', async (reply, action, label) => {
+        const page = mockWebPage();
+        await add();
+        await fail(0, reply, reply === 'refused' ? undefined : sheetWith({ conditions: [] }));
+        await pressHere(action);
+
+        expect(textOf(focusedProps(page).children)).toBe(label);
 
         page.restore();
     });
