@@ -201,6 +201,6 @@ const styles = StyleSheet.create({
     },
     concentration: { borderColor: colors.overprint },
     tabs: { marginBottom: 11 },
-    phoneDrop: { marginTop: 6, marginHorizontal: 8 },
+    phoneDrop: { marginTop: 6, marginBottom: 5, marginHorizontal: 8 },
     failure: { marginTop: 10 },
 });
