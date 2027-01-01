@@ -241,6 +241,22 @@ describe('a failed change', () => {
         ]);
     });
 
+    it("never writes a second tap over another device's rounds", async () => {
+        const { client } = await openStatus({ conditions: [withRounds(4)] });
+        await press('Count down Poisoned');
+        // The player still sees 3, and counts on from that.
+        const theirs = sheetWith({ conditions: [withRounds(9)] }, 1);
+        await refresh(client, theirs);
+        await press('Count down Poisoned');
+        await fail(0, 'stale', theirs);
+
+        expect(requests.filter(({ method }) => method === 'PATCH')).toHaveLength(1);
+
+        expect(failures()).toEqual([
+            "Poisoned wasn't set to last 2 rounds. The sheet had changed.Try again",
+        ]);
+    });
+
     it('is made again only when the player asks, on the new version', async () => {
         await openStatus({ conditions: [] });
         await press('Prone');
