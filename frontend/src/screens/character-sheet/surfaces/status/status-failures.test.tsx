@@ -1,6 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
-import { AccessibilityInfo } from 'react-native';
+import { AccessibilityInfo, TextInput } from 'react-native';
 
 import type { CharacterSheet } from '@/api/character-sheet';
 import { characterSheetQueryKey } from '@/api/characters';
@@ -536,6 +536,22 @@ describe('a custom condition that failed', () => {
 
         // The form has its own, so the one under it isn't read out as well.
         expect(failures()).toEqual([`Slowed wasn't added. ${REFUSAL}Dismiss`]);
+    });
+
+    it('gives focus to the name when a warning stops Add from being pressed', async () => {
+        const page = mockWebPage();
+        // Jest's fields have a focus of their own, which the page doesn't see.
+        const focusField = jest.mocked(
+            (TextInput as unknown as { prototype: { focus: () => void } }).prototype.focus,
+        );
+        focusField.mockClear();
+        await add();
+        await focus(button('Saving'));
+        await fail(0, 'stale', sheetWith({ conditions: [SLOWED_TO_A_REST] }, 1));
+
+        expect(focusField).toHaveBeenCalledTimes(1);
+
+        page.restore();
     });
 
     it.each([

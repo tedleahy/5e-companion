@@ -1,11 +1,20 @@
-import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import { Platform, StyleSheet, Text, TextInput, View, type ViewInstance } from 'react-native';
+import { useLayoutEffect, useRef, useState, type Ref, type RefObject } from 'react';
+import {
+    Platform,
+    StyleSheet,
+    Text,
+    TextInput,
+    View,
+    type TextInputInstance,
+    type ViewInstance,
+} from 'react-native';
 
 import type { CharacterSheet } from '@/api/character-sheet';
 import { firstName } from '@/characters/display';
 import { PrimaryButton } from '@/components/buttons';
 import { Block } from '@/components/sheet-blocks/block';
 import { focusView } from '@/components/sheet-containers/focus';
+import { KeepsFocus } from '@/components/sheet-containers/keeps-focus';
 import { SheetSurface } from '@/components/sheet-containers/sheet-surface';
 import { useBreakpoint } from '@/hooks/use-breakpoint';
 import { colors, fonts, typography } from '@/theme';
@@ -49,18 +58,20 @@ export function AddCondition({
     onClose,
 }: AddConditionProps) {
     const addRef = useRef<ViewInstance>(null);
+    const nameRef = useRef<TextInputInstance>(null);
     const isPhone = useBreakpoint() === 'phone';
     const latestIsPhone = useRef(isPhone);
     useLayoutEffect(() => {
         latestIsPhone.current = isPhone;
     });
-    const focusAdd = () => {
+    const passFocus = (to: RefObject<ViewInstance | TextInputInstance | null>) => {
         // Crossing 720 replaces every control, and the new container takes focus.
-        if (latestIsPhone.current === isPhone) focusView(addRef.current);
+        if (latestIsPhone.current === isPhone) focusView(to.current);
     };
     const name = tidyName(draft.name);
     // It may be on the sheet already, and adding it again would make two.
     const isInDoubt = failures.some(({ text }) => text.mayBeIncluded);
+    const canPress = isSaving || (name !== '' && !isInDoubt);
 
     return (
         <SheetSurface
@@ -71,26 +82,29 @@ export function AddCondition({
             onClose={onClose}
             footer={
                 <>
-                    <StatusFailures failures={failures} focusControl={focusAdd} />
-                    <PrimaryButton
-                        ref={addRef}
-                        label={
-                            isSaving
-                                ? 'Saving'
-                                : isInDoubt
-                                  ? 'Dismiss the warning first'
-                                  : name
-                                    ? `Add ${name}`
-                                    : 'Enter a name'
-                        }
-                        disabled={!isSaving && (isInDoubt || !name)}
-                        onPress={isSaving ? undefined : onAdd}
-                    />
+                    <StatusFailures failures={failures} focusControl={() => passFocus(addRef)} />
+                    <KeepsFocus works={canPress} onLost={() => passFocus(nameRef)}>
+                        <PrimaryButton
+                            ref={addRef}
+                            label={
+                                isSaving
+                                    ? 'Saving'
+                                    : isInDoubt
+                                      ? 'Dismiss the warning first'
+                                      : name
+                                        ? `Add ${name}`
+                                        : 'Enter a name'
+                            }
+                            disabled={!canPress}
+                            onPress={isSaving ? undefined : onAdd}
+                        />
+                    </KeepsFocus>
                 </>
             }
         >
             <Block title="Name" headingLevel={3}>
                 <NameField
+                    ref={nameRef}
                     value={draft.name}
                     onChangeText={(text) => onChange({ ...draft, name: text })}
                 />
@@ -111,15 +125,20 @@ export function AddCondition({
     );
 }
 
-type NameFieldProps = { value: string; onChangeText: (text: string) => void };
+type NameFieldProps = {
+    ref: Ref<TextInputInstance>;
+    value: string;
+    onChangeText: (text: string) => void;
+};
 
-function NameField({ value, onChangeText }: NameFieldProps) {
+function NameField({ ref, value, onChangeText }: NameFieldProps) {
     const [focused, setFocused] = useState(false);
 
     return (
         // Android brings back its own padding when an input's shadow changes, so the box draws it.
         <View style={[styles.field, focused && styles.fieldFocused]}>
             <TextInput
+                ref={ref}
                 aria-label="Name"
                 value={value}
                 onChangeText={onChangeText}
