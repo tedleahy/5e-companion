@@ -1,4 +1,4 @@
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { WarningStrip } from '@/components/warning-strip';
 import { useAnnouncement } from '@/hooks/use-announcement';
@@ -31,10 +31,11 @@ function FailureStrip({ failure, focusControl }: { failure: Failure; focusContro
     useAnnouncement(`${lead} ${detail}`);
 
     return (
-        <View role="alert">
+        <View role="alert" style={styles.strip}>
             <WarningStrip
                 lead={lead}
                 detail={detail}
+                inBlock
                 action={canRetry ? 'Try again' : 'Dismiss'}
                 onAction={() => {
                     focusControl();
@@ -45,3 +46,6 @@ function FailureStrip({ failure, focusControl }: { failure: Failure; focusContro
         </View>
     );
 }
+
+// Clear of the shadow on a row's Count down.
+const styles = StyleSheet.create({ strip: { marginVertical: 4 } });
