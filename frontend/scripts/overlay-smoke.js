@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 
 const {
     assertFocus,
+    changeSheet,
     clickAt,
     openPage,
     pressKey,
@@ -364,38 +365,34 @@ async function checkFocusReturned(tab, origin) {
 
     // Spending inspiration takes its mark away while Status is open.
     for (const width of [390, 820]) {
-        await openExampleSheet(tab, origin, width);
+        await setSize(tab, width, 900);
+        await openPage(tab, `${origin}/characters/4`);
+        await waitUntil(tab, `Boolean(${plateStatus('inspiration')})`, 'The mark never showed');
         await openFrom(tab, plateStatus('inspiration'), 'Status');
-        await press(tab, 'Spend inspiration');
+        await changeSheet(tab, { inspiration: false });
         await waitUntil(tab, `!${plateStatus('inspiration')}`, 'The mark never went');
         await closeWithEscape(tab);
         await assertFocus(tab, `document.activeElement === ${plateControl('condition')}`);
     }
 
-    // The one mark on a compact plate stands for every other, such as Inspired.
+    // A control replaces even a pad on a pad. Another for the same surface opens it afresh, and focus
+    // goes in again.
     await openExampleSheet(tab, origin, 820);
+    await openFrom(tab, plateControl('rest'), 'Rest');
+    await press(tab, 'Roll 2d8');
+    await assertOpen(tab, 'Roll', 'opened from Rest');
     await openFrom(tab, plateControl('condition'), 'Status');
-    await press(tab, 'Custom');
-    await waitUntil(tab, `Boolean(${field('Name')})`, 'Add condition never opened');
-    await tab.evaluate(`${field('Name')}.focus()`);
-    await tab.send('Input.insertText', { text: 'Slowed' });
-    await press(tab, 'Add Slowed');
-    await waitUntil(tab, `Boolean(${plateStatus('condition:slowed')})`, 'The mark never came');
+    await openFrom(tab, plateStatus('inspiration'), 'Status');
 
-    // Another of its controls opens Status afresh, and focus goes in again.
-    await openFrom(tab, plateStatus('inspiration'), 'Status');
-    await press(tab, 'Custom');
-    await assertOpen(tab, 'Add condition', 'opened from Status');
-    await openFrom(tab, plateStatus('condition:slowed'), 'Status');
-    await openFrom(tab, plateStatus('inspiration'), 'Status');
+    // A compact plate's one mark is her spell, so its plus stands for the mark that opened Status.
     await resizeOpen(tab, 'Status', 844, 390);
     await waitUntil(
         tab,
-        `!${plateStatus('inspiration')} && ${plateStatus('condition:slowed')}.ariaExpanded === 'true'`,
-        'The compact plate must ring its one mark',
+        `!${plateStatus('inspiration')} && ${plateControl('condition')}.ariaExpanded === 'true'`,
+        'The compact plate must ring its plus',
     );
     await closeWithEscape(tab);
-    await assertFocus(tab, `document.activeElement === ${plateStatus('condition:slowed')}`);
+    await assertFocus(tab, `document.activeElement === ${plateControl('condition')}`);
 }
 
 /** A push has to fit the character's name beside its switch, or put the switch underneath. */
@@ -438,21 +435,20 @@ async function checkNested(tab, origin) {
         );
         assert.equal(await tab.evaluate(`${body}.scrollTop`), 10, 'Rest must stay where it was');
 
-        await openExampleSheet(tab, origin, width);
-        await openFrom(tab, plateControl('condition'), 'Status');
-        await press(tab, 'Custom');
-        await assertOpen(tab, 'Add condition', `opened from Status at ${width}`);
-        await tab.evaluate(`${field('Name')}.focus()`);
-        await tab.send('Input.insertText', { text: 'Slowed' });
+        // What's entered in it stays through a resize, and closing it gives focus back.
+        await press(tab, 'Roll 2d8');
+        await assertOpen(tab, 'Roll', `opened again at ${width}`);
+        await tab.evaluate(`${field('Total')}.select()`);
+        await tab.send('Input.insertText', { text: '9' });
         for (const other of [width === 390 ? 820 : 390, width]) {
-            await resizeOpen(tab, 'Add condition', other);
-            assert.equal(await tab.evaluate(`${field('Name')}.value`), 'Slowed');
+            await resizeOpen(tab, 'Roll', other);
+            assert.equal(await tab.evaluate(`${field('Total')}.value`), '9');
         }
         await pressKey(tab, 'Escape');
-        await assertOpen(tab, 'Status', 'Escape closes Add condition');
-        await assertFocus(tab, `document.activeElement === ${button('Custom')}`);
+        await assertOpen(tab, 'Rest', 'Escape closes Roll');
+        await assertFocus(tab, `document.activeElement === ${button('Roll 2d8')}`);
         await closeWithEscape(tab);
-        await assertFocus(tab, `document.activeElement === ${plateControl('condition')}`);
+        await assertFocus(tab, `document.activeElement === ${plateControl('rest')}`);
     }
 }
 
