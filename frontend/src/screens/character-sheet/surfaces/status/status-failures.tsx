@@ -1,12 +1,15 @@
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 import { KeepsFocus } from '@/components/sheet-containers/keeps-focus';
-import { WarningStrip } from '@/components/warning-strip';
-import { useAnnouncement } from '@/hooks/use-announcement';
+
+import { FailureStrip } from '../hit-points-failure';
 
 import type { useStatus } from './use-status';
 
-type Failure = ReturnType<typeof useStatus>['failures'][number];
+type StatusFailuresProps = {
+    failures: ReturnType<typeof useStatus>['failures'];
+    focusControl: (conditionKey?: string) => void;
+};
 
 /**
  * What became of the changes to one thing that failed, to go beside its control.
@@ -15,46 +18,26 @@ type Failure = ReturnType<typeof useStatus>['failures'][number];
  * @param props.focusControl - Moves focus to the control, given the condition that it's for, if any. A
  *   strip goes when its button is pressed, or when a refresh finds the change saved.
  */
-export function StatusFailures({
-    failures,
-    focusControl,
-}: {
-    failures: Failure[];
-    focusControl: (conditionKey?: string) => void;
-}) {
-    return failures.map((failure) => (
-        <FailureStrip key={failure.target} failure={failure} focusControl={focusControl} />
-    ));
-}
-
-function FailureStrip({
-    failure,
-    focusControl,
-}: {
-    failure: Failure;
-    focusControl: (conditionKey?: string) => void;
-}) {
-    const { lead, detail, canRetry, conditionKey } = failure.text;
-    const leave = () => focusControl(conditionKey);
-    useAnnouncement(`${lead} ${detail}`);
-
-    return (
-        <KeepsFocus onLost={leave}>
-            <View role="alert" style={styles.strip}>
-                <WarningStrip
+export function StatusFailures({ failures, focusControl }: StatusFailuresProps) {
+    return failures.map(({ target, text, retry, dismiss }) => {
+        const { lead, detail, canRetry, conditionKey } = text;
+        const leave = () => focusControl(conditionKey);
+        return (
+            <KeepsFocus key={target} onLost={leave} style={styles.strip}>
+                <FailureStrip
                     lead={lead}
                     detail={detail}
                     inBlock
                     action={canRetry ? 'Try again' : 'Dismiss'}
                     onAction={() => {
                         leave();
-                        if (canRetry) failure.retry();
-                        else failure.dismiss();
+                        if (canRetry) retry();
+                        else dismiss();
                     }}
                 />
-            </View>
-        </KeepsFocus>
-    );
+            </KeepsFocus>
+        );
+    });
 }
 
 // Clear of the shadow on a row's Count down.

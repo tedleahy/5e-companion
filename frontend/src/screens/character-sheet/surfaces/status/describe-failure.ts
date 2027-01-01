@@ -5,6 +5,8 @@ import type { StatusWrite } from '@/api/character-sheet-writes';
 import type { WriteFailure } from '@/api/character-writer';
 import { ApiError } from '@/api/client';
 
+import { failureReason } from '../hit-points-failure';
+
 import { effectsOf, endText, findEffect } from './effects';
 import { STANDARD_CONDITIONS } from './standard-conditions';
 
@@ -32,7 +34,7 @@ export type FailureText = {
  * @returns Null when the sheet has what the player asked for, so there's nothing to say.
  */
 export function describeFailure(failure: WriteFailure, now: CharacterSheet): FailureText | null {
-    const { reason, error, mayBeSaved, before = now } = failure;
+    const { error, mayBeSaved, before = now } = failure;
     const write = failure.body as StatusPadWrite;
     const { value: was, subject, done } = readChange(write, before);
     const { value, asked } = readChange(write, now);
@@ -41,12 +43,7 @@ export function describeFailure(failure: WriteFailure, now: CharacterSheet): Fai
     // Something changed it to neither value, so what's there now may have come after this change.
     const mayBeIncluded = mayBeSaved && !isSame(value, was);
     const doubt = mayBeIncluded ? 'may already have been' : 'may not have been';
-    const why = {
-        refused: refusalText(error),
-        stale: 'The sheet had changed.',
-        unconfirmed: 'The connection dropped.',
-        unreachable: "The app couldn't check.",
-    }[reason];
+    const why = failureReason(failure);
 
     return {
         lead: `${subject} ${mayBeSaved ? doubt : "wasn't"} ${done}.`,
@@ -112,11 +109,4 @@ function readChange(write: StatusPadWrite, sheet: CharacterSheet) {
 
 function isSame(one: unknown, other: unknown) {
     return hashKey([one]) === hashKey([other]);
-}
-
-/** Why Rails refused a change. Only a 422 has a sentence for the player. */
-function refusalText(error: Error | null): string {
-    const status = error instanceof ApiError ? error.status : null;
-    if (status === 422) return error!.message;
-    return status === 401 ? "You're not signed in." : 'Something went wrong.';
 }
