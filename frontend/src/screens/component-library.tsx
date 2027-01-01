@@ -1143,7 +1143,7 @@ const ENTRIES: Entry[] = [
         name: 'SheetSurface',
         path: 'src/components/sheet-containers/sheet-surface.tsx',
         description:
-            'Picks the container for a pad on the sheet. The example is a whole sheet with stand-in pads for hit points, Status and Rest.',
+            'Picks the container for a pad on the sheet. The example is a whole sheet with the real Status, and stand-in pads for hit points and Rest.',
         demo: () => (
             <Link href="/component-library?section=SheetSurface:live" asChild>
                 <SecondaryButton size="medium" role="link" label="Open the example sheet" />
