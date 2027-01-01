@@ -1,7 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useSyncExternalStore } from 'react';
 
-import type { CharacterSheet, EndChoice, StandardConditionKey } from '@/api/character-sheet';
+import type {
+    CharacterSheet,
+    ConditionEffect,
+    EndChoice,
+    StandardConditionKey,
+} from '@/api/character-sheet';
 import type { StatusWrite } from '@/api/character-sheet-writes';
 import type { WriteTarget } from '@/api/character-writer';
 import { characterSheetQueryKey } from '@/api/characters';
@@ -36,14 +41,13 @@ export function useStatus(
         if (saved) findAdded(write, saved);
     };
     const findAdded = (write: StatusWrite, saved: CharacterSheet) => {
-        const customName = write.kind === 'add_custom_condition' ? write.name : undefined;
-        const effects =
-            write.kind === 'add_condition'
-                ? effectsOf(saved, write.key)
-                : customEffects(saved, customName ?? '');
+        const isCustom = write.kind === 'add_custom_condition';
+        let effects: ConditionEffect[] = [];
+        if (isCustom) effects = customEffects(saved, write.name);
+        if (write.kind === 'add_condition') effects = effectsOf(saved, write.key);
         // The newest is last, after any that the player already had.
         const added = effects.findLast(({ source }) => source === 'player');
-        if (added) onAdded(added.id, customName);
+        if (added) onAdded(added.id, isCustom ? write.name : undefined);
     };
     const changeOf = (effectId: string) => saving[`status/effects/${effectId}`];
     /**
