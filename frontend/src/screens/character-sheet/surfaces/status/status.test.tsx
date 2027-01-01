@@ -502,6 +502,14 @@ describe('focus on the web', () => {
             { conditions: [PRONE] },
             'Poisoned',
         ],
+        ['its end choices', { conditions: [POISONED] }, 'By hand', {}, 'Poisoned'],
+        [
+            'the open part of its row',
+            { conditions: [POISONED, PRONE] },
+            'Remove Poisoned',
+            { conditions: [PRONE] },
+            'Poisoned',
+        ],
         [
             'only its rounds',
             { conditions: [threeRounds] },
@@ -543,7 +551,10 @@ describe('focus on the web', () => {
     ])('follows when a refresh takes %s', async (_what, before, focused, now, target) => {
         const page = mockWebPage();
         const { client } = await openStatus({ conditions: [], ...before });
-        await focus(button(focused));
+        if (focused === 'Remove Poisoned') await press(/^Poisoned Until/);
+        await focus(
+            focused === 'By hand' ? screen.getByRole('radio', { name: focused }) : button(focused),
+        );
         await act(async () => {
             client.setQueryData(
                 characterSheetQueryKey('brenna'),
@@ -561,6 +572,7 @@ describe('focus on the web', () => {
         page.restore();
     });
 
+    // Jest can't tell whether the pad tried to take it back. That was checked in a real browser.
     it('leaves focus to the container when a resize replaces that', async () => {
         const page = mockWebPage();
         await openStatus({ conditions: [threeRounds] }, 390);
