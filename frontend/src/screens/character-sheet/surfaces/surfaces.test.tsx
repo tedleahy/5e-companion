@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
-import { AccessibilityInfo, BackHandler, Platform, StyleSheet } from 'react-native';
+import { AccessibilityInfo, BackHandler, Platform, ScrollView, StyleSheet } from 'react-native';
 
 import { SurfaceExercise } from '@/screens/component-library-surfaces';
 import { activeCondition } from '@/test-utils/active-condition';
@@ -360,6 +360,57 @@ describe('a resize with a surface open', () => {
         expect(surfaces()).toEqual(['Rest', 'Roll']);
 
         expect(screen.getByLabelText('Total')).toHaveDisplayValue('9');
+    });
+});
+
+describe("a pad's place across 720", () => {
+    const BODIES = { 390: 'bottom-sheet-body', 820: 'surface-body' } as const;
+    /** What the scroller's handlers get once it has a size. */
+    const layOut = async (width: keyof typeof BODIES, height: number, content: number) => {
+        const body = screen.getByTestId(BODIES[width]);
+        await fireEvent(body, 'layout', { nativeEvent: { layout: { width, height } } });
+        await fireEvent(body, 'contentSizeChange', width, content);
+    };
+    const scroll = (width: keyof typeof BODIES, y: number, measuredWidth: number = width) =>
+        fireEvent(screen.getByTestId(BODIES[width]), 'scroll', {
+            nativeEvent: {
+                contentOffset: { y },
+                contentSize: { height: 900 },
+                layoutMeasurement: { width: measuredWidth, height: 400 },
+            },
+        });
+    it('is as far down as it was, though the text wraps differently', async () => {
+        const moves: unknown[] = [];
+        const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(function (
+            this: { props: { testID?: string } },
+            options,
+        ) {
+            // The page behind scrolls too.
+            if (this.props.testID !== 'sheet-scroll') moves.push(options);
+        });
+        await open(390);
+        await press(/^31\/44/);
+        await layOut(390, 400, 900);
+        await scroll(390, 250);
+        // Android cuts the old scroller short as the window changes, before the panel replaces it.
+        await scroll(390, 500, 820);
+        await setWindow({ width: 820 });
+        await layOut(820, 300, 500);
+
+        expect(moves).toEqual([{ y: 100, animated: false }]);
+
+        // From here on the player moves it, and its contents can grow.
+        await layOut(820, 300, 700);
+
+        expect(moves).toHaveLength(1);
+
+        await press('Close');
+        await press(/^31\/44/);
+        await layOut(820, 300, 500);
+
+        expect(moves).toHaveLength(1);
+
+        scrollTo.mockRestore();
     });
 });
 

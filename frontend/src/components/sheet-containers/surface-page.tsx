@@ -18,6 +18,8 @@ import { usePressFeedback } from '@/hooks/use-press-feedback';
 import { scaleText, useTextScale } from '@/hooks/use-text-scale';
 import { colors, dropShadow, fonts, typography } from '@/theme';
 
+import { useScrollPlace } from './use-scroll-place';
+
 /** Windows shorter than this collapse the header to one row, matching `WideSheetPlate`. */
 const MIN_TALL_HEIGHT = 480;
 /** Brings the 32×32 icon button up to a 44×44 touch target. */
@@ -88,6 +90,7 @@ export function SurfacePage({
     const compact = height < MIN_TALL_HEIGHT;
     const titleScale = useTextScale(MAX_TITLE_SCALE);
     const { pressed, focusVisible, handlers } = usePressFeedback();
+    const scrollPlace = useScrollPlace();
     const clearOfEdge = { marginRight: endInset };
     // The plate still names the character beside a panel, but a push covers it.
     const showsSubtitle = subtitle != null && (!compact || icon === 'back');
@@ -162,6 +165,7 @@ export function SurfacePage({
             </View>
 
             <ScrollView
+                {...scrollPlace}
                 testID="surface-body"
                 style={styles.body}
                 contentContainerStyle={[styles.bodyContent, clearOfEdge]}
