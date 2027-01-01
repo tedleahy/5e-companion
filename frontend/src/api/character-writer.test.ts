@@ -921,6 +921,49 @@ describe('a change to hit points or status that may have been saved', () => {
         });
     });
 
+    it('says which changes may have been saved, though a later one failed', async () => {
+        void damage(7);
+        await drop();
+        await drop();
+        void damage(3);
+        await respond(200, { ...brenna, lock_version: 1 });
+
+        expect(failure('hit_points')).toMatchObject({
+            body: { amount: 3 },
+            lost: [{ amount: 7 }],
+        });
+    });
+
+    it('lists each lost change once, oldest first, until one is saved', async () => {
+        for (const amount of [7, 5, 7]) {
+            void damage(amount);
+            await drop();
+            await respond(200, brenna);
+        }
+
+        expect(failure('hit_points')?.lost).toMatchObject([{ amount: 7 }, { amount: 5 }]);
+
+        void damage(5);
+        void damage(2);
+        await respond(200, { ...brenna, lock_version: 1 });
+        await respond(422, { error: { code: 'invalid_input', message: 'No' } });
+
+        expect(failure('hit_points')).toMatchObject({ mayBeSaved: false, lost: [] });
+    });
+
+    it('takes back what it listed when a change that was waiting is saved', async () => {
+        void damage(7);
+        void damage(5);
+        await drop();
+        await respond(200, brenna);
+
+        expect(failure('hit_points')?.lost).toMatchObject([{ amount: 7 }]);
+
+        await respond(200, { ...brenna, lock_version: 1 });
+
+        expect(failure('hit_points')).toMatchObject({ mayBeSaved: false, lost: [] });
+    });
+
     it('leaves later damage in doubt too, but not a different step of exhaustion', async () => {
         void damage(7);
         void damage(5);
