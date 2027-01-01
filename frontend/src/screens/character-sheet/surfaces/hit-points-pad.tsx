@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View, type ViewInstance } from 'react-native';
 
+import type { CharacterSheet } from '@/api/character-sheet';
 import type { HitPointsWrite } from '@/api/character-sheet-writes';
 import { firstName } from '@/characters/display';
 import { AmountPad, readAmount } from '@/components/amount-pad';
@@ -31,8 +32,8 @@ const FIELD_LABELS = {
 };
 const QUICK_AMOUNTS = [1, 2, 5, 10];
 
-/** Damage that took the character to 0, and the spell that ended with it. */
-type Drop = { endedSpell?: string };
+/** Damage that took the character to 0, the automatic Unconscious it added, and the spell that ended. */
+type Drop = { unconsciousId: string; endedSpell?: string };
 
 /**
  * Applies damage, healing and temporary hit points. It stays open on what Rails saved. Damage to a
@@ -56,7 +57,8 @@ export function HitPointPad({ sheet, onClose }: SurfaceProps) {
     const amountRef = useRef<ViewInstance>(null);
     const keepRef = useRef<ViewInstance>(null);
 
-    const shownDrop = sheet.hit_points.current === 0 ? drop : null;
+    // Healing ends that Unconscious, and another drop adds a new one. Either can happen on another device.
+    const shownDrop = drop && drop.unconsciousId === automaticUnconscious(sheet) ? drop : null;
     // Not for a spell that has ended since, here or anywhere else.
     const due = save && sheet.concentration?.effect_id === save.effect_id ? save : null;
     const text = texts[kind] ?? '';
@@ -80,8 +82,6 @@ export function HitPointPad({ sheet, onClose }: SurfaceProps) {
         const saved = await writer.submit('hit_points', { lock_version, kind, amount });
         if (!saved) return;
 
-        // Only healing wakes a character, so until then the pad says how they dropped.
-        if (saved.hit_points.current !== 0) setDrop(null);
         // Without an amount, the button for temporary hit points would clear the ones just set.
         if (kind === 'set_temporary') return;
         // Unless the player has changed it since.
@@ -90,7 +90,9 @@ export function HitPointPad({ sheet, onClose }: SurfaceProps) {
 
         if (saved.concentration) setSave({ ...saved.concentration, damage: amount });
         if (saved.hit_points.current === 0 && hit_points.current !== 0) {
-            setDrop({ endedSpell: saved.concentration ? undefined : concentration?.name });
+            const unconsciousId = automaticUnconscious(saved);
+            const endedSpell = saved.concentration ? undefined : concentration?.name;
+            setDrop(unconsciousId ? { unconsciousId, endedSpell } : null);
             setKind('heal');
         }
     };
@@ -119,7 +121,11 @@ export function HitPointPad({ sheet, onClose }: SurfaceProps) {
             onClose={onClose}
         >
             {shownDrop && !due && (
-                <DropStrip name={firstName(sheet.name)} isPhone={isPhone} {...shownDrop} />
+                <DropStrip
+                    name={firstName(sheet.name)}
+                    isPhone={isPhone}
+                    endedSpell={shownDrop.endedSpell}
+                />
             )}
             <View style={card}>
                 {due ? (
@@ -183,8 +189,17 @@ export function HitPointPad({ sheet, onClose }: SurfaceProps) {
     );
 }
 
+/** The id of the Unconscious that dropping to 0 added, while it lasts. */
+function automaticUnconscious({ conditions }: CharacterSheet): string | undefined {
+    return conditions
+        .flatMap(({ effects }) => effects)
+        .find(({ source }) => source === 'zero_hit_points')?.id;
+}
+
+type DropStripProps = { name: string; isPhone: boolean; endedSpell?: string };
+
 /** Says that the character is at 0, and what that caused. */
-function DropStrip({ name, isPhone, endedSpell }: Drop & { name: string; isPhone: boolean }) {
+function DropStrip({ name, isPhone, endedSpell }: DropStripProps) {
     const lead = `${name} is at 0 hit points.`;
     const ended = endedSpell ? `, and concentration on ${endedSpell} ended` : '';
     const detail = `Unconscious was added${ended}.`;

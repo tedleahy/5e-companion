@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { Children, isValidElement, type ReactElement, type ReactNode } from 'react';
 
+import type { ActiveCondition, ConditionEffect } from '@/api/character-sheet';
 import { loadWriteExamples } from '@/test-utils/sheet-fixtures';
 import { mockWebPage } from '@/test-utils/web-page';
 import { setWindow } from '@/test-utils/window';
@@ -31,6 +32,20 @@ holdRequestsInEachTest();
 const ZERO = loadWriteExamples('hit-points').find(({ name }) =>
     name.startsWith('damage to 0'),
 )!.after!;
+
+/** Brenna poisoned and at 0. Rails gives each drop to 0 an Unconscious of its own, with a new id. */
+function dropped(unconsciousId: string, lock_version: number) {
+    const [unconscious] = ZERO.conditions;
+    const withEffect = (condition: ActiveCondition, changes: Partial<ConditionEffect>) => ({
+        ...condition,
+        effects: [{ ...condition.effects[0], ...changes }],
+    });
+    const conditions = [
+        withEffect({ ...unconscious, key: 'poisoned', name: 'Poisoned' }, { source: 'player' }),
+        withEffect(unconscious, { id: unconsciousId }),
+    ];
+    return { ...ZERO, conditions, lock_version };
+}
 
 describe('opening the hit point pad', () => {
     it.each([
@@ -372,20 +387,42 @@ describe('damage to 0', () => {
         expect(note('Brenna has 4/44 hit points, 6 temporary.')).toBeOnTheScreen();
     });
 
-    it("doesn't repeat itself when another device drops them again", async () => {
+    it("doesn't repeat itself when another device heals them and they drop again", async () => {
+        const stale = { error: { code: 'stale_version', message: 'The sheet has changed.' } };
         await openPad();
         await type('40');
         await press('Apply 40 damage');
-        await answer(0, 200, ZERO);
-        await type('4');
-        await press('Heal 4');
-        await answer(1, 200, sheetWith({ hit_points: { current: 4, temporary: 0 } }, 2));
-        await type('5');
-        await press('Heal 5');
-        await answer(2, 409, { error: { code: 'stale_version', message: 'The sheet changed.' } });
-        await answer(3, 200, { ...ZERO, lock_version: 3 });
+        await answer(0, 200, dropped('first', 1));
+        await type('2');
+        await press('Heal 2');
+        await answer(1, 409, stale);
+        await answer(2, 200, sheetWith({ hit_points: { current: 4, temporary: 0 } }, 2));
 
-        expect(strips()).toEqual([expect.stringContaining('5 healing may already be applied.')]);
+        expect(strips()).toEqual([expect.stringContaining('2 healing may already be applied.')]);
+
+        await press('Dismiss');
+        await type('2');
+        await press('Heal 2');
+        await answer(3, 409, stale);
+        await answer(4, 200, dropped('second', 4));
+
+        expect(strips()).toEqual([expect.stringContaining('2 healing may already be applied.')]);
+    });
+
+    it("doesn't repeat itself when it only hears of the second drop", async () => {
+        await openPad();
+        await type('40');
+        await press('Apply 40 damage');
+        await answer(0, 200, dropped('first', 1));
+        await choose('Temporary');
+        await type('6');
+        await press('Set 6 temporary');
+        await answer(1, 409, {
+            error: { code: 'stale_version', message: 'The sheet has changed.' },
+        });
+        await answer(2, 200, dropped('second', 3));
+
+        expect(strips()).not.toContainEqual(expect.stringContaining('is at 0 hit points.'));
     });
 
     it('opens Heal even if the player has changed tab since', async () => {
