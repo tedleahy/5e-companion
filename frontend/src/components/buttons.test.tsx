@@ -32,6 +32,15 @@ describe('PrimaryButton', () => {
 
         expect(button).toHaveStyle({ boxShadow: `inset 0 0 0 2px ${colors.rule}` });
     });
+
+    // Android's largest text wraps a long one.
+    it('centers a label that takes two lines', async () => {
+        await render(<PrimaryButton label="Answer food and drink first" />);
+
+        expect(screen.getByText('Answer food and drink first')).toHaveStyle({
+            textAlign: 'center',
+        });
+    });
 });
 
 describe('SecondaryButton', () => {
