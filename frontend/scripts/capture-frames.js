@@ -6,6 +6,7 @@ const alarra = require('../../contracts/character-sheet/alarra.json');
 const brenna = require('../../contracts/character-sheet/brenna.json');
 const thorn = require('../../contracts/character-sheet/thorn.json');
 const vesper = require('../../contracts/character-sheet/vesper.json');
+const restExamples = require('../../contracts/character-sheet/writes/rest.json');
 const { waitForText } = require('./a11y/check-pages');
 const {
     captureMockups,
@@ -59,22 +60,49 @@ function fixtureReply({ pathname }) {
 }
 
 /**
- * Answers an entry's requests from the fixtures, and any change as its `save` says. After one, reads get
- * the sheet with the entry's changes. Nothing outlives the entry, so the next one starts clean.
+ * Answers an entry's requests from the fixtures, starting from its `given`, and any change as its `save`
+ * says. After one, reads get the sheet with the entry's changes. A rest's previews come from `previews`.
+ * Nothing outlives the entry, so the next one starts clean.
  */
-function savingReply({ save, sheet: changes }) {
-    let current;
+function savingReply({ save, sheet: changes, given = {}, previews = [] }) {
+    /** Each character read so far, by id, as it is now. */
+    const sheets = {};
+    let asked = 0;
     return (url, method) => {
-        const [id] = url.pathname.slice(CHARACTERS.length + 1).split('/');
+        const [id, ...rest] = url.pathname.slice(CHARACTERS.length + 1).split('/');
         const original = SHEETS.find((one) => one.id === id);
         if (!original) return fixtureReply(url);
-        if (method === 'GET') return { status: 200, body: current?.id === id ? current : original };
+        const current = (sheets[id] ??= withChanges(original, given));
+        if (method === 'GET') return { status: 200, body: current };
 
-        if (changes) {
-            current = { ...original, ...changes, lock_version: original.lock_version + 1 };
+        const preview =
+            rest.join('/') === 'rest/preview' && previews[Math.min(asked++, previews.length - 1)];
+        if (preview && preview !== 'stale') {
+            const body = { ...findPreview(preview), lock_version: current.lock_version };
+            return { status: 200, body };
         }
-        return SAVE_REPLIES[save](current);
+        if (changes) {
+            const lock_version = current.lock_version + 1;
+            sheets[id] = { ...withChanges(current, changes), lock_version };
+        }
+        return SAVE_REPLIES[preview || save](sheets[id]);
     };
+}
+
+/** A copy of a sheet with other fields. A list's changes are by row id, as in the shared examples. */
+function withChanges(sheet, changes) {
+    const changed = Object.entries(changes).map(([field, change]) => {
+        const rows = sheet[field];
+        const isById = Array.isArray(rows) && !Array.isArray(change);
+        return [field, isById ? rows.map((row) => ({ ...row, ...change[row.id] })) : change];
+    });
+    return { ...sheet, ...Object.fromEntries(changed) };
+}
+
+/** A rest's preview, given whole or by the name of the shared example that has it. */
+function findPreview(preview) {
+    if (typeof preview !== 'string') return preview;
+    return restExamples.find(({ name }) => name === preview)?.preview;
 }
 
 function error(status, code) {
@@ -154,13 +182,23 @@ async function captureFrames({ entries, output, api, mockups }) {
 }
 
 /** Refuses an entry whose actions or save the capture can't do, before anything is built. */
-function checkActions({ frame, route, data, save, sheet, actions = [] }) {
+function checkActions({ frame, route, data, save, sheet, previews = [], actions = [] }) {
     const refuse = (problem) => {
         throw new Error(`Frame ${frame}: ${problem}`);
     };
     if (!Array.isArray(actions)) refuse('actions must be a list');
     if (save !== undefined && !Object.keys(SAVE_REPLIES).includes(save)) {
         refuse(`unknown save "${save}", not ${Object.keys(SAVE_REPLIES).join(', ')}`);
+    }
+    if (!Array.isArray(previews)) refuse('previews must be a list');
+    for (const preview of previews) {
+        if (preview === 'stale' ? !sheet : !findPreview(preview)) {
+            refuse(
+                preview === 'stale'
+                    ? 'a stale preview needs "sheet"'
+                    : `no rest called "${preview}"`,
+            );
+        }
     }
     if (!route && (save || actions.length > 0)) refuse('actions and save need a route');
     if (['stale', 'saved'].includes(save) && !sheet) refuse(`save "${save}" needs "sheet"`);
@@ -195,10 +233,10 @@ function isAction(action) {
 
 /** Loads an entry's route in its state, and resolves to the screenshot in base64. */
 async function capture(tab, { origin, api, entry }) {
-    const { frame, viewport, data, state, save, actions = [] } = entry;
+    const { frame, viewport, data, state, save, given, previews, actions = [] } = entry;
     console.log('Capturing frame', frame);
     await resize(tab, viewport);
-    const fixtures = save ? savingReply(entry) : fixtureReply;
+    const fixtures = save || given || previews ? savingReply(entry) : fixtureReply;
     const reply = STATE_REPLIES[state] ?? (data === 'seeded' ? null : fixtures);
     if (reply) await tab.answerApi(api, reply);
     else {

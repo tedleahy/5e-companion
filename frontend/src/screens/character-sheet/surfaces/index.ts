@@ -5,6 +5,7 @@ import type { SurfaceName } from '@/components/sheet-containers/surface-context'
 
 import { HitPointPad } from './hit-points-pad';
 import { MoneyPad } from './money-pad';
+import { RestPad } from './rest';
 import { StatusPad } from './status';
 
 export type SurfaceProps = {
@@ -22,5 +23,6 @@ export type SurfaceContent = Partial<Record<SurfaceName, ComponentType<SurfacePr
 export const SHEET_SURFACES: SurfaceContent = {
     'hit-points': HitPointPad,
     money: MoneyPad,
+    rest: RestPad,
     status: StatusPad,
 };

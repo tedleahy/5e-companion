@@ -1,6 +1,6 @@
 import { loadWriteExamples } from '@/test-utils/sheet-fixtures';
 
-import { fetchCharacterList, fetchCharacterSheet, sendSheetWrite } from './characters';
+import { fetchCharacterList, fetchCharacterSheet, previewRest, sendSheetWrite } from './characters';
 
 beforeEach(() => {
     process.env.EXPO_PUBLIC_FIXTURES = 'true';
@@ -102,5 +102,29 @@ describe('fixture mode', () => {
         });
 
         await expect(fetchCharacterSheet('thorn')).resolves.toEqual(before);
+    });
+
+    it('previews a rest the shared examples show, and saves nothing', async () => {
+        const rests = loadWriteExamples('rest');
+        const { preview } = rests.find(({ request }) => request.path.includes('alarra'))!;
+        const before = await fetchCharacterSheet('alarra');
+
+        await expect(
+            previewRest('alarra', {
+                lock_version: 0,
+                length: 'long',
+                recovery: null,
+                ate_and_drank: null,
+            }),
+        ).resolves.toEqual(preview);
+
+        await expect(fetchCharacterSheet('alarra')).resolves.toEqual(before);
+
+        await expect(
+            previewRest('alarra', { lock_version: 0, length: 'short', hit_dice: [] }),
+        ).rejects.toMatchObject({
+            status: 422,
+            message: 'Fixture mode has no example of this change.',
+        });
     });
 });
