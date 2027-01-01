@@ -113,7 +113,7 @@ describe('opening a surface', () => {
         await setWindow({ width: 390 });
         await renderWithQuery(<CharacterSheetScreen id="brenna" />);
         await settle();
-        for (const name of [/^31\/44/, 'Rest', CONDITION]) await press(name);
+        for (const name of ['Rest', CONDITION]) await press(name);
 
         expect(surfaces()).toEqual([]);
     });
@@ -322,14 +322,14 @@ describe('a resize with a surface open', () => {
         await open(390);
         await fireEvent.press(screen.getByRole('tab', { name: 'Gear' }));
         await press(/^31\/44/);
-        await fireEvent.changeText(screen.getByLabelText('Amount'), '7');
+        await press('5 more');
 
         for (const width of [820, 1024, 1280, 820, 390]) {
             await setWindow({ width });
 
             expect(surfaces()).toEqual(['Hit points']);
 
-            expect(screen.getByLabelText('Amount')).toHaveDisplayValue('7');
+            expect(button('Apply 5 damage')).toBeOnTheScreen();
         }
 
         await press('Close');

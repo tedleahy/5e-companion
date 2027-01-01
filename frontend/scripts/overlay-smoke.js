@@ -303,12 +303,12 @@ async function checkResizeKept(tab, origin) {
     await tab.send('Input.insertText', { text: 'e' });
     await tab.evaluate(`${column('play')}.scrollTop = 200; ${column('gear')}.scrollTop = 150`);
     await openFrom(tab, plateControl('hit-points'), 'Hit points');
-    await tab.evaluate(`${field('Amount')}.focus()`);
+    await tab.evaluate(`${field('Damage amount')}.focus()`);
     await tab.send('Input.insertText', { text: '7' });
 
     for (const width of [1024, 1280, 820, 390, 1280, 390, 820]) {
         await resizeOpen(tab, 'Hit points', width, 500);
-        assert.equal(await tab.evaluate(`${field('Amount')}.value`), '7', `Amount at ${width}`);
+        assert.ok(await tab.evaluate(`Boolean(${button('Apply 7 damage')})`), `Amount at ${width}`);
     }
 
     // Another control replaces the panel, and a tab closes it without giving up focus.
