@@ -10,6 +10,7 @@ import {
 
 import { colors, typography, type ShadowDepth } from '@/theme';
 
+import { InsetPressable } from './inset-pressable';
 import { PrintPressable } from './print-pressable';
 
 type ButtonProps = {
@@ -152,6 +153,45 @@ export function SecondaryButton({
     );
 }
 
+type DangerButtonProps = Omit<ButtonProps, 'onPlate'> & { size?: 'medium' | 'small' };
+
+/**
+ * Removes something, or ends in death. It's outlined in the warning ink and flat, so that it never
+ * looks like the main action.
+ *
+ * @param props - The button content, appearance, and forwarded press options.
+ * @param props.label - The visible action label.
+ * @param props.ref - Set to the button, such as for a pad it opens to give focus back to.
+ * @param props.size - `medium` for a button on its own line, or `small` for one on a card or beside
+ *   another button. Defaults to medium.
+ * @param props.style - Additional styles for the button surface.
+ * @param props.onPress - Runs the action when pressed. Leave unset until the action exists; the
+ *   button still looks and responds as enabled.
+ * @param props['aria-label'] - The action name announced by screen readers when it differs from
+ *   the visible label.
+ */
+export function DangerButton({ label, size = 'medium', style, ...props }: DangerButtonProps) {
+    const isSmall = size === 'small';
+    return (
+        <InsetPressable
+            {...props}
+            ink="accentText"
+            // The small face is about 36 points tall, and its hit area starts inside its border.
+            hitSlop={isSmall ? 6 : undefined}
+            style={[styles.danger, isSmall ? styles.dangerSmall : styles.dangerMedium, style]}
+        >
+            <Text
+                style={[
+                    isSmall ? typography.buttonSecondary : typography.buttonPrimaryMedium,
+                    styles.dangerText,
+                ]}
+            >
+                {label}
+            </Text>
+        </InsetPressable>
+    );
+}
+
 const styles = StyleSheet.create({
     primary: {
         alignItems: 'center',
@@ -184,5 +224,24 @@ const styles = StyleSheet.create({
     },
     secondaryText: {
         color: colors.structural,
+    },
+    danger: {
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: colors.card,
+        borderWidth: 2,
+        borderColor: colors.accentText,
+    },
+    dangerMedium: {
+        minHeight: 46,
+        padding: 10,
+    },
+    dangerSmall: {
+        paddingVertical: 8,
+        paddingHorizontal: 12,
+    },
+    dangerText: {
+        textAlign: 'center',
+        color: colors.accentText,
     },
 });

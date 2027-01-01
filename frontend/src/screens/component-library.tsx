@@ -26,7 +26,7 @@ import {
 } from '@/characters/display';
 import { AmountPad, readAmount } from '@/components/amount-pad';
 import { BottomSheet } from '@/components/bottom-sheet';
-import { PrimaryButton, SecondaryButton } from '@/components/buttons';
+import { DangerButton, PrimaryButton, SecondaryButton } from '@/components/buttons';
 import { CharacterToken } from '@/components/character-token';
 import { ClearIcon } from '@/components/clear-icon';
 import { focusRings } from '@/components/focus-ring';
@@ -479,6 +479,22 @@ const ENTRIES: Entry[] = [
                         style={styles.plateButton}
                     />
                 </View>
+            </View>
+        ),
+    },
+    {
+        name: 'DangerButton',
+        path: 'src/components/buttons.tsx',
+        description:
+            'Outlined in the warning ink, for anything that removes something or ends in death.',
+        demo: () => (
+            <View style={styles.stack}>
+                <Variant label="Medium" wide>
+                    <DangerButton label="Remove Poisoned" />
+                </Variant>
+                <Variant label="Small">
+                    <DangerButton label="End concentration" size="small" />
+                </Variant>
             </View>
         ),
     },
