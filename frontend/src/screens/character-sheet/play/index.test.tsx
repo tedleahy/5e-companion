@@ -1,6 +1,7 @@
-import { render, screen, within } from '@testing-library/react-native';
+import { screen, within } from '@testing-library/react-native';
 
 import type { CharacterSheet } from '@/api/character-sheet';
+import { renderWithQuery } from '@/test-utils/render-with-query';
 import { blocks, headings } from '@/test-utils/sheet-queries';
 import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
 import { setWindow } from '@/test-utils/window';
@@ -32,7 +33,7 @@ function sparseSheet(): CharacterSheet {
 
 describe('PlayTab', () => {
     it("shows Brenna's resources, attacks and actions as frame 1 does", async () => {
-        await render(<PlayTab sheet={loadSheetFixture('brenna')} />);
+        await renderWithQuery(<PlayTab sheet={loadSheetFixture('brenna')} />);
 
         expect(headings()).toEqual([
             ['Resources', 2],
@@ -90,7 +91,7 @@ describe('PlayTab', () => {
     });
 
     it("gathers Alarra's spell slots into one grid above the other resources", async () => {
-        await render(<PlayTab sheet={loadSheetFixture('alarra')} />);
+        await renderWithQuery(<PlayTab sheet={loadSheetFixture('alarra')} />);
 
         const expectedResources = [
             'Tap a box to spend',
@@ -104,7 +105,7 @@ describe('PlayTab', () => {
     // On a wide sheet, Spells leaves its slot block out, so Play has to have every slot.
     it.each([720, 1024, 1280])('counts every slot and use once at %i points', async (width) => {
         await setWindow({ width });
-        await render(<PlayTab sheet={loadSheetFixture('brenna')} />);
+        await renderWithQuery(<PlayTab sheet={loadSheetFixture('brenna')} />);
         const counters = () =>
             screen.getAllByRole('adjustable').map(({ props }) => props['aria-label']);
 
@@ -133,7 +134,7 @@ describe('PlayTab', () => {
         const resources = sheet.resources.filter(
             ({ kind, slot_level }) => kind !== 'spell_slots' || slot_level === 1,
         );
-        await render(<PlayTab sheet={{ ...sheet, resources }} />);
+        await renderWithQuery(<PlayTab sheet={{ ...sheet, resources }} />);
 
         expect(blocks().Resources.slice(0, 5)).toEqual([
             'Tap a box to spend',
@@ -153,7 +154,7 @@ describe('PlayTab', () => {
         const [pactMagic] = loadSheetFixture('brenna').resources;
         const sheet = loadSheetFixture('alarra');
         sheet.resources.unshift(pactMagic);
-        await render(<PlayTab sheet={sheet} />);
+        await renderWithQuery(<PlayTab sheet={sheet} />);
 
         expect(blocks().Resources.slice(1, 9)).toEqual([
             ...['Pact magic', 'Two 3rd-level slots, short rest'],
@@ -164,7 +165,7 @@ describe('PlayTab', () => {
     });
 
     it('leaves out the label of an action type with no actions', async () => {
-        await render(<PlayTab sheet={loadSheetFixture('thorn')} />);
+        await renderWithQuery(<PlayTab sheet={loadSheetFixture('thorn')} />);
 
         expect(blocks().Actions).toContain('Reaction');
 
@@ -172,7 +173,7 @@ describe('PlayTab', () => {
     });
 
     it("rules every row but the block's first", async () => {
-        await render(<PlayTab sheet={loadSheetFixture('thorn')} />);
+        await renderWithQuery(<PlayTab sheet={loadSheetFixture('thorn')} />);
         const [resources, , actions] = screen.getAllByTestId('block');
         const ruled = { borderTopWidth: 1.5 };
 
@@ -192,7 +193,7 @@ describe('PlayTab', () => {
     });
 
     it("leaves out empty blocks, and the hint when there's no box to tap", async () => {
-        await render(<PlayTab sheet={sparseSheet()} />);
+        await renderWithQuery(<PlayTab sheet={sparseSheet()} />);
 
         expect(Object.keys(blocks())).toEqual(['Resources', 'Actions']);
 
@@ -209,7 +210,7 @@ describe('PlayTab', () => {
         [1280, 'Click a box to spend'],
     ])('words the hint for a %i-point window as "%s"', async (width, hint) => {
         await setWindow({ width });
-        await render(<PlayTab sheet={loadSheetFixture('thorn')} />);
+        await renderWithQuery(<PlayTab sheet={loadSheetFixture('thorn')} />);
 
         expect(blocks().Resources[0]).toBe(hint);
     });
@@ -217,7 +218,9 @@ describe('PlayTab', () => {
     it('shows the hint when only some resources have a box to tap', async () => {
         const [layOnHands] = sparseSheet().resources;
         const sheet = loadSheetFixture('thorn');
-        await render(<PlayTab sheet={{ ...sheet, resources: [layOnHands, ...sheet.resources] }} />);
+        await renderWithQuery(
+            <PlayTab sheet={{ ...sheet, resources: [layOnHands, ...sheet.resources] }} />,
+        );
 
         expect(screen.getByText('Tap a box to spend')).toBeOnTheScreen();
     });
@@ -229,7 +232,7 @@ describe('PlayTab', () => {
             maximum: 0,
             current: index === 0 ? 0 : 5,
         }));
-        await render(<PlayTab sheet={{ ...sheet, resources }} />);
+        await renderWithQuery(<PlayTab sheet={{ ...sheet, resources }} />);
 
         expect(Object.keys(blocks())).toEqual(['Attacks', 'Actions']);
 
@@ -243,7 +246,7 @@ describe('PlayTab', () => {
     ])('shows $shown without pips or a tap hint', async ({ shown, ...uses }) => {
         const sheet = loadSheetFixture('thorn');
         const resources = [{ ...sheet.resources[0], ...uses }];
-        await render(<PlayTab sheet={{ ...sheet, resources }} />);
+        await renderWithQuery(<PlayTab sheet={{ ...sheet, resources }} />);
 
         expect(screen.getByText(shown)).toBeOnTheScreen();
 
@@ -254,7 +257,7 @@ describe('PlayTab', () => {
 
     it('leaves out Resources and Actions when a character has none', async () => {
         const sheet = loadSheetFixture('thorn');
-        await render(<PlayTab sheet={{ ...sheet, resources: [], actions: [] }} />);
+        await renderWithQuery(<PlayTab sheet={{ ...sheet, resources: [], actions: [] }} />);
 
         expect(Object.keys(blocks())).toEqual(['Attacks']);
     });

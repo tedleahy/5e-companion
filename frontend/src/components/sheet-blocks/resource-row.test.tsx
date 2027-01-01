@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { Platform, StyleSheet } from 'react-native';
 
 import { texts } from '@/test-utils/sheet-queries';
@@ -7,18 +7,29 @@ import { colors } from '@/theme';
 
 import { ResourceRow } from './resource-row';
 
-beforeEach(() => setFontScale(1));
+beforeEach(() => {
+    onChange.mockClear();
+    return setFontScale(1);
+});
 
 afterEach(() => {
     jest.restoreAllMocks();
 });
+
+const onChange = jest.fn();
 
 const pips = () => screen.getAllByTestId('pip', { includeHiddenElements: true });
 
 describe('ResourceRow', () => {
     it('shows the name, summary and pips', async () => {
         await render(
-            <ResourceRow name="Hit dice" summary="d10, long rest" current={8} maximum={8} />,
+            <ResourceRow
+                onChange={onChange}
+                name="Hit dice"
+                summary="d10, long rest"
+                current={8}
+                maximum={8}
+            />,
         );
 
         expect(screen.getByText('Hit dice')).toBeOnTheScreen();
@@ -30,7 +41,13 @@ describe('ResourceRow', () => {
 
     it('shows a count between minus and plus for more than eight', async () => {
         await render(
-            <ResourceRow name="Lay on hands" summary="Long rest" current={12} maximum={15} />,
+            <ResourceRow
+                onChange={onChange}
+                name="Lay on hands"
+                summary="Long rest"
+                current={12}
+                maximum={15}
+            />,
         );
 
         expect(screen.queryByTestId('pip', { includeHiddenElements: true })).toBeNull();
@@ -51,9 +68,49 @@ describe('ResourceRow', () => {
         expect(screen.getByTestId('pool')).toHaveTextContent('\u221212/15+');
     });
 
+    it.each([
+        { current: 12, maximum: 15, changes: [[11], [13]], disabled: [false, false] },
+        { current: 0, maximum: 15, changes: [[1]], disabled: [true, false] },
+        { current: 15, maximum: 15, changes: [[14]], disabled: [false, true] },
+        { current: 15, maximum: null, changes: [[14], [16]], disabled: [false, false] },
+    ])(
+        'steps $current of $maximum by one, and stops at either end',
+        async ({ current, maximum, changes, disabled }) => {
+            await render(
+                <ResourceRow
+                    onChange={onChange}
+                    name="Lay on hands"
+                    summary="Long rest"
+                    current={current}
+                    maximum={maximum}
+                />,
+            );
+            const steps = screen.getAllByRole('button');
+            for (const step of steps) await fireEvent.press(step);
+
+            expect(onChange.mock.calls).toEqual(changes);
+
+            // Still focusable, so a keyboard that gets to the end doesn't lose its place.
+            expect(steps.map(({ props }) => props.accessibilityState.disabled)).toEqual(disabled);
+
+            for (const step of steps) expect(step).toHaveProp('focusable', true);
+
+            const [spend] = steps;
+            expect(spend).toHaveStyle({
+                borderColor: disabled[0] ? colors.rule : colors.structural,
+            });
+        },
+    );
+
     it('keeps the uses left spendable when the maximum is unknown', async () => {
         await render(
-            <ResourceRow name="Lucky coin" summary="By hand" current={2} maximum={null} />,
+            <ResourceRow
+                onChange={onChange}
+                name="Lucky coin"
+                summary="By hand"
+                current={2}
+                maximum={null}
+            />,
         );
 
         expect(screen.queryByTestId('pip', { includeHiddenElements: true })).toBeNull();
@@ -67,7 +124,14 @@ describe('ResourceRow', () => {
 
     it('shows an infinity sign and nothing to spend when unlimited', async () => {
         await render(
-            <ResourceRow name="Rage" summary="Long rest" current={6} maximum={null} unlimited />,
+            <ResourceRow
+                onChange={onChange}
+                name="Rage"
+                summary="Long rest"
+                current={6}
+                maximum={null}
+                unlimited
+            />,
         );
 
         expect(screen.getByTestId('resource-row')).toHaveTextContent('RageLong rest∞');
@@ -87,6 +151,7 @@ describe('ResourceRow', () => {
         jest.replaceProperty(Platform, 'OS', 'web');
         await render(
             <ResourceRow
+                onChange={onChange}
                 name="Rage"
                 summary="Long rest"
                 current={2}
@@ -103,13 +168,28 @@ describe('ResourceRow', () => {
     });
 
     it('draws a rule above it only when asked', async () => {
-        const row = <ResourceRow name="Luck" summary="Short rest" current={1} maximum={1} />;
+        const row = (
+            <ResourceRow
+                onChange={onChange}
+                name="Luck"
+                summary="Short rest"
+                current={1}
+                maximum={1}
+            />
+        );
         await render(row);
 
         expect(screen.getByTestId('resource-row')).not.toHaveStyle({ borderTopWidth: 1.5 });
 
         await screen.rerender(
-            <ResourceRow name="Luck" summary="Short rest" current={1} maximum={1} ruled />,
+            <ResourceRow
+                onChange={onChange}
+                name="Luck"
+                summary="Short rest"
+                current={1}
+                maximum={1}
+                ruled
+            />,
         );
 
         expect(screen.getByTestId('resource-row')).toHaveStyle({
@@ -120,7 +200,15 @@ describe('ResourceRow', () => {
 
     it('puts the pips under the text when text is enlarged past 1.3', async () => {
         await setFontScale(1.3);
-        await render(<ResourceRow name="Hit dice" summary="d10" current={8} maximum={8} />);
+        await render(
+            <ResourceRow
+                onChange={onChange}
+                name="Hit dice"
+                summary="d10"
+                current={8}
+                maximum={8}
+            />,
+        );
 
         expect(screen.getByTestId('resource-line')).toHaveStyle({ flexDirection: 'row' });
 
@@ -135,7 +223,15 @@ describe('ResourceRow', () => {
         ['Divine intervention', 81],
         ['Mummy warlock', 51.6],
     ])('keeps room for the longest word of "%s", or wraps the pips', async (name, wordWidth) => {
-        await render(<ResourceRow name={name} summary="Long rest" current={5} maximum={8} />);
+        await render(
+            <ResourceRow
+                onChange={onChange}
+                name={name}
+                summary="Long rest"
+                current={5}
+                maximum={8}
+            />,
+        );
         const reserved = () =>
             StyleSheet.flatten(screen.getByTestId('resource-text').props.style).flexBasis;
 
@@ -157,6 +253,7 @@ describe('ResourceRow', () => {
     it('puts the summary on its own line under the name and pips when asked', async () => {
         await render(
             <ResourceRow
+                onChange={onChange}
                 name="Two slots"
                 summary="Short rest"
                 current={1}
@@ -199,6 +296,7 @@ describe('ResourceRow', () => {
         async (_uses, maximum, role, name) => {
             const row = (summaryBelow: boolean) => (
                 <ResourceRow
+                    onChange={onChange}
                     name="Two slots"
                     summary="Short rest"
                     current={1}

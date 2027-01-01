@@ -168,22 +168,29 @@ function checkActions({ frame, route, data, save, sheet, actions = [] }) {
     if (actions.length > 0 && data === 'seeded') refuse('actions need fixtures, not seeded data');
     if (!actions.every(isAction)) {
         refuse(
-            'each action needs "shows", and "press" or both "type" and "into". Only a press can have "random", a list of numbers from 0 to under 1',
+            'each action needs "shows", and "press" or both "type" and "into". Only a press can have "at", a number from 0 to under 1, or "random", a list of them',
         );
     }
 }
 
 /** Whether an action is a press, with or without a list of random numbers, or some typing. */
 function isAction(action) {
-    const { press, random, type, into, shows } = action ?? {};
+    const { press, at, random, type, into, shows } = action ?? {};
     const areText = (...values) => values.every((one) => one && typeof one === 'string');
-    if (press === undefined) return areText(type, into, shows) && random === undefined;
+    if (press === undefined) {
+        return areText(type, into, shows) && random === undefined && at === undefined;
+    }
 
     // Math.random never gets as far as 1, which would roll past a die's last face.
-    const isRandom = (one) => typeof one === 'number' && one >= 0 && one < 1;
-    const fixesRandom = Array.isArray(random) && random.every(isRandom);
+    const isShare = (one) => typeof one === 'number' && one >= 0 && one < 1;
+    const fixesRandom = Array.isArray(random) && random.every(isShare);
     const onlyPresses = type === undefined && into === undefined;
-    return areText(press, shows) && onlyPresses && (random === undefined || fixesRandom);
+    return (
+        areText(press, shows) &&
+        onlyPresses &&
+        (at === undefined || isShare(at)) &&
+        (random === undefined || fixesRandom)
+    );
 }
 
 /** Loads an entry's route in its state, and resolves to the screenshot in base64. */
@@ -235,13 +242,14 @@ async function showEntry(tab, origin, { route, shows, tab: section, state }) {
  *
  * @param tab - The browser tab, showing the page.
  * @param action.press - The accessible name of the control to press with the mouse.
+ * @param action.at - Where to press, as a share of the control's width from its left. Defaults to the middle.
  * @param action.random - What `Math.random` returns next, in order, so that a press rolls chosen faces:
  *   0.7 is a 6 on a d8. The real one takes over afterwards.
  * @param action.type - The text to add at the end of a field.
  * @param action.into - The field's accessible name.
  * @param action.shows - The whole of a text or an accessible name that the action leads to.
  */
-async function act(tab, { press, random = [], type, into, shows }) {
+async function act(tab, { press, at = 0.5, random = [], type, into, shows }) {
     // Waiting for something that's already there would let an action that does nothing pass.
     if ((await findNamed(tab, shows)).length > 0) {
         throw new Error(
@@ -258,7 +266,7 @@ async function act(tab, { press, random = [], type, into, shows }) {
             const { random } = Math;
             Math.random = () => next.shift() ?? random();
         })()`);
-        await clickAt(tab, { x: (left + right) / 2, y: (top + bottom) / 2 });
+        await clickAt(tab, { x: left + (right - left) * at, y: (top + bottom) / 2 });
         // Off the page, so that nothing is drawn as hovered.
         await tab.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: -1, y: -1 });
     } else {

@@ -1,8 +1,11 @@
-import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useRef } from 'react';
+import { StyleSheet, Text, useWindowDimensions, View, type ViewInstance } from 'react-native';
 
+import type { CounterFailure } from '@/hooks/use-counters';
 import { useStackedRows } from '@/hooks/use-text-scale';
 import { colors, typography } from '@/theme';
 
+import { ResourceFailure } from './resource-failure';
 import { ResourceUses } from './resource-uses';
 import { RowText } from './row-text';
 
@@ -15,6 +18,8 @@ type ResourceRowProps = {
     unlimited?: boolean;
     ruled?: boolean;
     summaryBelow?: boolean;
+    onChange: (count: number) => void;
+    failure?: CounterFailure | null;
 };
 
 /**
@@ -30,6 +35,9 @@ type ResourceRowProps = {
  * @param props.ruled - Whether to draw a rule above the row. Every row in a block but its first.
  * @param props.summaryBelow - Whether the summary gets the full width under the name and uses, for a
  *   narrow card. Past 1.3 text the uses go under both lines whatever this says.
+ * @param props.onChange - Saves a new count of uses left.
+ * @param props.failure - Why the last change wasn't saved, which goes under the row. Null or left out
+ *   when there's nothing to say.
  */
 export function ResourceRow({
     name,
@@ -40,9 +48,12 @@ export function ResourceRow({
     unlimited = false,
     ruled = false,
     summaryBelow = false,
+    onChange,
+    failure,
 }: ResourceRowProps) {
     const stacked = useStackedRows();
     const { fontScale } = useWindowDimensions();
+    const controlRef = useRef<ViewInstance>(null);
     const below = summaryBelow && !stacked;
 
     return (
@@ -74,9 +85,16 @@ export function ResourceRow({
                     current={current}
                     maximum={maximum}
                     unlimited={unlimited}
+                    onChange={onChange}
+                    ref={controlRef}
                 />
             </View>
             {below && <Text style={[typography.rowSummary, styles.summary]}>{summary}</Text>}
+            {failure && (
+                <View style={styles.failure}>
+                    <ResourceFailure failure={failure} getControl={() => controlRef.current} />
+                </View>
+            )}
         </View>
     );
 }
@@ -136,5 +154,9 @@ const styles = StyleSheet.create({
     },
     summary: {
         color: colors.dim,
+    },
+    failure: {
+        // With the row's own gap, the 10 points that the design system leaves.
+        marginTop: 6,
     },
 });

@@ -1,0 +1,17 @@
+{
+  "3.3a": [
+    {"frame": "1", "mockup": "character-sheet", "route": "/characters/brenna", "data": "fixtures", "viewport": "390x812", "shows": "Pact magic", "change": "No visible change. The boxes can now be pressed."},
+    {"frame": "3", "mockup": "character-sheet", "route": "/characters/brenna?tab=spells", "data": "fixtures", "viewport": "390x812", "shows": "Cantrips", "change": "No visible change. The boxes can now be pressed."},
+    {"frame": "7", "mockup": "character-sheet", "route": "/characters/alarra", "data": "fixtures", "viewport": "390x812", "shows": "Spell slots", "change": "No visible change. The boxes can now be pressed."},
+    {"frame": "8", "mockup": "character-sheet", "route": "/characters/alarra?tab=spells", "data": "fixtures", "viewport": "390x812", "shows": "11 of 11 prepared", "change": "No visible change. The boxes can now be pressed."},
+    {"frame": "d1", "mockup": "character-sheet", "route": "/characters/brenna", "data": "fixtures", "viewport": "1440x900", "tab": "spells", "shows": "Eldritch blast", "change": "No visible change. The boxes can now be pressed."},
+    {"frame": "d6", "mockup": "character-sheet", "route": "/characters/alarra", "data": "fixtures", "viewport": "1440x900", "tab": "spells", "shows": "11 of 11 prepared", "change": "No visible change. The boxes can now be pressed."},
+    {"frame": "t1", "mockup": "character-sheet", "route": "/characters/brenna", "data": "fixtures", "viewport": "1180x820", "tab": "spells", "shows": "Eldritch blast", "change": "No visible change. The boxes can now be pressed."},
+    {"frame": "t2", "mockup": "character-sheet", "route": "/characters/brenna", "data": "fixtures", "viewport": "820x1180", "tab": "spells", "shows": "Eldritch blast", "change": "No visible change. The boxes can now be pressed."},
+    {"frame": "t7", "mockup": "character-sheet", "route": "/characters/alarra", "data": "fixtures", "viewport": "1180x820", "tab": "spells", "shows": "11 of 11 prepared", "change": "No visible change. The boxes can now be pressed."},
+    {"frame": "t8", "mockup": "character-sheet", "route": "/characters/alarra", "data": "fixtures", "viewport": "820x1180", "tab": "spells", "shows": "11 of 11 prepared", "change": "No visible change. The boxes can now be pressed."},
+    {"frame": "65", "mockup": "character-sheet", "route": "/characters/brenna", "data": "fixtures", "viewport": "390x812", "shows": "Pact magic", "save": "failed", "actions": [{"press": "Pact magic", "at": 0.25, "shows": "That slot wasn't saved as spent."}]},
+    {"frame": "d61", "mockup": "character-sheet", "route": "/characters/brenna", "data": "fixtures", "viewport": "1440x900", "tab": "spells", "shows": "Eldritch blast", "save": "failed", "actions": [{"press": "Pact magic", "at": 0.25, "shows": "That slot wasn't saved as spent."}]},
+    {"frame": "t70", "mockup": "character-sheet", "route": "/characters/brenna", "data": "fixtures", "viewport": "820x1180", "tab": "spells", "shows": "Eldritch blast", "save": "failed", "actions": [{"press": "Pact magic", "at": 0.25, "shows": "That slot wasn't saved as spent."}]}
+  ]
+}
