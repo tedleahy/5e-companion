@@ -111,6 +111,7 @@ An entry with `actions` pictures what they lead to:
 
 - `press` clicks the middle of a control with the mouse. `type` adds text at the end of the field in `into`. Both are found by the exact name a screen reader gives them. The run fails if there's no such control, or more than one.
 - `shows` is what the action leads to: the whole of a text or of a control's name, with a line break counted as a space. Every action needs it, and it can't be there already. The last one is scrolled into view for the picture.
+- `at`, on a `press`, is how far across the control to click, from 0 at its left to under 1. Leave it out for the middle. A row of boxes is one control, so `0.25` clicks the first of two.
 - `random`, on a `press`, is what `Math.random` returns next, in order, each from 0 to under 1. `[0.7, 0.6]` rolls 6 and 5 on two d8s.
 
 Actions work on the fixtures and the component library. On `seeded` data the run stops, because a saved change would show in every seeded picture after it. Each entry starts from a fresh page and the original fixtures.
@@ -170,7 +171,8 @@ tall header and the scroll position. Then it scrolls Stats, clicks Gear and chec
 scroll again before going back to the list. Next it holds a sheet's reply back, to check that Back
 keeps keyboard focus when the sheet arrives. Then it resizes the sheet across every breakpoint and
 checks that scroll positions, keyboard focus and typed text survive, that a focused control stays in
-view, and that a tablet's tabs answer a real mouse press. Like `check:a11y`, it answers the API itself,
+view, and that a tablet's tabs answer a real mouse press. After editing the notes it spends uses with
+the mouse and the keyboard, and has a save fail. Like `check:a11y`, it answers the API itself,
 so Rails can be off. `bin/check-step` runs both.
 
 From the repository root, `bin/compare-frames` runs the same smoke test against the seeded API before

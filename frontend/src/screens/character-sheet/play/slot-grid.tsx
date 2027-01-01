@@ -1,10 +1,12 @@
-import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useRef } from 'react';
+import { StyleSheet, Text, useWindowDimensions, View, type ViewInstance } from 'react-native';
 
-import type { Resource } from '@/api/character-sheet';
 import { ordinal, resourceSummary } from '@/characters/display';
 import { pipRowWidth } from '@/components/sheet-blocks/pip-row';
+import { ResourceFailure } from '@/components/sheet-blocks/resource-failure';
 import { hasPips, ResourceUses } from '@/components/sheet-blocks/resource-uses';
 import { RowText } from '@/components/sheet-blocks/row-text';
+import type { Counter } from '@/hooks/use-counters';
 import { useStackedRows } from '@/hooks/use-text-scale';
 import { colors, fonts } from '@/theme';
 
@@ -14,14 +16,14 @@ const LABEL_WIDTH = 28;
 const LABEL_GAP = 10;
 
 type SlotGridProps = {
-    slots: Resource[];
+    slots: Counter[];
     ruled?: boolean;
 };
 
 /**
  * Every level of spell slots as one entry in Resources: two columns read across, each level with
  * its own pips. A grid too narrow for two gets one column. So does enlarged text, and a level that
- * needs a count between minus and plus.
+ * needs a count between minus and plus. A level that didn't save says so under the grid.
  *
  * @param props.slots - The `spell_slots` resources, in the API's order. At least two, since a
  *   single level is an ordinary row. They all come back on the same rest, so the first one's line
@@ -31,6 +33,7 @@ type SlotGridProps = {
 export function SlotGrid({ slots, ruled = false }: SlotGridProps) {
     const { fontScale } = useWindowDimensions();
     const stacked = useStackedRows();
+    const controls = useRef<Record<string, ViewInstance | null>>({});
     const oneColumn = stacked || !slots.every(hasPips);
     // Grows with the text, so the pips still line up down the column.
     const labelWidth = LABEL_WIDTH * fontScale;
@@ -43,7 +46,7 @@ export function SlotGrid({ slots, ruled = false }: SlotGridProps) {
         <View testID="slot-grid" style={[styles.entry, ruled && styles.ruled]}>
             <RowText name="Spell slots" summary={resourceSummary(slots[0])} stacked />
             <View style={styles.grid}>
-                {slots.map(({ id, name, slot_level, current, maximum, unlimited }) => (
+                {slots.map(({ id, name, slot_level, current, maximum, unlimited, onChange }) => (
                     <View
                         key={id}
                         testID="slot-level"
@@ -57,10 +60,24 @@ export function SlotGrid({ slots, ruled = false }: SlotGridProps) {
                             current={current}
                             maximum={maximum}
                             unlimited={unlimited}
+                            onChange={onChange}
+                            ref={(control) => {
+                                controls.current[id] = control;
+                            }}
                         />
                     </View>
                 ))}
             </View>
+            {slots.map(
+                ({ id, failure }) =>
+                    failure && (
+                        <ResourceFailure
+                            key={id}
+                            failure={failure}
+                            getControl={() => controls.current[id]}
+                        />
+                    ),
+            )}
         </View>
     );
 }

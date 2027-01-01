@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { colors, fonts } from '@/theme';
 
@@ -9,6 +9,7 @@ type WarningStripProps = {
     lead: string;
     detail: string;
     action?: string;
+    onAction?: () => void;
     warningId?: string;
     inBlock?: boolean;
 };
@@ -20,6 +21,7 @@ type WarningStripProps = {
  * @param props.detail - The sentence after it.
  * @param props.action - The label of the button that helps, such as `Fix`. Leave it out for a
  *   warning with nothing to press.
+ * @param props.onAction - Runs when that button is pressed.
  * @param props.warningId - What tells this warning from the others on the page. With it,
  *   `findWarningTwin` can find the button again after the strip is drawn somewhere else.
  * @param props.inBlock - Whether it's inside a block, whose surface is already the card color.
@@ -28,21 +30,28 @@ export function WarningStrip({
     lead,
     detail,
     action,
+    onAction,
     warningId,
     inBlock = false,
 }: WarningStripProps) {
+    const { fontScale } = useWindowDimensions();
+
     return (
         <View role="note" testID="warning-strip" style={[styles.strip, inBlock && styles.inBlock]}>
-            <View style={styles.icon}>
-                <WarningIcon size={16} color={colors.accentText} />
+            <View style={[styles.message, { flexBasis: MESSAGE_WIDTH * fontScale }]}>
+                <View style={styles.icon}>
+                    <WarningIcon size={16} color={colors.accentText} />
+                </View>
+                <Text style={styles.text}>
+                    <Text style={styles.lead}>{lead}</Text> {detail}
+                </Text>
             </View>
-            <Text style={styles.text}>
-                <Text style={styles.lead}>{lead}</Text> {detail}
-            </Text>
             {action !== undefined && (
                 <InsetPressable
                     ink="accentText"
                     hitSlop={ACTION_HIT_SLOP}
+                    onPress={onAction}
+                    style={styles.actionButton}
                     {...warningControlProps(warningId)}
                 >
                     <Text style={styles.action}>{action}</Text>
@@ -77,12 +86,18 @@ export function findWarningTwin(container: Element, removed: Element): Element |
 }
 
 // The button is only its text, 14 points tall and 15 wide for "Fix", so it reaches into the space
-// around it to answer across 44. The strip's edge is 11 points to the right.
-const ACTION_HIT_SLOP = { top: 15, bottom: 15, left: 18, right: 11 };
+// around it to answer across 44. The strip's edge is 11 points to the right. It reaches further down
+// than up, to clear the boxes of a counter above the strip.
+const ACTION_HIT_SLOP = { top: 13, bottom: 17, left: 18, right: 11 };
+
+/** The least room for the icon and text beside the button, at normal text size, in points. */
+const MESSAGE_WIDTH = 160;
 
 const styles = StyleSheet.create({
+    // In a narrow card, or at a large text size, the button goes under the text.
     strip: {
         flexDirection: 'row',
+        flexWrap: 'wrap',
         alignItems: 'flex-start',
         gap: 9,
         paddingVertical: 9,
@@ -94,6 +109,14 @@ const styles = StyleSheet.create({
     },
     inBlock: {
         backgroundColor: colors.wash,
+    },
+    // It can't shrink, because Android then ignores its basis and squeezes the text instead.
+    message: {
+        flexDirection: 'row',
+        gap: 9,
+        flexGrow: 1,
+        flexShrink: 0,
+        maxWidth: '100%',
     },
     icon: {
         marginTop: 1,
@@ -107,6 +130,9 @@ const styles = StyleSheet.create({
     },
     lead: {
         fontFamily: fonts.bold,
+    },
+    actionButton: {
+        marginLeft: 'auto',
     },
     action: {
         fontFamily: fonts.bold,

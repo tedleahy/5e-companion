@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import { colors, fonts } from '@/theme';
 
@@ -30,9 +30,18 @@ describe('WarningStrip', () => {
     });
 
     it('takes a button', async () => {
+        const onAction = jest.fn();
         await render(
-            <WarningStrip lead="Three slots marked spent." detail="Two exist." action="Fix" />,
+            <WarningStrip
+                lead="Three slots marked spent."
+                detail="Two exist."
+                action="Fix"
+                onAction={onAction}
+            />,
         );
+        await fireEvent.press(screen.getByRole('button', { name: 'Fix' }));
+
+        expect(onAction).toHaveBeenCalledTimes(1);
 
         expect(screen.getByRole('button', { name: 'Fix' })).toBeOnTheScreen();
 
