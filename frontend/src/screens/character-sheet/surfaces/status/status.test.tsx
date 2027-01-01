@@ -2,17 +2,15 @@ import { act, fireEvent, screen, within } from '@testing-library/react-native';
 
 import conditions from '../../../../../../contracts/character-sheet/catalog/conditions.json';
 
-import type { ActiveCondition, CharacterSheet, EndChoice } from '@/api/character-sheet';
+import type { ActiveCondition, CharacterSheet } from '@/api/character-sheet';
 import { characterSheetQueryKey } from '@/api/characters';
 import { activeCondition } from '@/test-utils/active-condition';
 import { holdRequests, stopHoldingRequests, type HeldRequest } from '@/test-utils/held-requests';
-import { createTestQueryClient, renderWithQuery } from '@/test-utils/render-with-query';
-import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
 import { texts } from '@/test-utils/sheet-queries';
 import { mockWebPage } from '@/test-utils/web-page';
 import { setWindow } from '@/test-utils/window';
 
-import { CharacterSheetScreen } from '../..';
+import { ending, focus, openStatus, rounds, sheetWith, status } from './test-helpers';
 
 /** Every request the app has sent, for the test to answer. */
 let requests: HeldRequest[];
@@ -57,31 +55,6 @@ const AUTOMATIC_UNCONSCIOUS: ActiveCondition = {
     ],
 };
 
-/** A condition the player added, with another end. */
-function ending(condition: ActiveCondition, ends: EndChoice): ActiveCondition {
-    return { ...condition, effects: [{ ...condition.effects[0], ends }] };
-}
-
-const rounds = (count: number): EndChoice => ({ kind: 'rounds', rounds: count });
-
-/** Brenna's sheet, changed, as Rails would send it at a version. */
-function sheetWith(changes: Partial<CharacterSheet>, lock_version = 0): CharacterSheet {
-    return { ...loadSheetFixture('brenna'), ...changes, lock_version };
-}
-
-/** Shows Brenna's sheet, already loaded and changed, and opens Status from Condition. */
-async function openStatus(changes: Partial<CharacterSheet> = {}, width = 820) {
-    await setWindow({ width, height: 900, fontScale: 1 });
-    const client = createTestQueryClient();
-    const queryKey = characterSheetQueryKey('brenna');
-    client.setQueryDefaults(queryKey, { staleTime: Infinity, gcTime: Infinity });
-    client.setQueryData(queryKey, sheetWith(changes));
-    const view = await renderWithQuery(<CharacterSheetScreen id="brenna" />, client);
-    await press(/^Condition\. Open status/);
-    return view;
-}
-
-const status = () => within(screen.getByLabelText('Status', { exact: true }));
 /** A button in Status, or on the sheet before that's open. */
 const button = (name: string | RegExp) =>
     (screen.queryByLabelText('Status', { exact: true }) ? status() : screen).getByRole('button', {
@@ -89,7 +62,8 @@ const button = (name: string | RegExp) =>
     });
 const press = async (name: string | RegExp) => fireEvent.press(button(name));
 const choose = async (name: string) => fireEvent.press(screen.getByRole('radio', { name }));
-const inspiration = () => screen.getByRole('checkbox', { name: /^Inspiration/ });
+const inspiration = () => button(/^Inspiration Spend/);
+const hasInspiration = () => inspiration().props.accessibilityState.selected;
 const isOn = (name: string) => button(name).props.accessibilityState.selected;
 /** The name of each group of end choices. */
 const endChoices = () =>
@@ -112,7 +86,7 @@ describe('what Status shows', () => {
     ])('has every control in order, with no condition active, at %i', async (width, body) => {
         await openStatus({}, width);
         const controls = within(screen.getByTestId(body))
-            .getAllByRole(/^(button|checkbox)$/ as never)
+            .getAllByRole('button')
             .map((control) => control.props.accessibilityLabel ?? texts(control).join(' '));
         const expected = [
             'Inspiration Spend it for advantage on an attack, save or check',
@@ -200,11 +174,11 @@ describe('inspiration and exhaustion', () => {
     it('spends inspiration at once, and its mark goes when Rails has it', async () => {
         await openStatus();
 
-        expect(inspiration()).toBeChecked();
+        expect(hasInspiration()).toBe(true);
 
         await fireEvent.press(inspiration());
 
-        expect(inspiration()).not.toBeChecked();
+        expect(hasInspiration()).toBe(false);
 
         expect(screen.getByText('Inspired')).toBeOnTheScreen();
 
@@ -218,7 +192,7 @@ describe('inspiration and exhaustion', () => {
 
         await save(0, { inspiration: false });
 
-        expect(inspiration()).not.toBeChecked();
+        expect(hasInspiration()).toBe(false);
 
         expect(screen.queryByText('Inspired')).toBeNull();
 
@@ -231,16 +205,11 @@ describe('inspiration and exhaustion', () => {
         });
     });
 
-    it('changes inspiration with Space on the web, where only a button does by itself', async () => {
+    it('tells a browser that inspiration is a button that stays pressed', async () => {
         const page = mockWebPage();
         await openStatus();
-        const preventDefault = jest.fn();
-        await fireEvent(inspiration(), 'keyDown', { key: ' ', preventDefault });
 
-        expect(inspiration()).not.toBeChecked();
-
-        // Or the page would scroll too.
-        expect(preventDefault).toHaveBeenCalled();
+        expect(inspiration().props['aria-pressed']).toBe(true);
 
         page.restore();
     });
@@ -328,6 +297,23 @@ describe('the grid', () => {
         expect(endChoices()).toEqual([]);
     });
 
+    it('removes a separate Unconscious at 0 hit points, and keeps the automatic one', async () => {
+        const own = activeCondition('unconscious', 'Unconscious').effects[0];
+        const both = { ...AUTOMATIC_UNCONSCIOUS, effects: [...AUTOMATIC_UNCONSCIOUS.effects, own] };
+        await openStatus({ conditions: [both] });
+        await press('Unconscious');
+
+        expect(requests.map(({ body }) => body)).toEqual([
+            { lock_version: 0, kind: 'remove_condition', effect_id: 'effect-unconscious' },
+        ]);
+
+        expect(isOn('Unconscious')).toBe(true);
+
+        expect(button('Unconscious')).toBeDisabled();
+
+        expect(rows()).toEqual(['Unconscious | Stays until hit points rise above 0']);
+    });
+
     it("removes only the player's own, and holds the button on until the other ends", async () => {
         await openStatus({ conditions: [TWICE_POISONED] });
 
@@ -355,11 +341,12 @@ describe('the grid', () => {
 
 describe('when a condition ends', () => {
     it.each([
-        ['Rounds', rounds(1)],
-        ['Any rest', { kind: 'any_rest', rounds: null }],
-        ['Long rest', { kind: 'long_rest', rounds: null }],
-    ])('saves the choice of %s', async (label, ends) => {
-        await openStatus({ conditions: [POISONED] });
+        ['Rounds', rounds(1), POISONED],
+        ['Any rest', { kind: 'any_rest', rounds: null }, POISONED],
+        ['Long rest', { kind: 'long_rest', rounds: null }, POISONED],
+        ['By hand', { kind: 'by_hand', rounds: null }, ending(POISONED, rounds(3))],
+    ])('saves the choice of %s', async (label, ends, before) => {
+        await openStatus({ conditions: [before] });
         await choose(label);
 
         expect(screen.getByRole('radio', { checked: true })).toHaveAccessibleName(label);
@@ -421,22 +408,32 @@ describe('when a condition ends', () => {
         expect(screen.queryByRole('button', { name: 'Count down Poisoned' })).toBeNull();
     });
 
-    it('gives a custom condition the same controls, and removes it from its row', async () => {
-        const slowed = ending(activeCondition('91', 'Slowed'), rounds(3));
+    it('sets and counts down a custom condition in its row, and removes it', async () => {
+        const slowed = activeCondition('91', 'Slowed');
+        const effect_id = 'effect-91';
         await openStatus({ conditions: [slowed] });
         await press(/^Slowed /);
+        await choose('Rounds');
+        await press('One round more');
+        await save(0, { conditions: [ending(slowed, rounds(1))] });
+        await save(1, { conditions: [ending(slowed, rounds(2))] });
+        await press('Count down Slowed');
+        await press('Count down Slowed');
+        await save(2, { conditions: [ending(slowed, rounds(1))] });
 
-        expect(screen.getByRole('radio', { checked: true })).toHaveAccessibleName('Rounds');
-
-        await press('Remove Slowed');
+        expect(requests.map(({ body }) => body)).toEqual([
+            { lock_version: 0, kind: 'set_condition_end', effect_id, ends: rounds(1) },
+            { lock_version: 1, kind: 'set_condition_end', effect_id, ends: rounds(2) },
+            { lock_version: 2, kind: 'set_condition_end', effect_id, ends: rounds(1) },
+            { lock_version: 3, kind: 'remove_condition', effect_id },
+        ]);
 
         expect(rows()).toEqual([]);
 
-        expect(requests[0].body).toEqual({
-            lock_version: 0,
-            kind: 'remove_condition',
-            effect_id: 'effect-91',
-        });
+        await save(3, { conditions: [slowed] });
+        await press('Remove Slowed');
+
+        expect(requests[4].body).toEqual({ lock_version: 4, kind: 'remove_condition', effect_id });
     });
 });
 
@@ -486,19 +483,91 @@ describe('focus on the web', () => {
             target,
         );
 
+        // It can be out of view in a short window.
+        expect(page.focus).toHaveBeenLastCalledWith({ preventScroll: false });
+
         page.restore();
     });
 
-    it('goes to a control that stays when a refresh takes the focused one', async () => {
+    const threeRounds = ending(POISONED, rounds(3));
+    const PRONE = activeCondition('prone', 'Prone');
+    const held = { conditions: [SPIDER_POISONED] };
+
+    it.each<[string, Partial<CharacterSheet>, string | RegExp, Partial<CharacterSheet>, string]>([
+        ['the condition', { conditions: [threeRounds] }, 'Count down Poisoned', {}, 'Poisoned'],
+        [
+            'its row',
+            { conditions: [threeRounds, PRONE] },
+            'Count down Poisoned',
+            { conditions: [PRONE] },
+            'Poisoned',
+        ],
+        [
+            'only its rounds',
+            { conditions: [threeRounds] },
+            'Count down Poisoned',
+            { conditions: [POISONED] },
+            'Poisoned',
+        ],
+        [
+            'only its stepper',
+            { conditions: [threeRounds] },
+            'One round more',
+            { conditions: [POISONED] },
+            'Poisoned',
+        ],
+        [
+            'a custom condition',
+            { conditions: [activeCondition('91', 'Slowed')] },
+            /^Slowed /,
+            {},
+            'Raise exhaustion',
+        ],
+        // Only the spider's is left, so its button can't be pressed.
+        [
+            "the player's own",
+            { conditions: [TWICE_POISONED] },
+            'Poisoned',
+            held,
+            'Raise exhaustion',
+        ],
+        [
+            "the player's row",
+            { conditions: [TWICE_POISONED] },
+            /^Poisoned Until/,
+            held,
+            'Raise exhaustion',
+        ],
+        ['a spell', {}, 'End concentration', { concentration: null }, 'Raise exhaustion'],
+        ['the last level', {}, 'Raise exhaustion', { exhaustion_level: 6 }, 'Lower exhaustion'],
+    ])('follows when a refresh takes %s', async (_what, before, focused, now, target) => {
         const page = mockWebPage();
-        const { client } = await openStatus({ conditions: [ending(POISONED, rounds(3))] });
-        page.focusOn('[aria-label="Count down Poisoned"]');
+        const { client } = await openStatus({ conditions: [], ...before });
+        await focus(button(focused));
         await act(async () => {
-            client.setQueryData(characterSheetQueryKey('brenna'), sheetWith({}, 1));
+            client.setQueryData(
+                characterSheetQueryKey('brenna'),
+                sheetWith({ conditions: [], ...now }, 1),
+            );
             await jest.advanceTimersByTimeAsync(0);
         });
 
-        expect(page.focusedAttribute('aria-label')).toBe('Raise exhaustion');
+        const grid = page.focusedAttribute('data-testid')?.replace('condition-', '');
+
+        expect(page.focusedAttribute('aria-label') ?? grid).toBe(
+            target === 'Poisoned' ? 'poisoned' : target,
+        );
+
+        page.restore();
+    });
+
+    it('leaves focus to the container when a resize replaces that', async () => {
+        const page = mockWebPage();
+        await openStatus({ conditions: [threeRounds] }, 390);
+        await focus(button('Count down Poisoned'));
+        await setWindow({ width: 820 });
+
+        expect(page.focusedAttribute('aria-label')).toBe('Close');
 
         page.restore();
     });

@@ -6,6 +6,8 @@ import { StepButton } from '@/components/step-button';
 import { useTextScale } from '@/hooks/use-text-scale';
 import { colors, fonts, typography } from '@/theme';
 
+import { KeepsFocus } from './keeps-focus';
+
 type StepperRowProps = {
     ref?: Ref<{ focus: () => void }>;
     label: string;
@@ -52,26 +54,23 @@ export function StepperRow({
     // Two digits still fit between the buttons.
     const fontSize = 18 * useTextScale(1.4);
 
-    const focusAt = (count: number) => focusView(count < max ? raise.current : lower.current);
-    useImperativeHandle(ref, () => ({ focus: () => focusAt(value) }));
-
-    const step = (to: number) => {
-        onChange(to);
-        if (to === min || to === max) focusAt(to);
-    };
+    const focus = () => focusView(value < max ? raise.current : lower.current);
+    useImperativeHandle(ref, () => ({ focus }));
 
     return (
         <View role="group" aria-label={label} style={[styles.row, inset && styles.inset]}>
             <Text style={[typography.rowName, styles.label]}>{label}</Text>
             <View style={styles.controls}>
-                <StepButton
-                    ref={lower}
-                    size="small"
-                    sign="−"
-                    label={lowerLabel}
-                    disabled={value <= min}
-                    onPress={() => step(value - 1)}
-                />
+                <KeepsFocus works={value > min} onLost={focus}>
+                    <StepButton
+                        ref={lower}
+                        size="small"
+                        sign="−"
+                        label={lowerLabel}
+                        disabled={value <= min}
+                        onPress={() => onChange(value - 1)}
+                    />
+                </KeepsFocus>
                 <Text
                     aria-live="polite"
                     allowFontScaling={false}
@@ -79,14 +78,16 @@ export function StepperRow({
                 >
                     {value}
                 </Text>
-                <StepButton
-                    ref={raise}
-                    size="small"
-                    sign="+"
-                    label={raiseLabel}
-                    disabled={value >= max}
-                    onPress={() => step(value + 1)}
-                />
+                <KeepsFocus works={value < max} onLost={focus}>
+                    <StepButton
+                        ref={raise}
+                        size="small"
+                        sign="+"
+                        label={raiseLabel}
+                        disabled={value >= max}
+                        onPress={() => onChange(value + 1)}
+                    />
+                </KeepsFocus>
                 {suffix !== undefined && <Text style={styles.suffix}>{suffix}</Text>}
             </View>
         </View>

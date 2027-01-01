@@ -9,6 +9,7 @@ import { useStackedRows } from '@/hooks/use-text-scale';
 import { colors } from '@/theme';
 
 import { endText } from './effects';
+import { KeepsFocus } from './keeps-focus';
 
 type EffectRowProps = {
     name: string;
@@ -16,6 +17,7 @@ type EffectRowProps = {
     ruled: boolean;
     expanded: boolean;
     onToggle: () => void;
+    onFocusLost: () => void;
     countDown: ReactNode;
     failure: ReactNode;
     children: ReactNode;
@@ -29,6 +31,7 @@ type EffectRowProps = {
  * @param props.ruled - Whether to draw a rule above it. Every row but the first.
  * @param props.expanded - Whether it's open.
  * @param props.onToggle - Opens or closes it.
+ * @param props.onFocusLost - Gives focus to something else when a refresh takes the row.
  * @param props.countDown - What stays beside it while it's closed, or null.
  * @param props.failure - What went wrong with the last change to it, or null.
  * @param props.children - What it opens to.
@@ -39,6 +42,7 @@ export function EffectRow({
     ruled,
     expanded,
     onToggle,
+    onFocusLost,
     countDown,
     failure,
     children,
@@ -47,7 +51,11 @@ export function EffectRow({
     const text = <RowText name={name} summary={effectLine(effect)} />;
 
     return (
-        <View testID="condition-effect" style={[styles.effect, ruled && styles.ruled]}>
+        <KeepsFocus
+            testID="condition-effect"
+            onLost={onFocusLost}
+            style={[styles.effect, ruled && styles.ruled]}
+        >
             {effect.source === 'player' ? (
                 <View style={[styles.top, stacked && styles.topStacked]}>
                     <InsetPressable
@@ -75,7 +83,7 @@ export function EffectRow({
             )}
             {failure}
             {expanded && <View style={styles.editor}>{children}</View>}
-        </View>
+        </KeepsFocus>
     );
 }
 

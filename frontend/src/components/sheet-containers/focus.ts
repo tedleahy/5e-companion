@@ -53,7 +53,7 @@ export function focusView(
 ) {
     if (!view) return;
     if (Platform.OS === 'web') {
-        (view as unknown as HTMLElement).focus({ preventScroll: true });
+        (view as unknown as HTMLElement).focus({ preventScroll: pageRef !== undefined });
         return;
     }
     requestAnimationFrame(() => {

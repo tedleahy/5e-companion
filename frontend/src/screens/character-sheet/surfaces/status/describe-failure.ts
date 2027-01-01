@@ -20,6 +20,8 @@ export type FailureText = {
     detail: string;
     /** Whether the change can be made again without a chance of making it twice. */
     canRetry: boolean;
+    /** The condition it's about, if it's about one. */
+    conditionKey?: string;
 };
 
 /**
@@ -50,6 +52,12 @@ export function describeFailure(failure: WriteFailure, now: CharacterSheet): Fai
         lead: `${subject} ${mayBeSaved ? doubt : "wasn't"} ${done}.`,
         detail: mayBeIncluded ? `${why} What's shown now may include it.` : why,
         canRetry: !mayBeIncluded && !(error instanceof ApiError && error.status === 422),
+        conditionKey:
+            write.kind === 'add_condition'
+                ? write.key
+                : 'effect_id' in write
+                  ? findEffect(before, write.effect_id)?.key
+                  : undefined,
     };
 }
 

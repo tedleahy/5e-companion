@@ -48,7 +48,7 @@ const ON_A_PHONE = {
         // Tall enough for the longest of these without scrolling.
         height: 1300,
         selector: 'dialog',
-        waitFor: '[data-testid="bottom-sheet"] [role="checkbox"]',
+        waitFor: '[data-testid="bottom-sheet"] [data-testid="condition-blinded"]',
     },
 };
 const IN_THE_SIDE_PANEL = {
@@ -56,7 +56,7 @@ const IN_THE_SIDE_PANEL = {
     pinned: {
         height: 1300,
         selector: '[role="dialog"]',
-        waitFor: '[role="dialog"] [role="checkbox"]',
+        waitFor: '[role="dialog"] [data-testid="condition-blinded"]',
     },
 };
 

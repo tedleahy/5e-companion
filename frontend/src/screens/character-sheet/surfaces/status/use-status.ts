@@ -14,8 +14,10 @@ import { effectsOf } from './effects';
  * A character's status as the player last set it, whether or not that's saved yet, and what changes it.
  *
  * @param sheet - The character, whose sheet is in the query cache.
+ * @param onAdded - Called with the new effect's id once a condition the player added is saved, on the
+ *   first try or a later one.
  */
-export function useStatus(sheet: CharacterSheet) {
+export function useStatus(sheet: CharacterSheet, onAdded: (effectId: string) => void) {
     const client = useQueryClient();
     const [{ saving, failures }, writer] = useCharacterWriter(sheet.id);
     // The writer finishes a save a moment before the screen gets the new sheet. Read from the cache,
@@ -26,7 +28,13 @@ export function useStatus(sheet: CharacterSheet) {
     );
     const { concentration, lock_version } = latest;
 
-    const save = (write: StatusWrite) => writer.submit('status', write);
+    const save = async (write: StatusWrite) => {
+        const saved = await writer.submit('status', write);
+        if (!saved || write.kind !== 'add_condition') return;
+        // The newest is last, after any that the player already had.
+        const added = effectsOf(saved, write.key).findLast(({ source }) => source === 'player');
+        if (added) onAdded(added.id);
+    };
     const changeOf = (effectId: string) => saving[`status/effects/${effectId}`];
     /**
      * The version for another change to an effect. What the player sees may still be saving, so it goes on
@@ -97,14 +105,14 @@ export function useStatus(sheet: CharacterSheet) {
         setExhaustion: (level: number) =>
             void save({ lock_version, kind: 'set_exhaustion', level }),
 
-        /** Adds a condition for the player to end. Resolves to its new effect's id, or null if it failed. */
-        async addCondition(key: StandardConditionKey) {
-            const ends = { kind: 'by_hand', rounds: null } as const;
-            const saved = await save({ lock_version, kind: 'add_condition', key, ends });
-            // The newest is last, after any that the player already had.
-            const added = saved && effectsOf(saved, key).findLast((one) => one.source === 'player');
-            return added?.id ?? null;
-        },
+        /** Adds a condition for the player to end. */
+        addCondition: (key: StandardConditionKey) =>
+            void save({
+                lock_version,
+                kind: 'add_condition',
+                key,
+                ends: { kind: 'by_hand', rounds: null },
+            }),
 
         setEnd,
         removeEffect,

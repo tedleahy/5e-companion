@@ -1,11 +1,13 @@
 import type { Ref } from 'react';
-import { Platform, Pressable, StyleSheet, View, type ViewInstance } from 'react-native';
+import { Pressable, StyleSheet, View, type ViewInstance } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { focusRings } from '@/components/focus-ring';
 import { RowText } from '@/components/sheet-blocks/row-text';
 import { usePressFeedback } from '@/hooks/use-press-feedback';
 import { colors } from '@/theme';
+
+import { pressedProps } from './pressed-props';
 
 type InspirationRowProps = {
     ref: Ref<ViewInstance>;
@@ -14,29 +16,21 @@ type InspirationRowProps = {
 };
 
 /**
- * The checkbox for having inspiration.
+ * The button for having inspiration, drawn as a checkbox.
  *
- * @param props.ref - Set to the checkbox, to give it focus.
+ * @param props.ref - Set to the button, to give it focus.
  * @param props.checked - Whether the character has it.
  * @param props.onChange - Called with the other state.
  */
 export function InspirationRow({ ref, checked, onChange }: InspirationRowProps) {
     const { pressed, focusVisible, handlers } = usePressFeedback();
-    // On the web, Pressable leaves Space to buttons.
-    const handleKeyDown = (event: { key: string; preventDefault: () => void }) => {
-        if (event.key !== ' ') return;
-        event.preventDefault();
-        onChange(!checked);
-    };
-    const webProps = Platform.OS === 'web' && ({ onKeyDown: handleKeyDown } as object);
 
     return (
         <Pressable
             ref={ref}
             {...handlers}
-            {...webProps}
-            role="checkbox"
-            aria-checked={checked}
+            role="button"
+            {...pressedProps(checked)}
             onPress={() => onChange(!checked)}
             style={styles.row}
         >

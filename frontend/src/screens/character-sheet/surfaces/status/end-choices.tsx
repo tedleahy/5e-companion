@@ -4,6 +4,7 @@ import type { EndChoice } from '@/api/character-sheet';
 import { PadSwitch } from '@/components/sheet-containers/pad-switch';
 import { colors, typography } from '@/theme';
 
+import { KeepsFocus } from './keeps-focus';
 import { StepperRow } from './stepper-row';
 
 const CHOICES = [
@@ -18,6 +19,7 @@ type EndChoicesProps = {
     ends: EndChoice;
     inset?: boolean;
     onChange: (ends: EndChoice) => void;
+    onFocusLost: () => void;
 };
 
 /**
@@ -28,8 +30,9 @@ type EndChoicesProps = {
  * @param props.inset - Whether to set the text in from the edges of the choices, as a phone's rows are.
  *   Defaults to false.
  * @param props.onChange - Called with a different choice, or a different number of rounds.
+ * @param props.onFocusLost - Gives focus to something else when a refresh takes the stepper.
  */
-export function EndChoices({ name, ends, inset = false, onChange }: EndChoicesProps) {
+export function EndChoices({ name, ends, inset = false, onChange, onFocusLost }: EndChoicesProps) {
     const choose = (kind: EndChoice['kind']) => {
         if (kind === ends.kind) return;
         onChange(kind === 'rounds' ? { kind, rounds: 1 } : { kind, rounds: null });
@@ -50,7 +53,7 @@ export function EndChoices({ name, ends, inset = false, onChange }: EndChoicesPr
                 optionWidth={62}
             />
             {ends.kind === 'rounds' && (
-                <View style={styles.rounds}>
+                <KeepsFocus onLost={onFocusLost} style={styles.rounds}>
                     <StepperRow
                         label="Rounds left"
                         value={ends.rounds}
@@ -61,7 +64,7 @@ export function EndChoices({ name, ends, inset = false, onChange }: EndChoicesPr
                         raiseLabel="One round more"
                         onChange={(rounds) => onChange({ kind: 'rounds', rounds })}
                     />
-                </View>
+                </KeepsFocus>
             )}
         </View>
     );

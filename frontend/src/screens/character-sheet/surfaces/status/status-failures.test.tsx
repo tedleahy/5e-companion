@@ -2,17 +2,14 @@ import type { QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
 
-import type { ActiveCondition, CharacterSheet, EndChoice } from '@/api/character-sheet';
+import type { CharacterSheet } from '@/api/character-sheet';
 import { characterSheetQueryKey } from '@/api/characters';
 import { activeCondition } from '@/test-utils/active-condition';
 import { holdRequests, stopHoldingRequests, type HeldRequest } from '@/test-utils/held-requests';
-import { createTestQueryClient, renderWithQuery } from '@/test-utils/render-with-query';
-import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
 import { texts } from '@/test-utils/sheet-queries';
 import { mockWebPage } from '@/test-utils/web-page';
-import { setWindow } from '@/test-utils/window';
 
-import { CharacterSheetScreen } from '../..';
+import { ending, focus, openStatus, reopen, rounds, sheetWith, status } from './test-helpers';
 
 /** Every request the app has sent, for the test to answer. */
 let requests: HeldRequest[];
@@ -28,31 +25,7 @@ afterEach(() => {
 
 const POISONED = activeCondition('poisoned', 'Poisoned');
 const PRONE = activeCondition('prone', 'Prone');
-const withRounds = (count: number): ActiveCondition => ({
-    ...POISONED,
-    effects: [
-        { ...POISONED.effects[0], ends: { kind: 'rounds', rounds: count } satisfies EndChoice },
-    ],
-});
-
-function sheetWith(changes: Partial<CharacterSheet>, lock_version = 0): CharacterSheet {
-    return { ...loadSheetFixture('brenna'), ...changes, lock_version };
-}
-
-async function openStatus(changes: Partial<CharacterSheet>) {
-    await setWindow({ width: 820, height: 900, fontScale: 1 });
-    const client = createTestQueryClient();
-    const queryKey = characterSheetQueryKey('brenna');
-    client.setQueryDefaults(queryKey, { staleTime: Infinity, gcTime: Infinity });
-    client.setQueryData(queryKey, sheetWith(changes));
-    const view = await renderWithQuery(<CharacterSheetScreen id="brenna" />, client);
-    await reopen();
-    return view;
-}
-
-const reopen = async () =>
-    fireEvent.press(screen.getByRole('button', { name: /^Condition\. Open status/ }));
-const status = () => within(screen.getByLabelText('Status', { exact: true }));
+const withRounds = (count: number) => ending(POISONED, rounds(count));
 const press = async (name: string | RegExp) =>
     fireEvent.press(status().getByRole('button', { name }));
 /** What the strips say. Found by test id, because a query by role never finds a plain View. */
@@ -276,6 +249,43 @@ describe('a failed change', () => {
         });
     });
 
+    it('opens the row of a condition that another try adds', async () => {
+        await openStatus({ conditions: [POISONED] });
+        await press('Prone');
+        await fail(0, 'dropped', sheetWith({ conditions: [POISONED] }));
+        await press('Try again');
+        await act(async () =>
+            requests[2].respond(200, sheetWith({ conditions: [POISONED, PRONE] }, 1)),
+        );
+
+        expect(screen.getByLabelText('When Prone ends')).toBeOnTheScreen();
+    });
+
+    it('shows under its row of the grid, or under the grid when its effect has gone', async () => {
+        await openStatus({ conditions: [withRounds(3)] });
+        await press('Blinded');
+        await press('Count down Poisoned');
+        await fail(0, 'refused');
+        await fail(1, 'stale', sheetWith({ conditions: [] }, 1));
+
+        const order = status()
+            .getAllByTestId(/^(condition-.*|warning-strip)$/)
+            .map(({ props }) => props.testID);
+
+        // Three columns, so Blinded's strip comes after Deafened.
+        expect(order.slice(2, 5)).toEqual([
+            'condition-deafened',
+            'warning-strip',
+            'condition-frightened',
+        ]);
+
+        expect(order.slice(-2)).toEqual(['condition-unconscious', 'warning-strip']);
+
+        const grid = within(status().getByLabelText('Conditions'));
+
+        expect(grid.getAllByTestId('warning-strip')).toHaveLength(1);
+    });
+
     it('shows beside its own control, and leaves the others alone', async () => {
         await openStatus({ conditions: [withRounds(2), PRONE], exhaustion_level: 0 });
         await press('Count down Poisoned');
@@ -311,6 +321,20 @@ describe('a failed change', () => {
         expect(failures()).toEqual([`Stunned wasn't added. ${REFUSAL}Dismiss`]);
     });
 
+    it('gives focus to its control when a refresh finds it saved', async () => {
+        const page = mockWebPage();
+        const { client } = await openStatus({ conditions: [] });
+        await press('Prone');
+        await fail(0, 'dropped');
+        await act(async () => requests[1].drop());
+        await focus(status().getByRole('button', { name: 'Try again' }));
+        await refresh(client, sheetWith({ conditions: [PRONE] }, 1));
+
+        expect(page.focusedAttribute('data-testid')).toBe('condition-prone');
+
+        page.restore();
+    });
+
     it('is read out on native', async () => {
         const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
         await openStatus({ conditions: [] });
@@ -324,11 +348,14 @@ describe('a failed change', () => {
         ['Prone', 'dropped', 'Try again', 'condition-prone'],
         ['Prone', 'refused', 'Dismiss', 'condition-prone'],
         ['Raise exhaustion', 'refused', 'Dismiss', 'Raise exhaustion'],
+        ['Count down Poisoned', 'stale', 'Dismiss', 'condition-poisoned'],
     ] as const)('gives focus from %s, %s, to its control', async (name, reply, action, target) => {
         const page = mockWebPage();
-        await openStatus({ conditions: [] });
+        await openStatus({ conditions: [withRounds(3)] });
         await press(name);
-        await fail(0, reply, reply === 'dropped' ? sheetWith({ conditions: [] }) : undefined);
+        // The refresh finds the condition gone.
+        const now = sheetWith({ conditions: [] }, reply === 'stale' ? 1 : 0);
+        await fail(0, reply, reply === 'refused' ? undefined : now);
         await press(action);
 
         expect(page.focusedAttribute('aria-label') ?? page.focusedAttribute('data-testid')).toBe(

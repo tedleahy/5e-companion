@@ -1,6 +1,5 @@
-import { use } from 'react';
+import { Fragment, use, type ReactNode } from 'react';
 import {
-    Platform,
     Pressable,
     StyleSheet,
     Text,
@@ -22,6 +21,8 @@ import { usePressFeedback } from '@/hooks/use-press-feedback';
 import { useTextScale } from '@/hooks/use-text-scale';
 import { colors, fonts } from '@/theme';
 
+import { KeepsFocus } from './keeps-focus';
+import { pressedProps } from './pressed-props';
 import { STANDARD_CONDITIONS } from './standard-conditions';
 
 type ConditionGridProps = {
@@ -29,6 +30,8 @@ type ConditionGridProps = {
     isAdding: (key: StandardConditionKey) => boolean;
     onToggle: (key: StandardConditionKey) => void;
     buttonRef: (key: StandardConditionKey, view: ViewInstance | null) => void;
+    onFocusLost: () => void;
+    renderFailure: (key: StandardConditionKey) => ReactNode;
 };
 
 /**
@@ -41,8 +44,17 @@ type ConditionGridProps = {
  * @param props.isAdding - Whether a condition is being added, which shows it as on already.
  * @param props.onToggle - Called with the condition to add or remove.
  * @param props.buttonRef - Called with each button as it comes and goes, to give it focus.
+ * @param props.onFocusLost - Gives focus to something else when a button can't be pressed any more.
+ * @param props.renderFailure - Returns what went wrong with adding a condition, to go under its row.
  */
-export function ConditionGrid({ conditions, isAdding, onToggle, buttonRef }: ConditionGridProps) {
+export function ConditionGrid({
+    conditions,
+    isAdding,
+    onToggle,
+    buttonRef,
+    onFocusLost,
+    renderFailure,
+}: ConditionGridProps) {
     const { width: windowWidth } = useWindowDimensions();
     const { panel } = use(SurfaceContext);
     const isPhone = useBreakpoint() === 'phone';
@@ -56,29 +68,36 @@ export function ConditionGrid({ conditions, isAdding, onToggle, buttonRef }: Con
 
     const renderToggle = ({ key, name }: StandardCondition) => {
         const effects = conditions.find((one) => one.key === key)?.effects ?? [];
+        const held = isHeld(effects);
         return (
-            <ConditionToggle
-                key={key}
-                ref={(view) => buttonRef(key, view)}
-                testID={`condition-${key}`}
-                name={name}
-                scale={scale}
-                on={effects.length > 0 || isAdding(key)}
-                busy={isAdding(key)}
-                held={isHeld(effects)}
-                onPress={() => onToggle(key)}
-            />
+            <KeepsFocus key={key} works={!held} onLost={onFocusLost} style={styles.cell}>
+                <ConditionToggle
+                    ref={(view) => buttonRef(key, view)}
+                    testID={`condition-${key}`}
+                    name={name}
+                    scale={scale}
+                    on={effects.length > 0 || isAdding(key)}
+                    busy={isAdding(key)}
+                    held={held}
+                    onPress={() => onToggle(key)}
+                />
+            </KeepsFocus>
         );
     };
 
     return (
         <View role="group" aria-label="Conditions" style={styles.grid}>
             {rows.map((row) => (
-                <View key={row[0].key} style={styles.row}>
-                    {row.map(renderToggle)}
-                    {/* Keeps the last row's buttons as wide as the others. */}
-                    {row.length < columns && <View style={{ flex: columns - row.length }} />}
-                </View>
+                <Fragment key={row[0].key}>
+                    <View style={styles.row}>
+                        {row.map(renderToggle)}
+                        {/* Keeps the last row's buttons as wide as the others. */}
+                        {row.length < columns && <View style={{ flex: columns - row.length }} />}
+                    </View>
+                    {row.map(({ key }) => (
+                        <Fragment key={key}>{renderFailure(key)}</Fragment>
+                    ))}
+                </Fragment>
             ))}
         </View>
     );
@@ -121,10 +140,7 @@ function ConditionToggle({
             testID={testID}
             {...handlers}
             role="button"
-            // Only the web has a state for a button that's on. TalkBack says that it's selected.
-            {...(Platform.OS === 'web'
-                ? ({ 'aria-pressed': on } as object)
-                : { 'aria-selected': on })}
+            {...pressedProps(on)}
             aria-busy={busy}
             disabled={held}
             onPress={busy ? undefined : onPress}
@@ -154,7 +170,8 @@ const LONGEST_NAME = 93;
 const styles = StyleSheet.create({
     grid: { gap: GAP },
     row: { flexDirection: 'row', gap: GAP },
-    toggle: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+    cell: { flex: 1 },
+    toggle: { flexGrow: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
     name: { fontFamily: fonts.semiBold, textAlign: 'center' },
     nameOn: { fontFamily: fonts.bold },
 });
