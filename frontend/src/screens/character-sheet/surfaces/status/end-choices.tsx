@@ -18,6 +18,7 @@ type EndChoicesProps = {
     name?: string;
     ends: EndChoice;
     inset?: boolean;
+    disabled?: boolean;
     onChange: (ends: EndChoice) => void;
     onFocusLost?: () => void;
 };
@@ -29,6 +30,7 @@ type EndChoicesProps = {
  * @param props.ends - The choice now.
  * @param props.inset - Whether to set the text in from the edges of the choices, as a phone's rows are.
  *   Defaults to false.
+ * @param props.disabled - Whether the choice can't be changed for now. Defaults to false.
  * @param props.onChange - Called with a different choice, or a different number of rounds.
  * @param props.onFocusLost - Gives focus to something else when a refresh takes the stepper. Leave it out
  *   where no refresh can.
@@ -37,6 +39,7 @@ export function EndChoices({
     name,
     ends,
     inset = false,
+    disabled = false,
     onChange,
     onFocusLost = () => {},
 }: EndChoicesProps) {
@@ -62,6 +65,7 @@ export function EndChoices({
                 options={CHOICES}
                 value={ends.kind}
                 onChange={choose}
+                disabled={disabled}
                 optionWidth={62}
             />
             {ends.kind === 'rounds' && (
@@ -69,8 +73,8 @@ export function EndChoices({
                     <StepperRow
                         label={name === undefined ? 'Rounds' : 'Rounds left'}
                         value={ends.rounds}
-                        min={1}
-                        max={Infinity}
+                        min={disabled ? ends.rounds : 1}
+                        max={disabled ? ends.rounds : Infinity}
                         inset={inset}
                         lowerLabel="One round less"
                         raiseLabel="One round more"

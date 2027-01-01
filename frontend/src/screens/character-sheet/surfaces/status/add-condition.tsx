@@ -1,8 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import {
     Keyboard,
     Platform,
-    ScrollView,
     StyleSheet,
     Text,
     TextInput,
@@ -62,15 +61,13 @@ export function AddCondition({
 }: AddConditionProps) {
     const addRef = useRef<ViewInstance>(null);
     const nameRef = useRef<TextInputInstance>(null);
-    const { width, height } = useWindowDimensions();
+    const { height, fontScale } = useWindowDimensions();
     const [isNameFocused, setIsNameFocused] = useState(false);
     const isPhone = useBreakpoint() === 'phone';
     const latestIsPhone = useRef(isPhone);
     useLayoutEffect(() => {
         latestIsPhone.current = isPhone;
     });
-    // Crossing 720 replaces the field, which can go without saying that it has lost focus.
-    useEffect(() => () => setIsNameFocused(false), [isPhone]);
     const passFocus = (to: RefObject<ViewInstance | TextInputInstance | null>) => {
         // Crossing 720 replaces every control, and the new container takes focus.
         if (latestIsPhone.current === isPhone) focusView(to.current);
@@ -79,15 +76,35 @@ export function AddCondition({
     // It may be on the sheet already, and adding it again would make two.
     const isInDoubt = failures.some(({ text }) => text.mayBeIncluded);
     const canPress = isSaving || (name !== '' && !isInDoubt);
-    // Enlarged text can leave the form no height beside a warning, and a field that's squeezed out loses the
-    // keyboard. So a warning waits for the keyboard to go, and scrolls when it's long.
-    const isTyping = Platform.OS !== 'web' && isNameFocused;
-    const warningHeight = height * (width > height ? 0.25 : 0.35);
 
     const add = () => {
         Keyboard.dismiss();
         onAdd();
     };
+
+    // With less than that, a warning and Add would squeeze out the form, so they scroll with it.
+    const isPinned = height >= MIN_PINNED_HEIGHT * fontScale;
+    const addRow = (
+        <>
+            <StatusFailures failures={failures} focusControl={() => passFocus(addRef)} />
+            <KeepsFocus works={canPress} onLost={() => passFocus(nameRef)}>
+                <PrimaryButton
+                    ref={addRef}
+                    label={
+                        isSaving
+                            ? 'Saving'
+                            : isInDoubt
+                              ? 'Dismiss the warning first'
+                              : name
+                                ? `Add ${name}`
+                                : 'Enter a name'
+                    }
+                    disabled={!canPress}
+                    onPress={isSaving ? undefined : add}
+                />
+            </KeepsFocus>
+        </>
+    );
 
     return (
         <SheetSurface
@@ -96,34 +113,7 @@ export function AddCondition({
             subtitle={sheet.name}
             returnFocusTo={returnFocusTo}
             onClose={onClose}
-            footer={
-                <>
-                    {!isTyping && (
-                        <ScrollView style={[styles.warning, { maxHeight: warningHeight }]}>
-                            <StatusFailures
-                                failures={failures}
-                                focusControl={() => passFocus(addRef)}
-                            />
-                        </ScrollView>
-                    )}
-                    <KeepsFocus works={canPress} onLost={() => passFocus(nameRef)}>
-                        <PrimaryButton
-                            ref={addRef}
-                            label={
-                                isSaving
-                                    ? 'Saving'
-                                    : isInDoubt
-                                      ? 'Dismiss the warning first'
-                                      : name
-                                        ? `Add ${name}`
-                                        : 'Enter a name'
-                            }
-                            disabled={!canPress}
-                            onPress={isSaving ? undefined : add}
-                        />
-                    </KeepsFocus>
-                </>
-            }
+            footer={isPinned ? addRow : undefined}
         >
             <View style={styles.card}>
                 <Text aria-hidden style={styles.label}>
@@ -152,10 +142,9 @@ export function AddCondition({
             <Block title="Ends" headingLevel={3}>
                 <EndChoices
                     ends={draft.ends}
-                    onChange={(ends) => {
-                        // It's been sent with the name. The new row has these choices once it's saved.
-                        if (!isSaving) onChange({ ...draft, ends });
-                    }}
+                    // It's been sent with the name. The new row has these choices once it's saved.
+                    disabled={isSaving}
+                    onChange={(ends) => onChange({ ...draft, ends })}
                 />
                 {draft.ends.kind === 'rounds' && (
                     <Text style={styles.note}>
@@ -164,15 +153,20 @@ export function AddCondition({
                     </Text>
                 )}
             </Block>
+            {!isPinned && <View>{addRow}</View>}
         </SheetSurface>
     );
 }
 
+/**
+ * The least height, in points at normal text size, that holds the keyboard, a warning about the longest
+ * name and Add with the name field still in view.
+ */
+const MIN_PINNED_HEIGHT = 640;
 /** As long as the design system lets it be. Rails takes any length. */
 const MAX_NAME_LENGTH = 50;
 
 const styles = StyleSheet.create({
-    warning: { flexGrow: 0, marginBottom: 4 },
     // A block without a title.
     card: {
         paddingVertical: 11,

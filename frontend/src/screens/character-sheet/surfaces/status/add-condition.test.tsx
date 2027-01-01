@@ -1,5 +1,4 @@
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
-import { Platform } from 'react-native';
 
 import type { ActiveCondition } from '@/api/character-sheet';
 import { activeCondition } from '@/test-utils/active-condition';
@@ -193,6 +192,7 @@ it('gives focus to the new row, unless the player has gone back to Status', asyn
 });
 
 it.each(['Add condition', 'Status'])('shows the one being saved after %s closes', async (what) => {
+    const page = mockWebPage();
     await openStatus();
     await openCustom('Slowed');
     await choose('Long rest');
@@ -209,6 +209,14 @@ it.each(['Add condition', 'Status'])('shows the one being saved after %s closes'
     expect(addCondition().getByRole('radio', { checked: true })).toHaveAccessibleName('Long rest');
 
     expect(addCondition().getByRole('button', { name: 'Saving' })).toBeOnTheScreen();
+
+    await save(ending(SLOWED, { kind: 'long_rest', rounds: null }));
+
+    expect(isOpen()).toBe(false);
+
+    expect(focusedProps(page).accessibilityState.expanded).toBe(true);
+
+    page.restore();
 });
 
 // It would look chosen, and then the row would open with the end that was sent.
@@ -219,6 +227,8 @@ it("doesn't take another end while it saves", async () => {
     await choose('Long rest');
 
     expect(addCondition().getByRole('radio', { checked: true })).toHaveAccessibleName('By hand');
+
+    expect(addCondition().getByRole('radio', { name: 'Long rest' })).toBeDisabled();
 
     await act(() => requests[0].respond(422, { error: { code: 'invalid_input', message: 'No.' } }));
     await choose('Long rest');
@@ -256,35 +266,29 @@ it('stays open on what the player has typed since', async () => {
     expect(addCondition().getByRole('button', { name: 'Add Dazed' })).toBeEnabled();
 });
 
-// On a small phone with enlarged text, the keyboard and a warning together left the form no height.
-it('keeps a warning back while the keyboard needs its room', async () => {
-    // An iPhone rebuilds the whole form at 720. Android only replaces the field.
-    const platform = jest.replaceProperty(Platform, 'OS', 'android');
-    await openStatus({}, 390);
-    await openCustom('Slowed');
-    await pressAdd('Add Slowed');
-    const error = { code: 'invalid_input', message: 'Give the condition a name.' };
-    await act(() => requests[0].respond(422, { error }));
-    const warning = () => addCondition().queryByText(/Give the condition a name\./);
+it.each([
+    ['foot', 390, 812, 1],
+    ['foot', 820, 1180, 1.5],
+    ['form', 820, 360, 2],
+    ['form', 360, 640, 2],
+] as const)(
+    'has a warning and Add in the %s at %ix%i, at %ix text',
+    async (place, width, height, fontScale) => {
+        await openStatus({}, width);
+        await setWindow({ width, height, fontScale });
+        await openCustom('Slowed');
+        await pressAdd('Add Slowed');
+        const error = { code: 'invalid_input', message: 'Give the condition a name.' };
+        await act(() => requests[0].respond(422, { error }));
+        const part = within(
+            addCondition().getByTestId(place === 'foot' ? 'surface-footer' : 'surface-body'),
+        );
 
-    expect(warning()).toBeOnTheScreen();
+        expect(part.getByText(/Give the condition a name\./)).toBeOnTheScreen();
 
-    await fireEvent(nameField(), 'focus');
-
-    expect(warning()).toBeNull();
-
-    await fireEvent(nameField(), 'blur');
-
-    expect(warning()).toBeOnTheScreen();
-
-    // Turning the phone replaces the field, which doesn't say that it lost focus.
-    await fireEvent(nameField(), 'focus');
-    await setWindow({ width: 820 });
-
-    expect(warning()).toBeOnTheScreen();
-
-    platform.restore();
-});
+        expect(part.getByRole('button', { name: 'Add Slowed' })).toBeEnabled();
+    },
+);
 
 it('comes last in the grid', async () => {
     await openStatus();

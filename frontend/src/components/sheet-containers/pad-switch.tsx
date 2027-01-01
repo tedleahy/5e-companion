@@ -17,6 +17,7 @@ type PadSwitchProps<Key extends string> = {
     value: Key;
     onChange: (key: Key) => void;
     optionWidth: number;
+    disabled?: boolean;
     onPlate?: boolean;
     outlined?: boolean;
 };
@@ -32,6 +33,8 @@ type PadSwitchProps<Key extends string> = {
  * @param props.value - The chosen one's key.
  * @param props.onChange - Called with the key of the one the player chooses.
  * @param props.optionWidth - The room the longest label needs at normal text size, in points.
+ * @param props.disabled - Whether the choice can't be changed for now. Each one says so and keeps the focus it
+ *   has. Only drawn for `outlined`. Defaults to false.
  * @param props.onPlate - Whether it's on the structural plate, as in a pad's header, not on a card.
  *   Defaults to false.
  * @param props.outlined - Whether each choice on a card has its own outline, for an answer that's kept,
@@ -44,6 +47,7 @@ export function PadSwitch<Key extends string>({
     value,
     onChange,
     optionWidth,
+    disabled = false,
     onPlate = false,
     outlined = false,
 }: PadSwitchProps<Key>) {
@@ -61,7 +65,7 @@ export function PadSwitch<Key extends string>({
             Home: 0,
             End: -1,
         }[event.key];
-        if (to === undefined) return;
+        if (to === undefined || disabled) return;
 
         event.preventDefault();
         const { key } = options[(to + options.length) % options.length];
@@ -82,7 +86,8 @@ export function PadSwitch<Key extends string>({
                     selected={option.key === value}
                     look={look}
                     flexBasis={flexBasis}
-                    onPress={() => onChange(option.key)}
+                    disabled={disabled}
+                    onPress={disabled ? undefined : () => onChange(option.key)}
                     onKeyDown={handleKeyDown}
                 />
             ))}
@@ -95,9 +100,10 @@ type OptionButtonProps = {
     isTab: boolean;
     label: string;
     selected: boolean;
-    look: keyof typeof LOOKS;
+    look: 'plate' | 'card' | 'outlined';
     flexBasis: number;
-    onPress: () => void;
+    disabled: boolean;
+    onPress?: () => void;
     onKeyDown: (event: { key: string; preventDefault: () => void }) => void;
 };
 
@@ -108,12 +114,13 @@ function OptionButton({
     selected,
     look,
     flexBasis,
+    disabled,
     onPress,
     onKeyDown,
 }: OptionButtonProps) {
     const isWide = useBreakpoint() !== 'phone';
     const { pressed, focusVisible, handlers } = usePressFeedback();
-    const [fill, ink] = LOOKS[look][selected ? 'selected' : 'idle'];
+    const [fill, ink] = LOOKS[disabled ? 'disabled' : look][selected ? 'selected' : 'idle'];
     const isOutlined = look === 'outlined';
     const hitSlop = isOutlined ? undefined : HIT_SLOP;
     // On Android a tabIndex of -1 would also stop TalkBack from pressing it.
@@ -126,6 +133,8 @@ function OptionButton({
             role={isTab ? 'tab' : 'radio'}
             {...(isTab ? { 'aria-selected': selected } : { 'aria-checked': selected })}
             hitSlop={hitSlop}
+            // Natively disabled, it would lose focus.
+            aria-disabled={disabled}
             onPress={onPress}
             {...handlers}
             {...webProps}
@@ -134,7 +143,8 @@ function OptionButton({
                 isOutlined && styles.outlined,
                 isOutlined && isWide && styles.wideOutlined,
                 { flexBasis, backgroundColor: colors[fill] },
-                pressed && { boxShadow: `inset 0 0 0 2px ${colors[ink]}` },
+                disabled && styles.disabled,
+                pressed && !disabled && { boxShadow: `inset 0 0 0 2px ${colors[ink]}` },
                 focusVisible && (look === 'plate' ? focusRings.plate : focusRings.card),
             ]}
         >
@@ -157,6 +167,7 @@ const LOOKS = {
     plate: { idle: ['chipOnPlate', 'onStructural'], selected: ['card', 'structural'] },
     card: { idle: ['chipOnPaper', 'dim'], selected: ['structural', 'onStructural'] },
     outlined: { idle: ['card', 'structural'], selected: ['structural', 'onStructural'] },
+    disabled: { idle: ['card', 'dim'], selected: ['dim', 'onStructural'] },
 } as const;
 
 /** Brings a 34-point option up to 44. Wrapped rows meet halfway across the gap between them. */
@@ -168,6 +179,7 @@ const styles = StyleSheet.create({
     outlinedRow: { gap: 6 },
     outlined: { minHeight: 44, boxShadow: `inset 0 0 0 1.5px ${colors.structural}` },
     wideOutlined: { minHeight: 56 },
+    disabled: { boxShadow: `inset 0 0 0 1.5px ${colors.rule}` },
     plateLabel: { fontFamily: fonts.semiBold, fontSize: 12 },
     cardLabel: { fontFamily: fonts.bold, fontSize: 12.5 },
     outlinedLabel: { fontFamily: fonts.semiBold, fontSize: 11.5 },

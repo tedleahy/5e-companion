@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 
 import type {
     CharacterSheet,
@@ -36,15 +36,12 @@ export function useStatus(
     );
     const { concentration, lock_version } = latest;
 
-    const save = async (write: StatusWrite) => {
-        const saved = await writer.submit('status', write);
-        if (saved) findAdded(write, saved);
-    };
-    const findAdded = (write: StatusWrite, saved: CharacterSheet) => {
+    const save = (write: StatusWrite) => void writer.submit('status', write);
+    const findAdded = (write: StatusWrite) => {
         const isCustom = write.kind === 'add_custom_condition';
         let effects: ConditionEffect[] = [];
-        if (isCustom) effects = customEffects(saved, write.name);
-        if (write.kind === 'add_condition') effects = effectsOf(saved, write.key);
+        if (isCustom) effects = customEffects(latest, write.name);
+        if (write.kind === 'add_condition') effects = effectsOf(latest, write.key);
         // The newest is last, after any that the player already had.
         const added = effects.findLast(({ source }) => source === 'player');
         if (added) onAdded(added.id, isCustom ? write.name : undefined);
@@ -57,9 +54,9 @@ export function useStatus(
     const versionFor = (effectId: string) => changeOf(effectId)?.lock_version ?? lock_version;
 
     const removeEffect = (effect_id: string) =>
-        void save({ lock_version: versionFor(effect_id), kind: 'remove_condition', effect_id });
+        save({ lock_version: versionFor(effect_id), kind: 'remove_condition', effect_id });
     const setEnd = (effect_id: string, ends: EndChoice) =>
-        void save({
+        save({
             lock_version: versionFor(effect_id),
             kind: 'set_condition_end',
             effect_id,
@@ -69,7 +66,7 @@ export function useStatus(
     const failed = (Object.keys(failures) as WriteTarget[]).filter(isShown).map((target) => ({
         target,
         text: describeFailure(failures[target]!, latest),
-        retry: () => void save({ ...(failures[target]!.body as StatusWrite), lock_version }),
+        retry: () => save({ ...(failures[target]!.body as StatusWrite), lock_version }),
         dismiss: () => writer.dismissFailure(target),
     }));
 
@@ -79,9 +76,19 @@ export function useStatus(
             .filter(({ text }) => !text)
             .forEach(({ target, dismiss }) => {
                 dismiss();
-                findAdded(failures[target]!.body as StatusWrite, latest);
+                findAdded(failures[target]!.body as StatusWrite);
             }),
     );
+
+    // Watched, not waited for, because Status may have closed and opened again since the change was made.
+    const lastSaving = useRef(saving);
+    useEffect(() => {
+        for (const target of (Object.keys(lastSaving.current) as WriteTarget[]).filter(isShown)) {
+            const isSaved = !saving[target] && !failures[target];
+            if (isSaved) findAdded(lastSaving.current[target] as StatusWrite);
+        }
+        lastSaving.current = saving;
+    });
 
     // The player has seen the rest by now. One that comes later is there when Status next opens, and so is a
     // custom condition's, because it has the name that was typed.
@@ -130,17 +137,16 @@ export function useStatus(
             CustomCondition | undefined,
 
         addCustomCondition: ({ name, ends }: CustomCondition) =>
-            void save({ lock_version, kind: 'add_custom_condition', name: tidyName(name), ends }),
+            save({ lock_version, kind: 'add_custom_condition', name: tidyName(name), ends }),
 
         setInspiration: (value: boolean) =>
-            void save({ lock_version, kind: 'set_inspiration', inspiration: value }),
+            save({ lock_version, kind: 'set_inspiration', inspiration: value }),
 
-        setExhaustion: (level: number) =>
-            void save({ lock_version, kind: 'set_exhaustion', level }),
+        setExhaustion: (level: number) => save({ lock_version, kind: 'set_exhaustion', level }),
 
         /** Adds a condition for the player to end. */
         addCondition: (key: StandardConditionKey) =>
-            void save({
+            save({
                 lock_version,
                 kind: 'add_condition',
                 key,
@@ -157,7 +163,7 @@ export function useStatus(
                 : setEnd(effectId, { kind: 'rounds', rounds: rounds - 1 }),
 
         endConcentration: (effect_id: string) =>
-            void save({ lock_version, kind: 'end_concentration', effect_id }),
+            save({ lock_version, kind: 'end_concentration', effect_id }),
     };
 }
 

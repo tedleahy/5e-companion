@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { useState } from 'react';
 import { Platform } from 'react-native';
 
+import { mockWebPage } from '@/test-utils/web-page';
 import { setWindow } from '@/test-utils/window';
 import { colors } from '@/theme';
 
@@ -17,9 +18,9 @@ const LENGTHS = [
     { key: 'none', label: 'No rest' },
 ] as const;
 
-type RestSwitchProps = { role: 'tablist' | 'radiogroup'; outlined?: boolean };
+type RestSwitchProps = { role: 'tablist' | 'radiogroup'; outlined?: boolean; disabled?: boolean };
 
-function RestSwitch({ role, outlined }: RestSwitchProps) {
+function RestSwitch({ role, outlined, disabled }: RestSwitchProps) {
     const [value, setValue] = useState<(typeof LENGTHS)[number]['key']>('short');
     return (
         <PadSwitch
@@ -31,6 +32,7 @@ function RestSwitch({ role, outlined }: RestSwitchProps) {
             optionWidth={70}
             onPlate={role === 'tablist'}
             outlined={outlined}
+            disabled={disabled}
         />
     );
 }
@@ -94,6 +96,29 @@ describe('PadSwitch', () => {
 
             expect(chosen()).toHaveAccessibleName(name);
         }
+    });
+
+    it("keeps focus where it is, and its choice, while it's disabled", async () => {
+        const page = mockWebPage();
+        await render(<RestSwitch role="radiogroup" outlined disabled />);
+        const [short, long] = screen.getAllByRole('radio');
+        await fireEvent.press(long);
+        await fireEvent(short, 'keyDown', { key: 'ArrowDown', preventDefault: jest.fn() });
+
+        expect(page.focus).not.toHaveBeenCalled();
+
+        expect(short).toBeChecked();
+
+        for (const radio of [short, long]) {
+            expect(radio).toBeDisabled();
+
+            // Natively disabled, a browser would take its focus.
+            expect(radio.props.disabled).not.toBe(true);
+        }
+
+        expect(long).toHaveStyle({ boxShadow: `inset 0 0 0 1.5px ${colors.rule}` });
+
+        page.restore();
     });
 
     it('stays reachable for every option on Android, where tabIndex would block TalkBack', async () => {
