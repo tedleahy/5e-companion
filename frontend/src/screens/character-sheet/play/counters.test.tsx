@@ -389,6 +389,40 @@ describe('a count that is not saved', () => {
         expect(saves()).toHaveLength(1);
     });
 
+    it('leaves no doubt over a fresh tap once it is dismissed', async () => {
+        const { client } = await open('brenna');
+        await tap(RING);
+        await lose();
+        await lose();
+        await refresh(client, { [RING]: 1 });
+        await fireEvent.press(screen.getByRole('button', { name: 'Dismiss' }));
+        await tap(RING);
+        // A tablet restored one in the meantime, so this tap is never sent.
+        await answer(200, sheetWith('brenna', { [RING]: 2 }, 2));
+
+        expect(saves()).toHaveLength(1);
+
+        expect(strips()).toEqual([
+            "That use wasn't saved as spent. The sheet had just changed. 2 of 5 are left now.Try again",
+        ]);
+    });
+
+    it('is still in doubt when dismissed while a later tap waits', async () => {
+        const { client } = await open('brenna');
+        await tap(RING);
+        await tap(RING);
+        await lose();
+        await lose();
+        await refresh(client, { [RING]: 4 });
+        await fireEvent.press(screen.getByRole('button', { name: 'Dismiss' }));
+        // The second tap counted on from the first, which Rails may have saved.
+        await answer(200, sheetWith('brenna', { [RING]: 4 }, 1));
+
+        expect(strips()).toEqual([
+            'Those two uses may already be saved as spent. 4 of 5 are left now, which may include them.Dismiss',
+        ]);
+    });
+
     it('stops offering another try once an ordinary refresh moves the count', async () => {
         const { client } = await open('brenna');
         await tap(RING);

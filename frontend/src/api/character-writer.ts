@@ -455,8 +455,15 @@ function createCharacterWriter(client: QueryClient, id: string) {
             return enqueue(path, body, source);
         },
 
-        /** Forgets the failure of changes to one target, such as when the player closes its pad. */
+        /**
+         * Forgets the failure of changes to one target, such as when the player closes its pad. For a
+         * counter, a later tap then starts without the doubt over whether an earlier one was saved.
+         */
         dismissFailure(target: WriteTarget) {
+            // A tap still waiting counted on from the doubtful one, so the doubt is about it too.
+            const waiting = queue.some((change) => change.target === target);
+            // A counter's target is its path.
+            if (!waiting) lostCounts.delete(target as WritePath);
             update({ failures: without(state.failures, target) });
         },
 
