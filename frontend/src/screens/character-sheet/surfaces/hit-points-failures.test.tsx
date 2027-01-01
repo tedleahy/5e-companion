@@ -248,6 +248,8 @@ describe('focus after a failure', () => {
             await send7();
             await drop(0);
             await answer(1, 200, AFTER_7);
+            // Applying has already put it on the first quick amount.
+            page.focusOn('[aria-label="10 more"]');
             await press('Dismiss');
 
             expect(page.focusedAttribute('aria-label')).toBe('1 more');
