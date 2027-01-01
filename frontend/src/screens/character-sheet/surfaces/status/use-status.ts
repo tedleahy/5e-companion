@@ -36,7 +36,7 @@ export function useStatus(
     );
     const { concentration, lock_version } = latest;
 
-    const save = (write: StatusWrite) => void writer.submit('status', write);
+    const save = (write: StatusWrite) => writer.submit('status', write);
     const findAdded = (write: StatusWrite) => {
         const isCustom = write.kind === 'add_custom_condition';
         let effects: ConditionEffect[] = [];
@@ -54,9 +54,9 @@ export function useStatus(
     const versionFor = (effectId: string) => changeOf(effectId)?.lock_version ?? lock_version;
 
     const removeEffect = (effect_id: string) =>
-        save({ lock_version: versionFor(effect_id), kind: 'remove_condition', effect_id });
+        void save({ lock_version: versionFor(effect_id), kind: 'remove_condition', effect_id });
     const setEnd = (effect_id: string, ends: EndChoice) =>
-        save({
+        void save({
             lock_version: versionFor(effect_id),
             kind: 'set_condition_end',
             effect_id,
@@ -66,7 +66,7 @@ export function useStatus(
     const failed = (Object.keys(failures) as WriteTarget[]).filter(isShown).map((target) => ({
         target,
         text: describeFailure(failures[target]!, latest),
-        retry: () => save({ ...(failures[target]!.body as StatusWrite), lock_version }),
+        retry: () => void save({ ...(failures[target]!.body as StatusWrite), lock_version }),
         dismiss: () => writer.dismissFailure(target),
     }));
 
@@ -137,16 +137,17 @@ export function useStatus(
             CustomCondition | undefined,
 
         addCustomCondition: ({ name, ends }: CustomCondition) =>
-            save({ lock_version, kind: 'add_custom_condition', name: tidyName(name), ends }),
+            void save({ lock_version, kind: 'add_custom_condition', name: tidyName(name), ends }),
 
         setInspiration: (value: boolean) =>
-            save({ lock_version, kind: 'set_inspiration', inspiration: value }),
+            void save({ lock_version, kind: 'set_inspiration', inspiration: value }),
 
-        setExhaustion: (level: number) => save({ lock_version, kind: 'set_exhaustion', level }),
+        setExhaustion: (level: number) =>
+            void save({ lock_version, kind: 'set_exhaustion', level }),
 
         /** Adds a condition for the player to end. */
         addCondition: (key: StandardConditionKey) =>
-            save({
+            void save({
                 lock_version,
                 kind: 'add_condition',
                 key,
@@ -163,7 +164,7 @@ export function useStatus(
                 : setEnd(effectId, { kind: 'rounds', rounds: rounds - 1 }),
 
         endConcentration: (effect_id: string) =>
-            save({ lock_version, kind: 'end_concentration', effect_id }),
+            void save({ lock_version, kind: 'end_concentration', effect_id }),
     };
 }
 

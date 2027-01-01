@@ -100,7 +100,7 @@ type OptionButtonProps = {
     isTab: boolean;
     label: string;
     selected: boolean;
-    look: 'plate' | 'card' | 'outlined';
+    look: keyof typeof LOOKS;
     flexBasis: number;
     disabled: boolean;
     onPress?: () => void;
@@ -120,7 +120,7 @@ function OptionButton({
 }: OptionButtonProps) {
     const isWide = useBreakpoint() !== 'phone';
     const { pressed, focusVisible, handlers } = usePressFeedback();
-    const [fill, ink] = LOOKS[disabled ? 'disabled' : look][selected ? 'selected' : 'idle'];
+    const [fill, ink] = (disabled ? DISABLED_LOOK : LOOKS[look])[selected ? 'selected' : 'idle'];
     const isOutlined = look === 'outlined';
     const hitSlop = isOutlined ? undefined : HIT_SLOP;
     // On Android a tabIndex of -1 would also stop TalkBack from pressing it.
@@ -143,7 +143,7 @@ function OptionButton({
                 isOutlined && styles.outlined,
                 isOutlined && isWide && styles.wideOutlined,
                 { flexBasis, backgroundColor: colors[fill] },
-                disabled && styles.disabled,
+                disabled && { boxShadow: `inset 0 0 0 1.5px ${colors.rule}` },
                 pressed && !disabled && { boxShadow: `inset 0 0 0 2px ${colors[ink]}` },
                 focusVisible && (look === 'plate' ? focusRings.plate : focusRings.card),
             ]}
@@ -167,8 +167,9 @@ const LOOKS = {
     plate: { idle: ['chipOnPlate', 'onStructural'], selected: ['card', 'structural'] },
     card: { idle: ['chipOnPaper', 'dim'], selected: ['structural', 'onStructural'] },
     outlined: { idle: ['card', 'structural'], selected: ['structural', 'onStructural'] },
-    disabled: { idle: ['card', 'dim'], selected: ['dim', 'onStructural'] },
 } as const;
+
+const DISABLED_LOOK = { idle: ['card', 'dim'], selected: ['dim', 'onStructural'] } as const;
 
 /** Brings a 34-point option up to 44. Wrapped rows meet halfway across the gap between them. */
 const HIT_SLOP: HitSlop = { top: 5, bottom: 5 };
@@ -179,7 +180,6 @@ const styles = StyleSheet.create({
     outlinedRow: { gap: 6 },
     outlined: { minHeight: 44, boxShadow: `inset 0 0 0 1.5px ${colors.structural}` },
     wideOutlined: { minHeight: 56 },
-    disabled: { boxShadow: `inset 0 0 0 1.5px ${colors.rule}` },
     plateLabel: { fontFamily: fonts.semiBold, fontSize: 12 },
     cardLabel: { fontFamily: fonts.bold, fontSize: 12.5 },
     outlinedLabel: { fontFamily: fonts.semiBold, fontSize: 11.5 },
