@@ -15,9 +15,8 @@ import { describeSheetChanges } from './sheet-changes';
  * looked, or a preview that couldn't be made.
  *
  * @param props.rest - The rest being planned.
- * @param props.onFocusLost - Gives focus to a control outside the strips.
  */
-export function RestStrips({ rest, onFocusLost }: { rest: Rest; onFocusLost: () => void }) {
+export function RestStrips({ rest }: { rest: Rest }) {
     const { failure, error, sheet, seen, isCurrent } = rest;
     const failed = failure && describeRestFailure(failure, sheet, isCurrent);
     const changes = seen && describeSheetChanges(seen.sheet, sheet);
@@ -32,7 +31,6 @@ export function RestStrips({ rest, onFocusLost }: { rest: Rest; onFocusLost: () 
                         action: 'Dismiss',
                         onAction: rest.dismissFailure,
                     })}
-                    onFocusLost={onFocusLost}
                 />
             )}
             {!failed && changes && (
@@ -41,7 +39,6 @@ export function RestStrips({ rest, onFocusLost }: { rest: Rest; onFocusLost: () 
                     detail={[changes, choicesText(rest), 'Check what changes, then rest.']
                         .filter(Boolean)
                         .join(' ')}
-                    onFocusLost={onFocusLost}
                 />
             )}
             {error && (
@@ -54,7 +51,6 @@ export function RestStrips({ rest, onFocusLost }: { rest: Rest; onFocusLost: () 
                               action: 'Try again',
                               onAction: rest.retry,
                           })}
-                    onFocusLost={onFocusLost}
                 />
             )}
         </>
@@ -81,14 +77,11 @@ function isRefusal(error: Error) {
 }
 
 /** A warning strip that screen readers are told of. */
-function Strip({
-    onFocusLost,
-    ...props
-}: ComponentProps<typeof WarningStrip> & { onFocusLost: () => void }) {
+function Strip(props: ComponentProps<typeof WarningStrip>) {
     useAnnouncement(`${props.lead} ${props.detail}`);
 
     return (
-        <KeepsFocus works={props.action !== undefined} onLost={onFocusLost}>
+        <KeepsFocus works={props.action !== undefined}>
             <View role="alert">
                 <WarningStrip {...props} />
             </View>

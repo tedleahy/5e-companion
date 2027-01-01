@@ -16,9 +16,8 @@ import { restStyles } from './styles';
  * Rails gives. On a long rest with more hit dice spent than come back, the player splits them here.
  *
  * @param props.rest - The rest being planned.
- * @param props.onFocusLost - Gives focus to a control outside this block.
  */
-export function WhatChanges({ rest, onFocusLost }: { rest: Rest; onFocusLost: () => void }) {
+export function WhatChanges({ rest }: { rest: Rest }) {
     const { preview } = rest;
     if (!preview) return null;
 
@@ -46,12 +45,7 @@ export function WhatChanges({ rest, onFocusLost }: { rest: Rest; onFocusLost: ()
                     <Row key={rowKey(change)} {...change} first={index === 0}>
                         {was && <Mark tone="bad" label={was} />}
                         {pool ? (
-                            <SplitSteps
-                                rest={rest}
-                                pools={recovery!.pools}
-                                pool={pool}
-                                onFocusLost={onFocusLost}
-                            >
+                            <SplitSteps rest={rest} pools={recovery!.pools} pool={pool}>
                                 {value}
                             </SplitSteps>
                         ) : (
@@ -112,12 +106,11 @@ type SplitStepsProps = {
     rest: Rest;
     pools: LongRestPreview['recovery']['pools'];
     pool: LongRestPreview['recovery']['pools'][number];
-    onFocusLost: () => void;
     children: ReactNode;
 };
 
 /** The stepper of one pool's recovered dice. A die only ever moves, so the total stays right. */
-function SplitSteps({ rest, pools, pool, onFocusLost, children }: SplitStepsProps) {
+function SplitSteps({ rest, pools, pool, children }: SplitStepsProps) {
     const { recovered, moveDie } = rest;
     const id = pool.resource_id;
     const others = pools.filter((one) => one !== pool);
@@ -133,7 +126,6 @@ function SplitSteps({ rest, pools, pool, onFocusLost, children }: SplitStepsProp
             onRaise={
                 recovered[id] < pool.missing && giver ? () => moveDie(giver.resource_id, id) : null
             }
-            onFocusLost={onFocusLost}
         >
             {children}
         </StepPair>

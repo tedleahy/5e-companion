@@ -12,7 +12,7 @@ import { useBreakpoint } from '@/hooks/use-breakpoint';
 import { useRest, type Rest } from '@/hooks/use-rest';
 import { colors, typography } from '@/theme';
 
-import { KeepsFocus } from './keeps-focus';
+import { FallbackFocusContext, KeepsFocus } from './keeps-focus';
 import { describeRestFailure } from './rest-failure';
 import { RestStrips } from './rest-strips';
 import { SpendDice } from './spend-dice';
@@ -41,61 +41,40 @@ export function RestPad({ sheet, onClose }: SurfaceProps) {
     const rest = useRest(sheet);
     const lengthRef = useRef<PadSwitchRef>(null);
     const isPhone = useBreakpoint() === 'phone';
-    // The switch is the one control that's always here.
-    const focusLength = () => lengthRef.current?.focus();
     const isLong = rest.length === 'long';
 
     return (
-        <SheetSurface
-            phone="push"
-            title="Rest"
-            subtitle={sheet.name}
-            headerExtra={
-                <View style={styles.header}>
-                    <PadSwitch
-                        ref={lengthRef}
-                        role="tablist"
-                        label="Rest length"
-                        options={LENGTHS}
-                        value={rest.length}
-                        onChange={rest.setLength}
-                        optionWidth={66}
-                        onPlate
-                    />
-                    {isPhone && <CurrentHitPoints sheet={sheet} />}
-                </View>
-            }
-            footer={(dismiss) => (
-                <TakeRest rest={rest} dismiss={dismiss} onFocusLost={focusLength} />
-            )}
-            onClose={onClose}
-        >
-            <RestStrips rest={rest} onFocusLost={focusLength} />
-            {!isLong && <SpendDice rest={rest} onFocusLost={focusLength} />}
-            {isLong && sheet.exhaustion_level > 0 && (
-                <KeepsFocus onLost={focusLength}>
-                    <Block title="Food and drink" headingLevel={3}>
-                        <Text style={[restStyles.note, styles.question]}>
-                            Did {firstName(sheet.name)} have enough of both today? With them, a long
-                            rest lowers exhaustion by one level.
-                        </Text>
+        // The switch is the one control that's always here.
+        <FallbackFocusContext value={() => lengthRef.current?.focus()}>
+            <SheetSurface
+                phone="push"
+                title="Rest"
+                subtitle={sheet.name}
+                headerExtra={
+                    <View style={styles.header}>
                         <PadSwitch
-                            role="radiogroup"
-                            label="Had food and drink"
-                            options={ANSWERS}
-                            value={
-                                rest.ateAndDrank === null ? null : rest.ateAndDrank ? 'yes' : 'no'
-                            }
-                            onChange={(answer) => rest.answer(answer === 'yes')}
-                            optionWidth={60}
-                            outlined
+                            ref={lengthRef}
+                            role="tablist"
+                            label="Rest length"
+                            options={LENGTHS}
+                            value={rest.length}
+                            onChange={rest.setLength}
+                            optionWidth={66}
+                            onPlate
                         />
-                    </Block>
-                </KeepsFocus>
-            )}
-            <WhatChanges rest={rest} onFocusLost={focusLength} />
-            {isLong && rest.preview && <AfterWaking sheet={sheet} />}
-        </SheetSurface>
+                        {isPhone && <CurrentHitPoints sheet={sheet} />}
+                    </View>
+                }
+                footer={(dismiss) => <TakeRest rest={rest} dismiss={dismiss} />}
+                onClose={onClose}
+            >
+                <RestStrips rest={rest} />
+                {!isLong && <SpendDice rest={rest} />}
+                {isLong && sheet.exhaustion_level > 0 && <FoodAndDrink rest={rest} />}
+                <WhatChanges rest={rest} />
+                {isLong && rest.preview && <AfterWaking sheet={sheet} />}
+            </SheetSurface>
+        </FallbackFocusContext>
     );
 }
 
@@ -112,6 +91,29 @@ function CurrentHitPoints({ sheet }: { sheet: CharacterSheet }) {
             </View>
             {sheet.hit_points.temporary > 0 && <View aria-hidden style={styles.temporary} />}
         </View>
+    );
+}
+
+/** Asks what decides whether a long rest lowers exhaustion. It starts unanswered. */
+function FoodAndDrink({ rest: { sheet, ateAndDrank, answer } }: { rest: Rest }) {
+    return (
+        <KeepsFocus>
+            <Block title="Food and drink" headingLevel={3}>
+                <Text style={[restStyles.note, styles.question]}>
+                    Did {firstName(sheet.name)} have enough of both today? With them, a long rest
+                    lowers exhaustion by one level.
+                </Text>
+                <PadSwitch
+                    role="radiogroup"
+                    label="Had food and drink"
+                    options={ANSWERS}
+                    value={ateAndDrank === null ? null : ateAndDrank ? 'yes' : 'no'}
+                    onChange={(key) => answer(key === 'yes')}
+                    optionWidth={60}
+                    outlined
+                />
+            </Block>
+        </KeepsFocus>
     );
 }
 
@@ -136,10 +138,8 @@ function AfterWaking({ sheet }: { sheet: CharacterSheet }) {
     );
 }
 
-type TakeRestProps = { rest: Rest; dismiss: () => void; onFocusLost: () => void };
-
 /** The action at the foot, which says why it's held, and closes the screen once the rest is saved. */
-function TakeRest({ rest, dismiss, onFocusLost }: TakeRestProps) {
+function TakeRest({ rest, dismiss }: { rest: Rest; dismiss: () => void }) {
     const held = heldBecause(rest);
     const canTake = held === null && rest.isCurrent;
 
@@ -151,7 +151,7 @@ function TakeRest({ rest, dismiss, onFocusLost }: TakeRestProps) {
     }, [isTaken]);
 
     return (
-        <KeepsFocus works={canTake} onLost={onFocusLost}>
+        <KeepsFocus works={canTake}>
             <PrimaryButton
                 label={held ?? `Take a ${rest.length} rest`}
                 disabled={!canTake}

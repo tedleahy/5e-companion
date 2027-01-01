@@ -17,9 +17,8 @@ type Spending = ShortRestPreview['spending'];
  * from the sheet, so they can still be chosen when a preview fails.
  *
  * @param props.rest - The rest being planned.
- * @param props.onFocusLost - Gives focus to a control outside this block.
  */
-export function SpendDice({ rest, onFocusLost }: { rest: Rest; onFocusLost: () => void }) {
+export function SpendDice({ rest }: { rest: Rest }) {
     const fontSize = 36 * useTextScale(1.25);
     const { spending } = (rest.preview ?? {}) as Partial<ShortRestPreview>;
     const pools = rest.sheet.resources.filter(({ kind }) => kind === 'hit_dice');
@@ -70,7 +69,6 @@ export function SpendDice({ rest, onFocusLost }: { rest: Rest; onFocusLost: () =
                 raiseLabel="One more"
                 onLower={count > 0 ? () => set(count - 1) : null}
                 onRaise={canRaise ? () => set(count + 1) : null}
-                onFocusLost={onFocusLost}
             >
                 <Text
                     aria-live="polite"

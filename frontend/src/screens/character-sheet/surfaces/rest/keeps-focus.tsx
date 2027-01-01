@@ -1,9 +1,22 @@
-import { useEffectEvent, useLayoutEffect, useRef, type ReactNode } from 'react';
-import { View } from 'react-native';
+import {
+    createContext,
+    use,
+    useEffectEvent,
+    useLayoutEffect,
+    useRef,
+    type ReactNode,
+    type RefObject,
+} from 'react';
+import { View, type ViewInstance } from 'react-native';
+
+import { focusView } from '@/components/sheet-containers/focus';
+
+/** Gives focus to a control that's always in the pad, for when nothing nearer can take it. */
+export const FallbackFocusContext = createContext(() => {});
 
 type KeepsFocusProps = {
     works?: boolean;
-    onLost: () => void;
+    to?: RefObject<ViewInstance | null> | null;
     children: ReactNode;
 };
 
@@ -13,15 +26,17 @@ type KeepsFocusProps = {
  * is left alone.
  *
  * @param props.works - Whether the control can be pressed. Defaults to true.
- * @param props.onLost - Gives focus to a control that stays.
+ * @param props.to - What gets focus instead, if it's still there. Otherwise `FallbackFocusContext` decides.
  * @param props.children - The control.
  */
-export function KeepsFocus({ works = true, onLost, children }: KeepsFocusProps) {
+export function KeepsFocus({ works = true, to, children }: KeepsFocusProps) {
+    const giveFallbackFocus = use(FallbackFocusContext);
     const hasFocus = useRef(false);
     const passOn = useEffectEvent(() => {
         if (!hasFocus.current) return;
         hasFocus.current = false;
-        onLost();
+        if (to?.current) focusView(to.current);
+        else giveFallbackFocus();
     });
 
     // Before the browser takes focus from a disabled button, which would look like the player leaving.

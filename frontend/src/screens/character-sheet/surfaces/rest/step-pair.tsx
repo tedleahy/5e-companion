@@ -1,7 +1,6 @@
 import { useRef, type ReactNode } from 'react';
 import { StyleSheet, View, type ViewInstance } from 'react-native';
 
-import { focusView } from '@/components/sheet-containers/focus';
 import { StepButton } from '@/components/step-button';
 
 import { KeepsFocus } from './keeps-focus';
@@ -12,7 +11,6 @@ type StepPairProps = {
     raiseLabel: string;
     onLower: (() => void) | null;
     onRaise: (() => void) | null;
-    onFocusLost: () => void;
     children: ReactNode;
 };
 
@@ -25,7 +23,6 @@ type StepPairProps = {
  * @param props.raiseLabel - The plus button's name.
  * @param props.onLower - Takes one off. Null at the lowest the number goes.
  * @param props.onRaise - Adds one. Null at the highest.
- * @param props.onFocusLost - Gives focus to another control, when neither button works or both go.
  * @param props.children - The number.
  */
 export function StepPair({
@@ -34,7 +31,6 @@ export function StepPair({
     raiseLabel,
     onLower,
     onRaise,
-    onFocusLost,
     children,
 }: StepPairProps) {
     const lower = useRef<ViewInstance>(null);
@@ -42,10 +38,7 @@ export function StepPair({
 
     return (
         <View style={[styles.pair, size === 'small' && styles.small]}>
-            <KeepsFocus
-                works={onLower !== null}
-                onLost={() => (onRaise && raise.current ? focusView(raise.current) : onFocusLost())}
-            >
+            <KeepsFocus works={onLower !== null} to={onRaise && raise}>
                 <StepButton
                     ref={lower}
                     size={size}
@@ -56,10 +49,7 @@ export function StepPair({
                 />
             </KeepsFocus>
             {children}
-            <KeepsFocus
-                works={onRaise !== null}
-                onLost={() => (onLower && lower.current ? focusView(lower.current) : onFocusLost())}
-            >
+            <KeepsFocus works={onRaise !== null} to={onLower && lower}>
                 <StepButton
                     ref={raise}
                     size={size}
