@@ -5,11 +5,11 @@ import Svg, { Path } from 'react-native-svg';
 import type { ConditionEffect } from '@/api/character-sheet';
 import { InsetPressable } from '@/components/inset-pressable';
 import { RowText } from '@/components/sheet-blocks/row-text';
+import { KeepsFocus } from '@/components/sheet-containers/keeps-focus';
 import { useStackedRows } from '@/hooks/use-text-scale';
 import { colors } from '@/theme';
 
 import { endText } from './effects';
-import { KeepsFocus } from './keeps-focus';
 
 type EffectRowProps = {
     name: string;

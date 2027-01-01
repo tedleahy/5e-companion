@@ -15,13 +15,13 @@ import type {
     StandardConditionKey,
 } from '@/api/character-sheet';
 import { focusRings } from '@/components/focus-ring';
+import { KeepsFocus } from '@/components/sheet-containers/keeps-focus';
 import { SurfaceContext } from '@/components/sheet-containers/surface-context';
 import { useBreakpoint } from '@/hooks/use-breakpoint';
 import { usePressFeedback } from '@/hooks/use-press-feedback';
 import { useTextScale } from '@/hooks/use-text-scale';
 import { colors, fonts } from '@/theme';
 
-import { KeepsFocus } from './keeps-focus';
 import { pressedProps } from './pressed-props';
 import { STANDARD_CONDITIONS } from './standard-conditions';
 

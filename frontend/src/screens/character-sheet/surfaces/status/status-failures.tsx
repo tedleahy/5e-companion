@@ -1,9 +1,9 @@
 import { StyleSheet, View } from 'react-native';
 
+import { KeepsFocus } from '@/components/sheet-containers/keeps-focus';
 import { WarningStrip } from '@/components/warning-strip';
 import { useAnnouncement } from '@/hooks/use-announcement';
 
-import { KeepsFocus } from './keeps-focus';
 import type { useStatus } from './use-status';
 
 type Failure = ReturnType<typeof useStatus>['failures'][number];

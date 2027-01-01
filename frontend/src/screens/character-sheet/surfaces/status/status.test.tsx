@@ -477,7 +477,10 @@ describe('focus on the web', () => {
         if (name.startsWith('Remove')) {
             await press(new RegExp(`^${name.slice('Remove '.length)} `));
         }
+        // This one stays after it's pressed, so focus only moves if it's there.
+        if (name === 'Poisoned') await focus(button(name));
         await press(name);
+        await act(() => jest.advanceTimersByTimeAsync(0));
 
         expect(page.focusedAttribute('aria-label') ?? page.focusedAttribute('data-testid')).toBe(
             target,

@@ -1,10 +1,10 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import type { EndChoice } from '@/api/character-sheet';
+import { KeepsFocus } from '@/components/sheet-containers/keeps-focus';
 import { PadSwitch } from '@/components/sheet-containers/pad-switch';
 import { colors, typography } from '@/theme';
 
-import { KeepsFocus } from './keeps-focus';
 import { StepperRow } from './stepper-row';
 
 const CHOICES = [

@@ -2,11 +2,10 @@ import { useImperativeHandle, useRef, type Ref } from 'react';
 import { StyleSheet, Text, View, type ViewInstance } from 'react-native';
 
 import { focusView } from '@/components/sheet-containers/focus';
+import { KeepsFocus } from '@/components/sheet-containers/keeps-focus';
 import { StepButton } from '@/components/step-button';
 import { useTextScale } from '@/hooks/use-text-scale';
 import { colors, fonts, typography } from '@/theme';
-
-import { KeepsFocus } from './keeps-focus';
 
 type StepperRowProps = {
     ref?: Ref<{ focus: () => void }>;

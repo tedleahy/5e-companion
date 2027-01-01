@@ -5,6 +5,7 @@ import type { ConditionEffect, EndChoice, StandardConditionKey } from '@/api/cha
 import { DangerButton, SecondaryButton } from '@/components/buttons';
 import { GroupLabel } from '@/components/sheet-blocks/block';
 import { focusView } from '@/components/sheet-containers/focus';
+import { KeepsFocus } from '@/components/sheet-containers/keeps-focus';
 import { SheetSurface } from '@/components/sheet-containers/sheet-surface';
 import { useBreakpoint } from '@/hooks/use-breakpoint';
 import { colors, fonts } from '@/theme';
@@ -16,7 +17,6 @@ import { EffectRow } from './effect-row';
 import { allEffects, effectsOf, type NamedEffect } from './effects';
 import { EndChoices } from './end-choices';
 import { InspirationRow } from './inspiration-row';
-import { KeepsFocus } from './keeps-focus';
 import { CONCENTRATION_ENDERS, STANDARD_CONDITIONS } from './standard-conditions';
 import { StatusFailures } from './status-failures';
 import { StepperRow } from './stepper-row';
@@ -49,6 +49,9 @@ export function StatusPad({ sheet, onClose }: SurfaceProps) {
     /**
      * Moves focus off a control that's about to go, or can't be pressed any more. It goes to its
      * condition's button if that can be pressed, and to exhaustion if not.
+     *
+     * `KeepsFocus` only sees keyboard focus. On a phone neither a tap nor TalkBack gives a control that, so
+     * those that go when pressed call this too.
      */
     const leaveControl = (conditionKey = '', leaving: ConditionEffect[] = []) => {
         // Crossing 720 replaces every control, and the new container takes focus.
@@ -65,9 +68,9 @@ export function StatusPad({ sheet, onClose }: SurfaceProps) {
         const effects = effectsOf(status, key);
         if (effects.length === 0) return status.addCondition(key);
 
-        const own = effects.filter(({ source }) => source === 'player');
-        if (own.length < effects.length) leaveControl(key, own);
-        own.forEach(({ id }) => status.removeEffect(id));
+        effects
+            .filter(({ source }) => source === 'player')
+            .forEach(({ id }) => status.removeEffect(id));
     };
 
     const rows = allEffects(status);
