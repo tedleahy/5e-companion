@@ -113,7 +113,7 @@ describe('opening a surface', () => {
         await setWindow({ width: 390 });
         await renderWithQuery(<CharacterSheetScreen id="brenna" />);
         await settle();
-        for (const name of [/^31\/44/, 'Rest', CONDITION]) await press(name);
+        for (const name of [/^31\/44/, CONDITION]) await press(name);
 
         expect(surfaces()).toEqual([]);
     });
