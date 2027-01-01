@@ -1,9 +1,12 @@
 import { useLayoutEffect, useRef, useState, type Ref, type RefObject } from 'react';
 import {
+    Keyboard,
     Platform,
+    ScrollView,
     StyleSheet,
     Text,
     TextInput,
+    useWindowDimensions,
     View,
     type TextInputInstance,
     type ViewInstance,
@@ -59,6 +62,7 @@ export function AddCondition({
 }: AddConditionProps) {
     const addRef = useRef<ViewInstance>(null);
     const nameRef = useRef<TextInputInstance>(null);
+    const { height } = useWindowDimensions();
     const isPhone = useBreakpoint() === 'phone';
     const latestIsPhone = useRef(isPhone);
     useLayoutEffect(() => {
@@ -73,6 +77,12 @@ export function AddCondition({
     const isInDoubt = failures.some(({ text }) => text.mayBeIncluded);
     const canPress = isSaving || (name !== '' && !isInDoubt);
 
+    const add = () => {
+        // A warning needs the keyboard's space.
+        Keyboard.dismiss();
+        onAdd();
+    };
+
     return (
         <SheetSurface
             phone="push"
@@ -82,7 +92,13 @@ export function AddCondition({
             onClose={onClose}
             footer={
                 <>
-                    <StatusFailures failures={failures} focusControl={() => passFocus(addRef)} />
+                    {/* Enlarged text in a short window would leave the form no room. */}
+                    <ScrollView style={[styles.warning, { maxHeight: height * 0.3 }]}>
+                        <StatusFailures
+                            failures={failures}
+                            focusControl={() => passFocus(addRef)}
+                        />
+                    </ScrollView>
                     <KeepsFocus works={canPress} onLost={() => passFocus(nameRef)}>
                         <PrimaryButton
                             ref={addRef}
@@ -96,7 +112,7 @@ export function AddCondition({
                                         : 'Enter a name'
                             }
                             disabled={!canPress}
-                            onPress={isSaving ? undefined : onAdd}
+                            onPress={isSaving ? undefined : add}
                         />
                     </KeepsFocus>
                 </>
@@ -158,6 +174,7 @@ function NameField({ ref, value, onChangeText }: NameFieldProps) {
 const MAX_NAME_LENGTH = 50;
 
 const styles = StyleSheet.create({
+    warning: { flexGrow: 0, marginBottom: 4 },
     field: {
         minHeight: 44,
         justifyContent: 'center',
