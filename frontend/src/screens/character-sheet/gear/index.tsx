@@ -1,12 +1,16 @@
+import { use } from 'react';
+
 import type { CharacterSheet, Item } from '@/api/character-sheet';
 import { FindField } from '@/components/find-field';
 import { Block } from '@/components/sheet-blocks/block';
 import { CoinTiles } from '@/components/sheet-blocks/coin-tiles';
 import { ItemRow } from '@/components/sheet-blocks/item-row';
+import { SurfaceContext } from '@/components/sheet-containers/surface-context';
 import { useCharacterSearch } from '@/hooks/use-character-search';
 import { usePressVerb } from '@/hooks/use-press-verb';
 
 import { NoMatches } from '../no-matches';
+import { MoneyFailures } from '../surfaces/money-failures';
 
 /** How many items a character can be attuned to at once, under the 5e rules. */
 const ATTUNEMENT_LIMIT = 3;
@@ -18,6 +22,7 @@ const ATTUNEMENT_LIMIT = 3;
 export function GearTab({ sheet }: { sheet: CharacterSheet }) {
     const [search, setSearch] = useCharacterSearch(sheet.id);
     const pressVerb = usePressVerb();
+    const { opened } = use(SurfaceContext);
 
     const trimmed = search.trim();
     const shown = trimmed ? matchingItems(sheet.items, trimmed) : sheet.items;
@@ -41,6 +46,8 @@ export function GearTab({ sheet }: { sheet: CharacterSheet }) {
         <>
             <Block title="Money" note={`${pressVerb} to change`}>
                 <CoinTiles money={sheet.money} />
+                {/* The open pad shows them itself. */}
+                {opened?.surface !== 'money' && <MoneyFailures sheet={sheet} />}
             </Block>
             {sheet.items.length > 0 && (
                 <>

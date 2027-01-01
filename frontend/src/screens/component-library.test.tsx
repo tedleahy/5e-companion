@@ -54,6 +54,8 @@ describe('ComponentLibrary', () => {
             'RankShape',
             'SkillRows',
             'CoinTiles',
+            'PadSwitch',
+            'AmountPad',
             'NumberTiles',
             'ItemRow',
             'LabeledValues',

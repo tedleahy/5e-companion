@@ -383,7 +383,7 @@ function startHeight({ pinned, height }) {
 }
 
 async function checkPage(tab, origin, apiOrigin, page, width) {
-    const { route, shows, reply, type, click, scroll, unset } = page;
+    const { route, shows, reply, type, scroll, unset } = page;
     await resize(tab, width, startHeight(page));
     if (reply) await tab.answerApi(apiOrigin, reply);
     else await tab.disableApi();
@@ -415,7 +415,7 @@ async function checkPage(tab, origin, apiOrigin, page, width) {
         await tab.send('Input.insertText', { text: type.text });
         await waitForText(tab, type.shows);
     }
-    if (click) {
+    for (const click of [page.click ?? []].flat()) {
         const selector = JSON.stringify(click.selector);
         const clicked = await tab.evaluate(`(() => {
             const element = document.querySelector(${selector});

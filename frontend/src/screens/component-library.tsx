@@ -24,6 +24,7 @@ import {
     resourceSummary,
     savingThrowRows,
 } from '@/characters/display';
+import { AmountPad, readAmount } from '@/components/amount-pad';
 import { BottomSheet } from '@/components/bottom-sheet';
 import { PrimaryButton, SecondaryButton } from '@/components/buttons';
 import { CharacterToken } from '@/components/character-token';
@@ -48,6 +49,7 @@ import { PipRow } from '@/components/sheet-blocks/pip-row';
 import { RankShape } from '@/components/sheet-blocks/rank-shape';
 import { ResourceRow } from '@/components/sheet-blocks/resource-row';
 import { SkillRows } from '@/components/sheet-blocks/skill-rows';
+import { PadSwitch } from '@/components/sheet-containers/pad-switch';
 import { ArmorRing } from '@/components/sheet-plate/armor-ring';
 import { CompactSheetPlate } from '@/components/sheet-plate/compact-sheet-plate';
 import { ConditionButton } from '@/components/sheet-plate/condition-button';
@@ -976,6 +978,20 @@ const ENTRIES: Entry[] = [
         ),
     },
     {
+        name: 'PadSwitch',
+        path: 'src/components/sheet-containers/pad-switch.tsx',
+        description:
+            'A row of choices with one always chosen: tabs on the plate, or radio buttons on a card.',
+        demo: () => <PadSwitchDemo />,
+    },
+    {
+        name: 'AmountPad',
+        path: 'src/components/amount-pad.tsx',
+        description:
+            'Enters an amount and applies it. From 720 wide the amount takes typing. Money and hit points share it.',
+        demo: () => <AmountPadDemo />,
+    },
+    {
         name: 'NumberTiles',
         path: 'src/components/sheet-blocks/number-tiles.tsx',
         description:
@@ -1124,6 +1140,46 @@ function SheetBlocks({
                 );
             })}
         </View>
+    );
+}
+
+function PadSwitchDemo() {
+    const [value, setValue] = useState<'gain' | 'spend'>('spend');
+    const shared = {
+        options: [
+            { key: 'gain', label: 'Gain' },
+            { key: 'spend', label: 'Spend' },
+        ],
+        value,
+        onChange: setValue,
+        optionWidth: 40,
+    } as const;
+
+    return (
+        <View style={styles.stack}>
+            <View style={styles.switchPlate}>
+                <PadSwitch {...shared} role="tablist" label="Example tabs" onPlate />
+            </View>
+            <PadSwitch {...shared} role="radiogroup" label="Example radio buttons" />
+        </View>
+    );
+}
+
+function AmountPadDemo() {
+    const [text, setText] = useState('');
+    const amount = readAmount(text);
+
+    return (
+        <AmountPad
+            label="Example amount"
+            text={text}
+            onChangeText={setText}
+            quickAmounts={[1, 2, 5, 10]}
+            note="Nothing is saved from here."
+            problem={amount === null ? 'Enter a whole number.' : null}
+            action={amount ? `Apply ${amount}` : 'Enter an amount'}
+            onApply={amount ? () => setText('') : null}
+        />
     );
 }
 
@@ -1966,6 +2022,10 @@ const styles = StyleSheet.create({
         gap: 18,
         maxWidth: 366,
         marginHorizontal: -12,
+    },
+    switchPlate: {
+        padding: 14,
+        backgroundColor: colors.structural,
     },
     stripDemo: {
         gap: 10,
