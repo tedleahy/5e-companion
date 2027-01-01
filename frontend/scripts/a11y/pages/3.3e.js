@@ -108,8 +108,7 @@ module.exports = [
             ...TAKE_10,
             { selector: APPLY, shows: 'Saving' },
             {
-                selector:
-                    ':is(dialog, [role="dialog"]) [aria-label="Close"], dialog button:last-of-type',
+                selector: ':is(dialog, [role="dialog"]) [aria-label="Close"]',
                 waitFor: 'body:not(:has(dialog, [role="dialog"])) [role="alert"]',
             },
         ],

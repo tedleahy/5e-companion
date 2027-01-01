@@ -90,6 +90,7 @@ type FailureStripProps = {
     action?: string;
     onAction?: () => void;
     warningId?: string;
+    inBlock?: boolean;
 };
 
 /** A failed change as a warning strip that screen readers are told of. */

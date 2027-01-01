@@ -44,7 +44,9 @@ export function ConcentrationReminder({
     const [{ saving, failures }, writer] = useCharacterWriter(sheet.id);
     const target = `status/effects/${effect_id}` as const;
     const failure = failures[target];
-    const numberSize = 26 * useTextScale(1.4);
+    const textScale = useTextScale(1.4);
+    // Halves, as drawn, until enlarged labels need a row each.
+    const action = [styles.action, textScale > 1 && styles.enlargedAction];
 
     const half = Math.floor(damage / 2);
     const dc = Math.max(half, 10);
@@ -74,7 +76,10 @@ export function ConcentrationReminder({
             </View>
             <View style={styles.value}>
                 <View aria-hidden style={styles.number}>
-                    <Text allowFontScaling={false} style={[styles.dc, { fontSize: numberSize }]}>
+                    <Text
+                        allowFontScaling={false}
+                        style={[styles.dc, { fontSize: 26 * textScale }]}
+                    >
                         {dc}
                     </Text>
                 </View>
@@ -86,6 +91,7 @@ export function ConcentrationReminder({
             {failure && (
                 <View style={styles.failure}>
                     <FailureStrip
+                        inBlock
                         lead={
                             failure.reason === 'refused'
                                 ? `${spell} didn't end.`
@@ -101,13 +107,13 @@ export function ConcentrationReminder({
                     size="medium"
                     label={spell.length > MAX_NAME_LENGTH ? 'Keep concentrating' : `Keep ${spell}`}
                     onPress={onKeep}
-                    style={styles.action}
+                    style={action}
                 />
                 <DangerButton
                     size="small"
                     label={saving[target] ? 'Ending' : 'End concentration'}
                     onPress={end}
-                    style={styles.action}
+                    style={action}
                 />
             </View>
         </>
@@ -141,5 +147,6 @@ const styles = StyleSheet.create({
     },
     failure: { marginTop: 10 },
     actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 12 },
-    action: { flexGrow: 1 },
+    action: { flexGrow: 1, flexBasis: '40%' },
+    enlargedAction: { flexBasis: '100%' },
 });

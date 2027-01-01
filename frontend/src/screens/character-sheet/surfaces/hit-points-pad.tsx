@@ -110,7 +110,9 @@ export function HitPointPad({ sheet, onClose }: SurfaceProps) {
             subtitle={sheet.name}
             onClose={onClose}
         >
-            {shownDrop && !due && <DropStrip name={firstName(sheet.name)} {...shownDrop} />}
+            {shownDrop && !due && (
+                <DropStrip name={firstName(sheet.name)} isPhone={isPhone} {...shownDrop} />
+            )}
             <View style={card}>
                 {due ? (
                     <ConcentrationReminder
@@ -121,14 +123,16 @@ export function HitPointPad({ sheet, onClose }: SurfaceProps) {
                     />
                 ) : (
                     <>
-                        <PadSwitch
-                            role="tablist"
-                            label="Hit point pad"
-                            options={KINDS}
-                            value={kind}
-                            onChange={setKind}
-                            optionWidth={66}
-                        />
+                        <View style={styles.tabs}>
+                            <PadSwitch
+                                role="tablist"
+                                label="Hit point pad"
+                                options={KINDS}
+                                value={kind}
+                                onChange={setKind}
+                                optionWidth={66}
+                            />
+                        </View>
                         <AmountPad
                             ref={amountRef}
                             label={FIELD_LABELS[kind]}
@@ -153,6 +157,7 @@ export function HitPointPad({ sheet, onClose }: SurfaceProps) {
                             {failure && (
                                 <View style={styles.failure}>
                                     <FailureStrip
+                                        inBlock
                                         lead={failure.lead}
                                         detail={failure.detail}
                                         {...(failure.mayBeIncluded && {
@@ -171,15 +176,15 @@ export function HitPointPad({ sheet, onClose }: SurfaceProps) {
 }
 
 /** Says that the character is at 0, and what that caused. */
-function DropStrip({ name, endedSpell }: Drop & { name: string }) {
+function DropStrip({ name, isPhone, endedSpell }: Drop & { name: string; isPhone: boolean }) {
     const lead = `${name} is at 0 hit points.`;
     const ended = endedSpell ? `, and concentration on ${endedSpell} ended` : '';
     const detail = `Unconscious was added${ended}.`;
     useAnnouncement(`${lead} ${detail}`);
 
     return (
-        <View role="status">
-            <WarningStrip lead={lead} detail={detail} />
+        <View role="status" style={isPhone && styles.phoneDrop}>
+            <WarningStrip lead={lead} detail={detail} inBlock={isPhone} />
         </View>
     );
 }
@@ -195,5 +200,7 @@ const styles = StyleSheet.create({
         boxShadow: offsetShadow(5, 'accent'),
     },
     concentration: { borderColor: colors.overprint },
+    tabs: { marginBottom: 11 },
+    phoneDrop: { marginTop: 6, marginHorizontal: 8 },
     failure: { marginTop: 10 },
 });
