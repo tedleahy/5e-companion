@@ -1,13 +1,14 @@
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import type { ReactNode } from 'react';
 
-import type { LongRestPreview, RestChange } from '@/api/character-sheet-writes';
+import type { LongRestPreview, RestChange, RestUnchanged } from '@/api/character-sheet-writes';
 import { sameApartFromVersion } from '@/api/characters';
 import { Mark } from '@/components/marks';
 import { Block, GroupLabel } from '@/components/sheet-blocks/block';
 import type { Rest } from '@/hooks/use-rest';
 import { colors, fonts, typography } from '@/theme';
 
+import { startOfRow } from './sheet-changes';
 import { StepPair } from './step-pair';
 import { restStyles } from './styles';
 
@@ -32,18 +33,19 @@ export function WhatChanges({ rest }: { rest: Rest }) {
             )}
             {changes.map((change, index) => {
                 const pool = recovery?.pools.find((one) => one.resource_id === change.resource_id);
-                const after = pool
-                    ? change.before + rest.recovered[pool.resource_id]
-                    : change.after;
+                // A die that the player moves shows at once, before Rails answers.
+                const after =
+                    pool && !rest.isCurrent
+                        ? change.before + rest.recovered[pool.resource_id]
+                        : change.after;
                 const value = (
                     <Value>
                         <Text style={styles.was}>{change.before}</Text> → {after}
                     </Value>
                 );
-                const was = wasBefore(change, rest);
                 return (
                     <Row key={rowKey(change)} {...change} first={index === 0}>
-                        {was && <Mark tone="bad" label={was} />}
+                        <WasMark row={change} rest={rest} />
                         {pool ? (
                             <SplitSteps rest={rest} pools={recovery!.pools} pool={pool}>
                                 {value}
@@ -71,6 +73,7 @@ export function WhatChanges({ rest }: { rest: Rest }) {
             )}
             {unchanged.map((row) => (
                 <Row key={row.effect_id ?? rowKey(row)} {...row}>
+                    <WasMark row={row} rest={rest} />
                     {row.current === null ? (
                         <Mark tone="conc" label="Active" />
                     ) : (
@@ -90,16 +93,21 @@ function rowKey({ kind, resource_id }: Pick<RestChange, 'resource_id'> & { kind:
     return `${kind}/${resource_id}`;
 }
 
-/** What a row said before the sheet changed, or null when that's the same. */
-function wasBefore(change: RestChange, { seen, body, isCurrent }: Rest): string | null {
-    const old = seen?.outcome?.preview.changes.find((row) => rowKey(row) === rowKey(change));
-    if (!isCurrent || !old) return null;
-    // For other choices, only what the row starts from can be compared.
-    const isSameRest = sameApartFromVersion(seen!.outcome!.body, body);
-    if (isSameRest && (old.before !== change.before || old.after !== change.after)) {
-        return `Was ${old.before} → ${old.after}`;
+type WasMarkProps = { row: RestChange | RestUnchanged; rest: Rest };
+
+/** What a row said before the sheet changed, if that was different. */
+function WasMark({ row, rest: { seen, body, isCurrent } }: WasMarkProps) {
+    if (!isCurrent || !seen) return null;
+
+    const start = 'before' in row ? row.before : row.current;
+    const oldStart = startOfRow(row, seen.sheet) ?? start;
+    const old = seen.outcome?.preview.changes.find((one) => rowKey(one) === rowKey(row));
+    // What a rest with other choices would have brought it to says nothing about the sheet.
+    const wasSameRest = old && sameApartFromVersion(seen.outcome!.body, body);
+    if ('after' in row && wasSameRest && (oldStart !== start || old.after !== row.after)) {
+        return <Mark tone="bad" label={`Was ${oldStart} → ${old.after}`} />;
     }
-    return old.before === change.before ? null : `Was ${old.before}`;
+    return oldStart === start ? null : <Mark tone="bad" label={`Was ${oldStart}`} />;
 }
 
 type SplitStepsProps = {

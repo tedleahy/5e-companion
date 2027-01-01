@@ -30,6 +30,14 @@ const ANSWERS = [
     { key: 'no', label: 'No' },
 ] as const;
 
+/** What fits beside the title in a cramped window. */
+const SHORT_LENGTHS = [
+    { key: 'short', label: 'Short' },
+    { key: 'long', label: 'Long' },
+] as const;
+/** Windows shorter than this have a header of one row, as in `SurfacePage`. */
+const MIN_TALL_HEIGHT = 480;
+
 /**
  * Plans a short or long rest and shows everything it would change, as Rails works it out. Nothing is
  * saved until the player takes the rest, which closes it.
@@ -41,6 +49,8 @@ export function RestPad({ sheet, onClose }: SurfaceProps) {
     const rest = useRest(sheet);
     const lengthRef = useRef<PadSwitchRef>(null);
     const isPhone = useBreakpoint() === 'phone';
+    const isShort = useWindowDimensions().height < MIN_TALL_HEIGHT;
+    const isCramped = useIsCramped();
     const isLong = rest.length === 'long';
 
     return (
@@ -51,18 +61,18 @@ export function RestPad({ sheet, onClose }: SurfaceProps) {
                 title="Rest"
                 subtitle={sheet.name}
                 headerExtra={
-                    <View style={styles.header}>
+                    <View style={[styles.header, isShort && styles.headerShort]}>
                         <PadSwitch
                             ref={lengthRef}
                             role="tablist"
                             label="Rest length"
-                            options={LENGTHS}
+                            options={isCramped ? SHORT_LENGTHS : LENGTHS}
                             value={rest.length}
                             onChange={rest.setLength}
-                            optionWidth={66}
+                            optionWidth={isCramped ? 38 : 66}
                             onPlate
                         />
-                        {isPhone && <CurrentHitPoints sheet={sheet} />}
+                        {isPhone && <CurrentHitPoints sheet={sheet} isShort={isShort} />}
                     </View>
                 }
                 footer={(dismiss) => <TakeRest rest={rest} dismiss={dismiss} />}
@@ -78,16 +88,30 @@ export function RestPad({ sheet, onClose }: SurfaceProps) {
     );
 }
 
-/** The character's hit points on the plate, which a phone's push covers. */
-function CurrentHitPoints({ sheet }: { sheet: CharacterSheet }) {
-    const isShort = useWindowDimensions().height < 480;
-    // A short window needs the room for the rest itself.
-    if (isShort) return null;
+/** Whether large text in a short window leaves the rest itself little room, as on a phone held sideways. */
+function useIsCramped() {
+    const { height, fontScale } = useWindowDimensions();
+    return height < MIN_TALL_HEIGHT && fontScale > 1.3;
+}
+
+/** The character's hit points, whose plate a phone's push covers. */
+function CurrentHitPoints({ sheet, isShort }: { sheet: CharacterSheet; isShort: boolean }) {
+    const display = hitPoints(sheet.hit_points);
+    // The meter's height is better spent on the rest itself.
+    if (isShort) {
+        const { current, rest } = display.line;
+        return (
+            <Text style={[typography.hitPointLine, styles.hitPointLine]}>
+                {current}
+                {rest}
+            </Text>
+        );
+    }
 
     return (
         <View style={styles.hitPoints}>
             <View style={styles.meter}>
-                <HitPoints display={hitPoints(sheet.hit_points)} />
+                <HitPoints display={display} />
             </View>
             {sheet.hit_points.temporary > 0 && <View aria-hidden style={styles.temporary} />}
         </View>
@@ -140,7 +164,8 @@ function AfterWaking({ sheet }: { sheet: CharacterSheet }) {
 
 /** The action at the foot, which says why it's held, and closes the screen once the rest is saved. */
 function TakeRest({ rest, dismiss }: { rest: Rest; dismiss: () => void }) {
-    const held = heldBecause(rest);
+    const isCramped = useIsCramped();
+    const held = heldBecause(rest, isCramped);
     const canTake = held === null && rest.isCurrent;
 
     // Here, because a resize while it saves brings another way to dismiss.
@@ -153,6 +178,7 @@ function TakeRest({ rest, dismiss }: { rest: Rest; dismiss: () => void }) {
     return (
         <KeepsFocus works={canTake}>
             <PrimaryButton
+                size={isCramped ? 'medium' : 'large'}
                 label={held ?? `Take a ${rest.length} rest`}
                 disabled={!canTake}
                 onPress={() => void rest.take()}
@@ -161,12 +187,17 @@ function TakeRest({ rest, dismiss }: { rest: Rest; dismiss: () => void }) {
     );
 }
 
-/** Why the rest can't be taken yet, or null when it can or a strip already says so. */
-function heldBecause(rest: Rest): string | null {
+/**
+ * Why the rest can't be taken yet, or null when it can or a strip already says so.
+ *
+ * @param rest - The rest being planned.
+ * @param isCramped - Whether to keep to what fits on one line of large text.
+ */
+function heldBecause(rest: Rest, isCramped: boolean): string | null {
     const { failure, sheet, isCurrent, preview, error } = rest;
     if (rest.isResting) return 'Resting';
     if (failure && describeRestFailure(failure, sheet, isCurrent).mayBeTaken) {
-        return 'Dismiss the warning first';
+        return 'Dismiss the warning';
     }
 
     const unrolled = rest.spends.reduce((sum, { count }) => sum + count, 0);
@@ -175,13 +206,15 @@ function heldBecause(rest: Rest): string | null {
     }
     if (error) return null;
     if (rest.ateAndDrank === null && preview?.needs.includes('food_and_drink')) {
-        return 'Answer food and drink first';
+        return isCramped ? 'Answer food and drink' : 'Answer food and drink first';
     }
     return isCurrent ? null : 'Working out the rest';
 }
 
 const styles = StyleSheet.create({
     header: { gap: 13 },
+    headerShort: { gap: 6 },
+    hitPointLine: { color: colors.onStructural },
     hitPoints: {
         flexDirection: 'row',
         gap: 13,

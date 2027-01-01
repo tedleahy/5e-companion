@@ -20,6 +20,7 @@ export function RestStrips({ rest }: { rest: Rest }) {
     const { failure, error, sheet, seen, isCurrent } = rest;
     const failed = failure && describeRestFailure(failure, sheet, isCurrent);
     const changes = seen && describeSheetChanges(seen.sheet, sheet);
+    const isAdjusted = rest.length === 'short' ? seen?.isCut : seen?.isSplitDropped;
 
     return (
         <>
@@ -33,7 +34,7 @@ export function RestStrips({ rest }: { rest: Rest }) {
                     })}
                 />
             )}
-            {!failed && changes && (
+            {!failed && (changes || isAdjusted) && (
                 <Strip
                     lead="The sheet changed while this was open."
                     detail={[changes, choicesText(rest), 'Check what changes, then rest.']
@@ -58,15 +59,15 @@ export function RestStrips({ rest }: { rest: Rest }) {
 }
 
 /** What became of the player's choices when the sheet changed. Empty when there are none. */
-function choicesText({ length, spends, split, ateAndDrank, isCut, isSplitDropped }: Rest): string {
+function choicesText({ length, spends, split, ateAndDrank, seen }: Rest): string {
     if (length === 'short') {
-        if (isCut) {
-            return 'There are fewer hit dice left than you chose, so the number came down.';
+        if (seen?.isCut) {
+            return 'There were fewer hit dice left than you chose, so the number came down.';
         }
         return spends.length > 0 ? 'Your choices are kept.' : '';
     }
-    if (isSplitDropped) {
-        return 'Your split of the hit dice no longer fits, so the largest come back first.';
+    if (seen?.isSplitDropped) {
+        return 'Your split of the hit dice no longer fit, so the largest come back first.';
     }
     return split || ateAndDrank !== null ? 'Your choices are kept.' : '';
 }

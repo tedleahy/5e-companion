@@ -18,6 +18,16 @@ export type RestLength = RestWrite['length'];
 /** What a rest would do, with the request it was worked out from, which is the one to confirm. */
 type Outcome = { body: RestWrite; preview: RestPreview };
 
+/** What the player last saw, to tell them what has changed since. */
+type Seen = {
+    sheet: CharacterSheet;
+    outcome?: Outcome;
+    /** Whether the dice they chose have come down since, to what was left. */
+    isCut?: boolean;
+    /** Whether Rails has refused their split since. */
+    isSplitDropped?: boolean;
+};
+
 /** The state of the Rest screen: the player's choices, and what Rails says they'd do. */
 export type Rest = ReturnType<typeof useRest>;
 
@@ -36,16 +46,20 @@ export function useRest(sheet: CharacterSheet) {
     const [split, setSplit] = useState<Record<string, number> | null>(null);
     const [ateAndDrank, setAteAndDrank] = useState<boolean | null>(null);
     const [isTaken, setIsTaken] = useState(false);
-    // What the player last saw, to tell them what has changed since.
-    const [seen, setSeen] = useState<{ sheet: CharacterSheet; outcome?: Outcome }>({ sheet });
+    const [seen, setSeen] = useState<Seen>({ sheet });
     const client = useQueryClient();
     const [{ saving, failures }, writer] = useCharacterWriter(sheet.id);
 
     const { lock_version } = sheet;
     const fitting = fittingSpends(spends, sheet);
+    // Kept, so that the number doesn't go back up by itself when the sheet has more dice again.
+    if (hashKey(fitting) !== hashKey(spends)) {
+        setSpends(fitting);
+        setSeen({ ...seen, isCut: true });
+    }
     const body: RestWrite =
         length === 'short'
-            ? { lock_version, length, hit_dice: fitting }
+            ? { lock_version, length, hit_dice: spends }
             : {
                   lock_version,
                   length,
@@ -79,6 +93,12 @@ export function useRest(sheet: CharacterSheet) {
     const isSaving = Object.keys(saving).length > 0;
     const isCurrent = query.isSuccess && !query.isPlaceholderData && !query.isFetching && !isSaving;
 
+    // Rails refused the split, and has proposed its own. That one is kept for the same reason.
+    if (isCurrent && split && outcome?.body.length === 'long' && !outcome.body.recovery) {
+        setSplit(null);
+        setSeen({ ...seen, isSplitDropped: true });
+    }
+
     const isUnseen = seen.sheet.lock_version !== lock_version;
     if (isCurrent && !isUnseen && seen.outcome !== outcome) setSeen({ sheet, outcome });
     /** Counts what's on screen as seen, now that the player has acted on it. */
@@ -88,7 +108,7 @@ export function useRest(sheet: CharacterSheet) {
     useEffect(() => () => writer.dismissFailure('rest'), [writer]);
 
     const pools = (outcome?.preview as LongRestPreview | undefined)?.recovery?.pools ?? [];
-    // The split moves at once. When Rails has refused it, the preview has the one it used instead.
+    // The split moves at once, before its preview.
     const recovered = Object.fromEntries(
         pools.map(({ resource_id, recovered: count }) => [
             resource_id,
@@ -104,7 +124,7 @@ export function useRest(sheet: CharacterSheet) {
         poolId,
         pickPool,
         /** The dice to spend, never more than the sheet has left. */
-        spends: fitting,
+        spends,
         /** The rest as the player has chosen it, before Rails has accepted it. */
         body,
         split,
@@ -119,14 +139,6 @@ export function useRest(sheet: CharacterSheet) {
         ateAndDrank,
         /** What the player last saw, when the sheet has changed since. */
         seen: isUnseen ? seen : null,
-        /** Whether the sheet has fewer dice than the player chose. */
-        isCut: hashKey(fitting) !== hashKey(spends),
-        /** Whether Rails refused the player's split, so the preview has its own. */
-        isSplitDropped:
-            isCurrent &&
-            split !== null &&
-            outcome?.body.length === 'long' &&
-            !outcome.body.recovery,
         failure: failures.rest,
         isResting: saving.rest !== undefined,
         /** True once the rest is saved, which is when to close. */
@@ -136,10 +148,10 @@ export function useRest(sheet: CharacterSheet) {
         setDice(resource_id: string, count: number) {
             acknowledge();
             const spend = { resource_id, count, faces: null, total: null };
-            const isNew = !fitting.some((one) => one.resource_id === resource_id);
+            const isNew = !spends.some((one) => one.resource_id === resource_id);
             const next = isNew
-                ? [...fitting, spend]
-                : fitting.map((one) => (one.resource_id === resource_id ? spend : one));
+                ? [...spends, spend]
+                : spends.map((one) => (one.resource_id === resource_id ? spend : one));
             setSpends(next.filter((one) => one.count > 0));
         },
 

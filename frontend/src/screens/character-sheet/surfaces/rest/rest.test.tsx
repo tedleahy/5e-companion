@@ -1,4 +1,5 @@
 import { fireEvent, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
 import type { LongRestPreview, ShortRestPreview } from '@/api/character-sheet-writes';
 import { texts } from '@/test-utils/sheet-queries';
@@ -76,6 +77,42 @@ describe('opening Rest', () => {
                 body: { lock_version: 0, length: 'short', hit_dice: [] },
             },
         ]);
+    });
+
+    it("keeps a phone's hit points in a short window", async () => {
+        await openRest(sheetWith('thorn', { hit_points: { current: 0 } }), 660);
+
+        const meter = () =>
+            inPad().queryAllByTestId('hit-point-segment', { includeHiddenElements: true });
+
+        expect(meter()).toHaveLength(10);
+
+        await setWindow({ width: 660, height: 411 });
+
+        expect(inPad().getByText('0/72 hit points')).toBeOnTheScreen();
+
+        // The meter would take a line from the rest itself.
+        expect(meter()).toEqual([]);
+    });
+
+    it('takes less room in a short window at large text', async () => {
+        await openRest(sheetWith('brenna', { exhaustion_level: 2 }), 840);
+        await choose('Long rest');
+        await reply(previewOf(EXHAUSTED));
+
+        expect(button('Answer food and drink first')).toBeDisabled();
+
+        await setWindow({ width: 840, height: 360, fontScale: 2 });
+        const tabs = inPad().getAllByRole('tab');
+
+        expect(tabs.map((tab) => texts(tab).join())).toEqual(['Short', 'Long']);
+
+        // So that both fit beside the title, in the 224 points left there.
+        const widths = tabs.map((tab) => Number(StyleSheet.flatten(tab.props.style).flexBasis));
+
+        expect(widths[0] + widths[1]).toBeLessThan(224 - 5);
+
+        expect(button('Answer food and drink')).toBeDisabled();
     });
 
     it.each([
