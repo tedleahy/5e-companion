@@ -1,13 +1,13 @@
 # A short rest, which can spend hit dice to heal. `preview` and `take` work from the same numbers.
 class ShortRest < Rest
   REFILLED_BY = %w[short_rest].freeze
+  EXHAUSTION_LINE = "Only a long rest can lower it".freeze
 
   # @param character [Character] - The character who rests, without unsaved changes.
   # @param hit_dice [Array<Hash>] - HitDiceSpend rows with string keys, already checked for shape.
   # @raise [CharacterWrite::Invalid] - When this sheet can't spend those dice.
   def initialize(character, hit_dice)
     super(character)
-    @dice_pools = @pools.select { |pool| pool[:kind] == "hit_dice" }
     @spent = Hash.new(0)
     @spends = hit_dice.map { |spend| spend_row(spend) }
     # Healing refuses unknown hit points, so it's worked out only when there's something to heal.
@@ -47,9 +47,7 @@ class ShortRest < Rest
   # Checks one spend against its pool and works out what it heals, before the maximum caps it.
   def spend_row(spend)
     id, count = spend.values_at("resource_id", "count")
-    pool = @dice_pools.find { |row| row[:id] == id }
-    raise CharacterWrite::Invalid, "Those hit dice aren't on this sheet." unless pool
-
+    pool = dice_pool(id)
     die = die(pool)
     raise CharacterWrite::Invalid, "#{pool[:name]}: the size of the die isn't recorded." unless die
 
@@ -79,8 +77,6 @@ class ShortRest < Rest
 
   def constitution = @sheet.abilities.modifier("con")
 
-  def die(pool) = @sheet.resources.hit_die(@rows.fetch(pool[:id]))
-
   def pool_row(pool)
     { resource_id: pool[:id], name: pool[:name], die: die(pool), available: pool[:current], modifier: constitution }
   end
@@ -92,8 +88,7 @@ class ShortRest < Rest
       number = "#{SheetText.count_word(spent)} " if spent > 1
       detail = "The #{number}#{pool[:slot_level].ordinalize}-level #{"slot".pluralize(spent)} spent"
     end
-    { kind: "resource", resource_id: pool[:id], name: pool[:name], detail: detail,
-      before: pool[:current], after: pool[:maximum], }
+    pool_change(pool, detail, pool[:maximum])
   end
 
   # Shown even when none of it fits, so the player sees the dice would be wasted.
@@ -104,13 +99,11 @@ class ShortRest < Rest
     fits = @healed - before
     detail = "#{healing} from the hit dice#{", and #{fits} fit" if fits < healing}"
     detail = "Whatever the hit dice roll" if estimated?
-    [ { kind: "hit_points", resource_id: nil, name: "Hit points", detail: detail, before: before, after: @healed } ]
+    [ change_row("hit_points", "Hit points", detail, before, @healed) ]
   end
 
   def hit_dice_rows
-    @dice_pools.select { |pool| @spent.key?(pool) }.map do |pool|
-      { kind: "hit_dice", resource_id: pool[:id], name: pool[:name], detail: "#{@spent[pool]} spent to heal",
-        before: pool[:current], after: pool[:current] - @spent[pool], }
-    end
+    @dice_pools.select { |pool| @spent.key?(pool) }
+      .map { |pool| pool_change(pool, "#{@spent[pool]} spent to heal", pool[:current] - @spent[pool]) }
   end
 end
