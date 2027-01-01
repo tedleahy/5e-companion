@@ -6,13 +6,13 @@ import { firstName, hitPoints } from '@/characters/display';
 import { PrimaryButton } from '@/components/buttons';
 import { HitPoints } from '@/components/hit-points';
 import { Block } from '@/components/sheet-blocks/block';
+import { KeepsFocus } from '@/components/sheet-containers/keeps-focus';
 import { PadSwitch, type PadSwitchRef } from '@/components/sheet-containers/pad-switch';
 import { SheetSurface } from '@/components/sheet-containers/sheet-surface';
 import { useBreakpoint } from '@/hooks/use-breakpoint';
 import { useRest, type Rest } from '@/hooks/use-rest';
 import { colors, typography } from '@/theme';
 
-import { FallbackFocusContext, KeepsFocus } from './keeps-focus';
 import { describeRestFailure } from './rest-failure';
 import { RestStrips } from './rest-strips';
 import { SpendDice } from './spend-dice';
@@ -52,39 +52,42 @@ export function RestPad({ sheet, onClose }: SurfaceProps) {
     const isShort = useWindowDimensions().height < MIN_TALL_HEIGHT;
     const isCramped = useIsCramped();
     const isLong = rest.length === 'long';
+    // The one control that's always here.
+    const focusSwitch = () => lengthRef.current?.focus();
 
     return (
-        // The switch is the one control that's always here.
-        <FallbackFocusContext value={() => lengthRef.current?.focus()}>
-            <SheetSurface
-                phone="push"
-                title="Rest"
-                subtitle={sheet.name}
-                headerExtra={
-                    <View style={[styles.header, isShort && styles.headerShort]}>
-                        <PadSwitch
-                            ref={lengthRef}
-                            role="tablist"
-                            label="Rest length"
-                            options={isCramped ? SHORT_LENGTHS : LENGTHS}
-                            value={rest.length}
-                            onChange={rest.setLength}
-                            optionWidth={isCramped ? 38 : 66}
-                            onPlate
-                        />
-                        {isPhone && <CurrentHitPoints sheet={sheet} isShort={isShort} />}
-                    </View>
-                }
-                footer={(dismiss) => <TakeRest rest={rest} dismiss={dismiss} />}
-                onClose={onClose}
-            >
-                <RestStrips rest={rest} />
-                {!isLong && <SpendDice rest={rest} />}
-                {isLong && sheet.exhaustion_level > 0 && <FoodAndDrink rest={rest} />}
-                <WhatChanges rest={rest} />
-                {isLong && rest.preview && <AfterWaking sheet={sheet} />}
-            </SheetSurface>
-        </FallbackFocusContext>
+        <SheetSurface
+            phone="push"
+            title="Rest"
+            subtitle={sheet.name}
+            headerExtra={
+                <View style={[styles.header, isShort && styles.headerShort]}>
+                    <PadSwitch
+                        ref={lengthRef}
+                        role="tablist"
+                        label="Rest length"
+                        options={isCramped ? SHORT_LENGTHS : LENGTHS}
+                        value={rest.length}
+                        onChange={rest.setLength}
+                        optionWidth={isCramped ? 38 : 66}
+                        onPlate
+                    />
+                    {isPhone && <CurrentHitPoints sheet={sheet} isShort={isShort} />}
+                </View>
+            }
+            footer={(dismiss) => (
+                <TakeRest rest={rest} dismiss={dismiss} onFocusLost={focusSwitch} />
+            )}
+            onClose={onClose}
+        >
+            <RestStrips rest={rest} onFocusLost={focusSwitch} />
+            {!isLong && <SpendDice rest={rest} onFocusLost={focusSwitch} />}
+            {isLong && sheet.exhaustion_level > 0 && (
+                <FoodAndDrink rest={rest} onFocusLost={focusSwitch} />
+            )}
+            <WhatChanges rest={rest} onFocusLost={focusSwitch} />
+            {isLong && rest.preview && <AfterWaking sheet={sheet} />}
+        </SheetSurface>
     );
 }
 
@@ -118,10 +121,16 @@ function CurrentHitPoints({ sheet, isShort }: { sheet: CharacterSheet; isShort: 
     );
 }
 
+type RestPartProps = {
+    rest: Rest;
+    /** Gives focus to a control that stays, when the one that has it goes or stops working. */
+    onFocusLost: () => void;
+};
+
 /** Asks what decides whether a long rest lowers exhaustion. It starts unanswered. */
-function FoodAndDrink({ rest: { sheet, ateAndDrank, answer } }: { rest: Rest }) {
+function FoodAndDrink({ rest: { sheet, ateAndDrank, answer }, onFocusLost }: RestPartProps) {
     return (
-        <KeepsFocus>
+        <KeepsFocus onLost={onFocusLost}>
             <Block title="Food and drink" headingLevel={3}>
                 <Text style={[restStyles.note, styles.question]}>
                     Did {firstName(sheet.name)} have enough of both today? With them, a long rest
@@ -163,7 +172,7 @@ function AfterWaking({ sheet }: { sheet: CharacterSheet }) {
 }
 
 /** The action at the foot, which says why it's held, and closes the screen once the rest is saved. */
-function TakeRest({ rest, dismiss }: { rest: Rest; dismiss: () => void }) {
+function TakeRest({ rest, dismiss, onFocusLost }: RestPartProps & { dismiss: () => void }) {
     const isCramped = useIsCramped();
     const held = heldBecause(rest, isCramped);
     const canTake = held === null && rest.isCurrent;
@@ -176,7 +185,7 @@ function TakeRest({ rest, dismiss }: { rest: Rest; dismiss: () => void }) {
     }, [isTaken]);
 
     return (
-        <KeepsFocus works={canTake}>
+        <KeepsFocus works={canTake} onLost={onFocusLost}>
             <PrimaryButton
                 size={isCramped ? 'medium' : 'large'}
                 label={held ?? `Take a ${rest.length} rest`}

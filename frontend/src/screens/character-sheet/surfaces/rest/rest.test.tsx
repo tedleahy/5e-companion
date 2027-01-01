@@ -1,5 +1,5 @@
 import { fireEvent, screen } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 
 import type { LongRestPreview, ShortRestPreview } from '@/api/character-sheet-writes';
 import { texts } from '@/test-utils/sheet-queries';
@@ -154,6 +154,37 @@ describe('opening Rest', () => {
         expect(inPad().getByRole('radio', { checked: true })).toHaveAccessibleName(/^Wizard/);
 
         expect(button('Roll or enter 1 hit die')).toBeDisabled();
+    });
+
+    it('keeps its scroll place across 720', async () => {
+        const moves: number[] = [];
+        jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(function (
+            this: { props: { testID?: string } },
+            options,
+        ) {
+            if (this.props.testID === 'surface-body') moves.push((options as { y: number }).y);
+        });
+        /** Gives the body a size, as layout does. */
+        const layOut = async (width: number, height: number, content: number) => {
+            const body = screen.getByTestId('surface-body');
+            await fireEvent(body, 'layout', { nativeEvent: { layout: { width, height } } });
+            await fireEvent(body, 'contentSizeChange', width, content);
+        };
+        await openRest(sheetWith('brenna'), 390);
+        await reply(withoutDice());
+        await layOut(390, 400, 900);
+        await fireEvent(screen.getByTestId('surface-body'), 'scroll', {
+            nativeEvent: {
+                contentOffset: { y: 250 },
+                contentSize: { height: 900 },
+                layoutMeasurement: { width: 390, height: 400 },
+            },
+        });
+        await setWindow({ width: 820 });
+        await layOut(820, 300, 500);
+
+        // Half way down what there is to scroll, as before.
+        expect(moves).toEqual([100]);
     });
 });
 

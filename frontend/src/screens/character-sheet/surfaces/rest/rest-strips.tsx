@@ -1,13 +1,12 @@
 import type { ComponentProps } from 'react';
-import { View } from 'react-native';
 
 import { ApiError } from '@/api/client';
-import { WarningStrip } from '@/components/warning-strip';
-import { useAnnouncement } from '@/hooks/use-announcement';
+import { KeepsFocus } from '@/components/sheet-containers/keeps-focus';
 import type { Rest } from '@/hooks/use-rest';
 
-import { KeepsFocus } from './keeps-focus';
-import { describeRestFailure, refusalText } from './rest-failure';
+import { failureReason, FailureStrip } from '../hit-points-failure';
+
+import { describeRestFailure } from './rest-failure';
 import { describeSheetChanges } from './sheet-changes';
 
 /**
@@ -15,8 +14,9 @@ import { describeSheetChanges } from './sheet-changes';
  * looked, or a preview that couldn't be made.
  *
  * @param props.rest - The rest being planned.
+ * @param props.onFocusLost - Moves focus on when a strip's button goes.
  */
-export function RestStrips({ rest }: { rest: Rest }) {
+export function RestStrips({ rest, onFocusLost }: { rest: Rest; onFocusLost: () => void }) {
     const { failure, error, sheet, seen, isCurrent } = rest;
     const failed = failure && describeRestFailure(failure, sheet, isCurrent);
     const changes = seen && describeSheetChanges(seen.sheet, sheet);
@@ -26,6 +26,7 @@ export function RestStrips({ rest }: { rest: Rest }) {
         <>
             {failed && (
                 <Strip
+                    onFocusLost={onFocusLost}
                     lead={failed.lead}
                     detail={failed.detail}
                     {...(failed.mayBeTaken && {
@@ -36,6 +37,7 @@ export function RestStrips({ rest }: { rest: Rest }) {
             )}
             {!failed && (changes || isAdjusted) && (
                 <Strip
+                    onFocusLost={onFocusLost}
                     lead="The sheet changed while this was open."
                     detail={[changes, choicesText(rest), 'Check what changes, then rest.']
                         .filter(Boolean)
@@ -44,8 +46,12 @@ export function RestStrips({ rest }: { rest: Rest }) {
             )}
             {error && (
                 <Strip
+                    onFocusLost={onFocusLost}
                     {...(isRefusal(error)
-                        ? { lead: "This rest can't be taken.", detail: refusalText(error) }
+                        ? {
+                              lead: "This rest can't be taken.",
+                              detail: failureReason({ reason: 'refused', error, body: rest.body }),
+                          }
                         : {
                               lead: "Couldn't work out this rest.",
                               detail: 'Check the connection, then try again.',
@@ -77,15 +83,13 @@ function isRefusal(error: Error) {
     return error instanceof ApiError && [401, 422].includes(error.status);
 }
 
-/** A warning strip that screen readers are told of. */
-function Strip(props: ComponentProps<typeof WarningStrip>) {
-    useAnnouncement(`${props.lead} ${props.detail}`);
+type StripProps = ComponentProps<typeof FailureStrip> & { onFocusLost: () => void };
 
+/** A strip that screen readers are told of, and that gives up focus when its button goes. */
+function Strip({ onFocusLost, ...props }: StripProps) {
     return (
-        <KeepsFocus works={props.action !== undefined}>
-            <View role="alert">
-                <WarningStrip {...props} />
-            </View>
+        <KeepsFocus works={props.action !== undefined} onLost={onFocusLost}>
+            <FailureStrip {...props} />
         </KeepsFocus>
     );
 }

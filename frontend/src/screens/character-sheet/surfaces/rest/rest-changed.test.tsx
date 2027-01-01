@@ -7,6 +7,7 @@ import type {
     RestUnchanged,
     ShortRestPreview,
 } from '@/api/character-sheet-writes';
+import { texts } from '@/test-utils/sheet-queries';
 import { mockWebPage, type WebPage } from '@/test-utils/web-page';
 
 import {
@@ -42,6 +43,8 @@ import {
 holdRequestsInEachTest();
 
 const DICE = 'brenna-res-hit-dice';
+/** The example of a rest taken from Brenna's sheet. */
+const TAKEN = 'a staged roll of 6 and 5 heals to the maximum';
 const PORTENT = 'vesper-res-portent';
 /** A row that a short rest leaves alone. */
 const unchanged = (
@@ -85,6 +88,12 @@ async function openReady(width?: number) {
     await reply(withoutDice());
     return view;
 }
+
+/** Spends a slot in Play. */
+const spendPactSlot = () =>
+    fireEvent(screen.getByRole('adjustable', { name: 'Pact magic' }), 'accessibilityAction', {
+        nativeEvent: { actionName: 'decrement' },
+    });
 
 describe('a sheet that changes while Rest is open', () => {
     it('says what changed, and marks the row that moved', async () => {
@@ -251,11 +260,7 @@ describe('a sheet that changes while Rest is open', () => {
 
     it('waits for a change in Play beside it to be saved and previewed', async () => {
         await openReady(1440);
-        await fireEvent(
-            screen.getByRole('adjustable', { name: 'Pact magic' }),
-            'accessibilityAction',
-            { nativeEvent: { actionName: 'decrement' } },
-        );
+        await spendPactSlot();
 
         expect(button('Working out the rest')).toBeDisabled();
 
@@ -276,7 +281,7 @@ describe('a sheet that changes while Rest is open', () => {
 });
 
 describe('taking a rest', () => {
-    const rested = () => example('a staged roll of 6 and 5 heals to the maximum').after!;
+    const rested = () => example(TAKEN).after!;
 
     it('sends one rest, then closes on the new sheet', async () => {
         const { client } = await openReady();
@@ -364,7 +369,7 @@ describe('taking a rest', () => {
         await reply(withoutDice());
 
         expect(strips()).toEqual([
-            "The rest doesn't seem to have been taken. The connection dropped, but the sheet is the same as before.",
+            "The rest doesn't seem to have been taken. The connection dropped. The sheet is the same as before.",
         ]);
 
         expect(button('Take a short rest')).toBeEnabled();
@@ -378,7 +383,7 @@ describe('taking a rest', () => {
         await drop(previews().at(-1)!);
 
         expect(strips()[0]).toBe(
-            "The rest may have been taken. The connection dropped, and the app couldn't check.",
+            "The rest may have been taken. The connection dropped. The app couldn't check.",
         );
 
         expect(button('Take a short rest')).toBeDisabled();
@@ -416,6 +421,82 @@ describe('taking a rest', () => {
     });
 });
 
+describe('a rest that failed after the screen closed', () => {
+    /** The strip about the rest, among the sheet's warnings. */
+    const onSheet = () =>
+        screen
+            .queryAllByTestId('warning-strip', { includeHiddenElements: true })
+            .map((strip) => texts(strip).join(''))
+            .filter((text) => text.startsWith('The rest'));
+    const pressOpen = () => fireEvent.press(screen.getByRole('button', { name: 'Open Rest' }));
+    async function restAndClose(width?: number) {
+        const view = await openReady(width);
+        await press('Take a short rest');
+        await press(width === 390 ? 'Back' : 'Close');
+        return view;
+    }
+
+    it.each([390, 820, 1440])(
+        'shows once on the sheet until it has been seen in Rest, at %i',
+        async (width) => {
+            await restAndClose(width);
+
+            expect(onSheet()).toEqual([]);
+
+            await drop(rests()[0]);
+            await answer(reads()[0], 200, example(TAKEN).after!);
+            const warning =
+                'The rest may already have been taken. The connection dropped. This is what the sheet has now, so check it before resting again.';
+
+            expect(onSheet()).toEqual([`${warning}Open Rest`]);
+
+            await pressOpen();
+            await reply({ ...withoutDice(1), changes: [] });
+
+            expect(strips()).toEqual([`${warning}Dismiss`]);
+
+            expect(onSheet()).toHaveLength(1);
+
+            expect(button('Dismiss the warning')).toBeDisabled();
+
+            await press(width === 390 ? 'Back' : 'Close');
+
+            expect(onSheet()).toEqual([]);
+
+            expect(rests()).toHaveLength(1);
+        },
+    );
+
+    it("shows Rails' own sentence, and tells screen readers", async () => {
+        const announce = jest
+            .spyOn(AccessibilityInfo, 'announceForAccessibility')
+            .mockImplementation(() => {});
+        await restAndClose();
+        await refuse(rests()[0], 422, 'invalid_input', 'Not today.');
+
+        expect(onSheet()).toEqual(["The rest wasn't taken. Not today.Open Rest"]);
+
+        expect(announce).toHaveBeenLastCalledWith("The rest wasn't taken. Not today.");
+    });
+
+    it("knows it wasn't taken once Play saves something else from the same sheet", async () => {
+        await restAndClose();
+        await drop(rests()[0]);
+        await answer(reads()[0], 200, sheetWith('brenna'));
+
+        expect(onSheet()).toEqual([
+            "The rest doesn't seem to have been taken. The connection dropped. The sheet is the same as before.Open Rest",
+        ]);
+
+        await spendPactSlot();
+        const write = requests.find(({ path }) => path.startsWith('brenna/resources/'))!;
+        const spent = { resources: { 'brenna-res-pact': { current: 0 } } };
+        await answer(write, 200, sheetWith('brenna', spent, 1));
+
+        expect(onSheet()).toEqual(["The rest wasn't taken. The connection dropped.Open Rest"]);
+    });
+});
+
 describe('focus on the web', () => {
     let page: WebPage;
 
@@ -431,6 +512,8 @@ describe('focus on the web', () => {
     async function enter(name: string) {
         await focus(button(name));
         await press(name);
+        // `KeepsFocus` lets the page settle first.
+        await act(() => jest.advanceTimersByTimeAsync(0));
     }
     const isOnSwitch = () =>
         page.focusedAttribute('role') === 'tab' &&
@@ -485,7 +568,6 @@ describe('focus on the web', () => {
         page.blur();
         await drop(previews().at(-1)!);
         await enter('Try again');
-        await act(() => jest.advanceTimersByTimeAsync(0));
 
         expect(isOnSwitch()).toBe(true);
     });

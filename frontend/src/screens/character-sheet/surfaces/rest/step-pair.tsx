@@ -1,9 +1,9 @@
 import { useRef, type ReactNode } from 'react';
 import { StyleSheet, View, type ViewInstance } from 'react-native';
 
+import { focusView } from '@/components/sheet-containers/focus';
+import { KeepsFocus } from '@/components/sheet-containers/keeps-focus';
 import { StepButton } from '@/components/step-button';
-
-import { KeepsFocus } from './keeps-focus';
 
 type StepPairProps = {
     size: 'large' | 'small';
@@ -11,6 +11,7 @@ type StepPairProps = {
     raiseLabel: string;
     onLower: (() => void) | null;
     onRaise: (() => void) | null;
+    onFocusLost: () => void;
     children: ReactNode;
 };
 
@@ -23,6 +24,7 @@ type StepPairProps = {
  * @param props.raiseLabel - The plus button's name.
  * @param props.onLower - Takes one off. Null at the lowest the number goes.
  * @param props.onRaise - Adds one. Null at the highest.
+ * @param props.onFocusLost - Moves focus on when neither button can take it.
  * @param props.children - The number.
  */
 export function StepPair({
@@ -31,14 +33,21 @@ export function StepPair({
     raiseLabel,
     onLower,
     onRaise,
+    onFocusLost,
     children,
 }: StepPairProps) {
     const lower = useRef<ViewInstance>(null);
     const raise = useRef<ViewInstance>(null);
+    const passFocus = () => {
+        // Both are null once the pair itself has gone.
+        const other = onRaise ? raise.current : onLower && lower.current;
+        if (other) focusView(other);
+        else onFocusLost();
+    };
 
     return (
         <View style={[styles.pair, size === 'small' && styles.small]}>
-            <KeepsFocus works={onLower !== null} to={onRaise && raise}>
+            <KeepsFocus works={onLower !== null} onLost={passFocus}>
                 <StepButton
                     ref={lower}
                     size={size}
@@ -49,7 +58,7 @@ export function StepPair({
                 />
             </KeepsFocus>
             {children}
-            <KeepsFocus works={onRaise !== null} to={onLower && lower}>
+            <KeepsFocus works={onRaise !== null} onLost={passFocus}>
                 <StepButton
                     ref={raise}
                     size={size}

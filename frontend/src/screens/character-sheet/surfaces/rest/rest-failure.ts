@@ -1,6 +1,7 @@
 import type { CharacterSheet } from '@/api/character-sheet';
 import type { WriteFailure } from '@/api/character-writer';
-import { ApiError } from '@/api/client';
+
+import { failureReason } from '../hit-points-failure';
 
 /** What to tell the player about a rest that failed. */
 type FailureText = {
@@ -18,13 +19,15 @@ type FailureText = {
  * @param isChecked - Whether Rails has previewed a rest from this same sheet since.
  */
 export function describeRestFailure(
-    { reason, error, body }: WriteFailure,
+    failure: WriteFailure,
     sheet: CharacterSheet,
     isChecked: boolean,
 ): FailureText {
+    const { reason, error, body, mayBeSaved } = failure;
+    const isMoved = sheet.lock_version > body.lock_version;
     const notTaken = "The rest wasn't taken.";
     if (reason === 'refused') {
-        return { lead: notTaken, detail: refusalText(error!), mayBeTaken: false };
+        return { lead: notTaken, detail: failureReason(failure), mayBeTaken: false };
     }
     // The app already knew of a newer sheet, so it sent nothing.
     if (error === null) {
@@ -32,30 +35,22 @@ export function describeRestFailure(
         return { lead: notTaken, detail, mayBeTaken: false };
     }
 
-    const cause = reason === 'stale' ? 'The sheet had changed.' : 'The connection dropped.';
-    if (sheet.lock_version > body.lock_version) {
-        return {
-            lead: 'The rest may already have been taken.',
-            detail: `${cause} This is what the sheet has now, so check it before resting again.`,
-            mayBeTaken: true,
-        };
+    if (reason === 'unreachable' && !isMoved && !isChecked && mayBeSaved !== false) {
+        const detail = `The connection dropped. ${failureReason(failure)}`;
+        return { lead: 'The rest may have been taken.', detail, mayBeTaken: false };
     }
-    return reason === 'unreachable' && !isChecked
+    // The sheet has been fetched by now, so that it couldn't be at first no longer matters.
+    const why = failureReason(reason === 'stale' ? failure : { ...failure, reason: 'unconfirmed' });
+    if (mayBeSaved === false) return { lead: notTaken, detail: why, mayBeTaken: false };
+    return isMoved
         ? {
-              lead: 'The rest may have been taken.',
-              detail: "The connection dropped, and the app couldn't check.",
-              mayBeTaken: false,
+              lead: 'The rest may already have been taken.',
+              detail: `${why} This is what the sheet has now, so check it before resting again.`,
+              mayBeTaken: true,
           }
         : {
               lead: "The rest doesn't seem to have been taken.",
-              detail: 'The connection dropped, but the sheet is the same as before.',
+              detail: `${why} The sheet is the same as before.`,
               mayBeTaken: false,
           };
-}
-
-/** Why Rails refused. Only a 422 has a sentence for the player. */
-export function refusalText(error: Error): string {
-    const status = error instanceof ApiError ? error.status : null;
-    if (status === 422) return error.message;
-    return status === 401 ? "You're not signed in." : 'Something went wrong.';
 }
