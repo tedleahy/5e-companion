@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react';
-import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { Platform, StyleSheet, Text, TextInput, View, type ViewInstance } from 'react-native';
 
 import { useBreakpoint } from '@/hooks/use-breakpoint';
 import { useTextScale } from '@/hooks/use-text-scale';
@@ -7,6 +7,7 @@ import { colors, fonts, typography } from '@/theme';
 
 import { PrimaryButton } from './buttons';
 import { InsetPressable } from './inset-pressable';
+import { focusView } from './sheet-containers/focus';
 import { StepButton } from './step-button';
 
 /** The most Rails takes in one change. */
@@ -25,6 +26,7 @@ export function readAmount(text: string): number | null {
 }
 
 type AmountPadProps = {
+    ref?: RefObject<ViewInstance | null>;
     label: string;
     text: string;
     onChangeText: (text: string) => void;
@@ -41,6 +43,7 @@ type AmountPadProps = {
  * saying what will happen, and the action. From 720 points wide the amount is also a field, where Enter
  * applies it. An amount that `readAmount` can't read is never applied. Stepping down to 0 clears it.
  *
+ * @param props.ref - Set to the first quick amount, to give focus to when something beside the pad goes.
  * @param props.label - The field's name for screen readers, such as `Gold amount`.
  * @param props.text - The amount as entered. Keep it above `SheetSurface`, so that it survives a resize.
  * @param props.onChangeText - Called with the new text.
@@ -53,6 +56,7 @@ type AmountPadProps = {
  * @param props.children - Shown above the button, such as why the last try failed.
  */
 export function AmountPad({
+    ref,
     label,
     text,
     onChangeText,
@@ -66,6 +70,17 @@ export function AmountPad({
     const breakpoint = useBreakpoint();
     const amount = readAmount(text);
     const apply = amount === null ? null : onApply;
+    const ownRef = useRef<ViewInstance>(null);
+    const firstRef = ref ?? ownRef;
+    const applyRef = useRef<ViewInstance>(null);
+
+    // A browser drops focus from a button as it's disabled, and then the keyboard can't close the pad.
+    const isDisabled = apply === null;
+    useEffect(() => {
+        if (!isDisabled || Platform.OS !== 'web') return;
+        const isFocused = (document.activeElement as unknown) === applyRef.current;
+        if (isFocused && applyRef.current) focusView(firstRef.current);
+    }, [isDisabled, firstRef]);
 
     const add = (more: number) => {
         const next = Math.min(Math.max((amount ?? 0) + more, 0), MAX_AMOUNT);
@@ -85,9 +100,10 @@ export function AmountPad({
                 <StepButton sign="+" label="One more" onPress={() => add(1)} />
             </View>
             <View style={styles.quick}>
-                {quickAmounts.map((quick) => (
+                {quickAmounts.map((quick, index) => (
                     <InsetPressable
                         key={quick}
+                        ref={index === 0 ? firstRef : undefined}
                         aria-label={`${quick} more`}
                         hitSlop={QUICK_HIT_SLOP}
                         onPress={() => add(quick)}
@@ -109,8 +125,9 @@ export function AmountPad({
             )}
             {children}
             <PrimaryButton
+                ref={applyRef}
                 label={action}
-                disabled={apply === null}
+                disabled={isDisabled}
                 onPress={() => apply?.()}
                 style={styles.apply}
             />
