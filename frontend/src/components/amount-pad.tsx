@@ -1,5 +1,13 @@
-import { useState, type ReactNode } from 'react';
-import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useRef, useState, type ReactNode, type RefObject } from 'react';
+import {
+    Platform,
+    StyleSheet,
+    Text,
+    TextInput,
+    useWindowDimensions,
+    View,
+    type ViewInstance,
+} from 'react-native';
 
 import { useBreakpoint } from '@/hooks/use-breakpoint';
 import { useTextScale } from '@/hooks/use-text-scale';
@@ -7,7 +15,8 @@ import { colors, fonts, typography } from '@/theme';
 
 import { PrimaryButton } from './buttons';
 import { InsetPressable } from './inset-pressable';
-import { PrintPressable } from './print-pressable';
+import { focusView } from './sheet-containers/focus';
+import { StepButton } from './step-button';
 
 /** The most Rails takes in one change. */
 const MAX_AMOUNT = 999_999;
@@ -25,6 +34,7 @@ export function readAmount(text: string): number | null {
 }
 
 type AmountPadProps = {
+    ref?: RefObject<ViewInstance | null>;
     label: string;
     text: string;
     onChangeText: (text: string) => void;
@@ -39,8 +49,10 @@ type AmountPadProps = {
 /**
  * The controls for entering an amount and applying it: a stepper, quick amounts that add up, a line
  * saying what will happen, and the action. From 720 points wide the amount is also a field, where Enter
- * applies it. An amount that `readAmount` can't read is never applied. Stepping down to 0 clears it.
+ * applies it, except in an app window too short for a keyboard. An amount that `readAmount` can't read
+ * is never applied. Stepping down to 0 clears it.
  *
+ * @param props.ref - Set to the first quick amount, to give focus to when something beside the pad goes.
  * @param props.label - The field's name for screen readers, such as `Gold amount`.
  * @param props.text - The amount as entered. Keep it above `SheetSurface`, so that it survives a resize.
  * @param props.onChangeText - Called with the new text.
@@ -53,6 +65,7 @@ type AmountPadProps = {
  * @param props.children - Shown above the button, such as why the last try failed.
  */
 export function AmountPad({
+    ref,
     label,
     text,
     onChangeText,
@@ -66,6 +79,16 @@ export function AmountPad({
     const breakpoint = useBreakpoint();
     const amount = readAmount(text);
     const apply = amount === null ? null : onApply;
+    const ownRef = useRef<ViewInstance>(null);
+    const firstRef = ref ?? ownRef;
+
+    const isButtonFocused = useRef(false);
+    const press = () => {
+        // The button is usually disabled next, which drops its focus. The keyboard would then be outside
+        // the pad. A tap on a phone doesn't focus it, and then the pad needn't scroll either.
+        if (isButtonFocused.current) focusView(firstRef.current);
+        apply?.();
+    };
 
     const add = (more: number) => {
         const next = Math.min(Math.max((amount ?? 0) + more, 0), MAX_AMOUNT);
@@ -85,9 +108,10 @@ export function AmountPad({
                 <StepButton sign="+" label="One more" onPress={() => add(1)} />
             </View>
             <View style={styles.quick}>
-                {quickAmounts.map((quick) => (
+                {quickAmounts.map((quick, index) => (
                     <InsetPressable
                         key={quick}
+                        ref={index === 0 ? firstRef : undefined}
                         aria-label={`${quick} more`}
                         hitSlop={QUICK_HIT_SLOP}
                         onPress={() => add(quick)}
@@ -111,7 +135,13 @@ export function AmountPad({
             <PrimaryButton
                 label={action}
                 disabled={apply === null}
-                onPress={() => apply?.()}
+                onPress={press}
+                onFocus={() => {
+                    isButtonFocused.current = true;
+                }}
+                onBlur={() => {
+                    isButtonFocused.current = false;
+                }}
                 style={styles.apply}
             />
         </View>
@@ -122,14 +152,17 @@ type AmountProps = Pick<AmountPadProps, 'label' | 'text' | 'onChangeText'> & {
     onSubmit: () => void;
 };
 
-/** The number itself: plain text on a phone, and a field from 720 points wide. */
+/** The number itself: plain text on a phone, whichever way up, and a field from 720 points wide. */
 function Amount({ label, text, onChangeText, onSubmit }: AmountProps) {
     const isPhone = useBreakpoint() === 'phone';
+    const { height } = useWindowDimensions();
+    // On a phone on its side, the keyboard would cover the whole pad.
+    const hasKeyboardRoom = Platform.OS === 'web' || height >= MIN_KEYBOARD_HEIGHT;
     const [focused, setFocused] = useState(false);
     // Six digits still fit between the steppers on a 360-wide phone.
     const fontSize = NUMBER_SIZE * useTextScale(1.25);
 
-    if (isPhone) {
+    if (isPhone || !hasKeyboardRoom) {
         return (
             <Text
                 allowFontScaling={false}
@@ -164,42 +197,15 @@ function Amount({ label, text, onChangeText, onSubmit }: AmountProps) {
     );
 }
 
-type StepButtonProps = { sign: string; label: string; onPress: () => void };
-
-function StepButton({ sign, label, onPress }: StepButtonProps) {
-    const fontSize = STEP_SIGN_SIZE * useTextScale(1.4);
-    return (
-        <PrintPressable
-            role="button"
-            aria-label={label}
-            depth={3}
-            onPress={onPress}
-            style={styles.step}
-        >
-            <Text allowFontScaling={false} style={[styles.stepSign, { fontSize }]}>
-                {sign}
-            </Text>
-        </PrintPressable>
-    );
-}
+/** The height in points under which the sheet's plate is one row, and a phone is on its side. */
+const MIN_KEYBOARD_HEIGHT = 480;
 
 const NUMBER_SIZE = 36;
-const STEP_SIGN_SIZE = 24;
 /** Brings a 38-point quick amount up to 44, measured from inside its border on the web. */
 const QUICK_HIT_SLOP = { top: 5, bottom: 5 };
 
 const styles = StyleSheet.create({
     stepper: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-    step: {
-        width: 52,
-        height: 52,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: colors.card,
-        borderWidth: 2,
-        borderColor: colors.structural,
-    },
-    stepSign: { fontFamily: fonts.bold, color: colors.structural },
     number: {
         flex: 1,
         minWidth: 0,

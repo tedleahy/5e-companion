@@ -1,18 +1,45 @@
-import type { SheetWarning } from '@/api/character-sheet';
+import { use } from 'react';
+
+import type { CharacterSheet, SheetWarning } from '@/api/character-sheet';
+import { SurfaceContext } from '@/components/sheet-containers/surface-context';
 import { WarningStrip } from '@/components/warning-strip';
 
-/** A sheet's rules warnings, in the API's order. */
-export function Warnings({ warnings }: { warnings: SheetWarning[] }) {
-    const ids = warningIds(warnings);
-    return warnings.map((warning, index) => (
-        <WarningStrip
-            key={ids[index]}
-            warningId={ids[index]}
-            lead={warning.lead}
-            detail={warning.detail}
-            action={warningAction(warning.code)}
+import { FailureStrip, useHitPointFailure } from './surfaces/hit-points-failure';
+
+/** What's wrong on a sheet: a change to hit points that failed, then rules warnings in the API's order. */
+export function Warnings({ sheet }: { sheet: CharacterSheet }) {
+    const ids = warningIds(sheet.warnings);
+    return (
+        <>
+            <LateHitPointFailure sheet={sheet} />
+            {sheet.warnings.map((warning, index) => (
+                <WarningStrip
+                    key={ids[index]}
+                    warningId={ids[index]}
+                    lead={warning.lead}
+                    detail={warning.detail}
+                    action={warningAction(warning.code)}
+                />
+            ))}
+        </>
+    );
+}
+
+/** A change to hit points that failed after its pad had closed. An open pad shows its own. */
+function LateHitPointFailure({ sheet }: { sheet: CharacterSheet }) {
+    const { opened, open } = use(SurfaceContext);
+    const failure = useHitPointFailure(sheet);
+    if (!failure || opened?.surface === 'hit-points') return null;
+
+    return (
+        <FailureStrip
+            lead={failure.lead}
+            detail={failure.detail}
+            action="Open hit points"
+            onAction={() => open('hit-points')}
+            warningId="hit-point-failure"
         />
-    ));
+    );
 }
 
 /**

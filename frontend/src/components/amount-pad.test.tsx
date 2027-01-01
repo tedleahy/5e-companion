@@ -1,10 +1,11 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { useState } from 'react';
-import { Text } from 'react-native';
+import { useState, type ReactElement } from 'react';
+import { Platform, Text, type ViewProps } from 'react-native';
 
 import { setWindow } from '@/test-utils/window';
 
 import { AmountPad, readAmount } from './amount-pad';
+import * as focus from './sheet-containers/focus';
 
 beforeEach(() => setWindow({ width: 1280, height: 900, fontScale: 1 }));
 
@@ -125,6 +126,53 @@ describe('AmountPad', () => {
         await render(<DamagePad />);
 
         expect(screen.queryByText(/closes the panel/) !== null).toBe(shown);
+    });
+
+    it('moves focus off the button as it is pressed from the keyboard', async () => {
+        const focusView = jest.spyOn(focus, 'focusView').mockImplementation(() => {});
+        await render(<DamagePad start="7" />);
+
+        // A tap on a phone doesn't focus the button, and neither does Enter in the field.
+        await press('Apply 7 damage');
+        await fireEvent(field(), 'submitEditing');
+
+        expect(focusView).not.toHaveBeenCalled();
+
+        await fireEvent(button('Apply 7 damage'), 'focus');
+        await press('Apply 7 damage');
+
+        const [view] = focusView.mock.calls[0] as unknown as [ReactElement<ViewProps>];
+
+        expect(view.props['aria-label'] ?? view.props.accessibilityLabel).toBe('1 more');
+
+        await fireEvent(button('Apply 7 damage'), 'blur');
+        await press('Apply 7 damage');
+
+        expect(focusView).toHaveBeenCalledTimes(1);
+
+        expect(onApply).toHaveBeenCalledTimes(4);
+    });
+
+    it.each<[string, typeof Platform.OS, number, number, boolean]>([
+        ['a phone on its side', 'android', 820, 360, false],
+        ['an iPhone on its side', 'ios', 932, 430, false],
+        ['a tablet on its side', 'android', 1180, 820, true],
+        ['a short browser window', 'web', 1280, 430, true],
+    ])('on %s, opens a keyboard only with room for it', async (_name, os, width, height, types) => {
+        const platform = jest.replaceProperty(Platform, 'OS', os);
+        await setWindow({ width, height });
+        await render(<DamagePad start="2" />);
+
+        expect(screen.queryAllByLabelText('Damage amount')).toHaveLength(types ? 1 : 0);
+
+        // Without the field, the other controls still reach any amount.
+        await press('5 more');
+        await press('One more');
+        await press('Apply 8 damage');
+
+        expect(onApply).toHaveBeenCalledWith(8);
+
+        platform.restore();
     });
 
     it('keeps enlarged numbers and signs inside their boxes', async () => {

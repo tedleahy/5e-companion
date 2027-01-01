@@ -11,10 +11,11 @@ import { colors, typography } from '@/theme';
 
 import { CharacterSheetScreen } from './character-sheet';
 import type { SurfaceContent, SurfaceProps } from './character-sheet/surfaces';
+import { HitPointPad } from './character-sheet/surfaces/hit-points-pad';
 
 /**
- * The real character sheet with stand-in pads, for trying how surfaces open, replace each other and
- * close. Delete each pad once the player app has the real one.
+ * The real character sheet with its hit point pad and stand-ins for the others, for trying how surfaces
+ * open, replace each other and close. Delete each stand-in once the player app has the real one.
  *
  * @param props.sheet - The character to show. Changes are kept in memory until the page reloads.
  */
@@ -36,16 +37,6 @@ export function SurfaceExercise({ sheet }: { sheet: CharacterSheet }) {
 }
 
 const PADS: SurfaceContent = { 'hit-points': HitPointPad, status: StatusPad, rest: RestPad };
-
-function HitPointPad({ sheet, onClose }: SurfaceProps) {
-    const [amount, setAmount] = useState('');
-
-    return (
-        <SheetSurface phone="sheet" title="Hit points" subtitle={sheet.name} onClose={onClose}>
-            <Field label="Amount" value={amount} onChange={setAmount} />
-        </SheetSurface>
-    );
-}
 
 function StatusPad({ sheet, onClose }: SurfaceProps) {
     const client = useQueryClient();
