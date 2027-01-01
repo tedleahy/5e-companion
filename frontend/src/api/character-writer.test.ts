@@ -163,6 +163,169 @@ describe('taking turns', () => {
         ]);
     });
 
+    describe('a count that is not saved', () => {
+        /** Brenna with a count of the ring at a version, as Rails would send her. */
+        function ringAt(current: number, lock_version: number) {
+            const resources = brenna.resources.map((resource) =>
+                resource.id === 'brenna-res-ring' ? { ...resource, current } : resource,
+            );
+            return { ...brenna, lock_version, resources };
+        }
+
+        const setRing = (current: number, lock_version = 0) =>
+            void writer.submit(RING, { lock_version, current });
+        const failure = () => writer.getState().failures[RING];
+
+        it('keeps the count that the first of several failed taps started from', async () => {
+            setRing(2);
+            setRing(1);
+            await respond(500, {});
+            await respond(200, ringAt(3, 0));
+            await respond(500, {});
+            await respond(200, ringAt(3, 0));
+
+            expect(failure()).toMatchObject({ from: 3, body: { current: 1 } });
+        });
+
+        it('keeps that count when another device changes it between the taps', async () => {
+            setRing(2);
+            await flush();
+            client.setQueryData(characterSheetQueryKey('brenna'), ringAt(4, 1));
+            setRing(1);
+            await respond(409, STALE);
+            await respond(200, ringAt(4, 1));
+
+            expect(failure()).toMatchObject({ reason: 'stale', from: 3, body: { current: 1 } });
+        });
+
+        it('starts from the count that an earlier tap saved', async () => {
+            setRing(2);
+            setRing(1);
+            await respond(200, ringAt(2, 1));
+            await respond(500, {});
+            await respond(200, ringAt(2, 1));
+
+            expect(failure()).toMatchObject({ from: 2, body: { current: 1 } });
+        });
+
+        it('starts from what this device had when another got in first', async () => {
+            setRing(2);
+            await respond(409, STALE);
+            await respond(200, ringAt(1, 1));
+
+            expect(failure()).toMatchObject({ reason: 'stale', from: 3, body: { current: 2 } });
+        });
+
+        it('is surely not saved when a tap after the lost one was saved', async () => {
+            setRing(2);
+            setRing(1);
+            await respond(500, {});
+            await respond(200, ringAt(3, 0));
+            setRing(0);
+            await respond(200, ringAt(1, 1));
+            await respond(422, {});
+
+            expect(failure()).toMatchObject({ reason: 'refused', from: 1, mayBeSaved: false });
+        });
+
+        it('says what made it, going by the last tap', async () => {
+            for (const [current, source] of [
+                [2, 'card'],
+                [1, 'card'],
+                [0, 'play'],
+            ] as const) {
+                void writer.submit(RING, { lock_version: 0, current }, source);
+            }
+            await respond(422, {});
+
+            expect(failure()).toMatchObject({ source: 'card', body: { current: 2 } });
+
+            await respond(422, {});
+
+            expect(failure()).toMatchObject({ source: 'play', body: { current: 0 } });
+        });
+
+        it('is saved after all when the sheet has it once its reply is lost', async () => {
+            const saved = writer.submit(RING, { lock_version: 0, current: 2 });
+            await flush();
+            await last().drop();
+            await respond(200, ringAt(2, 1));
+
+            expect(failure()).toBeUndefined();
+
+            expect(await saved).toMatchObject({ lock_version: 1 });
+        });
+
+        it('is saved after all when the sheet has it after a conflict', async () => {
+            // Chromium can send a save again by itself. Rails saves the first and refuses the second.
+            setRing(2);
+            await respond(409, STALE);
+            await respond(200, ringAt(2, 1));
+
+            expect(failure()).toBeUndefined();
+        });
+
+        it('is not sent again when another try finds it saved', async () => {
+            setRing(2);
+            await flush();
+            await last().drop();
+            await last().drop();
+
+            expect(failure()).toMatchObject({ reason: 'unreachable' });
+
+            setRing(2);
+            await respond(200, ringAt(2, 1));
+
+            expect(failure()).toBeUndefined();
+
+            expect(sent().filter(({ method }) => method === 'PATCH')).toHaveLength(1);
+        });
+
+        it('is saved after all when an ordinary refresh brings it', async () => {
+            setRing(2);
+            await flush();
+            await last().drop();
+            await last().drop();
+            client.setQueryData(characterSheetQueryKey('brenna'), ringAt(3, 1));
+
+            expect(failure()).toMatchObject({ reason: 'unreachable' });
+
+            client.setQueryData(characterSheetQueryKey('brenna'), ringAt(2, 2));
+
+            expect(failure()).toBeUndefined();
+        });
+
+        it('does not take a lost count for a later one that failed', async () => {
+            setRing(2);
+            await flush();
+            await last().drop();
+            await last().drop();
+            setRing(1);
+            await respond(200, ringAt(3, 0));
+            await respond(422, {});
+            client.setQueryData(characterSheetQueryKey('brenna'), ringAt(2, 1));
+
+            expect(failure()).toMatchObject({ reason: 'refused', body: { current: 1 } });
+        });
+
+        it('does not take the same count from another device for its own', async () => {
+            // The reply to the first 2 is lost, but the next save settles what the ring has.
+            setRing(2);
+            await flush();
+            await last().drop();
+            await respond(200, ringAt(3, 0));
+            setRing(4);
+            await respond(200, ringAt(4, 1));
+
+            // The tablet's sheet is already here, so this 2 is never sent.
+            client.setQueryData(characterSheetQueryKey('brenna'), ringAt(2, 2));
+            setRing(2, 1);
+            await flush();
+
+            expect(failure()).toMatchObject({ reason: 'stale', error: null });
+        });
+    });
+
     describe('when another device changes the same count between two taps', () => {
         /** Brenna once a tablet has spent a use of the ring too, from 3 to 2. */
         function ringUsedElsewhere() {

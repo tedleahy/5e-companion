@@ -2,9 +2,10 @@ import type { Resource } from '@/api/character-sheet';
 import { ordinal, restLabel } from '@/characters/display';
 import { Block } from '@/components/sheet-blocks/block';
 import { ResourceRow } from '@/components/sheet-blocks/resource-row';
+import type { Counter } from '@/hooks/use-counters';
 
 type SpellSlotsBlockProps = {
-    slots: Resource[];
+    slots: Counter[];
 };
 
 /**
@@ -28,6 +29,8 @@ export function SpellSlotsBlock({ slots }: SpellSlotsBlockProps) {
                     current={slot.current}
                     maximum={slot.maximum}
                     unlimited={slot.unlimited}
+                    onChange={slot.onChange}
+                    failure={slot.failure}
                     ruled={index > 0}
                 />
             ))}

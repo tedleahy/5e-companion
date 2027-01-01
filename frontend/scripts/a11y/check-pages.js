@@ -383,7 +383,7 @@ function startHeight({ pinned, height }) {
 }
 
 async function checkPage(tab, origin, apiOrigin, page, width) {
-    const { route, shows, reply, type, click, scroll, unset } = page;
+    const { route, shows, reply, type, scroll, unset } = page;
     await resize(tab, width, startHeight(page));
     if (reply) await tab.answerApi(apiOrigin, reply);
     else await tab.disableApi();
@@ -415,15 +415,20 @@ async function checkPage(tab, origin, apiOrigin, page, width) {
         await tab.send('Input.insertText', { text: type.text });
         await waitForText(tab, type.shows);
     }
-    if (click) {
+    for (const click of [page.click ?? []].flat()) {
         const selector = JSON.stringify(click.selector);
         const clicked = await tab.evaluate(`(() => {
             const element = document.querySelector(${selector});
             if (!element) return false;
-            element.click();
+            if (${Boolean(click.key)}) element.focus();
+            else element.click();
             return true;
         })()`);
         if (!clicked) throw new Error(`${click.selector} not found`);
+        // For a control that a script's click doesn't change, such as a row of boxes.
+        for (const event of click.key ? ['rawKeyDown', 'keyUp'] : []) {
+            await tab.send('Input.dispatchKeyEvent', { type: event, key: click.key });
+        }
         if (click.waitFor) await waitForSelector(tab, click.waitFor);
         if (click.shows) await waitForText(tab, click.shows);
     }

@@ -1,12 +1,13 @@
 import { StyleSheet, View } from 'react-native';
 
 import type { CharacterSheet, Resource, Spell } from '@/api/character-sheet';
-import { ordinal, visibleResources } from '@/characters/display';
+import { ordinal } from '@/characters/display';
 import { ActionRow } from '@/components/sheet-blocks/action-row';
 import { FindField } from '@/components/find-field';
 import { Block } from '@/components/sheet-blocks/block';
 import { useBreakpoint } from '@/hooks/use-breakpoint';
 import { useCharacterSearch } from '@/hooks/use-character-search';
+import { useCounters } from '@/hooks/use-counters';
 import { useStackedRows } from '@/hooks/use-text-scale';
 
 import { NoMatches } from '../no-matches';
@@ -36,7 +37,7 @@ export function SpellsTab({ sheet }: { sheet: CharacterSheet }) {
     const pairedCards = sheet.spellcasting.length - (sheet.spellcasting.length % 2);
 
     const prepares = sheet.spellcasting.some(({ preparation }) => preparation !== null);
-    const resources = visibleResources(sheet);
+    const resources = useCounters(sheet, { besidePlay });
     const slotResources = resources.filter(({ kind }) => kind === 'spell_slots');
     const castableSpells = sheet.spells.filter(({ paths }) =>
         paths.some(({ prepared }) => prepared),

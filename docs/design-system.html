@@ -2811,7 +2811,7 @@ button.mark:has(+ .addmark.icon)::after{right:-1px}
       <tr><td>Contents</td><td>The plain plate with Close, the title and the character's name, then a body that scrolls. An action that commits sits in a footer that doesn't scroll.</td></tr>
       <tr><td>Replacing it</td><td>Opening something else swaps the contents and moves the ring. So does opening the same thing from another control, which starts it afresh. There is never a panel over a panel. A roll replaces Rest's contents, and closing the roll returns to the same rest.</td></tr>
       <tr><td>Tabs</td><td>On a tablet, choosing a tab closes the panel and shows that tab. Focus stays on the tab.</td></tr>
-      <tr><td>Focus</td><td><code>role="dialog"</code> with a label, and no <code>aria-modal</code>, scrim or focus trap. Opening moves focus into it. Close and Escape return focus to the opener, or to the Condition control if the opener's mark has gone. After a resize that means the same control on the plate that's showing. What it covers can't be focused or tapped.</td></tr>
+      <tr><td>Focus</td><td><code>role="dialog"</code> with a label, and no <code>aria-modal</code>, scrim or focus trap. Opening moves focus into it. Close and Escape, pressed in a text field too, return focus to the opener, or to the Condition control if the opener's mark has gone. After a resize that means the same control on the plate that's showing. What it covers can't be focused or tapped.</td></tr>
       <tr><td>Typing</td><td>An amount is a field here, and Enter applies it. The stepper and quick amounts stay.</td></tr>
       <tr><td>Short windows</td><td>Under 480 tall its head is one row: Close, the title, and Rest's two lengths beside it. The subtitle goes. The body scrolls between the head and the footer.</td></tr>
       <tr><td>On a phone</td><td>The same thing is a bottom sheet or a full-screen push. A push has this header with a Back chevron in place of Close. Turning the phone, or resizing the window, swaps one container for the other and keeps what the player entered. A push keeps the character's name in a short window too, because it covers the plate that would show it. Rest's two lengths go underneath when the name has no room beside them.</td></tr>
@@ -3276,7 +3276,7 @@ Session 14: the ferry leaves at dawn, with or without us.</textarea><div class="
             <button class="step" aria-label="One more">+</button>
           </div>
           <div class="quick"><button>1</button><button>5</button><button>10</button><button>50</button></div>
-          <p class="padnote"><b>112</b> gold becomes <b>97</b>. Her other coins stay as they are.</p>
+          <p class="padnote"><b>112</b> gold becomes <b>97</b>. The other coins stay as they are.</p>
           <button class="castbtn" style="margin-top:11px">Spend 15 gold</button>
         </div>
       </div>
@@ -3286,8 +3286,14 @@ Session 14: the ferry leaves at dawn, with or without us.</textarea><div class="
     <thead><tr><th>Part</th><th>Spec</th></tr></thead>
     <tbody>
       <tr><td>Coin switch</td><td><code>.coinseg</code> on the plate, a <code>tablist</code> of the five denominations.</td></tr>
-      <tr><td>Gain or spend</td><td>The pad's two tabs are a <code>radiogroup</code>, because the choice changes what the commit does rather than what shows.</td></tr>
-      <tr><td>Coin tiles</td><td><code>.coin</code> on the Gear tab: a wash tile with the count at 16 / 700 in structural and the denomination in dim, 52 tall at least. Each opens its pad.</td></tr>
+      <tr><td>Gain or spend</td><td>The pad's two tabs are a <code>radiogroup</code>, because the choice changes what the commit does rather than what shows. The pad opens on Spend.</td></tr>
+      <tr><td>Amount</td><td>Starts at none. The steppers change it by 1 and each quick amount adds to it, so 10 then 5 is 15. Each coin keeps its own amount while the pad is open.</td></tr>
+      <tr><td>Typing</td><td>From 720 wide the amount is a field. Enter does what the button does. On desktop only, a line below the note says that Enter applies the amount and Esc closes the panel.</td></tr>
+      <tr><td>Note</td><td>With no amount, &ldquo;Brenna has <b>112</b> gold.&rdquo; An amount that can&rsquo;t be applied says why in bold <code>--accent-text</code>: &ldquo;Only 112 gold to spend.&rdquo; or &ldquo;Enter a whole number from 1 to 999,999.&rdquo; What was entered stays.</td></tr>
+      <tr><td>Commit</td><td>Inside the pad, as drawn. With nothing to apply it is a disabled primary, reading &ldquo;Enter an amount&rdquo; when there is none, and &ldquo;Saving&rdquo; while one is on its way. The pad stays open on the new balance, with the amount cleared.</td></tr>
+      <tr><td>A change that fails</td><td>A <a href="#save-failures">warning strip</a> above the commit names the coin and the amount. It has no Try again: the amount is still there, so the commit is the retry, and a spend that may already have been made is never sent again by itself. A failure that arrives once the pad has closed shows under the coin tiles.</td></tr>
+      <tr><td>All coins</td><td>On a phone, a block below the pad shows every balance, and a tile switches to its coin. The side panel leaves it out.</td></tr>
+      <tr><td>Coin tiles</td><td><code>.coin</code> on the Gear tab: a wash tile with the count at 16 / 700 in structural and the denomination in dim, 52 tall at least. Each opens its pad, and has a 2px structural ring while that is open.</td></tr>
       <tr><td>Coins that wrap</td><td>Five across while every count has four digits or fewer. Once any count has five, or the system text is enlarged at all, they wrap to three across, and to two where a third of the block is too narrow for the longest count or &ldquo;Electrum&rdquo;. All the tiles stay the same width, so the last row can end in a gap.</td></tr>
     </tbody>
   </table>

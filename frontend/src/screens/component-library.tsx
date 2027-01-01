@@ -24,6 +24,7 @@ import {
     resourceSummary,
     savingThrowRows,
 } from '@/characters/display';
+import { AmountPad, readAmount } from '@/components/amount-pad';
 import { BottomSheet } from '@/components/bottom-sheet';
 import { PrimaryButton, SecondaryButton } from '@/components/buttons';
 import { CharacterToken } from '@/components/character-token';
@@ -48,6 +49,7 @@ import { PipRow } from '@/components/sheet-blocks/pip-row';
 import { RankShape } from '@/components/sheet-blocks/rank-shape';
 import { ResourceRow } from '@/components/sheet-blocks/resource-row';
 import { SkillRows } from '@/components/sheet-blocks/skill-rows';
+import { PadSwitch } from '@/components/sheet-containers/pad-switch';
 import { ArmorRing } from '@/components/sheet-plate/armor-ring';
 import { CompactSheetPlate } from '@/components/sheet-plate/compact-sheet-plate';
 import { ConditionButton } from '@/components/sheet-plate/condition-button';
@@ -163,6 +165,9 @@ function loadDemoSheets(): DemoSheets | null {
 }
 
 const DEMO_SHEETS = loadDemoSheets();
+
+/** The counters here have no character to save to. */
+const unsaved = () => {};
 
 /** One for each way uses come back. Frame 62's Lay on hands is too big for pips. */
 const NO_SUMMARY_RESOURCES: { name: string; reset_on: ResetOn; uses: number }[] = [
@@ -763,6 +768,7 @@ const ENTRIES: Entry[] = [
                 ].map(({ current, maximum }) => (
                     <Variant key={maximum} label={`${current} of ${maximum}`}>
                         <PipRow
+                            onChange={unsaved}
                             label={`Example with ${maximum}`}
                             current={current}
                             maximum={maximum}
@@ -783,6 +789,7 @@ const ENTRIES: Entry[] = [
                     {({ resources: [resource] }) =>
                         NO_SUMMARY_RESOURCES.map(({ name, reset_on, uses }, index) => (
                             <ResourceRow
+                                onChange={unsaved}
                                 key={name}
                                 name={name}
                                 summary={resourceSummary({ ...resource, summary: null, reset_on })}
@@ -796,17 +803,34 @@ const ENTRIES: Entry[] = [
                 <View style={styles.blocks}>
                     <Block title="No known maximum" headingLevel={3}>
                         <ResourceRow
+                            onChange={unsaved}
                             name="Spell slots"
                             summary="1st level, long rest"
                             current={2}
                             maximum={null}
                         />
                         <ResourceRow
+                            onChange={unsaved}
                             name="Rage"
                             summary="At level 20, long rest"
                             current={6}
                             maximum={null}
                             unlimited
+                            ruled
+                        />
+                        <ResourceRow
+                            onChange={unsaved}
+                            name="Font of magic"
+                            summary="Full, so there's nothing to restore"
+                            current={15}
+                            maximum={15}
+                            failure={{
+                                lead: "That use wasn't saved as spent.",
+                                detail: '15 of 15 are still left.',
+                                action: 'Try again',
+                                onAction: () => {},
+                                announced: false,
+                            }}
                             ruled
                         />
                     </Block>
@@ -815,6 +839,7 @@ const ENTRIES: Entry[] = [
                     {({ resources }) =>
                         resources.map((resource, index) => (
                             <ResourceRow
+                                onChange={unsaved}
                                 key={resource.id}
                                 name={resource.name}
                                 summary={resourceSummary(resource)}
@@ -951,6 +976,20 @@ const ENTRIES: Entry[] = [
                 {({ money }) => <CoinTiles money={money} />}
             </SheetBlocks>
         ),
+    },
+    {
+        name: 'PadSwitch',
+        path: 'src/components/sheet-containers/pad-switch.tsx',
+        description:
+            'A row of choices with one always chosen: tabs on the plate, or radio buttons on a card.',
+        demo: () => <PadSwitchDemo />,
+    },
+    {
+        name: 'AmountPad',
+        path: 'src/components/amount-pad.tsx',
+        description:
+            'Enters an amount and applies it. From 720 wide the amount takes typing. Money and hit points share it.',
+        demo: () => <AmountPadDemo />,
     },
     {
         name: 'NumberTiles',
@@ -1101,6 +1140,46 @@ function SheetBlocks({
                 );
             })}
         </View>
+    );
+}
+
+function PadSwitchDemo() {
+    const [value, setValue] = useState<'gain' | 'spend'>('spend');
+    const shared = {
+        options: [
+            { key: 'gain', label: 'Gain' },
+            { key: 'spend', label: 'Spend' },
+        ],
+        value,
+        onChange: setValue,
+        optionWidth: 40,
+    } as const;
+
+    return (
+        <View style={styles.stack}>
+            <View style={styles.switchPlate}>
+                <PadSwitch {...shared} role="tablist" label="Example tabs" onPlate />
+            </View>
+            <PadSwitch {...shared} role="radiogroup" label="Example radio buttons" />
+        </View>
+    );
+}
+
+function AmountPadDemo() {
+    const [text, setText] = useState('');
+    const amount = readAmount(text);
+
+    return (
+        <AmountPad
+            label="Example amount"
+            text={text}
+            onChangeText={setText}
+            quickAmounts={[1, 2, 5, 10]}
+            note="Nothing is saved from here."
+            problem={amount === null ? 'Enter a whole number.' : null}
+            action={amount ? `Apply ${amount}` : 'Enter an amount'}
+            onApply={amount ? () => setText('') : null}
+        />
     );
 }
 
@@ -1943,6 +2022,10 @@ const styles = StyleSheet.create({
         gap: 18,
         maxWidth: 366,
         marginHorizontal: -12,
+    },
+    switchPlate: {
+        padding: 14,
+        backgroundColor: colors.structural,
     },
     stripDemo: {
         gap: 10,

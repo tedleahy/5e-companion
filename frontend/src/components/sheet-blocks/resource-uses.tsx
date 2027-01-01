@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useImperativeHandle, useRef, type ReactNode, type Ref } from 'react';
+import { Platform, StyleSheet, Text, View, type ViewInstance } from 'react-native';
 
 import { PrintPressable } from '@/components/print-pressable';
 import { VisuallyHidden } from '@/components/visually-hidden';
@@ -7,17 +7,20 @@ import { colors, fonts } from '@/theme';
 
 import { MAX_PIPS, PipRow } from './pip-row';
 
-type ResourceUsesProps = {
-    name: string;
+type Uses = {
     current: number;
     maximum: number | null;
     unlimited: boolean;
 };
 
+type ResourceUsesProps = Uses & {
+    name: string;
+    onChange: (count: number) => void;
+    ref?: Ref<ViewInstance>;
+};
+
 /** Pips need at least one box and enough boxes to show every remaining use. */
-export function hasPips(
-    resource: ResourceUsesProps,
-): resource is ResourceUsesProps & { maximum: number } {
+export function hasPips<T extends Uses>(resource: T): resource is T & { maximum: number } {
     const { current, maximum, unlimited } = resource;
     return (
         !unlimited && maximum !== null && maximum > 0 && maximum <= MAX_PIPS && current <= maximum
@@ -32,9 +35,11 @@ export function hasPips(
  * @param props.current - The uses left. Not shown when they're unlimited.
  * @param props.maximum - The uses there are after resting, or null when that's unknown or unlimited.
  * @param props.unlimited - Whether the uses never run out.
+ * @param props.onChange - Saves a new count, within the limits.
+ * @param props.ref - Set to the row of pips, or to minus. Unlimited uses have no control to set.
  */
 export function ResourceUses(props: ResourceUsesProps) {
-    const { name, current, maximum } = props;
+    const { name, current, maximum, onChange, ref } = props;
     if (props.unlimited) {
         return (
             <Spoken words="Unlimited">
@@ -42,7 +47,12 @@ export function ResourceUses(props: ResourceUsesProps) {
             </Spoken>
         );
     }
-    if (hasPips(props)) return <PipRow label={name} current={current} maximum={props.maximum} />;
+    if (hasPips(props)) {
+        const { maximum: pips } = props;
+        return (
+            <PipRow ref={ref} label={name} current={current} maximum={pips} onChange={onChange} />
+        );
+    }
 
     const count = (
         <Text style={styles.count}>
@@ -52,21 +62,63 @@ export function ResourceUses(props: ResourceUsesProps) {
 
     return (
         <View testID="pool" style={styles.pool}>
-            <Step label={`Spend 1 from ${name}`} sign={'−'} />
+            <Step
+                ref={ref}
+                label={`Spend 1 from ${name}`}
+                sign={'−'}
+                disabled={current === 0}
+                onPress={() => onChange(current - 1)}
+            />
             {maximum === null ? (
                 <Spoken words={`${current} left, maximum unknown`}>{count}</Spoken>
             ) : (
                 count
             )}
-            <Step label={`Restore 1 to ${name}`} sign="+" />
+            <Step
+                label={`Restore 1 to ${name}`}
+                sign="+"
+                disabled={maximum !== null && current >= maximum}
+                onPress={() => onChange(current + 1)}
+            />
         </View>
     );
 }
 
-function Step({ label, sign }: { label: string; sign: string }) {
+type StepProps = {
+    label: string;
+    sign: string;
+    disabled: boolean;
+    onPress: () => void;
+    ref?: Ref<ViewInstance>;
+};
+
+/**
+ * Minus or plus. A disabled one keeps keyboard focus, so spending the last use doesn't drop it to the top
+ * of the page.
+ */
+function Step({ label, sign, disabled, onPress, ref }: StepProps) {
+    const buttonRef = useRef<ViewInstance>(null);
+    useImperativeHandle(ref, () => buttonRef.current!);
+    useEffect(() => {
+        // React Native Web drops `aria-disabled` from a Pressable. Its `disabled` would lose the focus.
+        const button = buttonRef.current as unknown as Partial<Element> | null;
+        if (Platform.OS === 'web') button?.setAttribute?.('aria-disabled', String(disabled));
+    }, [disabled]);
+
     return (
-        <PrintPressable role="button" aria-label={label} depth={3} hitSlop={2} style={styles.step}>
-            <Text allowFontScaling={false} style={styles.sign}>
+        <PrintPressable
+            {...{ ref: buttonRef }}
+            role="button"
+            aria-label={label}
+            aria-disabled={disabled}
+            depth={3}
+            // The card's own color, which doesn't show on it.
+            shadowToken={disabled ? 'card' : undefined}
+            hitSlop={2}
+            onPress={disabled ? undefined : onPress}
+            style={[styles.step, disabled && styles.stepDisabled]}
+        >
+            <Text allowFontScaling={false} style={[styles.sign, disabled && styles.signDisabled]}>
                 {sign}
             </Text>
         </PrintPressable>
@@ -131,9 +183,17 @@ const styles = StyleSheet.create({
         borderWidth: 2,
         borderColor: colors.structural,
     },
+    stepDisabled: {
+        borderColor: colors.rule,
+        // Only touch and the mouse. It still takes focus.
+        pointerEvents: 'none',
+    },
     sign: {
         fontFamily: fonts.bold,
         fontSize: 20,
         color: colors.structural,
+    },
+    signDisabled: {
+        color: colors.dim,
     },
 });

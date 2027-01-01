@@ -537,6 +537,25 @@ it('clicks a matching control and checks the revealed state', async () => {
     );
 });
 
+it("presses a key on a control that a script's click doesn't change", async () => {
+    const violations = await check(
+        `<div role="spinbutton" tabindex="0" aria-label="Slots" id="slots">2</div>
+        <div id="result"></div>
+        <script>
+            document.getElementById('slots').addEventListener('keydown', ({ key, isTrusted }) => {
+                if (key !== 'ArrowDown' || !isTrusted) return;
+                document.getElementById('result').innerHTML =
+                    '<button style="width: 40px; height: 40px">Spent</button>';
+            });
+        </script>`,
+        { click: { selector: '#slots', key: 'ArrowDown', shows: 'Spent' } },
+    );
+
+    expect(violations).toContainEqual(
+        expect.objectContaining({ page, width, rule: 'hit-area', name: 'Spent' }),
+    );
+});
+
 it('scrolls a container into a scrolled state without growing it back out of view', async () => {
     const violations = await check(
         `<div id="scroller" style="height: 300px; overflow-y: auto">
@@ -567,6 +586,34 @@ it('scrolls a container into a scrolled state without growing it back out of vie
 
     expect(violations).toContainEqual(
         expect.objectContaining({ page, width, rule: 'hit-area', name: 'Back' }),
+    );
+});
+
+it('makes several clicks in order, waiting for each result', async () => {
+    const violations = await check(
+        `<button id="open" style="width: 44px; height: 44px">Open</button>
+        <div id="result"></div>
+        <script>
+            const result = document.getElementById('result');
+            document.getElementById('open').addEventListener('click', () => {
+                setTimeout(() => {
+                    result.innerHTML = '<button id="save">Save</button>';
+                    document.getElementById('save').addEventListener('click', () => {
+                        result.innerHTML = '<p>Saved</p><button></button>';
+                    });
+                }, 100);
+            });
+        </script>`,
+        {
+            click: [
+                { selector: '#open', waitFor: '#save' },
+                { selector: '#save', shows: 'Saved' },
+            ],
+        },
+    );
+
+    expect(violations).toContainEqual(
+        expect.objectContaining({ page, width, rule: 'button-name' }),
     );
 });
 

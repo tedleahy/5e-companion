@@ -24,8 +24,8 @@ type PrintPressableProps = Omit<PressableProps, 'style' | 'children' | 'hitSlop'
 
 /**
  * A pressable printed surface with an offset shadow. Pressing it sinks it onto its shadow: it moves
- * by the shadow's offset and the shadow goes. On web, focusing it from the keyboard draws an
- * outline around it.
+ * by the shadow's offset and the shadow goes. A disabled one has no shadow. On web, focusing it from
+ * the keyboard draws an outline around it.
  *
  * React Native Web ignores `hitSlop` on `Pressable`, so on web a `HitArea` reaches past the edges
  * instead.
@@ -71,7 +71,7 @@ export function PrintPressable({
                 style,
                 pressed
                     ? { transform: [{ translateX: depth }, { translateY: depth }] }
-                    : { boxShadow: offsetShadow(depth, shadowToken) },
+                    : !props.disabled && { boxShadow: offsetShadow(depth, shadowToken) },
                 focusVisible && (onPlate ? focusRings.plate : focusRings.card),
             ]}
         >

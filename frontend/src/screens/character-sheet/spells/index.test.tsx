@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { fireEvent, screen, within } from '@testing-library/react-native';
 import { AccessibilityInfo, Platform } from 'react-native';
 
 import type { CharacterSheet } from '@/api/character-sheet';
+import { renderWithQuery } from '@/test-utils/render-with-query';
 import { blocks, headings, texts } from '@/test-utils/sheet-queries';
 import { loadSheetFixture } from '@/test-utils/sheet-fixtures';
 import { setFontScale, setWindow } from '@/test-utils/window';
@@ -45,7 +46,7 @@ const BRENNA_CARDS = [
 
 describe('SpellsTab', () => {
     it("shows Brenna's casting cards, find field and spell blocks as frame 3 does", async () => {
-        await render(<SpellsTab sheet={loadSheetFixture('brenna')} />);
+        await renderWithQuery(<SpellsTab sheet={loadSheetFixture('brenna')} />);
 
         expect(headings()).toEqual([
             ['Pact magic', 2],
@@ -106,7 +107,7 @@ describe('SpellsTab', () => {
     });
 
     it("shows Alarra's Cleric card, spell slots block and prepared spells as frame 8 does", async () => {
-        await render(<SpellsTab sheet={loadSheetFixture('alarra')} />);
+        await renderWithQuery(<SpellsTab sheet={loadSheetFixture('alarra')} />);
 
         expect(headings()).toEqual([
             ['Cleric', 2],
@@ -204,7 +205,7 @@ describe('SpellsTab', () => {
     });
 
     it("hides Vesper's unprepared spellbook spells and omits the always-prepared subtitle", async () => {
-        await render(<SpellsTab sheet={loadSheetFixture('vesper')} />);
+        await renderWithQuery(<SpellsTab sheet={loadSheetFixture('vesper')} />);
 
         const wizardCard = screen.getByTestId('casting-card');
         expect(texts(wizardCard)).toEqual([
@@ -247,7 +248,7 @@ describe('SpellsTab', () => {
     });
 
     it("rules every slot row and spell row except each block's first", async () => {
-        await render(<SpellsTab sheet={loadSheetFixture('alarra')} />);
+        await renderWithQuery(<SpellsTab sheet={loadSheetFixture('alarra')} />);
         const [slotsBlock, cantripsBlock] = screen.getAllByTestId('block');
         const ruled = { borderTopWidth: 1.5 };
 
@@ -278,7 +279,7 @@ describe('SpellsTab', () => {
                 resource_ids: [],
             },
         ];
-        await render(<SpellsTab sheet={sheet} />);
+        await renderWithQuery(<SpellsTab sheet={sheet} />);
 
         const tiles = within(screen.getByTestId('casting-card'))
             .getAllByTestId('number-tile')
@@ -305,7 +306,7 @@ describe('SpellsTab', () => {
                 resource_ids: [],
             },
         ];
-        await render(<SpellsTab sheet={sheet} />);
+        await renderWithQuery(<SpellsTab sheet={sheet} />);
 
         const [clericCard, druidCard] = screen.getAllByTestId('casting-card');
         expect(texts(clericCard)).toContain('4 prepared');
@@ -375,7 +376,7 @@ describe('SpellsTab', () => {
                 resource_ids: ['card-named-plural', 'card-named-unlimited'],
             },
         ];
-        await render(<SpellsTab sheet={sheet} />);
+        await renderWithQuery(<SpellsTab sheet={sheet} />);
 
         const [pactCard, featCard] = screen.getAllByTestId('casting-card');
         expect(texts(pactCard)).toEqual([
@@ -404,7 +405,7 @@ describe('SpellsTab', () => {
     it('omits zero-maximum pools from cards, slot blocks and spell level notes', async () => {
         const sheet = loadSheetFixture('brenna');
         const resources = sheet.resources.map((row) => ({ ...row, maximum: 0 }));
-        await render(<SpellsTab sheet={{ ...sheet, resources }} />);
+        await renderWithQuery(<SpellsTab sheet={{ ...sheet, resources }} />);
 
         expect(screen.queryByTestId('resource-row')).toBeNull();
 
@@ -427,7 +428,7 @@ describe('SpellsTab', () => {
             { ...second, current: 0, maximum: null, unlimited: true, reset_on: 'long_rest' },
             { ...third, current: 0, maximum: 3, unlimited: false, reset_on: 'long_rest' },
         ];
-        await render(<SpellsTab sheet={sheet} />);
+        await renderWithQuery(<SpellsTab sheet={sheet} />);
 
         expect(blocks()['Spell slots']).toEqual([
             'Short rest',
@@ -506,7 +507,7 @@ describe('SpellsTab', () => {
                 ],
             },
         ];
-        await render(<SpellsTab sheet={sheet} />);
+        await renderWithQuery(<SpellsTab sheet={sheet} />);
 
         expect(Object.keys(blocks())).toEqual([
             'Spell slots',
@@ -530,7 +531,7 @@ describe('SpellsTab', () => {
                 paths: spell.paths.map((path) => ({ ...path, prepared: false })),
             })),
         };
-        await render(<SpellsTab sheet={castingOnly} />);
+        await renderWithQuery(<SpellsTab sheet={castingOnly} />);
 
         expect(screen.getAllByTestId('casting-card')).toHaveLength(1);
 
@@ -553,7 +554,7 @@ describe('SpellsTab', () => {
     });
 
     it('filters spells live case-insensitively, updates Pact notes, clears search and shows a no-matches message', async () => {
-        await render(<SpellsTab sheet={loadSheetFixture('brenna')} />);
+        await renderWithQuery(<SpellsTab sheet={loadSheetFixture('brenna')} />);
         const input = screen.getByLabelText('Find a spell');
 
         expect(screen.queryByRole('button', { name: 'Clear search' })).toBeNull();
@@ -595,7 +596,7 @@ describe('SpellsTab', () => {
         const sheet = loadSheetFixture('brenna');
         const [cleric] = loadSheetFixture('alarra').spellcasting;
         sheet.spellcasting = [sheet.spellcasting[0], { ...cleric, resource_ids: [] }];
-        await render(<SpellsTab sheet={sheet} />);
+        await renderWithQuery(<SpellsTab sheet={sheet} />);
 
         const input = screen.getByLabelText('Find a prepared spell');
         expect(input).toHaveProp('placeholder', 'Find a prepared spell');
@@ -607,7 +608,7 @@ describe('SpellsTab', () => {
 
     it('tells native screen readers when nothing matches', async () => {
         const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
-        await render(<SpellsTab sheet={loadSheetFixture('brenna')} />);
+        await renderWithQuery(<SpellsTab sheet={loadSheetFixture('brenna')} />);
 
         await fireEvent.changeText(screen.getByLabelText('Find a spell'), 'zzz');
 
@@ -616,7 +617,7 @@ describe('SpellsTab', () => {
 
     it('keeps a live region mounted on the web, so the no-match message is read', async () => {
         jest.replaceProperty(Platform, 'OS', 'web');
-        await render(<SpellsTab sheet={loadSheetFixture('brenna')} />);
+        await renderWithQuery(<SpellsTab sheet={loadSheetFixture('brenna')} />);
         const region = screen.getByRole('status');
 
         expect(region).toHaveTextContent('');
@@ -635,7 +636,7 @@ describe('SpellsTab', () => {
     });
 
     it('resets the find field when switching to another character, and back', async () => {
-        await render(<SpellsTab sheet={loadSheetFixture('brenna')} />);
+        await renderWithQuery(<SpellsTab sheet={loadSheetFixture('brenna')} />);
         await fireEvent.changeText(screen.getByLabelText('Find a spell'), 'fire');
 
         expect(Object.keys(blocks())).toEqual(['3rd level']);
@@ -682,7 +683,7 @@ function threeCastingCards(): CharacterSheet {
 describe('SpellsTab beside Play', () => {
     it.each(WIDE)('keeps card counters but no slot block in a %i-point window', async (width) => {
         await setWindow({ width });
-        await render(<SpellsTab sheet={loadSheetFixture('brenna')} />);
+        await renderWithQuery(<SpellsTab sheet={loadSheetFixture('brenna')} />);
 
         expect(screen.getAllByTestId('casting-card').map(texts)).toEqual(BRENNA_CARDS);
 
@@ -716,7 +717,7 @@ describe('SpellsTab beside Play', () => {
     });
 
     it('drops and restores the slot block as the window crosses 720, keeping the search', async () => {
-        await render(<SpellsTab sheet={loadSheetFixture('alarra')} />);
+        await renderWithQuery(<SpellsTab sheet={loadSheetFixture('alarra')} />);
         await fireEvent.changeText(screen.getByLabelText('Find a prepared spell'), 'bless');
 
         expect(Object.keys(blocks())).toEqual(['Spell slots', '1st level']);
@@ -733,7 +734,7 @@ describe('SpellsTab beside Play', () => {
     });
 
     it('puts casting cards side by side from 1024, and stacks them below it', async () => {
-        await render(<SpellsTab sheet={loadSheetFixture('brenna')} />);
+        await renderWithQuery(<SpellsTab sheet={loadSheetFixture('brenna')} />);
         const cards = () => screen.getByTestId('casting-cards');
 
         // The phone the test starts on.
@@ -755,7 +756,7 @@ describe('SpellsTab beside Play', () => {
 
     it('gives an odd last card its whole row and the layout of a card on its own', async () => {
         await setWindow({ width: 1280 });
-        await render(<SpellsTab sheet={threeCastingCards()} />);
+        await renderWithQuery(<SpellsTab sheet={threeCastingCards()} />);
         const cards = screen.getAllByTestId('casting-card');
         const lines = cards.map((card) => texts(within(card).getByTestId('resource-line')));
 
@@ -774,7 +775,7 @@ describe('SpellsTab beside Play', () => {
 
     it('stacks casting cards again when enlarged text needs the width', async () => {
         await setWindow({ width: 1440, fontScale: 1.3 });
-        await render(<SpellsTab sheet={loadSheetFixture('brenna')} />);
+        await renderWithQuery(<SpellsTab sheet={loadSheetFixture('brenna')} />);
 
         expect(screen.getByTestId('casting-cards')).toHaveStyle({ flexDirection: 'row' });
 
@@ -785,7 +786,7 @@ describe('SpellsTab beside Play', () => {
 
     it('gives a hint its own line only in a card that shares its row', async () => {
         const brenna = loadSheetFixture('brenna');
-        await render(<SpellsTab sheet={brenna} />);
+        await renderWithQuery(<SpellsTab sheet={brenna} />);
         const lines = () => screen.getAllByTestId('resource-line').map(texts);
         const besideUses = [
             ['Two slots', 'Always cast at 3rd level, short rest'],
@@ -810,7 +811,7 @@ describe('SpellsTab beside Play', () => {
 
     it('puts Change under the prepared total only in a card that shares its row', async () => {
         await setWindow({ width: 1280 });
-        await render(<SpellsTab sheet={loadSheetFixture('alarra')} />);
+        await renderWithQuery(<SpellsTab sheet={loadSheetFixture('alarra')} />);
         const preparation = () => screen.getByTestId('preparation-row');
 
         expect(preparation()).toHaveStyle({ flexDirection: 'row' });
