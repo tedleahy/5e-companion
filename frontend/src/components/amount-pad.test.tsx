@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { useState, type ReactElement } from 'react';
-import { Text, type ViewProps } from 'react-native';
+import { Platform, Text, type ViewProps } from 'react-native';
 
 import { setWindow } from '@/test-utils/window';
 
@@ -151,6 +151,28 @@ describe('AmountPad', () => {
         expect(focusView).toHaveBeenCalledTimes(1);
 
         expect(onApply).toHaveBeenCalledTimes(4);
+    });
+
+    it.each<[string, typeof Platform.OS, number, number, boolean]>([
+        ['a phone on its side', 'android', 820, 360, false],
+        ['an iPhone on its side', 'ios', 932, 430, false],
+        ['a tablet on its side', 'android', 1180, 820, true],
+        ['a short browser window', 'web', 1280, 430, true],
+    ])('on %s, opens a keyboard only with room for it', async (_name, os, width, height, types) => {
+        const platform = jest.replaceProperty(Platform, 'OS', os);
+        await setWindow({ width, height });
+        await render(<DamagePad start="2" />);
+
+        expect(screen.queryAllByLabelText('Damage amount')).toHaveLength(types ? 1 : 0);
+
+        // Without the field, the other controls still reach any amount.
+        await press('5 more');
+        await press('One more');
+        await press('Apply 8 damage');
+
+        expect(onApply).toHaveBeenCalledWith(8);
+
+        platform.restore();
     });
 
     it('keeps enlarged numbers and signs inside their boxes', async () => {

@@ -1,5 +1,13 @@
 import { useRef, useState, type ReactNode, type RefObject } from 'react';
-import { Platform, StyleSheet, Text, TextInput, View, type ViewInstance } from 'react-native';
+import {
+    Platform,
+    StyleSheet,
+    Text,
+    TextInput,
+    useWindowDimensions,
+    View,
+    type ViewInstance,
+} from 'react-native';
 
 import { useBreakpoint } from '@/hooks/use-breakpoint';
 import { useTextScale } from '@/hooks/use-text-scale';
@@ -41,7 +49,8 @@ type AmountPadProps = {
 /**
  * The controls for entering an amount and applying it: a stepper, quick amounts that add up, a line
  * saying what will happen, and the action. From 720 points wide the amount is also a field, where Enter
- * applies it. An amount that `readAmount` can't read is never applied. Stepping down to 0 clears it.
+ * applies it, except in an app window too short for a keyboard. An amount that `readAmount` can't read
+ * is never applied. Stepping down to 0 clears it.
  *
  * @param props.ref - Set to the first quick amount, to give focus to when something beside the pad goes.
  * @param props.label - The field's name for screen readers, such as `Gold amount`.
@@ -143,14 +152,17 @@ type AmountProps = Pick<AmountPadProps, 'label' | 'text' | 'onChangeText'> & {
     onSubmit: () => void;
 };
 
-/** The number itself: plain text on a phone, and a field from 720 points wide. */
+/** The number itself: plain text on a phone, whichever way up, and a field from 720 points wide. */
 function Amount({ label, text, onChangeText, onSubmit }: AmountProps) {
     const isPhone = useBreakpoint() === 'phone';
+    const { height } = useWindowDimensions();
+    // On a phone on its side, the keyboard would cover the whole pad.
+    const hasKeyboardRoom = Platform.OS === 'web' || height >= MIN_KEYBOARD_HEIGHT;
     const [focused, setFocused] = useState(false);
     // Six digits still fit between the steppers on a 360-wide phone.
     const fontSize = NUMBER_SIZE * useTextScale(1.25);
 
-    if (isPhone) {
+    if (isPhone || !hasKeyboardRoom) {
         return (
             <Text
                 allowFontScaling={false}
@@ -184,6 +196,9 @@ function Amount({ label, text, onChangeText, onSubmit }: AmountProps) {
         </View>
     );
 }
+
+/** The height in points under which the sheet's plate is one row, and a phone is on its side. */
+const MIN_KEYBOARD_HEIGHT = 480;
 
 const NUMBER_SIZE = 36;
 /** Brings a 38-point quick amount up to 44, measured from inside its border on the web. */
