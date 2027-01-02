@@ -1,6 +1,6 @@
 const { ALL_WIDTHS, NARROWEST } = require('../widths');
 
-/** The example sheet with one of its stand-in pads open, checking only the pad. */
+/** The example sheet with one of its pads open, checking only the pad. */
 const openPad = (container, control, page) => ({
     name: `${container} on the sheet`,
     route: '/component-library?section=SheetSurface:live',

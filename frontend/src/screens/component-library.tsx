@@ -1143,7 +1143,7 @@ const ENTRIES: Entry[] = [
         name: 'SheetSurface',
         path: 'src/components/sheet-containers/sheet-surface.tsx',
         description:
-            'Picks the container for a pad on the sheet. The example is a whole sheet with the real pads, and a stand-in for Rest.',
+            'Picks the container for a pad on the sheet. The example is a whole sheet with the real pads.',
         demo: () => (
             <Link href="/component-library?section=SheetSurface:live" asChild>
                 <SecondaryButton size="medium" role="link" label="Open the example sheet" />
@@ -1797,7 +1797,7 @@ function parseContainerPreview(
  *
  * @param props.section - One component name from `ENTRIES`, a comma-separated list of names, or a
  *   `BottomSheet:<kind>` / `SidePanel:<kind>` preview token. `SheetSurface:live` is a whole sheet with
- *   a stand-in for Rest. Shows all when unset.
+ *   its real pads. Shows all when unset.
  */
 export function ComponentLibrary({ section }: { section?: string }) {
     const isPhone = useBreakpoint() === 'phone';

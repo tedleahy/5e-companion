@@ -1,4 +1,5 @@
 const brenna = require('../../contracts/character-sheet/brenna.json');
+const rests = require('../../contracts/character-sheet/writes/rest.json');
 const { withBrowser } = require('./a11y/check-pages');
 const { arrivalTest, countersTest, notesTest, resizeTest, smokeTest } = require('./sheet-smoke');
 const { overlayTest } = require('./overlay-smoke');
@@ -20,12 +21,22 @@ const summary = {
     hit_points: brenna.hit_points,
 };
 
-/** Answers the list with Brenna alone, and her sheet by id, so no Rails server is needed. */
+/** Two of Brenna's hit dice, without a roll. */
+const { preview } = rests.find(
+    ({ name }) => name === 'a short rest can be previewed on an estimate but not taken on one',
+);
+
+/**
+ * Answers the list with Brenna alone, her sheet by id, and every rest with the same preview, so no Rails
+ * server is needed.
+ */
 function reply(url) {
     if (url.pathname === '/api/v1/characters') {
         return { status: 200, body: { characters: [summary], drafts: [] } };
     }
     if (url.pathname === `/api/v1/characters/${BRENNA_ID}`) return { status: 200, body: sheet };
+
+    if (url.pathname.endsWith('/rest/preview')) return { status: 200, body: preview };
 
     return { status: 404, body: { error: { code: 'not_found', message: 'Not found' } } };
 }
