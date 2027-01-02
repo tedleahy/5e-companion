@@ -1,4 +1,4 @@
-import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import type { ReactNode } from 'react';
 
 import type { LongRestPreview, RestChange, RestUnchanged } from '@/api/character-sheet-writes';
@@ -6,8 +6,9 @@ import { sameApartFromVersion } from '@/api/characters';
 import { Mark } from '@/components/marks';
 import { Block, GroupLabel } from '@/components/sheet-blocks/block';
 import type { Rest } from '@/hooks/use-rest';
-import { colors, fonts, typography } from '@/theme';
+import { colors, fonts } from '@/theme';
 
+import { Row } from './row';
 import { startOfRow } from './sheet-changes';
 import { StepPair } from './step-pair';
 import { restStyles } from './styles';
@@ -44,7 +45,7 @@ export function WhatChanges({ rest, onFocusLost }: { rest: Rest; onFocusLost: ()
                     </Value>
                 );
                 return (
-                    <Row key={rowKey(change)} {...change} first={index === 0}>
+                    <Row testID="rest-row" key={rowKey(change)} {...change} first={index === 0}>
                         <WasMark row={change} rest={rest} />
                         {pool ? (
                             <SplitSteps
@@ -62,7 +63,12 @@ export function WhatChanges({ rest, onFocusLost }: { rest: Rest; onFocusLost: ()
                 );
             })}
             {ends.map((effect, index) => (
-                <Row key={effect.effect_id} {...effect} first={changes.length + index === 0}>
+                <Row
+                    testID="rest-row"
+                    key={effect.effect_id}
+                    {...effect}
+                    first={changes.length + index === 0}
+                >
                     <Mark tone="conc" label="Ends" />
                 </Row>
             ))}
@@ -77,7 +83,7 @@ export function WhatChanges({ rest, onFocusLost }: { rest: Rest; onFocusLost: ()
                 <GroupLabel>{isLong ? 'Not on this rest' : 'Not on a short rest'}</GroupLabel>
             )}
             {unchanged.map((row) => (
-                <Row key={row.effect_id ?? rowKey(row)} {...row}>
+                <Row testID="rest-row" key={row.effect_id ?? rowKey(row)} {...row}>
                     <WasMark row={row} rest={rest} />
                     {row.current === null ? (
                         <Mark tone="conc" label="Active" />
@@ -147,53 +153,11 @@ function SplitSteps({ rest, pools, pool, onFocusLost, children }: SplitStepsProp
     );
 }
 
-type RowProps = { name: string; detail: string; first?: boolean; children: ReactNode };
-
-/** One row: a name over its detail, and a value, marks or a stepper at the right. */
-function Row({ name, detail, first = false, children }: RowProps) {
-    const { fontScale } = useWindowDimensions();
-    return (
-        <View testID="rest-row" style={[styles.row, first ? styles.firstRow : styles.ruled]}>
-            <View style={[styles.text, { flexBasis: TEXT_WIDTH * fontScale }]}>
-                <Text style={[typography.rowName, styles.name]}>{name}</Text>
-                <Text style={[typography.rowSummary, styles.detail]}>{detail}</Text>
-            </View>
-            <View style={styles.end}>{children}</View>
-        </View>
-    );
-}
-
 function Value({ children }: { children: ReactNode }) {
     return <Text style={styles.value}>{children}</Text>;
 }
 
-/** The least room a row's text gets beside its value, at normal text size, in points. */
-const TEXT_WIDTH = 120;
-
 const styles = StyleSheet.create({
-    // Enlarged text drops the value under the text.
-    row: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        columnGap: 10,
-        rowGap: 6,
-        paddingVertical: 9,
-    },
-    firstRow: { paddingTop: 0 },
-    ruled: { borderTopWidth: 1.5, borderTopColor: colors.rule },
-    // It can't shrink, because Android then ignores its basis and squeezes the text instead.
-    text: { flexGrow: 1, flexShrink: 0, maxWidth: '100%' },
-    name: { color: colors.text },
-    detail: { marginTop: 1, color: colors.dim },
-    end: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        justifyContent: 'flex-end',
-        gap: 10,
-        marginLeft: 'auto',
-    },
     value: { fontFamily: fonts.bold, fontSize: 14, color: colors.structural },
     was: { fontFamily: fonts.medium, color: colors.dim },
     splitNote: { marginTop: 4 },

@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 
 import type { CharacterSheet } from '@/api/character-sheet';
-import type { RestPreview, ShortRestPreview } from '@/api/character-sheet-writes';
+import type { HitDiceSpend, RestPreview, ShortRestPreview } from '@/api/character-sheet-writes';
 import { characterSheetQueryKey } from '@/api/characters';
 import { holdRequests, stopHoldingRequests, type HeldRequest } from '@/test-utils/held-requests';
 import { createTestQueryClient, renderWithQuery } from '@/test-utils/render-with-query';
@@ -45,6 +45,7 @@ export function sheetWith(
 export const example = (name: string) =>
     loadWriteExamples('rest').find((one) => one.name === name)!;
 
+export const STAGED = 'a staged roll of 6 and 5 heals to the maximum';
 export const ESTIMATE = 'a short rest can be previewed on an estimate but not taken on one';
 export const DEFAULT_SPLIT = 'the default split restores the largest dice first';
 export const OTHER_SPLIT = 'the player can split the recovery another way';
@@ -68,6 +69,30 @@ export function withoutDice(lock_version = 0): ShortRestPreview {
         changes: estimate.changes.filter(({ kind }) => kind === 'resource'),
         needs: [],
         spending: { ...estimate.spending, spends: [] },
+    };
+}
+
+/**
+ * A short rest's preview with some spends, whose healing isn't worked out. The rows are the estimate's.
+ *
+ * @param hit_dice - The spends, as the app sent them. Any without a roll count as estimates.
+ * @param pools - Brenna's pool by default.
+ */
+export function previewSpending(
+    hit_dice: HitDiceSpend[],
+    pools = withoutDice().spending.pools,
+    lock_version = 0,
+): ShortRestPreview {
+    const spends = hit_dice.map(({ resource_id, count, faces, total }) => {
+        const estimated = faces === null && total === null;
+        const modifier = count * pools.find((one) => one.resource_id === resource_id)!.modifier;
+        const dice = faces?.reduce((sum, face) => sum + face, 0) ?? total ?? 0;
+        return { resource_id, count, modifier, healing: dice + modifier, estimated };
+    });
+    return {
+        ...(previewOf(ESTIMATE, lock_version) as ShortRestPreview),
+        needs: spends.some(({ estimated }) => estimated) ? ['hit_dice_rolls'] : [],
+        spending: { pools, spends },
     };
 }
 
@@ -97,11 +122,22 @@ export async function openLongRest(name: string, width?: number) {
     return view;
 }
 
-export const isOpen = () =>
-    screen.queryAllByLabelText('Rest').some(({ props }) => props.role === 'dialog');
+const findDialog = (name: string) =>
+    screen.queryAllByLabelText(name).find(({ props }) => props.role === 'dialog');
+export const isOpen = () => findDialog('Rest') !== undefined;
 /** What's in the open pad. The button that opened it has the same name. */
-export const inPad = () =>
-    within(screen.getAllByLabelText('Rest').find(({ props }) => props.role === 'dialog')!);
+export const inPad = () => within(findDialog('Rest')!);
+export const isRolling = () => findDialog('Spend hit dice') !== undefined;
+/** What's in the roll that's open over Rest. */
+export const inRoll = () => within(findDialog('Spend hit dice')!);
+/** Presses a button in the open roll. */
+export const pressRoll = async (name: string | RegExp) =>
+    fireEvent.press(inRoll().getByRole('button', { name }));
+/** Makes the app's next dice land on these faces, all with this many sides. */
+export function rollNext(sides: number, ...faces: number[]) {
+    const random = jest.spyOn(Math, 'random');
+    for (const face of faces) random.mockReturnValueOnce((face - 1) / sides);
+}
 export const button = (name: string | RegExp) => inPad().getByRole('button', { name });
 export const press = async (name: string | RegExp) => fireEvent.press(button(name));
 export const choose = async (name: string) => fireEvent.press(inPad().getByRole('tab', { name }));

@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 
+const { resources } = require('../../contracts/character-sheet/brenna.json');
 const {
     assertFocus,
     changeSheet,
@@ -379,8 +380,9 @@ async function checkFocusReturned(tab, origin) {
     // goes in again.
     await openExampleSheet(tab, origin, 820);
     await openFrom(tab, plateControl('rest'), 'Rest');
-    await press(tab, 'Roll 2d8');
-    await assertOpen(tab, 'Roll', 'opened from Rest');
+    await chooseDice(tab);
+    await press(tab, 'I rolled');
+    await assertOpen(tab, 'Spend hit dice', 'opened from Rest');
     await openFrom(tab, plateControl('condition'), 'Status');
     await openFrom(tab, plateStatus('inspiration'), 'Status');
 
@@ -414,42 +416,89 @@ async function checkShortPush(tab, origin) {
     }
 }
 
+/** Chooses some of Brenna's hit dice in Rest. The fake API previews two, which is enough to roll any. */
+async function chooseDice(tab, dice = 2) {
+    for (let count = 0; count < dice; count += 1) {
+        await tab.evaluate(`${field('One more')}.focus()`);
+        await pressKey(tab, 'Enter');
+    }
+    const roll = button(`Roll ${dice}d8 + ${2 * dice}`);
+    await waitUntil(tab, `Boolean(${roll})`, 'The dice never offered a roll');
+}
+
 /** A pad opened from a pad closes first, and leaves the one under it as it was. */
 async function checkNested(tab, origin) {
+    const ROLL = 'Spend hit dice';
+    const change = field('Change 2d8 + 4, rolled 5 and 6');
     for (const width of [390, 820]) {
         // Short enough for Rest to scroll.
         await openExampleSheet(tab, origin, width, 500);
         await openFrom(tab, plateControl('rest'), 'Rest');
-        const body = `document.querySelector('[data-testid="surface-body"]')`;
-        // Little enough to leave the button in view, which focusing it would otherwise scroll to.
-        await tab.evaluate(`${body}.scrollTop = 10`);
-        await press(tab, 'Roll 2d8');
-        await assertOpen(tab, 'Roll', `opened from Rest at ${width}`);
+        await chooseDice(tab);
+        await press(tab, 'I rolled');
+        await assertOpen(tab, ROLL, `opened from Rest at ${width}`);
         await assertFocus(tab, `${TOP}.contains(document.activeElement)`);
-        await press(tab, 'Use this roll');
-        await assertOpen(tab, 'Rest', 'the roll closes');
-        await assertFocus(tab, `document.activeElement === ${button('Roll 2d8')}`);
-        assert.ok(
-            await tab.evaluate(`${TOP}.innerText.includes('Rolled 11')`),
-            'The roll was lost',
-        );
-        assert.equal(await tab.evaluate(`${body}.scrollTop`), 10, 'Rest must stay where it was');
 
         // What's entered in it stays through a resize, and closing it gives focus back.
-        await press(tab, 'Roll 2d8');
-        await assertOpen(tab, 'Roll', `opened again at ${width}`);
-        await tab.evaluate(`${field('Total')}.select()`);
-        await tab.send('Input.insertText', { text: '9' });
+        await press(tab, '5');
         for (const other of [width === 390 ? 820 : 390, width]) {
-            await resizeOpen(tab, 'Roll', other);
-            assert.equal(await tab.evaluate(`${field('Total')}.value`), '9');
+            await resizeOpen(tab, ROLL, other, 500);
+            assert.ok(
+                await tab.evaluate(`${TOP}.innerText.includes('5 + ? + 4')`),
+                `The first die was lost at ${other}`,
+            );
         }
         await pressKey(tab, 'Escape');
-        await assertOpen(tab, 'Rest', 'Escape closes Roll');
-        await assertFocus(tab, `document.activeElement === ${button('Roll 2d8')}`);
+        await assertOpen(tab, 'Rest', 'Escape closes the roll');
+        await assertFocus(tab, `document.activeElement === ${button('I rolled')}`);
+
+        const body = `document.querySelector('[data-testid="surface-body"]')`;
+        // From the button's own focus, because giving it back would otherwise scroll there.
+        await tab.evaluate(`${button('I rolled')}.focus(); ${body}.scrollTop += 10`);
+        const place = await tab.evaluate(`${body}.scrollTop`);
+        assert.ok(place >= 10, `Rest must scroll at ${width}, to have a place to lose`);
+        await pressKey(tab, 'Enter');
+        await assertOpen(tab, ROLL, `opened again at ${width}`);
+        await pressKey(tab, 'Escape');
+        await assertOpen(tab, 'Rest', 'Escape closes the roll again');
+        await assertFocus(tab, `document.activeElement === ${button('I rolled')}`);
+        assert.equal(await tab.evaluate(`${body}.scrollTop`), place, 'Rest must stay where it was');
+
+        // Accepting it puts Change where the button was.
+        await press(tab, 'I rolled');
+        await assertOpen(tab, ROLL, `opened to accept at ${width}`);
+        await press(tab, '5');
+        await press(tab, '6');
+        await press(tab, 'Use this roll');
+        await assertOpen(tab, 'Rest', 'the roll is accepted');
+        await assertFocus(tab, `document.activeElement === ${change}`);
+        for (const other of [width === 390 ? 820 : 390, width]) {
+            await resizeOpen(tab, 'Rest', other, 500);
+            assert.ok(await tab.evaluate(`Boolean(${change})`), `The roll was lost at ${other}`);
+        }
         await closeWithEscape(tab);
         await assertFocus(tab, `document.activeElement === ${plateControl('rest')}`);
     }
+
+    // Five dice are one total. On a phone its field goes, and focus has to stay in the roll.
+    await setSize(tab, 820, 900);
+    await openPage(tab, `${origin}/characters/4`);
+    await waitUntil(tab, `Boolean(${plateControl('rest')})`, 'The sheet never showed');
+    await changeSheet(tab, {
+        resources: resources.map((one) => (one.kind === 'hit_dice' ? { ...one, current: 5 } : one)),
+    });
+    await openFrom(tab, plateControl('rest'), 'Rest');
+    await chooseDice(tab, 5);
+    await press(tab, 'I rolled');
+    await assertOpen(tab, ROLL, 'opened for five dice');
+    await tab.evaluate(`${field('Total of 5d8')}.focus()`);
+    await tab.send('Input.insertText', { text: '27' });
+    await resizeOpen(tab, ROLL, 390);
+    assert.ok(
+        await tab.evaluate(`${TOP}.innerText.includes('27 + 10 = 37')`),
+        'The total was lost',
+    );
+    await assertFocus(tab, `document.activeElement.textContent === '1'`);
 }
 
 /** The money pad on the real sheet: its switch, typed amounts, and what it keeps and gives back. */

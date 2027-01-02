@@ -31,10 +31,23 @@ async function open(width: number, sheet = BRENNA) {
 
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const press = async (name: string | RegExp) => fireEvent.press(button(name));
+/** Opens a roll over Rest, for the two dice the fake API previews. */
+async function openRoll() {
+    await press('One more');
+    await press('One more');
+    await settle();
+    await press('I rolled');
+}
+/** Enters both dice and accepts them. */
+async function acceptRoll() {
+    await press('6');
+    await press('5');
+    await press('Use this roll');
+}
 /** The open surfaces that can be reached, innermost last. */
 const dialogs = () =>
     screen
-        .queryAllByLabelText(/^(Hit points|Status|Rest|Roll)$/)
+        .queryAllByLabelText(/^(Hit points|Status|Rest|Spend hit dice)$/)
         .filter(({ props }) => props.role === 'dialog');
 const surfaces = () => dialogs().map(({ props }) => props['aria-label']);
 /** Reports that the phone's modal on top has opened, as Android and iOS do. */
@@ -156,6 +169,7 @@ describe('opening a surface', () => {
         await setWindow({ height });
         await open(width);
         await press('Rest');
+        await settle();
         const header = within(screen.getByTestId('surface-header'));
 
         expect(header.getByRole('button', { name: 'Back' })).toBeOnTheScreen();
@@ -226,7 +240,7 @@ describe('the side panel', () => {
 
         expect(dialogs()[0]).toHaveStyle({ top });
 
-        expect(screen.queryAllByRole('tab')).toHaveLength(width === 820 ? 4 : 0);
+        expect(screen.queryAllByTestId(/^sheet-tab-/)).toHaveLength(width === 820 ? 4 : 0);
     });
 
     it('covers the last column and no other', async () => {
@@ -338,13 +352,17 @@ describe('a resize with a surface open', () => {
 
         await press('Rest');
         await showModal();
-        await press('Roll 2d8');
-        await fireEvent.changeText(screen.getByLabelText('Total'), '9');
+        await openRoll();
+        await press('6');
+        // Not the one it would move on to.
+        await press('First die, 6, d8');
         await setWindow({ width: 820 });
 
-        expect(surfaces()).toEqual(['Roll']);
+        expect(surfaces()).toEqual(['Spend hit dice']);
 
-        expect(screen.getByLabelText('Total')).toHaveDisplayValue('9');
+        await press('3');
+
+        expect(button('First die, 3, d8')).toBeOnTheScreen();
 
         // Opening both at once could put the first pad on top.
         await setWindow({ width: 390 });
@@ -353,9 +371,14 @@ describe('a resize with a surface open', () => {
 
         await showModal();
 
-        expect(surfaces()).toEqual(['Rest', 'Roll']);
+        expect(surfaces()).toEqual(['Rest', 'Spend hit dice']);
 
-        expect(screen.getByLabelText('Total')).toHaveDisplayValue('9');
+        // And on from there, to the second.
+        await press('5');
+
+        expect(button('First die, 3, d8')).toBeOnTheScreen();
+
+        expect(button('Second die, 5, d8')).toBeOnTheScreen();
     });
 });
 
@@ -483,8 +506,9 @@ describe('the page behind a pad, on Android', () => {
         await open(width);
         await press('Rest');
         await showModal();
-        await press('Roll 2d8');
-        await close('Use this roll');
+        await openRoll();
+        await acceptRoll();
+        await act(() => jest.advanceTimersByTimeAsync(50));
 
         expect(surfaces()).toEqual(['Rest']);
 
@@ -503,18 +527,18 @@ describe('a nested surface', () => {
         await open(width);
         await press('Rest');
         await showModal();
-        await press('Roll 2d8');
+        await openRoll();
 
-        expect(surfaces().at(-1)).toBe('Roll');
+        expect(surfaces().at(-1)).toBe('Spend hit dice');
 
         // A phone's modals hide each other natively, and a covered panel hides itself.
         expect(surfaces()).toHaveLength(width === 390 ? 2 : 1);
 
-        await press('Use this roll');
+        await acceptRoll();
 
         expect(surfaces()).toEqual(['Rest']);
 
-        expect(screen.getByText('Rolled 11')).toBeOnTheScreen();
+        expect(button('Change 2d8 + 4, rolled 6 and 5')).toBeOnTheScreen();
     });
 
     it('closes first for Android Back', async () => {
@@ -532,7 +556,7 @@ describe('a nested surface', () => {
         const goBack = () => act(async () => void handlers.at(-1)?.());
         await open(820);
         await press('Rest');
-        await press('Roll 2d8');
+        await openRoll();
         await goBack();
 
         expect(surfaces()).toEqual(['Rest']);
@@ -605,7 +629,7 @@ describe('focus on the web', () => {
     it('goes into a surface again when another control replaces it and what it opened', async () => {
         await open(820);
         await pressFocused('[data-plate-control="rest"]', 'Rest');
-        await press('Roll 2d8');
+        await openRoll();
         await pressFocused('[data-plate-control="hit-points"]', /^31\/44/);
 
         expect(surfaces()).toEqual(['Hit points']);
@@ -616,10 +640,10 @@ describe('focus on the web', () => {
     it('stays where it is when the opener is pressed again', async () => {
         await open(820);
         await pressFocused('[data-plate-control="rest"]', 'Rest');
-        await press('Roll 2d8');
+        await openRoll();
         await pressFocused('[data-plate-control="rest"]', 'Rest');
 
-        expect(surfaces().at(-1)).toBe('Roll');
+        expect(surfaces().at(-1)).toBe('Spend hit dice');
 
         expect(control()).toBe('rest');
     });
@@ -663,13 +687,13 @@ describe('focus on the web', () => {
     it('goes back to what opened a nested surface, then to the first opener', async () => {
         await open(820);
         await pressFocused('[data-plate-control="rest"]', 'Rest');
-        await press('Roll 2d8');
+        await openRoll();
 
         await pressEscape();
 
         expect(surfaces()).toEqual(['Rest']);
 
-        expect(page.focusedAttribute('role')).toBe('button');
+        expect(page.focusedAttribute('aria-label')).toBe('I rolled');
 
         await pressEscape();
 

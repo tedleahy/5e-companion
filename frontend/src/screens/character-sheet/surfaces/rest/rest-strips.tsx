@@ -2,7 +2,7 @@ import type { ComponentProps } from 'react';
 
 import { ApiError } from '@/api/client';
 import { KeepsFocus } from '@/components/sheet-containers/keeps-focus';
-import type { Rest } from '@/hooks/use-rest';
+import { isRolled, type Rest } from '@/hooks/use-rest';
 
 import { failureReason, FailureStrip } from '../hit-points-failure';
 
@@ -20,7 +20,8 @@ export function RestStrips({ rest, onFocusLost }: { rest: Rest; onFocusLost: () 
     const { failure, error, sheet, seen, isCurrent } = rest;
     const failed = failure && describeRestFailure(failure, sheet, isCurrent);
     const changes = seen && describeSheetChanges(seen.sheet, sheet);
-    const isAdjusted = rest.length === 'short' ? seen?.isCut : seen?.isSplitDropped;
+    const isShort = rest.length === 'short';
+    const isAdjusted = isShort ? seen?.isCut : seen?.isSplitDropped;
 
     return (
         <>
@@ -28,7 +29,9 @@ export function RestStrips({ rest, onFocusLost }: { rest: Rest; onFocusLost: () 
                 <Strip
                     onFocusLost={onFocusLost}
                     lead={failed.lead}
-                    detail={failed.detail}
+                    detail={[failed.detail, (isAdjusted || (isShort && seen)) && choicesText(rest)]
+                        .filter(Boolean)
+                        .join(' ')}
                     {...(failed.mayBeTaken && {
                         action: 'Dismiss',
                         onAction: rest.dismissFailure,
@@ -67,9 +70,14 @@ export function RestStrips({ rest, onFocusLost }: { rest: Rest; onFocusLost: () 
 /** What became of the player's choices when the sheet changed. Empty when there are none. */
 function choicesText({ length, spends, split, ateAndDrank, seen }: Rest): string {
     if (length === 'short') {
-        if (seen?.isCut) {
-            return 'There were fewer hit dice left than you chose, so the number came down.';
-        }
+        const rolls = spends.filter(isRolled).length;
+        const other = seen?.isRollLost ? 'other ' : '';
+        const kept = rolls > 0 && `Your ${other}${rolls === 1 ? 'roll is' : 'rolls are'} kept.`;
+        const cut = seen?.isRollLost
+            ? 'There were fewer hit dice left than you rolled, so that roll is gone.'
+            : seen?.isCut &&
+              'There were fewer hit dice left than you chose, so the number came down.';
+        if (cut || kept) return [cut, kept].filter(Boolean).join(' ');
         return spends.length > 0 ? 'Your choices are kept.' : '';
     }
     if (seen?.isSplitDropped) {
