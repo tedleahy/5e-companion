@@ -1,4 +1,4 @@
-import { hashKey, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 
 import type { CharacterSheet } from '@/api/character-sheet';
@@ -7,6 +7,7 @@ import type {
     LongRestPreview,
     RestPreview,
     RestWrite,
+    ShortRestPreview,
 } from '@/api/character-sheet-writes';
 import { characterSheetQueryKey, previewRest } from '@/api/characters';
 import { ApiError } from '@/api/client';
@@ -24,6 +25,8 @@ type Seen = {
     outcome?: Outcome;
     /** Whether the dice they chose have come down since, to what was left. */
     isCut?: boolean;
+    /** Whether that took rolls they had accepted. */
+    isRollLost?: boolean;
     /** Whether Rails has refused their split since. */
     isSplitDropped?: boolean;
 };
@@ -40,9 +43,11 @@ export type Rest = ReturnType<typeof useRest>;
  */
 export function useRest(sheet: CharacterSheet) {
     const [length, setLength] = useState<RestLength>('short');
-    // One for each pool with dice chosen, in the order the player first chose them.
+    // Each accepted roll, and the dice of a pool that have none yet, in the order they were made.
     const [spends, setSpends] = useState<HitDiceSpend[]>([]);
     const [poolId, pickPool] = useState<string | null>(null);
+    // Kept, so that dice can still be rolled and named while there's no preview.
+    const [dicePools, setDicePools] = useState<ShortRestPreview['spending']['pools']>([]);
     const [split, setSplit] = useState<Record<string, number> | null>(null);
     const [ateAndDrank, setAteAndDrank] = useState<boolean | null>(null);
     const [isTaken, setIsTaken] = useState(false);
@@ -53,9 +58,10 @@ export function useRest(sheet: CharacterSheet) {
     const { lock_version } = sheet;
     const fitting = fittingSpends(spends, sheet);
     // Kept, so that the number doesn't go back up by itself when the sheet has more dice again.
-    if (hashKey(fitting) !== hashKey(spends)) {
+    if (fitting !== spends) {
         setSpends(fitting);
-        setSeen({ ...seen, isCut: true });
+        const isRollLost = spends.some((one) => isRolled(one) && !fitting.includes(one));
+        setSeen({ ...seen, isCut: true, isRollLost: seen.isRollLost || isRollLost });
     }
     const body: RestWrite =
         length === 'short'
@@ -89,6 +95,8 @@ export function useRest(sheet: CharacterSheet) {
         placeholderData: (previous) => (previous?.body.length === length ? previous : undefined),
     });
     const outcome = query.data;
+    const pools = outcome?.preview.length === 'short' ? outcome.preview.spending.pools : dicePools;
+    if (pools !== dicePools) setDicePools(pools);
     // A change still being saved, such as a slot spent in Play, will make the preview out of date.
     const isSaving = Object.keys(saving).length > 0;
     const isCurrent = query.isSuccess && !query.isPlaceholderData && !query.isFetching && !isSaving;
@@ -107,10 +115,10 @@ export function useRest(sheet: CharacterSheet) {
     // The player has seen it by now. One that comes later shows on the sheet.
     useEffect(() => () => writer.dismissFailure('rest'), [writer]);
 
-    const pools = (outcome?.preview as LongRestPreview | undefined)?.recovery?.pools ?? [];
+    const recovering = (outcome?.preview as LongRestPreview | undefined)?.recovery?.pools ?? [];
     // The split moves at once, before its preview.
     const recovered = Object.fromEntries(
-        pools.map(({ resource_id, recovered: count }) => [
+        recovering.map(({ resource_id, recovered: count }) => [
             resource_id,
             (query.isPlaceholderData ? split?.[resource_id] : undefined) ?? count,
         ]),
@@ -123,8 +131,13 @@ export function useRest(sheet: CharacterSheet) {
         /** The hit dice pool the player picked, or null before they have. */
         poolId,
         pickPool,
-        /** The dice to spend, never more than the sheet has left. */
+        /**
+         * The dice to spend, never more than the sheet has left. A pool has one for each accepted roll, and
+         * one for the dice without a roll. A spend stays the same object until it changes.
+         */
         spends,
+        /** What Rails last said of every hit dice pool. Empty until it has answered. */
+        dicePools,
         /** The rest as the player has chosen it, before Rails has accepted it. */
         body,
         split,
@@ -144,16 +157,24 @@ export function useRest(sheet: CharacterSheet) {
         /** True once the rest is saved, which is when to close. */
         isTaken,
 
-        /** Chooses how many of a pool's dice to spend. They still have to be rolled. */
+        /** Chooses how many of a pool's dice to spend. Any without a roll still need one. */
         setDice(resource_id: string, count: number) {
             acknowledge();
-            const spend = { resource_id, count, faces: null, total: null };
-            const isNew = !spends.some((one) => one.resource_id === resource_id);
-            const next = isNew
-                ? [...spends, spend]
-                : spends.map((one) => (one.resource_id === resource_id ? spend : one));
-            setSpends(next.filter((one) => one.count > 0));
+            setSpends(withDice(spends, resource_id, count));
         },
+
+        /**
+         * Gives some dice what they rolled, which only the rest itself saves.
+         *
+         * @param spend - One of `spends`, whose roll this replaces if it has one.
+         * @param roll - Every face, or the total.
+         */
+        acceptRoll(spend: HitDiceSpend, roll: Pick<HitDiceSpend, 'faces' | 'total'>) {
+            // A change to the sheet that came while the roll covered Rest hasn't been seen yet.
+            setSpends(spends.map((one) => (one === spend ? { ...spend, ...roll } : one)));
+        },
+
+        acknowledge,
 
         /** Takes a recovered die from one pool and gives it to another. */
         moveDie(from: string, to: string) {
@@ -200,10 +221,43 @@ async function previewChoices(id: string, body: RestWrite, signal: AbortSignal):
     }
 }
 
-/** The dice chosen, cut down to what each pool has left. */
-function fittingSpends(spends: HitDiceSpend[], { resources }: CharacterSheet): HitDiceSpend[] {
-    return spends.flatMap((spend) => {
-        const left = resources.find(({ id }) => id === spend.resource_id)?.current ?? 0;
-        return left > 0 ? [{ ...spend, count: Math.min(spend.count, left) }] : [];
+/** Whether some dice have a roll, and not just a number. */
+export function isRolled({ faces, total }: HitDiceSpend): boolean {
+    return faces !== null || total !== null;
+}
+
+/** How many of a pool's dice are being spent, or only those with a roll. */
+export function countDice(spends: HitDiceSpend[], resource_id: string, onlyRolled = false): number {
+    return spends
+        .filter((one) => one.resource_id === resource_id && (!onlyRolled || isRolled(one)))
+        .reduce((sum, one) => sum + one.count, 0);
+}
+
+/**
+ * Sets how many of a pool's dice to spend. Its rolls are kept while there's a die for each, and the rest
+ * have no roll yet. Below that they all go, because only the player could say which to drop.
+ */
+function withDice(spends: HitDiceSpend[], resource_id: string, count: number): HitDiceSpend[] {
+    const rolled = countDice(spends, resource_id, true);
+    const keepsRolls = count >= rolled;
+    const unrolled = count - (keepsRolls ? rolled : 0);
+    const spend = { resource_id, count: unrolled, faces: null, total: null };
+    const added = unrolled > 0 ? [spend] : [];
+    // In the place of those without a roll before, so that the order made is kept.
+    const next = spends.flatMap((one) => {
+        if (one.resource_id !== resource_id) return [one];
+        if (isRolled(one)) return keepsRolls ? [one] : [];
+        return added.splice(0);
     });
+    return [...next, ...added];
+}
+
+/** The dice chosen, cut down to what each pool has left. The same list when they all fit. */
+function fittingSpends(spends: HitDiceSpend[], { resources }: CharacterSheet): HitDiceSpend[] {
+    return spends.reduce((fitting, { resource_id }) => {
+        const left = resources.find(({ id }) => id === resource_id)?.current ?? 0;
+        return countDice(fitting, resource_id) > left
+            ? withDice(fitting, resource_id, left)
+            : fitting;
+    }, spends);
 }

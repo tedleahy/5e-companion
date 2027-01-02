@@ -2,7 +2,7 @@ import type { ComponentProps } from 'react';
 
 import { ApiError } from '@/api/client';
 import { KeepsFocus } from '@/components/sheet-containers/keeps-focus';
-import type { Rest } from '@/hooks/use-rest';
+import { isRolled, type Rest } from '@/hooks/use-rest';
 
 import { failureReason, FailureStrip } from '../hit-points-failure';
 
@@ -67,10 +67,17 @@ export function RestStrips({ rest, onFocusLost }: { rest: Rest; onFocusLost: () 
 /** What became of the player's choices when the sheet changed. Empty when there are none. */
 function choicesText({ length, spends, split, ateAndDrank, seen }: Rest): string {
     if (length === 'short') {
+        const isWaiting = spends.some((one) => !isRolled(one));
+        if (seen?.isRollLost) {
+            const lost = 'There were fewer hit dice left than you rolled, so that roll is gone.';
+            return isWaiting ? `${lost} Roll again.` : lost;
+        }
         if (seen?.isCut) {
             return 'There were fewer hit dice left than you chose, so the number came down.';
         }
-        return spends.length > 0 ? 'Your choices are kept.' : '';
+        if (spends.length === 0) return '';
+        const rolls = spends.length === 1 ? 'roll is' : 'rolls are';
+        return isWaiting ? 'Your choices are kept.' : `Your ${rolls} kept.`;
     }
     if (seen?.isSplitDropped) {
         return 'Your split of the hit dice no longer fit, so the largest come back first.';

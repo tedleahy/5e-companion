@@ -33,6 +33,16 @@ export function readAmount(text: string): number | null {
     return Number(digits);
 }
 
+/**
+ * Whether there's room to type an amount. A phone gets buttons instead, whichever way up it is, because
+ * its keyboard would cover the pad.
+ */
+export function useCanTypeAmount(): boolean {
+    const isPhone = useBreakpoint() === 'phone';
+    const { height } = useWindowDimensions();
+    return !isPhone && (Platform.OS === 'web' || height >= MIN_KEYBOARD_HEIGHT);
+}
+
 type AmountPadProps = {
     ref?: RefObject<ViewInstance | null>;
     label: string;
@@ -154,15 +164,12 @@ type AmountProps = Pick<AmountPadProps, 'label' | 'text' | 'onChangeText'> & {
 
 /** The number itself: plain text on a phone, whichever way up, and a field from 720 points wide. */
 function Amount({ label, text, onChangeText, onSubmit }: AmountProps) {
-    const isPhone = useBreakpoint() === 'phone';
-    const { height } = useWindowDimensions();
-    // On a phone on its side, the keyboard would cover the whole pad.
-    const hasKeyboardRoom = Platform.OS === 'web' || height >= MIN_KEYBOARD_HEIGHT;
+    const canType = useCanTypeAmount();
     const [focused, setFocused] = useState(false);
     // Six digits still fit between the steppers on a 360-wide phone.
     const fontSize = NUMBER_SIZE * useTextScale(1.25);
 
-    if (isPhone || !hasKeyboardRoom) {
+    if (!canType) {
         return (
             <Text
                 allowFontScaling={false}

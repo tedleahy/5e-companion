@@ -10,13 +10,16 @@ import { KeepsFocus } from '@/components/sheet-containers/keeps-focus';
 import { PadSwitch, type PadSwitchRef } from '@/components/sheet-containers/pad-switch';
 import { SheetSurface } from '@/components/sheet-containers/sheet-surface';
 import { useBreakpoint } from '@/hooks/use-breakpoint';
-import { useRest, type Rest } from '@/hooks/use-rest';
+import { isRolled, useRest, type Rest } from '@/hooks/use-rest';
 import { colors, typography } from '@/theme';
 
 import { describeRestFailure } from './rest-failure';
 import { RestStrips } from './rest-strips';
+import { RollPad } from './roll-pad';
 import { SpendDice } from './spend-dice';
 import { restStyles } from './styles';
+import { MIN_TALL_HEIGHT, useIsCramped } from './use-is-cramped';
+import { useRoll } from './use-roll';
 import { WhatChanges } from './what-changes';
 
 import type { SurfaceProps } from '..';
@@ -35,9 +38,6 @@ const SHORT_LENGTHS = [
     { key: 'short', label: 'Short' },
     { key: 'long', label: 'Long' },
 ] as const;
-/** Windows shorter than this have a header of one row, as in `SurfacePage`. */
-const MIN_TALL_HEIGHT = 480;
-
 /**
  * Plans a short or long rest and shows everything it would change, as Rails works it out. Nothing is
  * saved until the player takes the rest, which closes it.
@@ -47,6 +47,7 @@ const MIN_TALL_HEIGHT = 480;
  */
 export function RestPad({ sheet, onClose }: SurfaceProps) {
     const rest = useRest(sheet);
+    const roll = useRoll(rest);
     const lengthRef = useRef<PadSwitchRef>(null);
     const isPhone = useBreakpoint() === 'phone';
     const isShort = useWindowDimensions().height < MIN_TALL_HEIGHT;
@@ -79,9 +80,14 @@ export function RestPad({ sheet, onClose }: SurfaceProps) {
                 <TakeRest rest={rest} dismiss={dismiss} onFocusLost={focusSwitch} />
             )}
             onClose={onClose}
+            nested={
+                roll.draft && (
+                    <RollPad rest={rest} roll={roll} draft={roll.draft} onFocusLost={focusSwitch} />
+                )
+            }
         >
             <RestStrips rest={rest} onFocusLost={focusSwitch} />
-            {!isLong && <SpendDice rest={rest} onFocusLost={focusSwitch} />}
+            {!isLong && <SpendDice rest={rest} roll={roll} onFocusLost={focusSwitch} />}
             {isLong && sheet.exhaustion_level > 0 && (
                 <FoodAndDrink rest={rest} onFocusLost={focusSwitch} />
             )}
@@ -89,12 +95,6 @@ export function RestPad({ sheet, onClose }: SurfaceProps) {
             {isLong && rest.preview && <AfterWaking sheet={sheet} />}
         </SheetSurface>
     );
-}
-
-/** Whether large text in a short window leaves the rest itself little room, as on a phone held sideways. */
-function useIsCramped() {
-    const { height, fontScale } = useWindowDimensions();
-    return height < MIN_TALL_HEIGHT && fontScale > 1.3;
 }
 
 /** The character's hit points, whose plate a phone's push covers. */
@@ -209,7 +209,10 @@ function heldBecause(rest: Rest, isCramped: boolean): string | null {
         return 'Dismiss the warning';
     }
 
-    const unrolled = rest.spends.reduce((sum, { count }) => sum + count, 0);
+    const unrolled = rest.spends.reduce(
+        (sum, spend) => sum + (isRolled(spend) ? 0 : spend.count),
+        0,
+    );
     if (rest.length === 'short' && unrolled > 0) {
         return `Roll or enter ${unrolled} hit ${unrolled === 1 ? 'die' : 'dice'}`;
     }
