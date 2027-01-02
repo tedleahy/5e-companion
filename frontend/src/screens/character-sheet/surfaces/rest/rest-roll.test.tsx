@@ -138,6 +138,8 @@ describe('rolling in the app', () => {
         // Only the estimate has been previewed so far.
         expect(button('Working out the rest')).toBeDisabled();
 
+        expect(rolled()).toEqual(['2d8 + 4 | Rolled 6 and 5']);
+
         await reply(previewOf(STAGED));
 
         expect(rolled()).toEqual(['2d8 + 4 | Rolled 6 and 5, for 15']);
@@ -160,7 +162,7 @@ describe('rolling in the app', () => {
         rollNext(8, 6, 5);
         await press('Roll 2d8 + 4');
 
-        expect(inRoll().queryByRole('group')).toBeNull();
+        expect(inRoll().queryByLabelText('What the die shows')).toBeNull();
 
         expect(inRoll().getByText('Tap a die to change it.')).toBeOnTheScreen();
 
@@ -529,7 +531,7 @@ describe('a sheet that changes with a roll', () => {
         expect(asked()).toEqual([spend(1)]);
 
         expect(strips()[0]).toContain(
-            'There were fewer hit dice left than you rolled, so that roll is gone. Roll again.',
+            'There were fewer hit dice left than you rolled, so that roll is gone.',
         );
 
         expect(button('Roll or enter 1 hit die')).toBeDisabled();
@@ -538,6 +540,21 @@ describe('a sheet that changes with a roll', () => {
         await refresh(brennaWith(4, 2));
 
         expect(asked()).toEqual([spend(1)]);
+    });
+
+    it('says so when that was also why the rest failed', async () => {
+        await chooseDice(2);
+        await rollFaces(6, 5);
+        await press('Take a short rest');
+        await refuse(rests()[0], 409, 'stale_version');
+        await answer(reads()[0], 200, brennaWith(1));
+        await replyToDice(undefined, 1);
+
+        expect(strips()).toEqual([
+            expect.stringMatching(
+                /^The rest may already have been taken.* so that roll is gone\.Dismiss$/,
+            ),
+        ]);
     });
 
     it('closes a roll whose dice are cut, and no other', async () => {
@@ -564,6 +581,12 @@ describe('a sheet that changes with a roll', () => {
         await replyToDice(undefined, 1);
 
         expect(strips()[0]).toContain('Hit dice went from 4 to 3. Your roll is kept.');
+
+        // Opening a roll again is acting on what it says.
+        await press('Change 2d8 + 4, rolled 6 and 5');
+        await pressRoll('Close');
+
+        expect(strips()).toEqual([]);
     });
 });
 
@@ -620,20 +643,25 @@ describe('focus on the web', () => {
     });
 });
 
-it('goes back to the opener for a screen reader on Android', async () => {
+it('gives a screen reader on Android the opener, or Change after accepting', async () => {
     const platform = jest.replaceProperty(Platform, 'OS', 'android');
     const focus = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation();
+    const focusOn = (accessibilityLabel: string) => [
+        expect.objectContaining({ props: expect.objectContaining({ accessibilityLabel }) }),
+        'focus',
+    ];
+    const passFrames = () => act(() => jest.advanceTimersByTimeAsync(50));
     await chooseDice(2);
     await press('I rolled');
     await pressRoll('Close');
-    await act(() => jest.advanceTimersByTimeAsync(50));
+    await passFrames();
 
-    expect(focus).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-            props: expect.objectContaining({ accessibilityLabel: 'I rolled' }),
-        }),
-        'focus',
-    );
+    expect(focus).toHaveBeenLastCalledWith(...focusOn('I rolled'));
+
+    await rollFaces(6, 5);
+    await passFrames();
+
+    expect(focus).toHaveBeenLastCalledWith(...focusOn('Change 2d8 + 4, rolled 6 and 5'));
 
     platform.restore();
 });

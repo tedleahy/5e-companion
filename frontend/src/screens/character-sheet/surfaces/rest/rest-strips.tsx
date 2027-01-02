@@ -28,7 +28,9 @@ export function RestStrips({ rest, onFocusLost }: { rest: Rest; onFocusLost: () 
                 <Strip
                     onFocusLost={onFocusLost}
                     lead={failed.lead}
-                    detail={failed.detail}
+                    detail={[failed.detail, isAdjusted && choicesText(rest)]
+                        .filter(Boolean)
+                        .join(' ')}
                     {...(failed.mayBeTaken && {
                         action: 'Dismiss',
                         onAction: rest.dismissFailure,
@@ -67,17 +69,15 @@ export function RestStrips({ rest, onFocusLost }: { rest: Rest; onFocusLost: () 
 /** What became of the player's choices when the sheet changed. Empty when there are none. */
 function choicesText({ length, spends, split, ateAndDrank, seen }: Rest): string {
     if (length === 'short') {
-        const isWaiting = spends.some((one) => !isRolled(one));
         if (seen?.isRollLost) {
-            const lost = 'There were fewer hit dice left than you rolled, so that roll is gone.';
-            return isWaiting ? `${lost} Roll again.` : lost;
+            return 'There were fewer hit dice left than you rolled, so that roll is gone.';
         }
         if (seen?.isCut) {
             return 'There were fewer hit dice left than you chose, so the number came down.';
         }
         if (spends.length === 0) return '';
         const rolls = spends.length === 1 ? 'roll is' : 'rolls are';
-        return isWaiting ? 'Your choices are kept.' : `Your ${rolls} kept.`;
+        return spends.every(isRolled) ? `Your ${rolls} kept.` : 'Your choices are kept.';
     }
     if (seen?.isSplitDropped) {
         return 'Your split of the hit dice no longer fit, so the largest come back first.';
