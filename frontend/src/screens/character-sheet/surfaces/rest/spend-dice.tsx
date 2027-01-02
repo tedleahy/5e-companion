@@ -115,34 +115,38 @@ export function SpendDice({ rest, roll, onFocusLost }: SpendDiceProps) {
                     })}
                 </KeepsFocus>
             )}
-            {spends.map((spend, index) => {
-                const from = diceOf(spend.resource_id);
-                if (!isRolled(spend) || !from) return null;
+            {spends.some(isRolled) && (
+                <View style={styles.rolls}>
+                    {spends.map((spend, index) => {
+                        const from = diceOf(spend.resource_id);
+                        if (!isRolled(spend) || !from) return null;
 
-                const owner = pools.length > 1 ? `${nameOf(from.name)} ` : '';
-                const name = owner + diceText(spend.count, from);
-                const rolled = listText(spend.faces ?? [spend.total!]);
-                const healing = rest.isCurrent ? spendIn(rest, spend)?.healing : undefined;
-                // One die with nothing added heals what it shows.
-                const isSame = healing === undefined || String(healing) === rolled;
-                return (
-                    <Row
-                        key={index}
-                        testID="rolled-row"
-                        name={name}
-                        detail={`Rolled ${rolled}${isSame ? '' : `, for ${healing}`}`}
-                    >
-                        <KeepsFocus onLost={onFocusLost}>
-                            <SecondaryButton
-                                {...roll.opener(spend, from, null)}
-                                size="large"
-                                label="Change"
-                                aria-label={`Change ${name}, rolled ${rolled}`}
-                            />
-                        </KeepsFocus>
-                    </Row>
-                );
-            })}
+                        const owner = pools.length > 1 ? `${nameOf(from.name)} ` : '';
+                        const name = owner + diceText(spend.count, from);
+                        const rolled = listText(spend.faces ?? [spend.total!]);
+                        const healing = rest.isCurrent ? spendIn(rest, spend)?.healing : undefined;
+                        // One die with nothing added heals what it shows.
+                        const isSame = healing === undefined || String(healing) === rolled;
+                        return (
+                            <Row
+                                key={index}
+                                testID="rolled-row"
+                                name={name}
+                                detail={`Rolled ${rolled}${isSame ? '' : `, for ${healing}`}`}
+                            >
+                                <KeepsFocus onLost={onFocusLost}>
+                                    <SecondaryButton
+                                        {...roll.opener(spend, from, null)}
+                                        size="large"
+                                        label="Change"
+                                        aria-label={`Change ${name}, rolled ${rolled}`}
+                                    />
+                                </KeepsFocus>
+                            </Row>
+                        );
+                    })}
+                </View>
+            )}
         </Block>
     );
 }
@@ -215,8 +219,8 @@ const styles = StyleSheet.create({
         textAlign: 'center',
         color: colors.structural,
     },
-    // Room for the rows of accepted rolls, or the buttons, under it.
-    note: { marginTop: 10, marginBottom: 2 },
-    pair: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 10, marginBottom: 14 },
+    note: { marginTop: 10 },
+    pair: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 12 },
+    rolls: { marginTop: 14 },
     pairButton: { flexGrow: 1, flexShrink: 0, maxWidth: '100%' },
 });

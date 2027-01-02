@@ -115,9 +115,9 @@ describe('rolling in the app', () => {
         const sent = previews().length;
         await press('Roll 2d8 + 4');
 
-        expect(inRoll().getByRole('button', { name: 'First d8, 6' })).toBeOnTheScreen();
+        expect(inRoll().getByRole('button', { name: 'First die, 6, d8' })).toBeOnTheScreen();
 
-        expect(inRoll().getByRole('button', { name: 'Second d8, 5' })).toBeOnTheScreen();
+        expect(inRoll().getByRole('button', { name: 'Second die, 5, d8' })).toBeOnTheScreen();
 
         expect(sum()).toBe('6 + 5 + 4 = 15');
 
@@ -164,7 +164,7 @@ describe('rolling in the app', () => {
 
         expect(inRoll().getByText('Tap a die to change it.')).toBeOnTheScreen();
 
-        await pressRoll('Second d8, 5');
+        await pressRoll('Second die, 5, d8');
         await pressRoll('1');
 
         expect(sum()).toBe('6 + 1 + 4 = 11');
@@ -194,7 +194,7 @@ describe('entering what was rolled', () => {
         await chooseDice(2);
         await press('I rolled');
 
-        expect(inRoll().getByRole('button', { name: 'First d8, not entered' })).toBeSelected();
+        expect(inRoll().getByRole('button', { name: 'First die, not entered, d8' })).toBeSelected();
 
         expect(note()).toBe('Tap what the first die shows. The +4 is added for you.');
 
@@ -378,16 +378,16 @@ describe('a staged roll', () => {
         await rollFaces(6, 5);
         await press('Change 2d8 + 4, rolled 6 and 5');
 
-        expect(inRoll().getByRole('button', { name: 'First d8, 6' })).toBeOnTheScreen();
+        expect(inRoll().getByRole('button', { name: 'First die, 6, d8' })).toBeOnTheScreen();
 
-        await pressRoll('First d8, 6');
+        await pressRoll('First die, 6, d8');
         await pressRoll('2');
         await pressRoll('Close');
 
         expect(rolled()).toEqual(['2d8 + 4 | Rolled 6 and 5, for 15']);
 
         await press('Change 2d8 + 4, rolled 6 and 5');
-        await pressRoll('First d8, 6');
+        await pressRoll('First die, 6, d8');
         await pressRoll('2');
         await accept();
         await replyToDice();
@@ -599,13 +599,13 @@ describe('focus on the web', () => {
     it("isn't lost when the sheet closes the roll, and stays in Play if it's there", async () => {
         const { refresh } = await chooseDice(2, 1440);
         await press('I rolled');
-        page.focusOn('[aria-label="First d8, not entered"]');
+        page.focusOn('[aria-label="First die, not entered, d8"]');
         await refresh(brennaWith(1));
 
         expect(focused()).toBe('I rolled');
 
         await press('I rolled');
-        page.focusOn('[aria-label="d8, not entered"]');
+        page.focusOn('[aria-label="Die, not entered, d8"]');
         await refresh(brennaWith(0, 2));
 
         expect(page.focusedAttribute('role')).toBe('tab');

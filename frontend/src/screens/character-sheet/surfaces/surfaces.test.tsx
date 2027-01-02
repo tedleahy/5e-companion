@@ -358,7 +358,7 @@ describe('a resize with a surface open', () => {
 
         expect(surfaces()).toEqual(['Spend hit dice']);
 
-        expect(button('First d8, 6')).toBeOnTheScreen();
+        expect(button('First die, 6, d8')).toBeOnTheScreen();
 
         // Opening both at once could put the first pad on top.
         await setWindow({ width: 390 });
@@ -369,7 +369,7 @@ describe('a resize with a surface open', () => {
 
         expect(surfaces()).toEqual(['Rest', 'Spend hit dice']);
 
-        expect(button('First d8, 6')).toBeOnTheScreen();
+        expect(button('First die, 6, d8')).toBeOnTheScreen();
     });
 });
 

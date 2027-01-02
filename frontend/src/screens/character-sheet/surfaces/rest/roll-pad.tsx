@@ -107,7 +107,7 @@ export function RollPad({ rest, roll, draft, onFocusLost }: RollPadProps) {
                             <DieBox
                                 key={index}
                                 ref={index === 0 ? firstRef : undefined}
-                                name={count === 1 ? '' : `${ORDINALS[index]} `}
+                                name={count === 1 ? 'Die' : `${ORDINALS[index]} die`}
                                 die={draft.die}
                                 face={face}
                                 isActive={index === active}
@@ -182,7 +182,7 @@ const minus = (value: number) => String(value).replace('-', '−');
 
 type DieBoxProps = {
     ref?: Ref<ViewInstance>;
-    /** Which die it is, such as `First `. Empty for the only one. */
+    /** Which die it is, such as `First die`. */
     name: string;
     die: number;
     face: number | null;
@@ -199,7 +199,8 @@ function DieBox({ ref, name, die, face, isActive, onPress }: DieBoxProps) {
         <PrintPressable
             ref={ref}
             role="button"
-            aria-label={`${name}d${die}, ${face ?? 'not entered'}`}
+            // In the order they're drawn, so that voice control finds it by what it shows.
+            aria-label={`${name}, ${face ?? 'not entered'}, d${die}`}
             {...pressedProps(isActive)}
             depth={3}
             onPress={onPress}
@@ -216,7 +217,8 @@ function DieBox({ ref, name, die, face, isActive, onPress }: DieBoxProps) {
             >
                 {face ?? '?'}
             </Text>
-            <BoxLabel style={ink}>{`d${die}`}</BoxLabel>
+            {/* The spaces keep it a word of its own in what the box says, and are even so it stays centered. */}
+            <BoxLabel style={ink}>{` d${die} `}</BoxLabel>
         </PrintPressable>
     );
 }
@@ -414,7 +416,12 @@ const styles = StyleSheet.create({
     shadow: { boxShadow: offsetShadow(3, 'accent') },
     activeBox: { backgroundColor: colors.structural },
     activeInk: { color: colors.onStructural },
-    number: { fontFamily: fonts.bold, textAlign: 'center', color: colors.structural },
+    number: {
+        alignSelf: 'stretch',
+        fontFamily: fonts.bold,
+        textAlign: 'center',
+        color: colors.structural,
+    },
     empty: { color: colors.dim },
     boxLabel: { fontFamily: fonts.bold, color: colors.dim },
     field: {
@@ -426,7 +433,7 @@ const styles = StyleSheet.create({
     },
     fieldFocused: { boxShadow: `inset 0 0 0 2px ${colors.structural}` },
     // The box shows focus.
-    input: { width: '100%', padding: 0, outlineStyle: 'solid', outlineWidth: 0 },
+    input: { width: '100%', minHeight: 44, padding: 0, outlineStyle: 'solid', outlineWidth: 0 },
     bonus: { fontFamily: fonts.bold, color: colors.structural },
     sum: {
         marginTop: 10,
