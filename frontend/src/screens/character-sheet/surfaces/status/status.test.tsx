@@ -91,6 +91,7 @@ describe('what Status shows', () => {
         const expected = [
             'Inspiration Spend it for advantage on an attack, save or check',
             ...conditions.map(({ name }) => name),
+            'Custom condition',
             'End concentration',
             'Lower exhaustion',
             'Raise exhaustion',
