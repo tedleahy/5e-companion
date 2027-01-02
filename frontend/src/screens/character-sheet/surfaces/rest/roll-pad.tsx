@@ -74,7 +74,7 @@ export function RollPad({ rest, roll, draft, onFocusLost }: RollPadProps) {
     const staged = rest.spends
         .filter((one) => one !== spend && isRolled(one))
         .reduce((healing, one) => healing + healingOf(one, modifierOf(one, rest.dicePools)), 0);
-    const { sum, result, lead, detail, action } = describeRoll(draft, rest.sheet, staged);
+    const { sum, result, lead, detail, action } = describeRoll(draft, reading, rest.sheet, staged);
 
     const accept = () => {
         if (!reading) return;

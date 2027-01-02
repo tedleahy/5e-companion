@@ -354,11 +354,15 @@ describe('a resize with a surface open', () => {
         await showModal();
         await openRoll();
         await press('6');
+        // Not the one it would move on to.
+        await press('First die, 6, d8');
         await setWindow({ width: 820 });
 
         expect(surfaces()).toEqual(['Spend hit dice']);
 
-        expect(button('First die, 6, d8')).toBeOnTheScreen();
+        await press('3');
+
+        expect(button('First die, 3, d8')).toBeOnTheScreen();
 
         // Opening both at once could put the first pad on top.
         await setWindow({ width: 390 });
@@ -369,7 +373,12 @@ describe('a resize with a surface open', () => {
 
         expect(surfaces()).toEqual(['Rest', 'Spend hit dice']);
 
-        expect(button('First die, 6, d8')).toBeOnTheScreen();
+        // And on from there, to the second.
+        await press('5');
+
+        expect(button('First die, 3, d8')).toBeOnTheScreen();
+
+        expect(button('Second die, 5, d8')).toBeOnTheScreen();
     });
 });
 

@@ -1,11 +1,11 @@
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
-import type { HitDiceSpend, ShortRestPreview } from '@/api/character-sheet-writes';
+import type { ShortRestPreview } from '@/api/character-sheet-writes';
 import { SecondaryButton } from '@/components/buttons';
 import { Block } from '@/components/sheet-blocks/block';
 import { KeepsFocus } from '@/components/sheet-containers/keeps-focus';
 import { PadSwitch } from '@/components/sheet-containers/pad-switch';
-import { countDice, isRolled, type Rest } from '@/hooks/use-rest';
+import { countDice, isRolled, type Rest, type StagedSpend } from '@/hooks/use-rest';
 import { useTextScale } from '@/hooks/use-text-scale';
 import { colors, fonts } from '@/theme';
 
@@ -117,7 +117,7 @@ export function SpendDice({ rest, roll, onFocusLost }: SpendDiceProps) {
             )}
             {spends.some(isRolled) && (
                 <View style={styles.rolls}>
-                    {spends.map((spend, index) => {
+                    {spends.map((spend) => {
                         const from = diceOf(spend.resource_id);
                         if (!isRolled(spend) || !from) return null;
 
@@ -129,7 +129,7 @@ export function SpendDice({ rest, roll, onFocusLost }: SpendDiceProps) {
                         const isSame = healing === undefined || String(healing) === rolled;
                         return (
                             <Row
-                                key={index}
+                                key={spend.id}
                                 testID="rolled-row"
                                 name={name}
                                 detail={`Rolled ${rolled}${isSame ? '' : `, for ${healing}`}`}
@@ -152,7 +152,7 @@ export function SpendDice({ rest, roll, onFocusLost }: SpendDiceProps) {
 }
 
 /** What Rails says of one spend, which its preview lists in the order they were sent. */
-function spendIn({ preview, spends }: Rest, spend: HitDiceSpend) {
+function spendIn({ preview, spends }: Rest, spend: StagedSpend) {
     return (preview as ShortRestPreview | undefined)?.spending?.spends[spends.indexOf(spend)];
 }
 
@@ -173,7 +173,7 @@ function listText(values: number[]): string {
 function explainDice(
     rest: Rest,
     pool: DicePool | undefined,
-    unrolled: HitDiceSpend | undefined,
+    unrolled: StagedSpend | undefined,
     count: number,
 ): string {
     if (!pool) return 'Each die heals what it rolls, plus the Constitution modifier.';

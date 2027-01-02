@@ -2,6 +2,7 @@ import type { CharacterSheet } from '@/api/character-sheet';
 import type { HitDiceSpend, ShortRestPreview } from '@/api/character-sheet-writes';
 import { firstName } from '@/characters/display';
 import { readAmount } from '@/components/amount-pad';
+import type { StagedSpend } from '@/hooks/use-rest';
 
 /** A pool of hit dice, as Rails' preview describes it. */
 export type DicePool = ShortRestPreview['spending']['pools'][number];
@@ -12,7 +13,7 @@ const MAX_FACES = 4;
 /** A roll the player is making or changing, before they accept it. */
 export type RollDraft = {
     /** The dice it's for, which is the very object in the rest's `spends`. */
-    spend: HitDiceSpend;
+    spend: StagedSpend;
     /** Sides per die. */
     die: number;
     /** The Constitution modifier, which each die adds. */
@@ -35,7 +36,7 @@ export type RollDraft = {
  * @param source - Where the dice are rolled, or null to change what's been accepted.
  */
 export function startRoll(
-    spend: HitDiceSpend,
+    spend: StagedSpend,
     { die, modifier }: DicePool,
     source: RollDraft['source'],
 ): RollDraft {
@@ -61,13 +62,11 @@ export function enterFace(draft: RollDraft, face: number): RollDraft {
     return { ...draft, faces, active: next < 0 ? draft.active : next };
 }
 
-/** What the dice show, as the contract takes it. Null until it's complete and possible. */
-export function readRoll({
-    spend: { count },
-    die,
-    faces,
-    total,
-}: RollDraft): Pick<HitDiceSpend, 'faces' | 'total'> | null {
+/** What some dice show, as the contract takes it. */
+type Reading = Pick<HitDiceSpend, 'faces' | 'total'>;
+
+/** Reads a roll. Null until it's complete and possible. */
+export function readRoll({ spend: { count }, die, faces, total }: RollDraft): Reading | null {
     if (faces.length > 0) {
         const shown = faces.filter((face) => face !== null);
         return shown.length === count ? { faces: shown, total: null } : null;
@@ -111,18 +110,23 @@ type RollText = {
  * Describes a roll as it stands.
  *
  * @param draft - The roll.
+ * @param reading - What `readRoll` makes of it.
  * @param sheet - The character, as they are before the rest.
  * @param staged - What the other accepted rolls heal, in hit points.
  */
-export function describeRoll(draft: RollDraft, sheet: CharacterSheet, staged: number): RollText {
+export function describeRoll(
+    draft: RollDraft,
+    reading: Reading | null,
+    sheet: CharacterSheet,
+    staged: number,
+): RollText {
     const { spend, die, modifier, faces, total, active } = draft;
     const { count } = spend;
     const bonus = count * modifier;
     const shown = faces.length > 0 ? faces.map((face) => face ?? '?').join(' + ') : total || '?';
     const sum = shown + signed(bonus);
-    const roll = readRoll(draft);
 
-    if (!roll) {
+    if (!reading) {
         const missing = { sum, result: null, lead: '' };
         const added =
             bonus === 0
@@ -152,29 +156,39 @@ export function describeRoll(draft: RollDraft, sheet: CharacterSheet, staged: nu
               };
     }
 
-    const healing = healingOf({ ...spend, ...roll }, modifier);
+    const name = firstName(sheet.name);
     const { current, maximum } = sheet.hit_points;
-    // Rails won't heal without knowing both.
-    const room = Math.max((maximum ?? 0) - (current ?? 0) - staged, 0);
-    const lost = Math.max(healing - room, 0);
-    return {
+    const complete = {
         sum,
-        result: add(roll.faces ?? [roll.total!]) + bonus,
-        lead: `Heals ${healing - lost} when you take the short rest.`,
-        detail: `${staged > 0 ? "Counting what you've already rolled, " : ''}${firstName(
-            sheet.name,
-        )} ${
-            room === 0
-                ? `is already at the maximum of ${maximum}.`
-                : lost > 0
-                  ? `reaches the maximum of ${maximum}, so ${lost} of the ${healing} ${
-                        lost === 1 ? 'is' : 'are'
-                    } lost.`
-                  : healing + staged === 0
-                    ? `stays at ${current}.`
-                    : `goes from ${current} to ${current! + staged + healing}.`
-        }`,
+        result: add(reading.faces ?? [reading.total!]) + bonus,
         action: 'Use this roll',
+    };
+    // Rails won't heal without them either, and Rest says so once the roll is staged.
+    if (current === null || maximum === null) {
+        return {
+            ...complete,
+            lead: '',
+            detail: `${name}'s current and maximum hit points aren't both recorded, so there's no telling what this would heal.`,
+        };
+    }
+
+    const healing = healingOf({ ...spend, ...reading }, modifier);
+    const room = Math.max(maximum - current - staged, 0);
+    const lost = Math.max(healing - room, 0);
+    const outcome =
+        room === 0
+            ? `is ${staged > 0 ? '' : 'already '}at the maximum of ${maximum}${lost > 0 ? `, so the full ${lost} is lost` : ''}.`
+            : lost > 0
+              ? `reaches the maximum of ${maximum}, so ${lost} of the ${healing} ${
+                    lost === 1 ? 'is' : 'are'
+                } lost.`
+              : healing + staged === 0
+                ? `stays at ${current}.`
+                : `goes from ${current} to ${current + staged + healing}.`;
+    return {
+        ...complete,
+        lead: `Heals ${healing - lost} when you take the short rest.`,
+        detail: `${staged > 0 ? "Counting what you've already rolled, " : ''}${name} ${outcome}`,
     };
 }
 

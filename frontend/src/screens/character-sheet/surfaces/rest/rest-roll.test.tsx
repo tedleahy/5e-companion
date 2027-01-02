@@ -95,6 +95,25 @@ async function chooseFive(width?: number) {
     await replyToDice(pools);
 }
 
+/**
+ * Opens Rest for Vesper with a wizard's 4 accepted and one of the rogue's dice chosen. The function that
+ * comes back leaves her some of the wizard's dice, as spending them in Play does.
+ */
+async function stageWizard(current_hit_points = 12) {
+    const sheet = { hit_points: { current: current_hit_points } };
+    const { refresh } = await openRest(sheetWith('vesper', sheet), 1440);
+    await reply(previewSpending([], VESPERS));
+    await more(1);
+    await press('I rolled');
+    await pressRoll('4');
+    await accept();
+    await pick(/^Rogue/);
+    await more(1);
+    await replyToDice(VESPERS);
+    return (current: number) =>
+        refresh(sheetWith('vesper', { ...sheet, resources: { [WIZARD]: { current } } }, 1));
+}
+
 describe('rolling in the app', () => {
     it('is offered once there are dice to roll', async () => {
         await openRest();
@@ -103,6 +122,19 @@ describe('rolling in the app', () => {
         expect(hasButton(/^Roll|^I rolled/)).toBe(false);
 
         await more(2);
+
+        expect(button('Roll 2d8 + 4')).toBeEnabled();
+
+        expect(button('I rolled')).toBeEnabled();
+    });
+
+    it('waits for Rails to say what the dice are', async () => {
+        await openRest();
+        await more(2);
+
+        expect(hasButton(/^Roll \d|^I rolled/)).toBe(false);
+
+        await replyToDice();
 
         expect(button('Roll 2d8 + 4')).toBeEnabled();
 
@@ -236,6 +268,17 @@ describe('entering what was rolled', () => {
         expect(inRoll().getByRole('button', { name: label })).toBeDisabled();
     });
 
+    it('has a face for each of four dice, and any can be corrected', async () => {
+        await chooseDice(4);
+        await press('I rolled');
+        for (const face of ['1', '2', '3', '4']) await pressRoll(face);
+        await pressRoll('Third die, 3, d8');
+        await pressRoll('8');
+        await accept();
+
+        expect(asked()).toEqual([spend(4, [1, 2, 8, 4])]);
+    });
+
     it('takes one total for five dice or more, if the dice can make it', async () => {
         await chooseFive(390);
         await fireEvent(screen.getByLabelText('Rest', { exact: true }), 'show');
@@ -290,6 +333,8 @@ describe('entering what was rolled', () => {
     it.each([
         ['android', 390, false],
         ['android', 800, true],
+        ['ios', 390, false],
+        ['ios', 800, true],
         ['web', 390, true],
     ] as const)('in a wide %s window %i tall, has a field: %s', async (os, height, hasField) => {
         const platform = jest.replaceProperty(Platform, 'OS', os);
@@ -301,30 +346,83 @@ describe('entering what was rolled', () => {
 
         platform.restore();
     });
+
+    it('keeps the total as the field comes and goes', async () => {
+        await chooseFive();
+        await press('I rolled');
+        await fireEvent.changeText(inRoll().getByLabelText('Total of 5d10'), '51');
+        await setWindow({ width: 390 });
+        await fireEvent(screen.getByLabelText('Rest', { exact: true }), 'show');
+
+        expect(inRoll().queryByLabelText('Total of 5d10')).toBeNull();
+
+        expect(sum()).toBe('51 + 15');
+
+        await pressRoll('Delete the last digit');
+        await setWindow({ width: 820 });
+
+        expect(inRoll().getByLabelText('Total of 5d10').props.value).toBe('5');
+    });
 });
 
 describe('what a roll heals', () => {
-    it.each([
-        ['stays at 0 or more', { modifier: -3 }, {}, 1, '1 − 3 = −2', 'Brenna stays at 31.'],
-        [
-            'is nothing at the maximum',
-            {},
-            { current: 44 },
-            6,
-            '6 + 2 = 8',
-            'Brenna is already at the maximum of 44.',
-        ],
-    ])('%s', async (_what, pool, hit_points, face, total, detail) => {
+    /** Enters one die for Brenna, with these hit points and this change to her pool. */
+    const rollOne = async (hit_points: object, pool: object, face: number) => {
         await openRest(sheetWith('brenna', { hit_points }));
         const pools = [{ ...withoutDice().spending.pools[0], ...pool }];
         await reply(previewSpending([], pools));
         await more(1);
         await press('I rolled');
         await pressRoll(String(face));
+    };
+
+    it.each([
+        ['stays at 0 or more', { modifier: -3 }, {}, 1, '1 − 3 = −2', 'Brenna stays at 31.'],
+        [
+            'is all lost at the maximum',
+            {},
+            { current: 44 },
+            6,
+            '6 + 2 = 8',
+            'Brenna is already at the maximum of 44, so the full 8 is lost.',
+        ],
+        [
+            'loses nothing at the maximum when there is nothing to lose',
+            { modifier: -3 },
+            { current: 44 },
+            1,
+            '1 − 3 = −2',
+            'Brenna is already at the maximum of 44.',
+        ],
+    ])('%s', async (_what, pool, hit_points, face, total, detail) => {
+        await rollOne(hit_points, pool, face);
 
         expect(sum()).toBe(total);
 
         expect(note()).toBe(`Heals 0 when you take the short rest. ${detail}`);
+    });
+
+    it.each(['current', 'maximum'])(
+        "isn't worked out without the %s hit points",
+        async (missing) => {
+            await rollOne({ [missing]: null }, {}, 6);
+
+            expect(sum()).toBe('6 + 2 = 8');
+
+            expect(note()).toBe(
+                "Brenna's current and maximum hit points aren't both recorded, so there's no telling what this would heal.",
+            );
+        },
+    );
+
+    it('is all lost when what is staged already reaches the maximum', async () => {
+        await stageWizard(22);
+        await press('I rolled');
+        await pressRoll('7');
+
+        expect(note()).toBe(
+            "Heals 0 when you take the short rest. Counting what you've already rolled, Vesper is at the maximum of 26, so the full 7 is lost.",
+        );
     });
 
     it('counts what is staged already towards the maximum', async () => {
@@ -476,6 +574,39 @@ describe('a staged roll', () => {
         ]);
     });
 
+    it('goes after those accepted before it, whichever dice were chosen first', async () => {
+        await openRest(sheetWith('vesper'));
+        await reply(previewSpending([], VESPERS));
+        await more(1);
+        await pick(/^Rogue/);
+        await more(2);
+        rollNext(8, 3, 5);
+        await press('Roll 2d8');
+        await accept();
+        await pick(/^Wizard/);
+        rollNext(6, 4);
+        await press('Roll 1d6');
+        await accept();
+        await replyToDice(VESPERS);
+
+        expect(rolled()).toEqual(['Rogue 2d8 | Rolled 3 and 5, for 8', 'Wizard 1d6 | Rolled 4']);
+
+        // Changing the first leaves it there.
+        await press('Change Rogue 2d8, rolled 3 and 5');
+        await pressRoll('First die, 3, d8');
+        await pressRoll('2');
+        await accept();
+        await replyToDice(VESPERS);
+        await press('Take a short rest');
+
+        expect(rests()[0].body).toMatchObject({
+            hit_dice: [
+                { resource_id: ROGUE, faces: [2, 5] },
+                { resource_id: WIZARD, faces: [4] },
+            ],
+        });
+    });
+
     it.each(['a lost reply', 'a conflict'])('is kept after %s, and not sent again', async (how) => {
         await chooseDice(2);
         await rollFaces(6, 5);
@@ -509,7 +640,18 @@ describe('a sheet that changes with a roll', () => {
         expect(button('Take a short rest')).toBeEnabled();
     });
 
-    it('takes dice without a roll first', async () => {
+    it('says so when there are dice without a roll too', async () => {
+        const { refresh } = await chooseDice(1);
+        await rollFaces(3);
+        await more(1);
+        await refresh(brennaWith(3));
+
+        expect(strips()).toEqual([
+            'The sheet changed while this was open. Hit dice went from 4 to 3. Your roll is kept. Check what changes, then rest.',
+        ]);
+    });
+
+    it('takes dice without a roll first, and says the roll is kept', async () => {
         const { refresh } = await chooseDice(1);
         await rollFaces(3);
         await more(2);
@@ -518,8 +660,20 @@ describe('a sheet that changes with a roll', () => {
         expect(asked()).toEqual([spend(1, [3])]);
 
         expect(strips()[0]).toContain(
-            'There were fewer hit dice left than you chose, so the number came down.',
+            'There were fewer hit dice left than you chose, so the number came down. Your roll is kept.',
         );
+    });
+
+    it("says another pool's roll is kept when one is gone", async () => {
+        const leaveWizard = await stageWizard();
+        await press('I rolled');
+        await pressRoll('3');
+        await accept();
+        await leaveWizard(0);
+
+        expect(asked()).toMatchObject([{ resource_id: ROGUE, faces: [3] }]);
+
+        expect(strips()[0]).toContain('so that roll is gone. Your other roll is kept.');
     });
 
     it('clears the rolls of a pool with fewer dice left than were rolled', async () => {
@@ -619,6 +773,37 @@ describe('focus on the web', () => {
         expect(focused()).toBe('Change 2d8 + 4, rolled 6 and 5');
     });
 
+    it.each([
+        ['Close', 'I rolled'],
+        ['Use this roll', 'Change Rogue 1d8, rolled 3'],
+    ])("goes back after %s when another pool's roll has gone", async (close, control) => {
+        const leaveWizard = await stageWizard();
+        await press('I rolled');
+        await pressRoll('3');
+        await leaveWizard(0);
+
+        expect(isRolling()).toBe(true);
+
+        await pressRoll(close);
+
+        expect(focused()).toBe(control);
+
+        expect(rolled()).toHaveLength(close === 'Close' ? 0 : 1);
+    });
+
+    it("stays on a roll's Change when the one above it goes", async () => {
+        const leaveWizard = await stageWizard();
+        await press('I rolled');
+        await pressRoll('3');
+        await accept();
+
+        expect(focused()).toBe('Change Rogue 1d8, rolled 3');
+
+        await leaveWizard(0);
+
+        expect(focused()).toBe('Change Rogue 1d8, rolled 3');
+    });
+
     it("isn't lost when the sheet closes the roll, and stays in Play if it's there", async () => {
         const { refresh } = await chooseDice(2, 1440);
         await press('I rolled');
@@ -643,25 +828,41 @@ describe('focus on the web', () => {
     });
 });
 
-it('gives a screen reader on Android the opener, or Change after accepting', async () => {
-    const platform = jest.replaceProperty(Platform, 'OS', 'android');
-    const focus = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation();
-    const focusOn = (accessibilityLabel: string) => [
-        expect.objectContaining({ props: expect.objectContaining({ accessibilityLabel }) }),
-        'focus',
-    ];
-    const passFrames = () => act(() => jest.advanceTimersByTimeAsync(50));
-    await chooseDice(2);
-    await press('I rolled');
-    await pressRoll('Close');
-    await passFrames();
+describe('focus on Android', () => {
+    let focus: jest.SpyInstance;
+    beforeEach(() => {
+        jest.replaceProperty(Platform, 'OS', 'android');
+        focus = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation();
+    });
+    /** The name of the button that was given focus last. */
+    const focused = async () => {
+        await act(() => jest.advanceTimersByTimeAsync(50));
+        const [{ props }] = focus.mock.lastCall;
+        const children = [props.children].flat(2).map((child) => child?.props?.children);
+        return props.accessibilityLabel ?? children.join('');
+    };
 
-    expect(focus).toHaveBeenLastCalledWith(...focusOn('I rolled'));
+    it('goes to the opener, or to Change after accepting', async () => {
+        await chooseDice(2);
+        await press('I rolled');
+        await pressRoll('Close');
 
-    await rollFaces(6, 5);
-    await passFrames();
+        expect(await focused()).toBe('I rolled');
 
-    expect(focus).toHaveBeenLastCalledWith(...focusOn('Change 2d8 + 4, rolled 6 and 5'));
+        await rollFaces(6, 5);
 
-    platform.restore();
+        expect(await focused()).toBe('Change 2d8 + 4, rolled 6 and 5');
+    });
+
+    it('goes from the total to the first key when the window gets too short to type', async () => {
+        await chooseFive();
+        await press('I rolled');
+        // Focus bubbles to the view around the field, which Jest's events don't do.
+        await fireEvent(inRoll().getByLabelText('Total of 5d10').parent!, 'focus');
+        await setWindow({ height: 390 });
+
+        expect(inRoll().queryByLabelText('Total of 5d10')).toBeNull();
+
+        expect(await focused()).toBe('1');
+    });
 });

@@ -1,8 +1,7 @@
 import { useRef, useState } from 'react';
 import type { ViewInstance } from 'react-native';
 
-import type { HitDiceSpend } from '@/api/character-sheet-writes';
-import type { Rest } from '@/hooks/use-rest';
+import type { Rest, StagedSpend } from '@/hooks/use-rest';
 
 import { startRoll, type DicePool, type RollDraft } from './roll';
 
@@ -23,8 +22,8 @@ export function useRoll(rest: Rest) {
     // Accepting a roll puts Change in place of the button that opened it, so this looks when it's asked.
     const [returnFocusTo] = useState(() => ({
         get current() {
-            const [index, source] = openedBy.current.split('/');
-            return buttons.current[`${index}/change`] ?? buttons.current[`${index}/${source}`];
+            const [id, source] = openedBy.current.split('/');
+            return buttons.current[`${id}/change`] ?? buttons.current[`${id}/${source}`];
         },
     }));
 
@@ -45,9 +44,8 @@ export function useRoll(rest: Rest) {
          * @param pool - The pool it's from.
          * @param source - Where to roll it, or null to change it.
          */
-        opener(spend: HitDiceSpend, pool: DicePool, source: RollDraft['source']) {
-            // A spend keeps its place in the list when its roll is accepted.
-            const key = `${rest.spends.indexOf(spend)}/${source ?? 'change'}`;
+        opener(spend: StagedSpend, pool: DicePool, source: RollDraft['source']) {
+            const key = `${spend.id}/${source ?? 'change'}`;
             return {
                 ref: (view: ViewInstance | null) => {
                     buttons.current[key] = view;

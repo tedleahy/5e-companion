@@ -69,15 +69,15 @@ export function RestStrips({ rest, onFocusLost }: { rest: Rest; onFocusLost: () 
 /** What became of the player's choices when the sheet changed. Empty when there are none. */
 function choicesText({ length, spends, split, ateAndDrank, seen }: Rest): string {
     if (length === 'short') {
-        if (seen?.isRollLost) {
-            return 'There were fewer hit dice left than you rolled, so that roll is gone.';
-        }
-        if (seen?.isCut) {
-            return 'There were fewer hit dice left than you chose, so the number came down.';
-        }
-        if (spends.length === 0) return '';
-        const rolls = spends.length === 1 ? 'roll is' : 'rolls are';
-        return spends.every(isRolled) ? `Your ${rolls} kept.` : 'Your choices are kept.';
+        const rolls = spends.filter(isRolled).length;
+        const other = seen?.isRollLost ? 'other ' : '';
+        const kept = rolls > 0 && `Your ${other}${rolls === 1 ? 'roll is' : 'rolls are'} kept.`;
+        const cut = seen?.isRollLost
+            ? 'There were fewer hit dice left than you rolled, so that roll is gone.'
+            : seen?.isCut &&
+              'There were fewer hit dice left than you chose, so the number came down.';
+        if (cut || kept) return [cut, kept].filter(Boolean).join(' ');
+        return spends.length > 0 ? 'Your choices are kept.' : '';
     }
     if (seen?.isSplitDropped) {
         return 'Your split of the hit dice no longer fit, so the largest come back first.';

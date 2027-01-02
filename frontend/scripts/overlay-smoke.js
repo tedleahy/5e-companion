@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 
+const { resources } = require('../../contracts/character-sheet/brenna.json');
 const {
     assertFocus,
     changeSheet,
@@ -415,13 +416,14 @@ async function checkShortPush(tab, origin) {
     }
 }
 
-/** Chooses the two hit dice that the fake API previews, in Rest. */
-async function chooseDice(tab) {
-    for (let count = 0; count < 2; count += 1) {
+/** Chooses some of Brenna's hit dice in Rest. The fake API previews two, which is enough to roll any. */
+async function chooseDice(tab, dice = 2) {
+    for (let count = 0; count < dice; count += 1) {
         await tab.evaluate(`${field('One more')}.focus()`);
         await pressKey(tab, 'Enter');
     }
-    await waitUntil(tab, `Boolean(${button('Roll 2d8 + 4')})`, 'The dice never offered a roll');
+    const roll = button(`Roll ${dice}d8 + ${2 * dice}`);
+    await waitUntil(tab, `Boolean(${roll})`, 'The dice never offered a roll');
 }
 
 /** A pad opened from a pad closes first, and leaves the one under it as it was. */
@@ -477,6 +479,26 @@ async function checkNested(tab, origin) {
         await closeWithEscape(tab);
         await assertFocus(tab, `document.activeElement === ${plateControl('rest')}`);
     }
+
+    // Five dice are one total. On a phone its field goes, and focus has to stay in the roll.
+    await setSize(tab, 820, 900);
+    await openPage(tab, `${origin}/characters/4`);
+    await waitUntil(tab, `Boolean(${plateControl('rest')})`, 'The sheet never showed');
+    await changeSheet(tab, {
+        resources: resources.map((one) => (one.kind === 'hit_dice' ? { ...one, current: 5 } : one)),
+    });
+    await openFrom(tab, plateControl('rest'), 'Rest');
+    await chooseDice(tab, 5);
+    await press(tab, 'I rolled');
+    await assertOpen(tab, ROLL, 'opened for five dice');
+    await tab.evaluate(`${field('Total of 5d8')}.focus()`);
+    await tab.send('Input.insertText', { text: '27' });
+    await resizeOpen(tab, ROLL, 390);
+    assert.ok(
+        await tab.evaluate(`${TOP}.innerText.includes('27 + 10 = 37')`),
+        'The total was lost',
+    );
+    await assertFocus(tab, `document.activeElement.textContent === '1'`);
 }
 
 /** The money pad on the real sheet: its switch, typed amounts, and what it keeps and gives back. */
