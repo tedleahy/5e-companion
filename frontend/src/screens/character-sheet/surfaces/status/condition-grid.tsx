@@ -1,4 +1,4 @@
-import { Fragment, use, type ReactNode } from 'react';
+import { Fragment, use, type ReactNode, type Ref } from 'react';
 import {
     Pressable,
     StyleSheet,
@@ -7,6 +7,7 @@ import {
     View,
     type ViewInstance,
 } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 
 import type {
     ActiveCondition,
@@ -15,6 +16,7 @@ import type {
     StandardConditionKey,
 } from '@/api/character-sheet';
 import { focusRings } from '@/components/focus-ring';
+import { InsetPressable } from '@/components/inset-pressable';
 import { KeepsFocus } from '@/components/sheet-containers/keeps-focus';
 import { SurfaceContext } from '@/components/sheet-containers/surface-context';
 import { useBreakpoint } from '@/hooks/use-breakpoint';
@@ -31,21 +33,25 @@ type ConditionGridProps = {
     onToggle: (key: StandardConditionKey) => void;
     buttonRef: (key: StandardConditionKey, view: ViewInstance | null) => void;
     onFocusLost: () => void;
-    renderFailure: (key: StandardConditionKey) => ReactNode;
+    renderFailure: (key: StandardConditionKey | typeof CUSTOM) => ReactNode;
+    customRef: Ref<ViewInstance>;
+    onCustom: () => void;
 };
 
 /**
  * A button for each of the 14 conditions, on while something has given the character that one. One that
- * only something else can end stays on and can't be pressed.
- *
- * The last row has a cell free, which is where Custom goes.
+ * only something else can end stays on and can't be pressed. Custom comes last, in the cell that's left
+ * beside them, or in a row of its own when there are two columns.
  *
  * @param props.conditions - The active conditions.
  * @param props.isAdding - Whether a condition is being added, which shows it as on already.
  * @param props.onToggle - Called with the condition to add or remove.
  * @param props.buttonRef - Called with each button as it comes and goes, to give it focus.
  * @param props.onFocusLost - Gives focus to something else when a button can't be pressed any more.
- * @param props.renderFailure - Returns what went wrong with adding a condition, to go under its row.
+ * @param props.renderFailure - Returns what went wrong with adding a condition, or a `custom` one, to go
+ *   under its row.
+ * @param props.customRef - Set to Custom.
+ * @param props.onCustom - Opens Add condition.
  */
 export function ConditionGrid({
     conditions,
@@ -54,6 +60,8 @@ export function ConditionGrid({
     buttonRef,
     onFocusLost,
     renderFailure,
+    customRef,
+    onCustom,
 }: ConditionGridProps) {
     const { width: windowWidth } = useWindowDimensions();
     const { panel } = use(SurfaceContext);
@@ -62,8 +70,9 @@ export function ConditionGrid({
     const scale = useTextScale(1.75);
     const available = (isPhone ? windowWidth : panel.width - panel.endInset) - 2 * BODY_PADDING;
     const columns = (available - 2 * GAP) / 3 < LONGEST_NAME * scale ? 2 : 3;
-    const rows = Array.from({ length: Math.ceil(STANDARD_CONDITIONS.length / columns) }, (_, row) =>
-        STANDARD_CONDITIONS.slice(row * columns, (row + 1) * columns),
+    const cells = [...STANDARD_CONDITIONS, { key: CUSTOM } as const];
+    const rows = Array.from({ length: Math.ceil(cells.length / columns) }, (_, row) =>
+        cells.slice(row * columns, (row + 1) * columns),
     );
 
     const renderToggle = ({ key, name }: StandardCondition) => {
@@ -90,9 +99,19 @@ export function ConditionGrid({
             {rows.map((row) => (
                 <Fragment key={row[0].key}>
                     <View style={styles.row}>
-                        {row.map(renderToggle)}
-                        {/* Keeps the last row's buttons as wide as the others. */}
-                        {row.length < columns && <View style={{ flex: columns - row.length }} />}
+                        {row.map((cell) =>
+                            cell.key === CUSTOM ? (
+                                <View key={CUSTOM} style={styles.cell}>
+                                    <CustomButton
+                                        ref={customRef}
+                                        scale={scale}
+                                        onPress={onCustom}
+                                    />
+                                </View>
+                            ) : (
+                                renderToggle(cell)
+                            ),
+                        )}
                     </View>
                     {row.map(({ key }) => (
                         <Fragment key={key}>{renderFailure(key)}</Fragment>
@@ -100,6 +119,42 @@ export function ConditionGrid({
                 </Fragment>
             ))}
         </View>
+    );
+}
+
+type CustomButtonProps = { ref: Ref<ViewInstance>; scale: number; onPress: () => void };
+
+function CustomButton({ ref, scale, onPress }: CustomButtonProps) {
+    return (
+        <InsetPressable
+            ref={ref}
+            aria-label="Custom condition"
+            aria-haspopup="dialog"
+            onPress={onPress}
+            style={styles.custom}
+        >
+            <Svg
+                aria-hidden
+                width={12}
+                height={12}
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke={colors.structural}
+                strokeWidth={1.8}
+            >
+                <Path d="M8 3v10M3 8h10" />
+            </Svg>
+            <Text
+                allowFontScaling={false}
+                style={[
+                    styles.name,
+                    styles.nameOn,
+                    { fontSize: 12.5 * scale, color: colors.structural },
+                ]}
+            >
+                Custom
+            </Text>
+        </InsetPressable>
     );
 }
 
@@ -161,6 +216,8 @@ function ConditionToggle({
     );
 }
 
+/** The key of the cell that adds a condition of the player's own. */
+const CUSTOM = 'custom';
 /** Between the edge of the pad and what's in it, on each side, in points. */
 const BODY_PADDING = 12;
 const GAP = 6;
@@ -172,6 +229,17 @@ const styles = StyleSheet.create({
     row: { flexDirection: 'row', gap: GAP },
     cell: { flex: 1 },
     toggle: { flexGrow: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+    custom: {
+        flexGrow: 1,
+        flexDirection: 'row',
+        gap: 6,
+        minHeight: 44,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderWidth: 1.5,
+        borderStyle: 'dashed',
+        borderColor: colors.structural,
+    },
     name: { fontFamily: fonts.semiBold, textAlign: 'center' },
     nameOn: { fontFamily: fonts.bold },
 });
