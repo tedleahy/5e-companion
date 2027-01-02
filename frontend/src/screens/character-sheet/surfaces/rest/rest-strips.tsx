@@ -20,7 +20,8 @@ export function RestStrips({ rest, onFocusLost }: { rest: Rest; onFocusLost: () 
     const { failure, error, sheet, seen, isCurrent } = rest;
     const failed = failure && describeRestFailure(failure, sheet, isCurrent);
     const changes = seen && describeSheetChanges(seen.sheet, sheet);
-    const isAdjusted = rest.length === 'short' ? seen?.isCut : seen?.isSplitDropped;
+    const isShort = rest.length === 'short';
+    const isAdjusted = isShort ? seen?.isCut : seen?.isSplitDropped;
 
     return (
         <>
@@ -28,7 +29,7 @@ export function RestStrips({ rest, onFocusLost }: { rest: Rest; onFocusLost: () 
                 <Strip
                     onFocusLost={onFocusLost}
                     lead={failed.lead}
-                    detail={[failed.detail, isAdjusted && choicesText(rest)]
+                    detail={[failed.detail, (isAdjusted || (isShort && seen)) && choicesText(rest)]
                         .filter(Boolean)
                         .join(' ')}
                     {...(failed.mayBeTaken && {

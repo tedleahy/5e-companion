@@ -355,6 +355,26 @@ describe('taking a rest', () => {
         },
     );
 
+    it.each([
+        ['no longer fits', /Your split of the hit dice no longer fit.*Dismiss$/],
+        ['still fits', /check it before resting again\.Dismiss$/],
+    ])('mentions the split of a failed long rest only if it %s', async (what, says) => {
+        await openLongRest(DEFAULT_SPLIT);
+        await press('Recover one less of Rogue hit dice');
+        await reply(previewOf(OTHER_SPLIT));
+        await press('Take a long rest');
+        await refuse(rests()[0], 409, 'stale_version');
+        await answer(reads()[0], 200, { ...example(DEFAULT_SPLIT).before, lock_version: 1 });
+        if (what === 'still fits') {
+            await reply(previewOf(OTHER_SPLIT, 1));
+        } else {
+            await refuse(previews().at(-1)!, 422, 'invalid_input', 'They have to add up.');
+            await reply(previewOf(DEFAULT_SPLIT, 1));
+        }
+
+        expect(strips()).toEqual([expect.stringMatching(says)]);
+    });
+
     it('asks for a new preview when the sheet is the same after a lost reply', async () => {
         await openReady();
         await press('Take a short rest');

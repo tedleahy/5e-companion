@@ -618,6 +618,9 @@ describe('a staged roll', () => {
 
         expect(rolled()).toEqual(['2d8 + 4 | Rolled 6 and 5, for 15']);
 
+        // The sheet is the same, so there's nothing that could have cleared it.
+        expect(strips().join()).not.toContain('kept');
+
         expect(rests()).toHaveLength(1);
 
         await press('Take a short rest');
@@ -694,6 +697,27 @@ describe('a sheet that changes with a roll', () => {
         await refresh(brennaWith(4, 2));
 
         expect(asked()).toEqual([spend(1)]);
+    });
+
+    it.each([
+        ['a lost reply', 'The connection dropped.'],
+        ['a conflict', 'The sheet had changed.'],
+    ])('says one that still fits is kept when the rest failed too, after %s', async (how, why) => {
+        await chooseDice(2);
+        await rollFaces(6, 5);
+        await press('Take a short rest');
+        if (how === 'a conflict') await refuse(rests()[0], 409, 'stale_version');
+        else await drop(rests()[0]);
+        await answer(reads()[0], 200, brennaWith(3));
+        await replyToDice(undefined, 1);
+
+        expect(rolled()).toEqual(['2d8 + 4 | Rolled 6 and 5, for 15']);
+
+        expect(strips()).toEqual([
+            `The rest may already have been taken. ${why} This is what the sheet has now, so check it before resting again. Your roll is kept.Dismiss`,
+        ]);
+
+        expect(rests()).toHaveLength(1);
     });
 
     it('says so when that was also why the rest failed', async () => {
